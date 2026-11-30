@@ -6,6 +6,7 @@ import type {
   BackupStatus,
   ChatEvent,
   ChatGptStatus,
+  ChatGptModelCatalog,
   ChatOptions,
   ChatPatch,
   ChatReply,
@@ -16,6 +17,8 @@ import type {
   ChineseAnnotation,
   Explanation,
   PassageChunk,
+  TimelineEvent,
+  TimelineLength,
   DictResult,
   DictStatus,
   DiscoverFeed,
@@ -92,6 +95,7 @@ export interface Api {
   settingsSet(key: string, value: string): Promise<void>;
   lessonsList(lang: LangCode): Promise<LessonSummary[]>;
   lessonOpen(id: number): Promise<OpenedLesson>;
+  lessonAudioSource(id: number): Promise<string | null>;
   lessonCreate(lesson: NewLesson): Promise<number>;
   lessonUpdate(id: number, patch: LessonPatch): Promise<void>;
   lessonDelete(id: number): Promise<void>;
@@ -116,7 +120,7 @@ export interface Api {
   bookGroup(lang: LangCode, name: string, lessons: number[]): Promise<number>;
   termSet(update: TermUpdate): Promise<void>;
   termsMarkKnown(lang: LangCode, keys: string[], wordsRead: number): Promise<number>;
-  trainingGenerate(lang: LangCode, task: "difficulty" | "definition" | "example", words: { term: string; context: string }[]): Promise<{ index: number; value: string; literal: string; note: string; highlight: string }[]>;
+  trainingGenerate(lang: LangCode, task: "difficulty" | "definition" | "example" | "review" | "frequency", words: { term: string; context: string }[]): Promise<{ index: number; value: string; literal: string; note: string; highlight: string; frequency?: number }[]>;
   termsList(query: TermQuery): Promise<{ items: Term[]; total: number }>;
   stats(lang: LangCode): Promise<Stats>;
   /** mots lus, écoute et temps actif dans une leçon ; renvoie la série si l'objectif du jour vient d'être atteint */
@@ -129,12 +133,15 @@ export interface Api {
   dictStatus(lang: LangCode): Promise<DictStatus>;
   /** un dictionnaire vient d'arriver (ou son téléchargement a échoué) */
   dictListen(onChange: (lang: string) => void): Promise<() => void>;
-  aiWord(lang: LangCode, word: string, sentence: string, onPiece: (t: string) => void, preload?: boolean): Promise<WordAnswer>;
+  aiWord(lang: LangCode, word: string, sentence: string, onPiece: (t: string) => void, preload?: boolean, options?: { localOnly?: boolean; batchOffset?: number }): Promise<WordAnswer>;
+  preloadWordBatch(lang: LangCode, targets: { selection: string; sentence: string; offset: number }[]): Promise<(WordAnswer | null)[]>;
   aiSentence(lang: LangCode, sentence: string, onPiece: (t: string) => void): Promise<string>;
   aiSimplify(lang: LangCode, text: string, level: string, onPiece: (t: string) => void): Promise<string>;
-  chunkBreakdown(text: string, cachedOnly: boolean): Promise<PassageChunk[] | null>;
+  chunkBreakdown(lang: LangCode, text: string, cachedOnly: boolean): Promise<PassageChunk[] | null>;
+  learningPhraseGlosses(lang: LangCode, phrases: string[]): Promise<(string | null)[]>;
   explainSelection(lang: LangCode, selection: string, sentence: string): Promise<Explanation>;
   cachedExplanation(lang: LangCode, selection: string, sentence: string): Promise<Explanation | null>;
+  explainPageBatch(lang: LangCode, targets: { selection: string; sentence: string; requireReading?: boolean }[]): Promise<(Explanation | null)[]>;
   aiWarmup(): Promise<boolean>;
   /** cartes graphiques que l'IA locale peut employer, et où calcule le modèle chargé (Réglages › IA, sous Windows) */
   gpuInfo(): Promise<GpuInfo>;
@@ -145,6 +152,7 @@ export interface Api {
   chatUpdate(id: number, patch: ChatPatch): Promise<ChatSummary>;
   chatDelete(id: number): Promise<void>;
   /** pose une question : la réflexion puis la réponse arrivent au fil de l'eau */
+  lessonTimeline(id: number, length: TimelineLength, pageStarts: number[]): Promise<TimelineEvent[]>;
   chatSend(id: number, text: string, options: ChatOptions, onEvent: (e: ChatEvent) => void): Promise<ChatReply>;
   /** arrête la réponse en cours (ce qui est écrit est gardé) */
   chatStop(id: number): Promise<void>;
@@ -180,6 +188,7 @@ export interface Api {
   mediaLightenCancel(): Promise<void>;
   /** Réécoute l'audio et recale la lanterne sur le texte (reponctué s'il en manquait). */
   lessonResync(id: number, onEvent: (e: ImportEvent) => void): Promise<Resynced>;
+  lessonResyncPages(id: number, start: number, end: number, onEvent: (e: ImportEvent) => void): Promise<Resynced | null>;
   lingqScan(key: string): Promise<LingqLang[]>;
   lingqImport(key: string, plan: LingqPlan, onEvent: (e: LingqEvent) => void): Promise<LingqReport>;
   lingqCancel(): Promise<void>;
@@ -236,6 +245,7 @@ export interface Api {
   onlineCheck(provider: string, key: string, url?: string, model?: string): Promise<OnlineCheck>;
   /** Sign in with ChatGPT : état, connexion dans le navigateur (annulable par modelCancel("chatgpt")), déconnexion. */
   chatgptStatus(): Promise<ChatGptStatus>;
+  chatgptModelCatalog(): Promise<ChatGptModelCatalog>;
   chatgptSignIn(): Promise<ChatGptStatus>;
   chatgptSignOut(): Promise<ChatGptStatus>;
   /** Gemini écrit et dit un podcast sur mesure, qui devient une leçon (étapes « script », « studio ») */
@@ -262,6 +272,7 @@ async function createTauriApi(): Promise<Api> {
     settingsSet: (key, value) => invoke("settings_set", { key, value }),
     lessonsList: (lang) => invoke("lessons_list", { lang }),
     lessonOpen: (id) => invoke("lesson_open", { id }),
+    lessonAudioSource: (id) => invoke("lesson_audio_source", { id }),
     lessonCreate: (lesson) => invoke("lesson_create", { lesson }),
     lessonUpdate: (id, patch) => invoke("lesson_update", { id, patch }),
     lessonDelete: (id) => invoke("lesson_delete", { id }),
@@ -290,15 +301,18 @@ async function createTauriApi(): Promise<Api> {
       const { listen } = await import("@tauri-apps/api/event");
       return listen<string>("dict", (e) => onChange(e.payload));
     },
-    aiWord: (lang, word, sentence, onPiece, preload) =>
-      invoke("ai_word", { lang, word, sentence, preload: preload ?? false, onEvent: ch<{ type: string; text: string }>((e) => onPiece(e.text)) }),
+    aiWord: (lang, word, sentence, onPiece, preload, options) =>
+      invoke("ai_word", { lang, word, sentence, preload: preload ?? false, ...options, onEvent: ch<{ type: string; text: string }>((e) => onPiece(e.text)) }),
+    preloadWordBatch: (lang, targets) => invoke("preload_word_batch", { lang, targets }),
     aiSentence: (lang, sentence, onPiece) =>
       invoke("ai_sentence", { lang, sentence, onEvent: ch<{ type: string; text: string }>((e) => onPiece(e.text)) }),
     aiSimplify: (lang, text, level, onPiece) =>
       invoke("ai_simplify", { lang, text, level, onEvent: ch<{ type: string; text: string }>((e) => onPiece(e.text)) }),
-    chunkBreakdown: (text, cachedOnly) => invoke("ai_chunk_breakdown", { text, cachedOnly }),
+    chunkBreakdown: (lang, text, cachedOnly) => invoke("ai_chunk_breakdown", { lang, text, cachedOnly }),
+    learningPhraseGlosses: (lang, phrases) => invoke("learning_phrase_glosses", { lang, phrases }),
     explainSelection: (lang, selection, sentence) => invoke("explain_selection", { lang, selection, sentence }),
     cachedExplanation: (lang, selection, sentence) => invoke("explain_selection", { lang, selection, sentence, cachedOnly: true }),
+    explainPageBatch: (lang, targets) => invoke("explain_page_batch", { lang, targets }),
     aiWarmup: () => invoke("ai_warmup"),
     gpuInfo: () => invoke("gpu_info"),
     chatsList: (lang) => invoke("chats_list", { lang }),
@@ -306,6 +320,7 @@ async function createTauriApi(): Promise<Api> {
     chatCreate: (lang, lesson) => invoke("chat_create", { lang, lesson }),
     chatUpdate: (id, patch) => invoke("chat_update", { id, patch }),
     chatDelete: (id) => invoke("chat_delete", { id }),
+    lessonTimeline: (id, length, pageStarts) => invoke("lesson_timeline", { id, length, pageStarts }),
     chatSend: (id, text, options, onEvent) => invoke("chat_send", { id, text, options, onEvent: ch<ChatEvent>(onEvent) }),
     chatStop: (id) => invoke("model_cancel", { id: `chat:${id}` }),
     modelsList: () => invoke("models_list"),
@@ -332,6 +347,7 @@ async function createTauriApi(): Promise<Api> {
     mediaLighten: (onEvent) => invoke("media_lighten", { onEvent: ch<LightenProgress>(onEvent) }),
     mediaLightenCancel: () => invoke("model_cancel", { id: "lighten" }),
     lessonResync: (id, onEvent) => invoke("lesson_resync", { id, onEvent: ch<ImportEvent>(onEvent) }),
+    lessonResyncPages: (id, start, end, onEvent) => invoke("lesson_resync_pages", { id, start, end, onEvent: ch<ImportEvent>(onEvent) }),
     lingqScan: (key) => invoke("lingq_scan", { key }),
     lingqImport: (key, plan, onEvent) => invoke("lingq_import", { key, plan, onEvent: ch<LingqEvent>(onEvent) }),
     lingqCancel: () => invoke("lingq_cancel"),
@@ -372,6 +388,7 @@ async function createTauriApi(): Promise<Api> {
     geminiCheck: (key) => invoke("gemini_check", { key }),
     onlineCheck: (provider, key, url, model) => invoke("online_check", { provider, key, url: url ?? null, model: model ?? null }),
     chatgptStatus: () => invoke("chatgpt_status"),
+    chatgptModelCatalog: () => invoke("chatgpt_model_catalog"),
     chatgptSignIn: () => invoke("chatgpt_sign_in"),
     chatgptSignOut: () => invoke("chatgpt_sign_out"),
     podcastCreate: (lang, request, onEvent) => invoke("podcast_create", { lang, request, onEvent: ch<ImportEvent>(onEvent) }),

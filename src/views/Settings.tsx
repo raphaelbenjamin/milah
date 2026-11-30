@@ -20,7 +20,7 @@ import { PROFILES, useRecommendedProfile } from "../lib/profiles";
 import { formatBytes, useApp, type SettingsTab } from "../lib/store";
 import { naturalVoiceFor, naturalVoices, naturalVoiceSpeaks, pronounce } from "../lib/pronounce";
 import { loadVoices, sayWord, voicesFor } from "../lib/tts";
-import { fontSizeKey, readerFontSize, panelMode, panelOptions, readerLook, readFont, SIZE_MAX, SIZE_MIN } from "../lib/reading";
+import { panelOptions, readerLook, readerProfile, SIZE_MAX, SIZE_MIN } from "../lib/reading";
 import { ChineseStudyOptions } from "./reader/ChineseStudy";
 import { ChunkModeOptions, FontPicker, LayoutPicker, PaperPicker, lineHeightOptions, widthOptions } from "./reader/Display";
 import type { GpuInfo, LangCode, ModelRow } from "../lib/types";
@@ -697,7 +697,8 @@ function ReadingPane() {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const lang = useApp((s) => s.lang)();
-  const size = readerFontSize(settings, lang);
+  const profile = readerProfile(settings, lang);
+  const size = profile.size;
   return (
     <>
       <Section title={t("Mode expressions", "Chunk mode")}>
@@ -717,20 +718,20 @@ function ReadingPane() {
                 )}
               </span>
             </div>
-            <LayoutPicker id="set" value={settings.reader_layout === "scroll" ? "scroll" : "pages"} onChange={(v) => setSetting("reader_layout", v)} />
+            <LayoutPicker id="set" value={profile.layout} onChange={(v) => setSetting("reader_layout", v)} />
           </div>
           <div className="set-row set-stack">
             <div className="grow">
               <strong>{t("Police", "Font")}</strong>
             </div>
-            <FontPicker id="set" lang={lang} value={readFont(settings.read_font).id} onChange={(v) => setSetting("read_font", v)} />
+            <FontPicker id="set" lang={lang} value={profile.font.id} onChange={(v) => setSetting("read_font", v)} />
           </div>
           <div className="set-row set-stack">
             <div className="grow">
               <strong>{t("Couleur de la page", "Page color")}</strong>
               <span>{t("« Auto » suit le thème d’Umbra. Le fond et le texte vont ensemble, pour bien se lire.", "“Auto” follows Umbra's theme. Background and text come as a pair, so they stay easy to read.")}</span>
             </div>
-            <PaperPicker id="set" value={settings.read_paper || "auto"} onChange={(v) => setSetting("read_paper", v)} font={readFont(settings.read_font).stack} />
+            <PaperPicker id="set" value={profile.paper.id} onChange={(v) => setSetting("read_paper", v)} font={profile.font.stack} />
           </div>
           <div className="set-row">
             <div className="grow">
@@ -744,7 +745,7 @@ function ReadingPane() {
               min={SIZE_MIN}
               max={SIZE_MAX}
               value={size}
-              onChange={(e) => setSetting(fontSizeKey(lang), e.target.value)}
+              onChange={(e) => setSetting(profile.sizeKey, e.target.value)}
               aria-label={t("Taille du texte", "Text size")}
             />
           </div>
@@ -752,14 +753,15 @@ function ReadingPane() {
             <div className="grow">
               <strong>{t("Interligne", "Line spacing")}</strong>
             </div>
-            <Segmented id="lh" value={settings.line_height} onChange={(v) => setSetting("line_height", v)} options={lineHeightOptions()} />
+            <Segmented id="lh" value={String(profile.lineHeight)} onChange={(v) => setSetting("line_height", v)}
+              options={lineHeightOptions()} />
           </div>
           <div className="set-row">
             <div className="grow">
               <strong>{t("Largeur des lignes", "Line width")}</strong>
               <span>{t("Des lignes plus courtes se lisent plus facilement", "Shorter lines are easier to read")}</span>
             </div>
-            <Segmented id="rw" value={settings.read_width || "normal"} onChange={(v) => setSetting("read_width", v)} options={widthOptions()} />
+            <Segmented id="rw" value={profile.width} onChange={(v) => setSetting("read_width", v)} options={widthOptions()} />
           </div>
           <div className="set-row">
             <div className="grow">
@@ -786,7 +788,7 @@ function ReadingPane() {
                 )}
               </span>
             </div>
-            <Segmented id="wp" value={panelMode(settings.word_panel)} onChange={(v) => setSetting("word_panel", v)} options={panelOptions()} />
+            <Segmented id="wp" value={profile.panel} onChange={(v) => setSetting("word_panel", v)} options={panelOptions()} />
           </div>
         </div>
       </Section>
@@ -798,6 +800,15 @@ function ReadingPane() {
               <span>{t("Les mots nouveaux et en apprentissage restent lisibles.", "New words and words you’re learning stay clear.")}</span>
             </div>
             <Switch on={settings.blur_known_words === "1"} onChange={(v) => setSetting("blur_known_words", v ? "1" : "0")} label={t("Flouter les mots connus", "Blur known words")} />
+          </div>
+          <div className="set-row">
+            <div className="grow">
+              <strong>{t("Traductions sous les mots", "Translations below words")}</strong>
+              <span>{t("Touchez un mot pour afficher ou masquer sa traduction.", "Click a word to pin or hide its AI translation.")}</span>
+            </div>
+            <Switch on={settings.reader_inline_translations === "1"}
+              onChange={(v) => setSetting("reader_inline_translations", v ? "1" : "0")}
+              label={t("Traductions sous les mots", "Translations below words")} />
           </div>
           <div className="set-row">
             <div className="grow">
@@ -829,6 +840,22 @@ function ReadingPane() {
               <span>{t("Et le passage surligné, seulement quand l'audio de la leçon est en pause", "And the highlighted passage, only while the lesson audio is paused")}</span>
             </div>
             <Switch on={settings.auto_pronounce !== "0"} onChange={(v) => setSetting("auto_pronounce", v ? "1" : "0")} label={t("Prononcer le mot touché", "Pronounce the word you tap")} />
+          </div>
+          <div className="set-row">
+            <div className="grow">
+              <strong>{t("Enregistrer l’audio des mots touchés", "Automatically save audio for tapped words")}</strong>
+              <span>{t("Ajoute l’extrait de la leçon à Entraînement.", "Saves the original lesson audio to Training.")}</span>
+            </div>
+            <Switch on={settings.auto_save_word_audio === "1"} onChange={(v) => setSetting("auto_save_word_audio", v ? "1" : "0")}
+              label={t("Enregistrer automatiquement l’audio des mots", "Automatically save word audio")} />
+          </div>
+          <div className="set-row">
+            <div className="grow">
+              <strong>{t("Lire les leçons sans audio", "Read text-only lessons aloud")}</strong>
+              <span>{t("Autorise la voix du système à lire la leçon avec la barre d’espace.", "Lets Space start the system voice on lessons without audio.")}</span>
+            </div>
+            <Switch on={settings.reader_read_aloud === "1"} onChange={(v) => setSetting("reader_read_aloud", v ? "1" : "0")}
+              label={t("Lire les leçons sans audio", "Read text-only lessons aloud")} />
           </div>
           <div className="set-row">
             <div className="grow">

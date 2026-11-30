@@ -15,9 +15,6 @@ import type { Token } from "./types";
 // fin de phrase, comme tokenize.ts et text.rs (le retour à la ligne aussi)
 const SENTENCE_END = /[.!?…;。！？।؟]|\n/;
 const CLOSERS = /^[»”’)\]」』）]+$/;
-/** Une page s'arrête à la fin d'une phrase si elle est au moins remplie à ce point. */
-const SENTENCE_FILL = 0.6;
-
 export interface FitOptions {
   /** hauteur disponible pour le texte, en pixels */
   height: number;
@@ -146,7 +143,7 @@ function fitOne(box: HTMLElement, tokens: Token[], start: number, stop: number, 
     // hauteur atteinte par cette phrase : celle de son dernier élément mesuré
     let k = lo - 1;
     while (k > 0 && Number(spans[k].dataset.k) >= e) k--;
-    if (bottom(spans[k]) >= height * SENTENCE_FILL) return e;
+    if (bottom(spans[k]) >= bottom(spans[lo - 1]) - line * 0.6) return e;
     break;
   }
   return lineEnd;

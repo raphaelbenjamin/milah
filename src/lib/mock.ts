@@ -544,6 +544,7 @@ export function createMockApi(): Api {
         .map(summary)
         .sort((a, b) => (b.opened_at ?? b.created_at) - (a.opened_at ?? a.created_at));
     },
+    async lessonAudioSource(id) { return (await this.lessonOpen(id)).lesson.media_path; },
     async lessonOpen(id) {
       const l = db.lessons.find((x) => x.id === id);
       if (!l) throw t("Leçon introuvable", "Lesson not found");
@@ -877,6 +878,12 @@ export function createMockApi(): Api {
       await fakeStream(t(`Sens : ${tr}\nNote : ${note || "-"}`, `Meaning: ${tr}\nNote: ${note || "-"}`), onPiece);
       return { translation: tr, note, cached: false };
     },
+    async preloadWordBatch(lang, targets) {
+      return Promise.all(targets.map(async ({ selection, sentence }) => ({
+        ...await mock.aiWord(lang, selection, sentence, () => {}),
+        preloaded: true,
+      })));
+    },
     async aiSentence(_lang, sentence, onPiece) {
       online("words");
       await sleep(200);
@@ -897,7 +904,9 @@ export function createMockApi(): Api {
         ],
       };
     },
-    async chunkBreakdown(_text, cachedOnly) {
+    async explainPageBatch(lang, targets) { return Promise.all(targets.map(({ selection, sentence }) => mock.explainSelection(lang, selection, sentence))); },
+    async learningPhraseGlosses(_lang, phrases) { return phrases.map(() => null); },
+    async chunkBreakdown(_lang, _text, cachedOnly) {
       if (cachedOnly) return null;
       throw new Error(t("Le découpage avec ChatGPT nécessite l’application Umbra.", "Chunk breakdown with ChatGPT requires the Umbra desktop app."));
     },
@@ -954,6 +963,7 @@ export function createMockApi(): Api {
       db.chats = chats().filter((c) => c.id !== id);
       commit();
     },
+    async lessonTimeline() { throw new Error(t("La chronologie nécessite l’application Umbra.", "Timeline requires the Umbra desktop app.")); },
     async chatSend(id, text, options, onEvent) {
       if (!online("chat") && !db.installed.some((m) => m.startsWith("qwen"))) throw t("NO_MODEL:Aucun modèle de traduction n'est installé. Ouvrez Réglages › IA.", "NO_MODEL:No translation model is installed. Open Settings › AI.");
       const c = chats().find((x) => x.id === id);
@@ -1145,6 +1155,13 @@ export function createMockApi(): Api {
     async mediaLightenCancel() {
       mockLightenStop = true;
     },
+    async lessonResyncPages(id, _start, _end, onEvent) {
+      const lesson = db.lessons.find((x) => x.id === id);
+      if (!lesson?.timings) throw new Error("These pages don’t have existing audio timings.");
+      onEvent({ type: "stage", stage: "decode" });
+      await sleep(400);
+      return { timings: lesson.timings, timing_v: lesson.timing_v, text: null };
+    },
     async lessonResync(id, onEvent) {
       const l = db.lessons.find((x) => x.id === id);
       if (!l?.media_path) throw t("Cette leçon n'a pas d'audio à recaler.", "This lesson has no audio to realign.");
@@ -1164,7 +1181,7 @@ export function createMockApi(): Api {
         l.text = text;
       }
       commit();
-      return { timings: l.timings ?? "[]", text };
+      return { timings: l.timings ?? "[]", timing_v: l.timing_v, text };
     },
     async lingqScan(key) {
       await sleep(900);
@@ -1481,6 +1498,16 @@ export function createMockApi(): Api {
       }
       const models = lists[provider] ?? [];
       return { models, model: model && models.includes(model) ? model : picks[provider] ?? models[0], ms: 640 };
+    },
+    async chatgptModelCatalog() {
+      return {
+        models: [
+          { id: "gpt-6.2-sol", name: "GPT-6.2 Sol" },
+          { id: "gpt-6.2-astra", name: "GPT-6.2 Astra" },
+          { id: "gpt-6.1-mini", name: "GPT-6.1 Mini" },
+        ],
+        recommended: "gpt-6.1-mini",
+      };
     },
     async chatgptStatus() {
       return { ...gpt.status };

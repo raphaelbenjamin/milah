@@ -111,6 +111,7 @@ interface AppStore {
   queue: number | null;
   /** la leçon qui s'ouvre démarre sa lecture d'elle-même (playlist qui s'enchaîne) */
   autoplay: boolean;
+  lessonJump?: { position: number; token: number };
   importOpen: boolean;
   importFiles: string[] | null;
   /** élément de Découvrir à importer (la feuille d'import s'ouvre dessus) */
@@ -158,7 +159,7 @@ interface AppStore {
   go(view: View): void;
   openPlaylist(id: number | null): void;
   /** ouvre une leçon ; dans une playlist, la leçon suivante s'enchaîne à la fin */
-  openLesson(id: number, opts?: { playlist?: number; autoplay?: boolean }): void;
+  openLesson(id: number, opts?: { playlist?: number; autoplay?: boolean; jump?: { position: number; token: number } }): void;
   /** oublie la leçon en cours si c'est celle-ci (supprimée) */
   forgetLesson(id: number): void;
   /**
@@ -331,7 +332,7 @@ export const useApp = create<AppStore>((set, get) => ({
   openLesson(id, opts = {}) {
     // la playlist reste suivie quand on revient à la même leçon (« Lecture en cours »)
     const queue = opts.playlist ?? (id === get().lessonId ? get().queue : null);
-    set({ lessonId: id, view: "reader", queue, autoplay: !!opts.autoplay });
+    set({ lessonId: id, view: "reader", queue, autoplay: !!opts.autoplay, lessonJump: opts.jump });
     if (get().settings.last_lesson !== String(id)) void get().setSetting("last_lesson", String(id));
     if ((get().settings.last_playlist ?? "") !== String(queue ?? "")) void get().setSetting("last_playlist", queue ? String(queue) : "");
   },

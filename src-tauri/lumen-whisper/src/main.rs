@@ -25,10 +25,11 @@ use anyhow::{anyhow, Context, Result};
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
 use symphonia::core::errors::Error as SymError;
-use symphonia::core::formats::FormatOptions;
+use symphonia::core::formats::{FormatOptions, SeekMode, SeekTo};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
+use symphonia::core::units::TimeBase;
 use whisper_rs::{
     DtwMode, DtwModelPreset, DtwParameters, FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters,
 };
@@ -49,7 +50,7 @@ fn emit(v: serde_json::Value) {
 
 /// Décode n'importe quel fichier audio ou vidéo (MP3, AAC/M4A, MP4, WAV, FLAC, OGG…)
 /// en échantillons mono f32.
-fn decode(path: &Path) -> Result<(Vec<f32>, u32)> {
+fn decode(path: &Path, clip: Option<(f64, f64)>) -> Result<(Vec<f32>, u32)> {
     let file = File::open(path).with_context(|| format!("impossible d'ouvrir {}", path.display()))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -67,9 +68,21 @@ fn decode(path: &Path) -> Result<(Vec<f32>, u32)> {
         .ok_or_else(|| anyhow!("aucune piste audio trouvée"))?;
     let track_id = track.id;
     let rate = track.codec_params.sample_rate.unwrap_or(44_100);
+    let start_ts = track.codec_params.start_ts;
+    let timebase = track.codec_params.time_base.unwrap_or_else(|| TimeBase::new(1, rate));
     let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
         .map_err(|e| anyhow!("codec non pris en charge : {e}"))?;
+    if let Some((start, _)) = clip {
+        // Preroll lets codecs with inter-frame dependencies settle. An
+        // accurate MP3 seek may scan earlier packet headers without decoding them.
+        if start > 0.25 {
+            let ts = start_ts + timebase.calc_timestamp((start - 0.25).into());
+            format.seek(SeekMode::Accurate, SeekTo::TimeStamp { ts, track_id })
+                .map_err(|e| anyhow!("Couldn’t seek to the selected audio: {e}"))?;
+            decoder.reset();
+        }
+    }
 
     let mut mono: Vec<f32> = Vec::new();
     let mut buf: Option<SampleBuffer<f32>> = None;
@@ -83,6 +96,14 @@ fn decode(path: &Path) -> Result<(Vec<f32>, u32)> {
         if packet.track_id() != track_id {
             continue;
         }
+        let at = if let Some((_, end)) = clip {
+            let time = timebase.calc_time(packet.ts().saturating_sub(start_ts));
+            let at = time.seconds as f64 + time.frac;
+            if at >= end { break; }
+            at
+        } else {
+            0.0
+        };
         match decoder.decode(&packet) {
             Ok(decoded) => {
                 let spec = *decoded.spec();
@@ -93,7 +114,15 @@ fn decode(path: &Path) -> Result<(Vec<f32>, u32)> {
                 }
                 let b = buf.as_mut().unwrap();
                 b.copy_interleaved_ref(decoded);
-                for frame in b.samples().chunks(ch) {
+                let samples = b.samples();
+                let (start, end) = if let Some((from, to)) = clip {
+                    let frames = samples.len() / ch;
+                    let frame_at = |time: f64| (((time - at) * spec.rate as f64).round().max(0.0) as usize).min(frames);
+                    (frame_at(from) * ch, frame_at(to) * ch)
+                } else {
+                    (0, samples.len())
+                };
+                for frame in samples[start..end].chunks_exact(ch) {
                     mono.push(frame.iter().sum::<f32>() / ch as f32);
                 }
             }
@@ -192,8 +221,15 @@ fn run() -> Result<()> {
     let pcm_out = args.iter().position(|a| a == "--pcm").and_then(|i| args.get(i + 1));
     let gpu = !args.iter().any(|a| a == "--cpu");
 
+    let clip = if let Some(i) = args.iter().position(|a| a == "--clip") {
+        let parse = |i| args.get(i).and_then(|v: &String| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite()).ok_or_else(|| anyhow!("Invalid audio clip range"));
+        let (start, end) = (parse(i + 1)?, parse(i + 2)?);
+        anyhow::ensure!(start >= 0.0 && end > start && end - start <= 602.0, "Invalid audio clip range");
+        Some((start, end))
+    } else { None };
     emit(serde_json::json!({"type":"stage","stage":"decode"}));
-    let (raw, rate) = decode(media)?;
+    let (raw, rate) = decode(media, clip)?;
     if raw.is_empty() {
         return Err(anyhow!("le fichier ne contient pas de son exploitable"));
     }
@@ -259,7 +295,18 @@ fn run() -> Result<()> {
         })
         .collect();
     let mut words = assemble(&segments, eot, use_dtw);
-    refine(&mut words, &Envelope::new(&audio), duration);
+    let envelope = Envelope::new(&audio);
+    if lang == "zh" {
+        timing::refine_mandarin(&mut words, &envelope, duration);
+    } else {
+        refine(&mut words, &envelope, duration);
+    }
+    if let Some((start, _)) = clip {
+        for word in &mut words {
+            word.t0 += start;
+            word.t1 += start;
+        }
+    }
     emit(serde_json::json!({"type":"done","duration":duration,"words":words}));
     Ok(())
 }

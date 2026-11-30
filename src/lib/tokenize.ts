@@ -127,7 +127,7 @@ export function sentenceBounds(tokens: Token[], i: number): [number, number] {
     a--;
   }
   let b = i;
-  while (b < tokens.length - 1) {
+  while (b < tokens.length) {
     const n = tokens[b];
     if (!n.w && SENTENCE_END.test(n.t)) break;
     b++;
@@ -137,6 +137,16 @@ export function sentenceBounds(tokens: Token[], i: number): [number, number] {
   while (b < tokens.length && !tokens[b].w && /^[»"”’)\]]+$/.test(tokens[b].t.trim()) && tokens[b].t.trim()) b++;
   while (a < b && !tokens[a].w && !tokens[a].t.trim()) a++;
   return [a, b];
+}
+
+/** The visible part of the current paragraph, in original token indexes. */
+export function playbackParagraph(tokens: Token[], current: number, first: number, last: number): [number, number] | undefined {
+  if (current < first || current >= last || !tokens[current]?.w) return;
+  let start = current;
+  let end = current + 1;
+  while (start > first && !tokens[start - 1].t.includes("\n")) start--;
+  while (end < last && !tokens[end].t.includes("\n")) end++;
+  return [start, end];
 }
 
 /** Au-delà, une transcription a oublié sa ponctuation (miroir de RUN_ON_WORDS dans media.rs). */

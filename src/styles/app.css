@@ -673,14 +673,20 @@ p {
   background: var(--light-strong);
   box-shadow: 0 0 0 3px var(--light-veil);
 }
+/* Animate the indicators without repainting a shadow on each frame. */
 @keyframes pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 var(--light-soft);
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
   }
   50% {
-    box-shadow: 0 0 0 5px transparent;
+    transform: scale(0.7);
+    opacity: 0.5;
   }
+}
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
 }
 
 /* ---------- avatar de l'apprenant (components/Avatar.tsx) ---------- */

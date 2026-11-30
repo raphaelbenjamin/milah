@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { openSource } from "../lib/discover";
 
 /**
  * Mise en forme légère des réponses du chat : paragraphes, titres, listes,
@@ -175,14 +176,15 @@ export function frenchSpaces(s: string): string {
 function inline(s: string): ReactNode[] {
   s = frenchSpaces(s);
   const out: ReactNode[] = [];
-  const re = /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+?)`|\*([^*\s][^*]*?)\*)/g;
+  const re = /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+?)`|\*([^*\s][^*]*?)\*|(https:\/\/[^\s<>]+))/g;
   let at = 0;
   let k = 0;
   for (const m of s.matchAll(re)) {
     if (m.index > at) out.push(s.slice(at, m.index));
     if (m[2] !== undefined || m[3] !== undefined) out.push(<strong key={k++}>{inline(m[2] ?? m[3])}</strong>);
     else if (m[4] !== undefined) out.push(<code key={k++}>{m[4]}</code>);
-    else out.push(<em key={k++}>{inline(m[5])}</em>);
+    else if (m[5] !== undefined) out.push(<em key={k++}>{inline(m[5])}</em>);
+    else out.push(<a key={k++} href={m[6]} onClick={(e) => { e.preventDefault(); void openSource(m[6]); }}>{m[6]}</a>);
     at = m.index + m[0].length;
   }
   if (at < s.length) out.push(s.slice(at));

@@ -1,27 +1,74 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { t } from "../../lib/i18n";
+import type { TranslationPreloadEngine } from "./pagePreload";
 
-type Job = {
-  progress: { done: number; total: number; running: boolean; stopping?: boolean } | null;
-  start: () => void;
-  stop: () => void;
-};
+type Progress = { done: number; total: number; running: boolean; stopping?: boolean; error?: string; failed?: number } | null;
+type Job = { progress: Progress; stop(): void; };
+type PageJob = Job & { start(count: number): void; savedCount: string; enabled?: boolean; ready?: boolean };
 
-export function PagePreloadMenu({ translations, explanations, eligible, savedCount }: {
-  translations: Omit<Job, "start"> & { enabled: boolean; start: (count: number) => void };
-  explanations?: Job;
+function PageJobRow({ icon, label, job, disabled, countLabel }: {
+  icon: "chunks" | "layers"; label: string; job: PageJob; disabled: boolean; countLabel: string;
+}) {
+  const [count, setCount] = useState(job.savedCount);
+  const validCount = /^\d+$/.test(count) && Number.isSafeInteger(Number(count));
+  const active = !!(job.enabled || job.progress?.running);
+  return (
+    <form className="page-ai-row" onSubmit={(event) => {
+      event.preventDefault();
+      if (active && !job.progress?.stopping) job.stop();
+      else if (!active && !disabled && validCount) job.start(Number(count));
+    }}>
+      <span className="page-ai-label"><Icon name={icon} size={15} /> {label}</span>
+      <input className="page-ai-count" type="number" min="0" step="1" value={count} disabled={active}
+        onChange={(event) => setCount(event.target.value)}
+        aria-label={`${countLabel} · ${label}`} title={countLabel} />
+      <button type={active ? "button" : "submit"} className="btn sm soft"
+        disabled={active ? job.progress?.stopping : disabled || !validCount}
+        onClick={active ? job.stop : undefined}
+        aria-label={active ? t(`Arrêter · ${label}`, `Stop · ${label}`) : t(`Lancer · ${label}`, `Go · ${label}`)}>
+        {active ? t("Arrêter", "Stop") : t("Lancer", "Go")}
+      </button>
+      <JobStatus progress={job.progress} ready={job.ready || Boolean(job.enabled && !job.progress?.running)} />
+    </form>
+  );
+}
+
+function JobStatus({ progress, ready }: { progress: Progress; ready?: boolean }) {
+  const failed = progress?.failed ?? 0;
+  const status = progress?.stopping ? t("Arrêt…", "Stopping…")
+    : progress?.error ? progress.error
+    : progress?.running ? t(`Préparation · ${progress.done}/${progress.total}`, `Preparing · ${progress.done}/${progress.total}`)
+    : progress && failed ? t(`Prêt · ${progress.done}/${progress.total} · ${failed} à réessayer`, `Ready · ${progress.done}/${progress.total} · ${failed} to retry`)
+    : progress?.done ? t(`Prêt · ${progress.done}/${progress.total}`, `Ready · ${progress.done}/${progress.total}`)
+    : ready ? t("À jour", "Ready") : "";
+  return <small className="page-ai-status" role="status">{status}</small>;
+}
+
+export function PagePreloadMenu({ translations, chunks, explanations, eligible, hasText, simplify, paged, translationEngine, onTranslationEngine, translationModel, onTranslationSettings }: {
+  translations: PageJob;
+  chunks: PageJob;
+  explanations?: Job & { start(): void };
   eligible: boolean;
-  savedCount: string;
+  hasText: boolean;
+  paged: boolean;
+  simplify(): void;
+  translationEngine: TranslationPreloadEngine;
+  onTranslationEngine(engine: TranslationPreloadEngine): void;
+  translationModel?: string;
+  onTranslationSettings(): void;
 }) {
   const [open, setOpen] = useState(false);
-  const [count, setCount] = useState(savedCount);
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const running = !!(translations.progress?.running || explanations?.progress?.running);
-  const label = t("Précharger", "Preload");
-  const validCount = /^\d+$/.test(count) && Number.isSafeInteger(Number(count));
-  const progress = translations.progress;
+  const label = t("Outils IA", "AI tools");
+  const countLabel = paged ? t("Pages d’avance", "Pages ahead") : t("Passages suivants", "Sections ahead");
+  const runAction = (run: () => void) => {
+    setOpen(false);
+    trigger.current?.focus();
+    run();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -46,51 +93,49 @@ export function PagePreloadMenu({ translations, explanations, eligible, savedCou
     <div ref={anchor} className="look-anchor no-drag" data-page-ai={open ? "" : undefined}>
       <button ref={trigger} type="button" className={`icon-btn look-btn ${open || translations.enabled ? "on" : ""}`}
         onKeyDown={(event) => { if (event.key === " ") event.stopPropagation(); }}
-        aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}
-      >
-        <Icon name="layers" size={17} />
-        {running && <span className="page-ai-busy" aria-hidden="true" />}
+        aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
+        <Icon name="sparkle" size={17} />
+        {(running || chunks.progress?.running) && <span className="page-ai-busy" aria-hidden="true" />}
       </button>
       {open && (
         <div className="look-pop page-ai-pop" role="group" aria-label={label}>
-          <form className="page-ai-translations" onSubmit={(event) => {
-            event.preventDefault();
-            if (translations.enabled) translations.stop();
-            else if (validCount && !running) {
-              translations.start(Number(count));
-              setOpen(false);
-              trigger.current?.focus();
-            }
-          }}>
-            <label className="page-ai-count">
-              {t("Pages d’avance", "Pages ahead")}
-              <input type="number" min="0" step="1" required value={count}
-                disabled={translations.enabled} onChange={(event) => setCount(event.target.value)} />
+          <div className="page-ai-heading" aria-hidden="true"><span>{t("Outils IA", "AI tools")}</span><span>{countLabel}</span></div>
+          <div className="page-ai-row">
+            <span className="page-ai-label"><Icon name="sparkle" size={15} /> {t("Simplifier le texte", "Simplify text")}</span>
+            <button type="button" className="btn sm soft" disabled={!hasText} onClick={() => runAction(simplify)} aria-label={t("Ouvrir la simplification", "Open text simplification")}>{t("Ouvrir", "Open")}</button>
+          </div>
+          <PageJobRow icon="chunks" label={t("Découpage en expressions", "Chunk breakdown")} job={chunks} countLabel={countLabel} disabled={!hasText} />
+          <div className="page-ai-preload-provider">
+            <label>
+              {t("Modèle de préchargement", "Preload with")}
+              <select className="select" value={translationEngine} disabled={translations.enabled || running}
+                onChange={(event) => onTranslationEngine(event.target.value === "chatgpt" ? "chatgpt" : "local")}>
+                <option value="local">{t("IA locale", "Local AI")}</option>
+                <option value="chatgpt">ChatGPT</option>
+              </select>
             </label>
-            <p>{t("Inclut la page actuelle et suit votre lecture.", "Includes the current page and follows you as you read.")}</p>
-            <button type="submit" className="page-ai-action"
-              disabled={!translations.enabled && (!validCount || running)}>
-              <Icon name="layers" size={15} />
-              <span>{translations.enabled ? t("Arrêter le préchargement", "Stop preloading") : t("Précharger les traductions", "Preload translations")}</span>
-              {(progress?.running || translations.enabled) && (
-                <small>
-                  {progress?.stopping ? t("Arrêt…", "Stopping…")
-                    : progress?.running ? `${progress.done}/${progress.total}`
-                    : t("À jour", "Caught up")}
-                </small>
-              )}
-            </button>
-          </form>
+            {translationEngine === "chatgpt" && <button type="button" className="btn sm ghost"
+              onClick={() => runAction(onTranslationSettings)}>
+              {translationModel || t("Choisir le modèle", "Choose model")}
+            </button>}
+          </div>
+          <PageJobRow key={translationEngine} icon="layers" label={t("Précharger les traductions", "Preload translations")}
+            job={translations} countLabel={countLabel} disabled={!hasText || running} />
           {explanations && (
-            <button type="button" className="page-ai-action"
-              disabled={explanations.progress?.stopping || (!explanations.progress?.running && (!eligible || running))}
-              onClick={explanations.progress?.running ? explanations.stop : explanations.start}
-            >
-              <Icon name="bulb" size={15} />
-              <span>{explanations.progress?.running ? t("Arrêter les explications", "Stop explanations") : t("Précharger les explications", "Preload explanations")}</span>
-              {explanations.progress && <small>{explanations.progress.done}/{explanations.progress.total}</small>}
-            </button>
+            <div className="page-ai-row">
+              <span className="page-ai-label"><Icon name="bulb" size={15} /> {t("Précharger les explications", "Preload explanations")}</span>
+              <button type="button" className="btn sm soft"
+                disabled={explanations.progress?.stopping || (!explanations.progress?.running && (!eligible || running))}
+                onClick={explanations.progress?.running ? explanations.stop : explanations.start}
+                aria-label={explanations.progress?.running ? t("Arrêter les explications", "Stop preloading explanations") : t("Lancer les explications", "Go · Preload explanations")}>
+                {explanations.progress?.running ? t("Arrêter", "Stop") : t("Lancer", "Go")}
+              </button>
+              <JobStatus progress={explanations.progress} />
+            </div>
           )}
+          <p className="page-ai-hint">{paged
+            ? t("0 = page actuelle. Le découpage active le mode Expressions.", "0 = current page. Chunk breakdown turns on Chunk Mode.")
+            : t("0 = passage actuel. Les passages suivants sont préparés à la suite dans le texte.", "0 = current section. Sections ahead are passages farther down the same scroll.")}</p>
         </div>
       )}
     </div>

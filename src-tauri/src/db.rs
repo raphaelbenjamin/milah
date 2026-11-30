@@ -16,6 +16,7 @@ pub const STATUS_KNOWN: i64 = 4;
 pub const STATUS_IGNORED: i64 = 5;
 /// Minutage des mots au nouveau calage précis (0 : ancien Whisper ou LingQ, approximatif).
 pub const TIMING_PRECISE: i64 = 2;
+pub const TIMING_CHINESE: i64 = 3;
 /// Minutage ligne par ligne (paroles minutées d'une chanson), réparti sur les mots.
 pub const TIMING_LINES: i64 = 1;
 

@@ -1,9 +1,9 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Segmented, Switch } from "../../components/ui";
 import { t } from "../../lib/i18n";
-import { fontSizeKey, readerFontSize, glyphSample, LOOK_DEFAULTS, PAPERS, panelMode, panelOptions, readFont, readFonts, SIZE_MAX, SIZE_MIN, type ReaderLayout } from "../../lib/reading";
+import { ANNOTATION_LINE_HEIGHT, glyphSample, PAPERS, panelOptions, readerProfile, readFonts, SIZE_MAX, SIZE_MIN, type ReaderLayout } from "../../lib/reading";
 import { useApp } from "../../lib/store";
 import { ChineseStudyOptions } from "./ChineseStudy";
 
@@ -11,8 +11,8 @@ const RING = { type: "spring", stiffness: 520, damping: 40 } as const;
 
 export function ChunkModeOptions({ compact = false }: { compact?: boolean }) {
   const enabled = useApp((s) => s.settings.chunk_mode === "1");
-  const english = useApp((s) => s.settings.chunk_english !== "0");
-  const blurEnglish = useApp((s) => s.settings.chunk_blur_english === "1");
+  const notes = useApp((s) => s.settings.chunk_english !== "0");
+  const revealNotes = useApp((s) => s.settings.chunk_blur_english === "1");
   const set = useApp((s) => s.setSetting);
   const row = compact ? "look-row" : "set-row";
   const modeLabel = t("Mode expressions", "Chunk mode");
@@ -37,10 +37,10 @@ export function ChunkModeOptions({ compact = false }: { compact?: boolean }) {
               ]} />
           </div>
           <div className={`${row} chunk-setting`}>
-            <span>{t("Visibilité de l’anglais", "English visibility")}</span>
+            <span>{t("Notes des expressions", "Chunk notes")}</span>
             <Segmented id={compact ? "pop-chunk-english" : "set-chunk-english"}
-              label={t("Visibilité de l’anglais", "English visibility")}
-              value={!english ? "hide" : blurEnglish ? "hover" : "show"}
+              label={t("Notes des expressions", "Chunk notes")}
+              value={!notes ? "hide" : revealNotes ? "hover" : "show"}
               onChange={(v) => {
                 void set("chunk_english", v === "hide" ? "0" : "1");
                 if (v !== "hide") void set("chunk_blur_english", v === "hover" ? "1" : "0");
@@ -195,6 +195,7 @@ export function lineHeightOptions() {
     { value: "1.55", label: t("Serré", "Tight") },
     { value: "1.75", label: "Normal" },
     { value: "1.95", label: t("Aéré", "Airy") },
+    { value: String(ANNOTATION_LINE_HEIGHT), label: t("Annotations", "Annotations") },
   ];
 }
 
@@ -210,131 +211,130 @@ export function widthOptions() {
  * Menu « Aa » de la leçon : tout l'affichage, appliqué à la page en direct.
  * Les choix valent pour toutes les leçons (mêmes réglages que Réglages › Lecture).
  */
-export function DisplayMenu({ open, onClose, lang }: { open: boolean; onClose(): void; lang: string }) {
+export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
+  open: boolean;
+  onClose(): void;
+  lang: string;
+  media: boolean;
+  onPlaybackHost(node: HTMLDivElement | null): void;
+}) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const ref = useRef<HTMLDivElement>(null);
-  const set = (k: string) => (v: string) => void setSetting(k, v);
-  const size = readerFontSize(settings, lang);
-  const defaults = Object.entries(LOOK_DEFAULTS).filter(([key]) => settings.chunk_mode === "1"
-    ? key.startsWith("chunk_") && key !== "chunk_mode"
-    : !key.startsWith("chunk_") && (lang === "zh" || !key.startsWith("chinese_")));
-  const value = (key: string) => key === "font_size" ? String(size) : key === "read_font" ? readFont(settings.read_font).id : settings[key];
-  const changed = defaults.some(([key, initial]) => (value(key) ?? initial) !== initial);
+  const [tab, setTab] = useState("appearance");
+  const profile = readerProfile(settings, lang);
+  const set = (key: string) => (value: string) => void setSetting(key, value);
+  const toggle = (key: string, label: string, initial = false) => (
+    <div className="look-row">
+      <span>{label}</span>
+      <Switch label={label} on={settings[key] === undefined ? initial : settings[key] === "1"}
+        onChange={(value) => set(key)(value ? "1" : "0")} />
+    </div>
+  );
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const el = e.target as HTMLElement;
-      // le bouton « Aa » referme lui-même le menu
-      if (ref.current?.contains(el) || el.closest(".look-btn")) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || ref.current?.contains(target) || target.closest("[data-reader-display]")) return;
       onClose();
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
       onClose();
+      document.querySelector<HTMLButtonElement>("[data-reader-display]")?.focus();
     };
-    window.addEventListener("mousedown", onDown);
-    // phase de capture : Échap ferme le menu sans toucher la sélection de la page
-    window.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape, true);
     return () => {
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
     };
   }, [open, onClose]);
 
-  const reset = () => {
-    for (const [key, initial] of defaults) {
-      if ((value(key) ?? initial) !== initial) void setSetting(key === "font_size" ? fontSizeKey(lang) : key, initial);
-    }
-  };
-
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          ref={ref}
-          className="look-pop no-drag"
-          role="dialog"
-          aria-label={t("Affichage de la leçon", "Lesson display")}
-          initial={{ opacity: 0, y: -8, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -6, scale: 0.97 }}
-          transition={{ type: "spring", stiffness: 520, damping: 36, mass: 0.7 }}
-        >
-          <div className="look-head">
-            <h3>{t("Affichage", "Display")}</h3>
-            <AnimatePresence>
-              {changed && (
-                <motion.button className="look-reset" onClick={reset} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <Icon name="refresh" size={13} /> {t("Rétablir", "Reset")}
-                </motion.button>
-              )}
-            </AnimatePresence>
+    <div ref={ref} hidden={!open} className="look-pop reader-preferences no-drag" role="dialog"
+      aria-label={t("Préférences de lecture", "Reader preferences")}>
+      <div className="look-head">
+        <h3>{t("Préférences", "Preferences")}</h3>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")}><Icon name="close" size={16} /></button>
+      </div>
+      <div className="reader-preference-tabs" role="group" aria-label={t("Catégorie", "Category")}>
+        {[
+          { value: "appearance", label: t("Apparence", "Appearance") },
+          { value: "playback", label: t("Lecture audio", "Playback") },
+          { value: "study", label: t("Étude", "Study") },
+        ].map(({ value, label }) => (
+          <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>
+        ))}
+      </div>
+      <section hidden={tab !== "appearance"} className="reader-preference-section">
+        <label className="look-row">
+          <span>{t("Police", "Font")}</span>
+          <select className="input" value={profile.font.id} onChange={(event) => set("read_font")(event.target.value)}>
+            {readFonts().map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <label className="reader-size-row">
+          <span>{t("Taille du texte", "Text size")} <output>{profile.size} px</output></span>
+          <input type="range" className="range" min={SIZE_MIN} max={SIZE_MAX} value={profile.size}
+            onChange={(event) => set(profile.sizeKey)(event.target.value)} />
+        </label>
+        <label className="look-row">
+          <span>{t("Couleur de la page", "Page color")}</span>
+          <select className="input" value={profile.paper.id} onChange={(event) => set("read_paper")(event.target.value)}>
+            {PAPERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <div className="look-row">
+          <span>{t("Mise en page", "Layout")}</span>
+          <Segmented id="pop-reader-layout" label={t("Mise en page", "Layout")} value={profile.layout}
+            onChange={set("reader_layout")} options={[
+              { value: "scroll", label: t("Défilement", "Scroll") },
+              { value: "pages", label: t("Pages", "Pages") },
+            ]} />
+        </div>
+        <details className="reader-preference-details">
+          <summary>{t("Espacement", "Spacing")}</summary>
+          <div className="look-row">
+            <span>{t("Interligne", "Line spacing")}</span>
+            <Segmented id="pop-lh" value={String(profile.lineHeight)} onChange={set("line_height")}
+              options={lineHeightOptions()} />
           </div>
-
-          <section className="look-rows">
-            <ChunkModeOptions compact />
-          </section>
-          {settings.chunk_mode !== "1" && <>
-            <section>
-              <span className="eyebrow">{t("Mise en page", "Layout")}</span>
-              <LayoutPicker id="pop" value={settings.reader_layout === "scroll" ? "scroll" : "pages"} onChange={set("reader_layout")} />
-            </section>
-
-            <section>
-              <span className="eyebrow">{t("Police", "Font")}</span>
-              <FontPicker id="pop" lang={lang} value={readFont(settings.read_font).id} onChange={set("read_font")} />
-            </section>
-
-            <section>
-              <span className="eyebrow">{t("Taille", "Size")}</span>
-              <SizeControl value={size} onChange={(v) => void setSetting(fontSizeKey(lang), String(v))} />
-            </section>
-
-            <section>
-              <span className="eyebrow">{t("Couleur de la page", "Page color")}</span>
-              <PaperPicker id="pop" value={settings.read_paper || "auto"} onChange={set("read_paper")} font={readFont(settings.read_font).stack} />
-            </section>
-
-            <section className="look-rows">
-              {lang === "zh" && <ChineseStudyOptions compact />}
-              <div className="look-row">
-                <span>{t("Interligne", "Line spacing")}</span>
-                <Segmented id="pop-lh" value={settings.line_height} onChange={set("line_height")} options={lineHeightOptions()} />
-              </div>
-              <div className="look-row">
-                <span>{t("Largeur", "Width")}</span>
-                <Segmented id="pop-w" value={settings.read_width || "normal"} onChange={set("read_width")} options={widthOptions()} />
-              </div>
-              <div className="look-row">
-                <span>{t("Mots", "Words")}</span>
-                <Segmented
-                  id="pop-ws"
-                  value={settings.word_style}
-                  onChange={set("word_style")}
-                  options={[
-                    { value: "tint", label: t("Teinte", "Tint") },
-                    { value: "line", label: t("Soulignés", "Underlined") },
-                  ]}
-                />
-              </div>
-              <div className="look-row">
-                <span>{t("Flouter les mots connus", "Blur known words")}</span>
-                <Switch on={settings.blur_known_words === "1"} onChange={(v) => set("blur_known_words")(v ? "1" : "0")} label={t("Flouter les mots connus", "Blur known words")} />
-              </div>
-              {/* sur iPhone, le mot s'ouvre toujours en carte : pas de choix (mobile.css) */}
-              <div className="look-row panel-choice">
-                <span title={t("À droite du texte, ou flottant au-dessus du mot touché. « Auto » le fait flotter quand la fenêtre est étroite.", "On the right of the text, or floating above the word you tap. “Auto” floats it when the window is narrow.")}>
-                  {t("Panneau", "Panel")}
-                </span>
-                <Segmented id="pop-wp" value={panelMode(settings.word_panel)} onChange={set("word_panel")} options={panelOptions()} />
-              </div>
-            </section>
-          </>}
-        </motion.div>
-      )}
-    </AnimatePresence>
+          <div className="look-row">
+            <span>{t("Largeur", "Width")}</span>
+            <Segmented id="pop-w" value={profile.width} onChange={set("read_width")} options={widthOptions()} />
+          </div>
+        </details>
+      </section>
+      <section hidden={tab !== "playback"} className="reader-preference-section">
+        {toggle("reader_read_aloud", t("Lire les leçons sans audio", "Read text-only lessons aloud"))}
+        {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true)}
+        {toggle("reader_highlight_word", t("Surligner le mot lu", "Highlight current word"), true)}
+        {toggle("reader_highlight_paragraph", t("Surligner le paragraphe lu", "Highlight current paragraph"))}
+        <div ref={onPlaybackHost} className="reader-playback-settings" />
+      </section>
+      <section hidden={tab !== "study"} className="reader-preference-section">
+        <ChunkModeOptions compact />
+        {lang === "zh" && <ChineseStudyOptions compact />}
+        {toggle("reader_inline_translations", t("Traductions sous les mots", "Translations below words"))}
+        {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"))}
+        <div className="look-row panel-choice">
+          <span>{t("Panneau du mot", "Word panel")}</span>
+          <Segmented id="pop-wp" value={profile.panel} onChange={set("word_panel")} options={panelOptions()} />
+        </div>
+        <div className="look-row">
+          <span>{t("Marquage des mots", "Vocabulary marks")}</span>
+          <Segmented id="pop-ws" value={settings.word_style} onChange={set("word_style")} options={[
+            { value: "tint", label: t("Teinte", "Tint") },
+            { value: "line", label: t("Soulignés", "Underlined") },
+          ]} />
+        </div>
+        {media && toggle("auto_save_word_audio", t("Enregistrer l’audio au clic", "Auto-save word audio"))}
+        {media && settings.auto_save_word_audio === "1" &&
+          toggle("auto_save_more_word_audio", t("Garder plusieurs exemples par mot", "Keep more examples per word"))}
+      </section>
+    </div>
   );
 }

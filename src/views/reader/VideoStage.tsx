@@ -1,3 +1,4 @@
+import { chunksOf } from "./phrase";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
@@ -28,33 +29,6 @@ interface Props {
   /** vidéo fermée : la scène se replie, le son continue (la vidéo reste dans la page) */
   hidden: boolean;
   onClose(): void;
-}
-
-/** Mots au plus dans un sous-titre : quelques mots à la fois, pas la phrase entière. */
-const CHUNK_WORDS = 5;
-
-/**
- * Découpe la phrase [a, b) en groupes de quelques mots de tailles voisines,
- * coupés de préférence après une virgule ou un point-virgule.
- */
-function chunksOf(tokens: Token[], a: number, b: number): [number, number][] {
-  const words: number[] = [];
-  for (let i = a; i < b; i++) if (tokens[i].w) words.push(i);
-  const n = Math.ceil(words.length / CHUNK_WORDS);
-  if (n <= 1) return [[a, b]];
-  // une ponctuation entre le mot j-1 et le mot j
-  const pause = (j: number) => {
-    for (let i = words[j - 1] + 1; i < words[j]; i++) if (/[,;:…]/.test(tokens[i].t)) return true;
-    return false;
-  };
-  const starts = [0];
-  for (let c = 1; c < n; c++) {
-    const even = Math.round((c * words.length) / n);
-    const prev = starts[c - 1];
-    const k = [even, even - 1, even + 1].find((j) => j > prev + 1 && j < words.length - 1 && j - prev <= CHUNK_WORDS && pause(j));
-    starts.push(k ?? even);
-  }
-  return starts.map((w, c) => [c === 0 ? a : words[w], c === n - 1 ? b : words[starts[c + 1]]]);
 }
 
 /** Ressort de la lanterne, le même que dans le texte. */

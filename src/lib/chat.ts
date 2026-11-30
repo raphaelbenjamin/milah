@@ -6,7 +6,8 @@ import { api, errorText, isNoModel } from "./api";
 import { t } from "./i18n";
 import { inLang, langInfo } from "./langs";
 import { useApp } from "./store";
-import type { ChatEffort, ChatMessage, ChatSummary, ChatThread, LangCode } from "./types";
+import { paginate } from "./tokenize";
+import type { ChatEffort, ChatMessage, ChatOptions, ChatSummary, ChatThread, LangCode, LessonPrompt } from "./types";
 
 export function efforts(): { value: ChatEffort; label: string; hint: string }[] {
   return [
@@ -49,7 +50,7 @@ interface ChatState {
   /** demande de mise au point du champ de saisie (compteur) */
   focusTick: number;
   /** passage lu dans une leçon : cadre l'extrait confié à l'IA pour les longues leçons */
-  reading: { lesson: number; offset: number } | null;
+  reading: { lesson: number; offset: number; pageStarts: number[] } | null;
 
   load(lang: LangCode): Promise<void>;
   open(id: number): Promise<void>;
@@ -59,7 +60,7 @@ interface ChatState {
   /** question posée depuis le lecteur, dans la conversation de la leçon */
   ask(lesson: LessonRef & { lang: LangCode }, text: string): Promise<void>;
   attach(lesson: LessonRef | null): Promise<void>;
-  send(text: string): Promise<void>;
+  send(text: string, preset?: Pick<ChatOptions, "preset" | "topic" | "primerPages" | "difficulty">): Promise<void>;
   stop(): Promise<void>;
   remove(id: number): Promise<void>;
   rename(id: number, title: string): Promise<void>;
@@ -87,6 +88,7 @@ export interface Suggestion {
   text: string;
   label?: string;
   draft?: boolean;
+  preset?: LessonPrompt;
 }
 
 /** Questions proposées sur une conversation vide. */
@@ -94,10 +96,10 @@ export function suggestions(lang: LangCode, withLesson: boolean): Suggestion[] {
   const name = langInfo(lang).name;
   if (withLesson)
     return [
-      { text: t("Résume cette leçon en quelques phrases", "Summarize this lesson in a few sentences") },
-      { text: t("Explique-moi les points de grammaire importants du texte", "Explain the important grammar points in the text") },
-      { text: t("Quels mots de cette leçon dois-je retenir en priorité ?", "Which words from this lesson should I learn first?") },
-      { text: t(`Pose-moi trois questions ${inLang(lang)} sur le texte`, `Ask me three questions ${inLang(lang)} about the text`) },
+      { preset: "summary", text: t("Résume cette leçon", "Summarize this lesson") },
+      { preset: "primer", text: t("Prépare-moi à lire la leçon", "Prime me for this lesson"), label: t("Avant de lire", "Before you read") },
+      { preset: "context", text: t("Explique le contexte plus large de cette leçon", "Explain the wider context of this lesson"), label: t("Actualité et contexte", "What’s the bigger story?") },
+      { preset: "tutor", text: t("Fais-moi pratiquer les mots que j’apprends", "Help me practice the words I’m learning"), label: t("Tuteur de vocabulaire", "Vocabulary tutor") },
     ];
   return [
     {
@@ -195,7 +197,7 @@ export const useChat = create<ChatState>((set, get) => ({
     }
   },
 
-  async send(text) {
+  async send(text, preset) {
     const question = text.trim();
     if (!question || get().pending) return;
     const app = useApp.getState();
@@ -219,7 +221,18 @@ export const useChat = create<ChatState>((set, get) => ({
     const focus = reading && reading.lesson === thread.chat.lesson_id ? reading.offset : null;
     set({ pending: { chatId: id, question, thought: "", answer: "", phase: "read", think, since: 0, thoughtSecs: 0 } });
     try {
-      const reply = await api().chatSend(id, question, { think, effort, focus }, (e) => {
+      const options: ChatOptions = { think, effort, focus, ...preset };
+      if (preset?.preset === "primer" && thread.chat.lesson_id) {
+        if (reading?.lesson === thread.chat.lesson_id) options.pageStarts = reading.pageStarts;
+        else {
+          const { tokens } = await api().lessonOpen(thread.chat.lesson_id);
+          options.pageStarts = paginate(tokens).map(({ start }) => tokens[start]?.s ?? 0);
+        }
+      }
+      if (preset?.preset === "timeline" && reading && reading.lesson === thread.chat.lesson_id) {
+        options.pageStarts = reading.pageStarts;
+      }
+      const reply = await api().chatSend(id, question, options, (e) => {
         const p = get().pending;
         if (!p || p.chatId !== id) return;
         if (e.type === "thought") set({ pending: { ...p, phase: "think", since: p.since || Date.now(), thought: p.thought + e.text } });

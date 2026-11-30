@@ -579,6 +579,53 @@ export function splitLong(text: string, max = 2600): string[] {
   return parts;
 }
 
+const BOOK_PART_WORDS = 10_000;
+const BOOK_WORDS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu;
+
+/** Keep chapter parts balanced, using a nearby paragraph break when possible. */
+export function splitBookText(text: string): string[] {
+  const paragraphs = text.split("\n\n");
+  const sizes = paragraphs.map(wordCount);
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  if (total <= BOOK_PART_WORDS) return [text];
+
+  const wordEnds: number[] = [];
+  const paragraphEnds = new Map<number, number>();
+  let offset = 0;
+  for (const [index, paragraph] of paragraphs.entries()) {
+    const mixed = sizes[index] > 0 && paragraph.search(CJK) >= 0;
+    for (const word of paragraph.matchAll(mixed ? BOOK_WORDS : /\S+/g)) {
+      if (!mixed || /[\p{L}\p{N}]/u.test(word[0])) wordEnds.push(offset + word.index + word[0].length);
+    }
+    paragraphEnds.set(wordEnds.length, offset + paragraph.length);
+    offset += paragraph.length + 2;
+  }
+
+  const count = Math.ceil(total / BOOK_PART_WORDS);
+  const parts: string[] = [];
+  let start = 0;
+  let used = 0;
+  for (let remaining = count; remaining > 1; remaining--) {
+    const target = used + Math.round((total - used) / remaining);
+    const lower = Math.max(used + 1, total - (remaining - 1) * BOOK_PART_WORDS, target - 120);
+    const upper = Math.min(used + BOOK_PART_WORDS, total - remaining + 1, target + 120);
+    let split = target;
+    let distance = Infinity;
+    for (let boundary = lower; boundary <= upper; boundary++) {
+      if (paragraphEnds.has(boundary) && Math.abs(boundary - target) < distance) {
+        split = boundary;
+        distance = Math.abs(boundary - target);
+      }
+    }
+    const end = paragraphEnds.get(split) ?? wordEnds[split - 1];
+    parts.push(text.slice(start, end).trim());
+    start = end;
+    used = split;
+  }
+  parts.push(text.slice(start).trim());
+  return parts;
+}
+
 /** Le début d'un long texte (aux paragraphes), environ `max` mots. */
 export function firstWords(text: string, max: number): string {
   const out: string[] = [];

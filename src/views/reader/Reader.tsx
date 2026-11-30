@@ -1,5 +1,5 @@
-import { AnimatePresence, motion, useAnimationControls } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "motion/react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Duration, Orb, Sheet } from "../../components/ui";
 import { api, errorText, isNoModel, type TermUpdate } from "../../lib/api";
@@ -12,8 +12,10 @@ import { formatNumber, useApp } from "../../lib/store";
 import { fitPages, pageOfToken } from "../../lib/pagefit";
 import { isMobile, isWindows } from "../../lib/platform";
 import { panelMode, readerLook, roomForSidePanel } from "../../lib/reading";
-import { displayText, paginate, sentenceBounds, type PageRange } from "../../lib/tokenize";
-import type { LessonSummary, OpenedLesson, Term, Token } from "../../lib/types";
+import { displayText, paginate, playbackParagraph, sentenceBounds, type PageRange } from "../../lib/tokenize";
+import { lessonClips, readTrainingDeck, withLessonClip } from "../../lib/training";
+import { chunksOf } from "./phrase";
+import type { LessonSummary, OpenedLesson, Term, TimelineLength, Token } from "../../lib/types";
 import { Player, type PlayerHandle, type PlaybackState } from "./Player";
 import { useChat } from "../../lib/chat";
 import { chooseCover } from "../../lib/covers";
@@ -28,10 +30,18 @@ import { VideoStage } from "./VideoStage";
 import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, requestExplanation, selectionContext, translationSettingsKey, usePagePreload, useTranslationLookahead } from "./pagePreload";
+import { pageWordKey, requestExplanation, requestExplanationBatch, selectionContext, translationPreloadCount, type TranslationPreloadEngine, usePagePreload, useTranslationLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
-import { ChunkCards } from "./ChunkCards";
+import { ChunkReading } from "./ChunkReading";
+import { useInlineTranslations } from "./inlineTranslations";
+import { ChinesePageQuiz } from "./ChinesePageQuiz";
+import { TimelinePanel } from "./TimelinePanel";
+import { LessonReview, lessonReviewWords } from "./LessonReview";
+import { readReviewQueue, resetReviewWord, reviewQueueKey } from "../../lib/reviewQueue";
+import { wheelPageStep } from "./pageWheel";
+import { playbackScrollTarget, scrollReadEnd, wordAbove } from "./readerScroll";
+import { nextStudyWord } from "./studyNavigation";
 
 interface Range {
   a: number;
@@ -71,14 +81,25 @@ const TURN = {
 
 const samePages = (a: PageRange[], b: PageRange[]) => a.length === b.length && a.every((p, i) => p.start === b[i].start && p.end === b[i].end);
 
-/**
- * Repères verticaux de la police de lecture, mesurés une fois par taille.
- * La lanterne se centre sur la hauteur des capitales, avec la même marge
- * au-dessus des capitales et sous la ligne de base (les jambages bas, légers
- * à l'œil, s'y logent), et non sur la boîte de la police, qui réserve bien
- * plus de place au-dessus des lettres qu'en dessous.
- */
 const fontMarks = new Map<string, { ascent: number; capMid: number; half: number }>();
+
+// Fit the glow around the letters, independent of the reader's line spacing.
+function readingMarks(el: HTMLElement) {
+  const style = getComputedStyle(el);
+  const key = `${style.fontSize}|${style.fontFamily}|${style.fontWeight}`;
+  let marks = fontMarks.get(key);
+  if (!marks) {
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) return null;
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const size = parseFloat(style.fontSize) || 23;
+    const cap = ctx.measureText("H").actualBoundingBoxAscent;
+    const desc = ctx.measureText("gpqyj").actualBoundingBoxDescent;
+    marks = { ascent: ctx.measureText("Hg").fontBoundingBoxAscent, capMid: cap / 2, half: cap / 2 + desc + size * 0.06 };
+    if (document.fonts.status === "loaded") fontMarks.set(key, marks);
+  }
+  return { ...marks, padTop: parseFloat(style.paddingTop) || 0 };
+}
 
 /** Indices des mots parmi les jetons : un mot se retrouve par son rang quand le texte est reponctué. */
 function wordIndexes(toks: Token[]): number[] {
@@ -87,23 +108,14 @@ function wordIndexes(toks: Token[]): number[] {
   return out;
 }
 
-function readingMarks(el: HTMLElement) {
-  const cs = getComputedStyle(el);
-  const key = `${cs.fontSize}|${cs.fontFamily}|${cs.fontWeight}`;
-  let m = fontMarks.get(key);
-  if (!m) {
-    const ctx = document.createElement("canvas").getContext("2d");
-    if (!ctx) return null;
-    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    const size = parseFloat(cs.fontSize) || 23;
-    const cap = ctx.measureText("H").actualBoundingBoxAscent;
-    const desc = ctx.measureText("gpqyj").actualBoundingBoxDescent;
-    m = { ascent: ctx.measureText("Hg").fontBoundingBoxAscent, capMid: cap / 2, half: cap / 2 + desc + size * 0.06 };
-    // tant que la police n'est pas chargée, la mesure serait celle d'une police de secours
-    if (document.fonts.status === "loaded") fontMarks.set(key, m);
-  }
-  return { ...m, padTop: parseFloat(cs.paddingTop) || 0 };
-}
+// The playback cursor changes on every spoken word. Keep untouched passages
+// mounted without rebuilding their word spans.
+const ReadingSlice = memo(function ReadingSlice({ draw }: {
+  draw(): React.ReactNode;
+  values: readonly unknown[];
+}) {
+  return draw();
+}, (before, after) => before.values.every((value, index) => Object.is(value, after.values[index])));
 
 export function Reader() {
   const lessonId = useApp((s) => s.lessonId);
@@ -132,35 +144,57 @@ export function Reader() {
   const [page, setPage] = useState(0);
   const [range, setRangeState] = useState<Range | null>(null);
   const rangeRef = useRef<Range | null>(null);
+  const studyStartAtViewport = useRef(true);
+  const pendingStudyScroll = useRef<number | null>(null);
+  const studyFocusRef = useRef<number | null>(null);
+  const [studyFocus, setStudyFocusState] = useState<number | null>(null);
+  const setStudyFocus = useCallback((next: number | null) => {
+    studyFocusRef.current = next;
+    setStudyFocusState(next);
+  }, []);
   const setRange = useCallback((next: Range | null) => {
     rangeRef.current = next;
+    studyStartAtViewport.current = next === null;
+    pendingStudyScroll.current = null;
     setRangeState(next);
-  }, []);
+    setStudyFocus(null);
+  }, [setStudyFocus]);
   const [cursor, setCursor] = useState(-1);
   const [illum, setIllum] = useState(false);
   const [complete, setComplete] = useState<null | { read: number; known: number; lingqs: number; secs: number; next: number | null }>(null);
+  const reviewedTerms = useRef(new Set<string>());
+  const [reviewWords, setReviewWords] = useState<ReturnType<typeof lessonReviewWords> | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [simplify, setSimplify] = useState(false);
+  const [pageQuiz, setPageQuiz] = useState(false);
+  const autoSaveClip = useRef<(index: number) => void>(() => {});
   const [glowKeys, setGlowKeys] = useState<Set<string>>(new Set());
   const [upNext, setUpNext] = useState<LessonSummary | null>(null);
   // panneau de droite : le mot touché, ou le chat sur la leçon
   const [aside, setAside] = useState<AsideTab>("word");
+  const [timelineChoice, setTimelineChoice] = useState<{ id: number; length: TimelineLength }>();
   // menu « Aa » : police, taille, couleur de la page, mise en page
   const [lookOpen, setLookOpen] = useState(false);
+  const [playbackHost, setPlaybackHost] = useState<HTMLDivElement | null>(null);
   const closeLook = useCallback(() => setLookOpen(false), []);
   // sens du dernier changement de page (1 : en avant), pour l'animation
   const [turn, setTurn] = useState(1);
   // « Ajouter à une playlist… » du menu Leçon : la leçon et celles de sa langue
   const [adding, setAdding] = useState<{ lesson: LessonSummary; all: LessonSummary[] } | null>(null);
 
+  const inlineEnabled = settings.reader_inline_translations === "1";
+  const inline = useInlineTranslations(inlineEnabled, lessonId);
   const look = readerLook(settings, data?.lesson.lang ?? settings.lang);
+  const reducedMotion = useReducedMotion();
+  const highlightWord = settings.reader_highlight_word !== "0";
+  const highlightParagraph = settings.reader_highlight_paragraph === "1";
   const chunkMode = settings.chunk_mode === "1";
-  const [chunkTools, setChunkTools] = useState(false);
-  const [chunkAhead, setChunkAhead] = useState("0");
   const chunkSize = look.size * (settings.chunk_size === "small" ? 0.85 : settings.chunk_size === "large" ? 1.15 : 1);
-  const chunkEnglish = settings.chunk_english !== "0";
-  const chunkBlurEnglish = chunkEnglish && settings.chunk_blur_english === "1";
+  const showChunkNotes = settings.chunk_english !== "0";
+  const revealChunkNotes = showChunkNotes && settings.chunk_blur_english === "1";
   const paged = look.layout === "pages";
+  const pagedNow = useRef(paged);
+  pagedNow.current = paged;
   // la page tourne avec la lecture ; sinon elle reste où l'on lit pendant que le son continue
   const follow = settings.auto_turn !== "0";
 
@@ -174,8 +208,8 @@ export function Reader() {
   const ghostRef = useRef<HTMLDivElement>(null);
   const setLeafView = useCallback((node: HTMLDivElement | null) => {
     viewRef.current = node;
-    if (chunkMode) scrollRef.current = node;
-  }, [chunkMode]);
+    scrollRef.current = node;
+  }, []);
   const playerRef = useRef<PlayerHandle>(null);
   const drag = useRef<{ start: number; moved: boolean } | null>(null);
   const session = useRef({ read: 0, known: 0, lingqs: 0 });
@@ -183,10 +217,10 @@ export function Reader() {
   const readToks = useRef(new Uint8Array(0));
   // jeton à garder sous les yeux quand les pages se recomposent (fenêtre, police, mise en page)
   const keepTok = useRef(0);
+  const scrollCommitted = useRef(0);
+  const finishBusy = useRef(false);
   const pageShownAt = useRef(performance.now());
   const pageNow = useRef(0);
-  const lantern = useAnimationControls();
-  const [lanternOn, setLanternOn] = useState(false);
   const [videoHost, setVideoHost] = useState<HTMLDivElement | null>(null);
   const [mediaPlaying, setMediaPlaying] = useState(false);
   const [cinema, setCinema] = useState(false);
@@ -201,17 +235,32 @@ export function Reader() {
     [setSetting],
   );
   const onPlayback = useCallback((s: PlaybackState) => setMediaPlaying(s.playing), []);
-  const lanternPage = useRef(-1);
-  const lanternBox = useRef<{ y: number; height: number } | null>(null);
+  const lantern = useAnimationControls();
+  const [lanternOn, setLanternOn] = useState(false);
+  const lanternPosition = useRef<{ source: HTMLElement; y: number } | null>(null);
   // page qui ne tourne pas avec la lecture (mode défilement) : la lanterne est
   // plus haut (-1) ou plus bas (1) que ce qu'on voit ; « Y aller » la rejoint
   const [lanternOut, setLanternOut] = useState(0);
   const seekLantern = useRef(false);
+  const scrollDetached = useRef(false);
+  const followFrame = useRef(0);
+  const [manualScroll, setManualScroll] = useState(false);
+  const setScrollDetached = useCallback((detached: boolean) => {
+    if (scrollDetached.current === detached) return;
+    scrollDetached.current = detached;
+    if (detached) {
+      cancelAnimationFrame(followFrame.current);
+      followFrame.current = 0;
+    }
+    setManualScroll(detached);
+  }, []);
   // mot où reprendre la lecture : souhaité (want) et déjà écrit (saved)
   const anchorRef = useRef({ id: 0, want: 0, saved: 0 });
   const restoredFor = useRef<number | null>(null);
   const scrollTimer = useRef(0);
   const ignoreScrollUntil = useRef(0);
+  const beforeChunkPaint = useRef<(() => void) | null>(null);
+  const chunkScrollAnchor = useRef<{ token: number; y: number } | null>(null);
   const cursorNow = useRef(-1);
   cursorNow.current = cursor;
   const [resumeAt, setResumeAt] = useState(-1);
@@ -219,11 +268,19 @@ export function Reader() {
   // ---------- chargement ----------
   useEffect(() => {
     if (!lessonId) return;
+    const jump = useApp.getState().lessonJump;
     let alive = true;
     setData(null);
     setRange(null);
     setCursor(-1);
+    setLanternOut(0);
+    seekLantern.current = false;
+    setScrollDetached(false);
+    ignoreScrollUntil.current = 0;
+    chunkScrollAnchor.current = null;
     setComplete(null);
+    setReviewWords(null);
+    reviewedTerms.current.clear();
     setUpNext(null);
     setCinema(false);
     session.current = { read: 0, known: 0, lingqs: 0 };
@@ -232,11 +289,16 @@ export function Reader() {
       .then((d) => {
         if (!alive) return;
         readToks.current = new Uint8Array(d.tokens.length);
+        scrollCommitted.current = 0;
         const p = paginate(d.tokens);
-        const pg = Math.min(d.lesson.page, p.length - 1);
+        const pg = jump ? pageOfToken(p, jump.token) : Math.min(d.lesson.page, p.length - 1);
         // reprise : le mot atteint s'il est sur la page enregistrée, sinon le début de cette page
-        const a = d.lesson.anchor;
+        const a = jump?.token ?? d.lesson.anchor;
         keepTok.current = a >= p[pg].start && a < p[pg].end ? a : p[pg].start;
+        if (jump) {
+          d.lesson = { ...d.lesson, position: jump.position, anchor: keepTok.current };
+          if (useApp.getState().lessonJump === jump) useApp.setState({ lessonJump: undefined });
+        }
         setData(d);
         setTerms(d.terms);
         setPage(pg);
@@ -272,6 +334,7 @@ export function Reader() {
         });
         keepTok.current = after[Math.max(0, before.findIndex((i) => i >= keepTok.current))] ?? 0;
         readToks.current = read;
+        scrollCommitted.current = 0;
         setRange(null);
         setCursor(-1);
         setData(d);
@@ -283,42 +346,57 @@ export function Reader() {
   const basePages = useMemo(() => paginate(tokens), [tokens]);
   // mode pages : pages composées à la taille de l'écran
   const [fitted, setFitted] = useState<{ tokens: Token[]; pages: PageRange[] } | null>(null);
-  const fittedOk = paged && fitted?.tokens === tokens;
+  const fittedOk = paged && !chunkMode && fitted?.tokens === tokens;
   const pages = fittedOk ? fitted.pages : basePages;
   const pr = pages[page] ?? { start: 0, end: 0, words: 0 };
-  const pageTextStart = tokens[pr.start]?.s ?? 0;
-  const pageText = lesson?.id === lessonId && pr.end > pr.start
-    ? lesson.text.slice(pageTextStart, tokens[pr.end - 1].e)
-    : "";
-  const breakdown = useChunkBreakdown(pageText, chunkMode && (!paged || fittedOk), lessonId);
-  const preloadChunks = () => {
-    if (!lesson || !validChunkAhead) return;
-    const inputs = pages.slice(page, page + Number(chunkAhead) + 1)
-      .filter(({ start, end }) => start < end)
-      .map(({ start, end }) => lesson.text.slice(tokens[start].s, tokens[end - 1].e))
-      .filter((text) => text.trim());
-    if (inputs.length) {
-      void breakdown.prepare(inputs);
-      setChunkTools(false);
-    }
-  };
-  const validChunkAhead = /^\d+$/.test(chunkAhead) && Number.isSafeInteger(Number(chunkAhead));
-  const chunkProgress = breakdown.progress;
-  const chunkStatus = chunkProgress?.running
-    ? t(`Préparation · ${chunkProgress.done}/${chunkProgress.total}`, `Preparing · ${chunkProgress.done}/${chunkProgress.total}`)
-    : chunkProgress?.error || (chunkProgress?.done
-      ? t(`Pages prêtes · ${chunkProgress.done}/${chunkProgress.total}`, `Pages ready · ${chunkProgress.done}/${chunkProgress.total}`)
-      : breakdown.chunks ? t("Cette page est prête", "This page is ready") : "");
+  const segmentText = (range: Pick<PageRange, "start" | "end"> | undefined) => range && lesson?.id === lessonId && range.end > range.start
+    ? lesson.text.slice(tokens[range.start].s, tokens[range.end - 1].e) : "";
+  const pageText = segmentText(pr);
   const lang = lesson?.lang ?? "en";
+  const chunkPage = pageOfToken(basePages, pr.start);
+  const chunkText = segmentText(basePages[chunkPage]);
+  const nearbyChunks = useMemo(() => !paged && chunkMode
+    ? basePages.slice(Math.max(0, page - 1), page + 2)
+        .filter(({ start, end }) => lesson?.id === lessonId && start < end)
+        .map(({ start, end }) => lesson!.text.slice(tokens[start].s, tokens[end - 1].e))
+    : [], [paged, chunkMode, basePages, page, lesson, lessonId, tokens]);
+  const breakdown = useChunkBreakdown(lang, chunkText, nearbyChunks, chunkMode, lessonId, beforeChunkPaint);
+  const preloadChunks = (count: number) => {
+    const start = pageOfToken(basePages, Math.max(pr.start, Math.min(pr.end - 1, keepTok.current)));
+    const inputs = basePages.slice(start, start + count + 1)
+      .map(segmentText).filter((text) => text.trim());
+    if (!inputs.length) return;
+    void breakdown.prepare(inputs);
+    if (!chunkMode) void setSetting("chunk_mode", "1").catch((error) => toast(errorText(error), "error"));
+    void setSetting("chunk_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
+  };
   const pageKey = JSON.stringify([lessonId, page, pr.start, pr.end]);
   const explanations = usePagePreload(JSON.stringify([pageKey,
     settings.online_explain_engine, settings.online_model_chatgpt_explain, settings.online_model_chatgpt,
-    settings.llm_model, settings.ui_lang]), requestExplanation);
+    settings.llm_model, settings.ui_lang]), requestExplanation, requestExplanationBatch);
+  const translationEngine = settings.translation_preload_engine === "chatgpt" ? "chatgpt" : "local";
+  const translationModel = settings.online_model_chatgpt_preload || settings.online_model_chatgpt;
+  const translationCount = translationPreloadCount(settings);
+  const chooseTranslationEngine = (engine: TranslationPreloadEngine) =>
+    void setSetting("translation_preload_engine", engine).catch((error) => toast(errorText(error), "error"));
   const translations = useTranslationLookahead({
-    scope: JSON.stringify([lessonId, lang, translationSettingsKey(settings)]),
+    scope: JSON.stringify([lessonId, lang, settings.ui_lang, translationEngine,
+      translationEngine === "chatgpt" ? translationModel : settings.llm_model]),
+    lessonId, engine: translationEngine, auto: settings.translation_preload_on_open === "1",
+    defaultCount: Number(translationCount) || 0,
     lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
-    blocked: !!explanations.progress?.running,
+    ready: !paged || chunkMode || fittedOk, blocked: !!explanations.progress?.running,
   });
+  const wholePreloadLabel = translations.wholeLesson
+    ? t("Arrêter le préchargement de la leçon", "Stop lesson translation preload")
+    : t("Précharger les traductions de toute la leçon", "Preload translations for the whole lesson");
+  const wholePreloadProgress = translations.wholeLesson ? translations.progress : null;
+  const toggleInlineTranslation = useCallback((index: number) => {
+    if (lesson?.id !== lessonId || !lesson) return;
+    const token = tokens[index];
+    const eligible = token?.w && (termsRef.current[token.k]?.status ?? 0) < 4;
+    void inline.toggle(lang, lesson.text, tokens, index, eligible ? translations.answers : undefined, translationEngine === "chatgpt");
+  }, [lesson, lessonId, lang, tokens, translations.answers, translationEngine, inline.toggle]);
   const chineseBeginner = lang === "zh" && settings.chinese_beginner === "1";
   const chineseStudy = !chunkMode && chineseBeginner;
   const showPinyin = chineseStudy && settings.chinese_pinyin !== "0";
@@ -326,7 +404,21 @@ export function Reader() {
   const studyClass = chineseBeginner
     ? ` zh-study${settings.chinese_pinyin === "0" ? " zh-no-pinyin" : ""}${settings.chinese_gloss === "0" ? " zh-no-gloss" : ""}`
     : "";
-  const annotations = useChineseAnnotations(showPinyin || showGloss, tokens, pr.start, pr.end);
+  const renderStart = paged ? pr.start : 0;
+  const renderEnd = paged ? pr.end : tokens.length;
+  const annotations = useChineseAnnotations(showPinyin || showGloss, tokens, renderStart, renderEnd);
+  const continuousSections = useMemo(() => {
+    const sections: { start: number; end: number }[] = [];
+    let start = 0;
+    for (let index = 0; index < tokens.length; index++) {
+      if (index - start >= 200 && /\n[^\S\n]*$/.test(tokens[index].t)) {
+        sections.push({ start, end: index + 1 });
+        start = index + 1;
+      }
+    }
+    if (start < tokens.length) sections.push({ start, end: tokens.length });
+    return sections;
+  }, [tokens]);
   const pl = usePlaylist(lesson);
   pageNow.current = page;
 
@@ -405,12 +497,15 @@ export function Reader() {
   useEffect(() => {
     if (!data) return;
     const id = data.lesson.id;
+    const lessonPages = paginate(data.tokens);
     anchorRef.current = { id, want: data.lesson.anchor, saved: data.lesson.anchor };
     const flush = () => {
       const a = anchorRef.current;
       if (a.id !== id || a.want === a.saved || a.want < 0) return;
       a.saved = a.want;
-      void api().lessonUpdate(id, { anchor: a.want });
+      const patch = pagedNow.current ? { anchor: a.want }
+        : { anchor: a.want, page: pageOfToken(lessonPages, a.want) };
+      void api().lessonUpdate(id, patch);
     };
     const timer = window.setInterval(flush, 1000);
     window.addEventListener("pagehide", flush);
@@ -427,6 +522,7 @@ export function Reader() {
   // (la page qui ne tourne pas avec la lecture reste celle qu'on lit)
   useEffect(() => {
     if (cursor < 0) return;
+    if (scrollDetached.current) return;
     anchorRef.current.want = cursor;
     const r = pages[pageNow.current];
     if (!r || (cursor >= r.start && cursor < r.end)) keepTok.current = cursor;
@@ -437,20 +533,26 @@ export function Reader() {
   const [fitTick, setFitTick] = useState(0);
   const lastFit = useRef({ w: 0, h: 0 });
   useLayoutEffect(() => {
-    if (!paged || !data || (chunkMode && fittedOk)) return;
+    if (!paged || chunkMode || !data) return;
     const view = viewRef.current;
     const box = measureRef.current;
     if (!view || !box) return;
     const cs = getComputedStyle(view);
     const height = view.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const line = look.size * look.lineHeight;
+    const textStyle = getComputedStyle(box);
+    const font = parseFloat(textStyle.fontSize) || look.size;
+    const line = parseFloat(textStyle.lineHeight) || font * look.lineHeight;
+    // Inline glosses are positioned below words and don't affect measured line boxes.
+    const annotationClearance = inlineEnabled ? Math.max(0, 0.65 * font + 2.13 * (font - 4) - line / 2) : 0;
     // zone cachée (plein écran vidéo) ou minuscule : les pages d'avant restent
     if (height < line * 2 || box.clientWidth < 60) return;
     lastFit.current = { w: view.clientWidth, h: view.clientHeight };
     const fit = () => {
       // la première page porte le titre de la leçon
-      const head = ghostRef.current?.offsetHeight ?? 0;
-      const next = fitPages(box, tokens, { height, first: Math.max(line * 2, height - head), line, chineseStudy: chineseBeginner });
+      const header = ghostRef.current?.firstElementChild;
+      const head = header ? header.getBoundingClientRect().height + (parseFloat(getComputedStyle(header).marginBottom) || 0) : 0;
+      const available = height - annotationClearance;
+      const next = fitPages(box, tokens, { height: available, first: available - head, line, chineseStudy });
       setFitted((prev) => (prev && prev.tokens === tokens && samePages(prev.pages, next) ? prev : { tokens, pages: next }));
     };
     // très longue leçon (chapitre de livre) déjà composée : le texte change de taille tout de suite,
@@ -461,7 +563,7 @@ export function Reader() {
     }
     fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paged, data?.lesson.id, tokens, look.size, look.lineHeight, look.width, look.font.id, fitTick, studyClass, chunkMode]);
+  }, [paged, data?.lesson.id, tokens, look.size, look.lineHeight, look.width, look.font.id, fitTick, studyClass, chineseStudy, chunkMode, chunkSize, inlineEnabled]);
 
   // fenêtre, vidéo ou barre latérale qui changent la place du texte ; police arrivée après coup
   useEffect(() => {
@@ -496,12 +598,12 @@ export function Reader() {
   useLayoutEffect(() => {
     if (!data || restoredFor.current === data.lesson.id) return;
     // en mode pages, on attend les vraies pages et la page qui porte le mot
-    if (paged && !fittedOk) return;
+    if (paged && !chunkMode && !fittedOk) return;
     if (pageOfToken(pages, keepTok.current) !== page) return;
     restoredFor.current = data.lesson.id;
     const a = data.lesson.anchor;
     const range = pages[page];
-    if (!range || a <= range.start || a >= range.end) return;
+    if (!range || a < range.start || a >= range.end || a === 0) return;
     if (!paged || chunkMode) {
       const sc = scrollRef.current;
       const el = pageRef.current?.querySelector(`[data-i="${a}"]`);
@@ -509,7 +611,7 @@ export function Reader() {
       const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
       // ce défilement automatique ne doit pas déplacer le point de reprise
       ignoreScrollUntil.current = performance.now() + 600;
-      sc.scrollTop = Math.max(0, top - sc.clientHeight * READ_LINE);
+      sc.scrollTo({ top: Math.max(0, top - sc.clientHeight * READ_LINE), behavior: "instant" });
     }
     // avec un média, la lanterne montre déjà l'endroit
     if (!(data.lesson.media_path && data.lesson.position > 0.5)) setResumeAt(a);
@@ -520,18 +622,73 @@ export function Reader() {
     return () => window.clearTimeout(t);
   }, [resumeAt]);
 
+  const [relayout, setRelayout] = useState(0);
+  const previousLayout = useRef({ paged, chunkMode });
+  const layoutAnchor = useRef<{ lessonId: number | null; token: number } | null>(null);
+  useLayoutEffect(() => {
+    const previous = previousLayout.current;
+    previousLayout.current = { paged, chunkMode };
+    if (previous.paged !== paged || previous.chunkMode !== chunkMode) {
+      layoutAnchor.current = { lessonId, token: keepTok.current };
+      window.clearTimeout(scrollTimer.current);
+    }
+    const pending = layoutAnchor.current;
+    const anchor = pending?.lessonId === lessonId ? pending.token : undefined;
+    const sc = scrollRef.current;
+    const source = pageRef.current;
+    if (!data || anchor === undefined || !sc || !source) return;
+    if (paged && !chunkMode) {
+      sc.scrollTo({ top: 0, behavior: "instant" });
+      if (!fittedOk) return;
+    }
+    if (paged && (pageOfToken(pages, anchor) !== page || source.dataset.readerPage !== String(page))) return;
+    const index = tokens[anchor]?.w ? anchor : tokens.findIndex((token, i) => i > anchor && token.w);
+    const word = source.querySelector<HTMLElement>(`[data-i="${index}"]`);
+    const top = word && (!paged || chunkMode)
+      ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight * READ_LINE
+      : 0;
+    if ((!paged || chunkMode) && !word) return;
+    ignoreScrollUntil.current = performance.now() + 550;
+    sc.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+    layoutAnchor.current = null;
+  }, [data, paged, chunkMode, pages, page, tokens, fittedOk, relayout, lessonId]);
+
+  const onManualScroll = (event: React.WheelEvent | React.TouchEvent) => {
+    if ("deltaY" in event && (event.ctrlKey || event.deltaY === 0)) return;
+    studyStartAtViewport.current = true;
+    pendingStudyScroll.current = null;
+    setStudyFocus(null);
+    // Cancel even a return that is still waiting for a page transition.
+    seekLantern.current = false;
+    setScrollDetached(true);
+    ignoreScrollUntil.current = 0;
+  };
+
   /** Après un défilement : le mot prononcé s'il est visible, sinon le mot sur la ligne de lecture. */
   const onReaderScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const sc = e.currentTarget;
     setScrolled(sc.scrollTop > 90);
-    if (!follow) setLanternOut(lanternSide());
     if (performance.now() < ignoreScrollUntil.current) return;
+    studyStartAtViewport.current = true;
+    pendingStudyScroll.current = null;
+    setStudyFocus(null);
+    setScrollDetached(true);
+    setLanternOut(lanternSide());
     window.clearTimeout(scrollTimer.current);
     scrollTimer.current = window.setTimeout(() => {
       const range = pages[page];
       const pg = pageRef.current;
       if (!range || !pg) return;
       const box = sc.getBoundingClientRect();
+      if (!paged || chunkMode) {
+        const word = wordAbove(pg.querySelectorAll<HTMLElement>("[data-i]"), box.top + sc.clientHeight * READ_LINE);
+        if (word !== undefined) {
+          keepTok.current = word;
+          anchorRef.current.want = word;
+          if (!paged) setPage(pageOfToken(pages, word));
+        }
+        return;
+      }
       const cur = cursorNow.current;
       const curEl = cur >= range.start && cur < range.end ? pg.querySelector(`[data-i="${cur}"]`) : null;
       if (curEl) {
@@ -570,7 +727,7 @@ export function Reader() {
     const cover = new Map<number, { status: number; a: number; b: number; key: string }>();
     if (!phraseIndex.size) return cover;
     const wordIdx: number[] = [];
-    for (let i = pr.start; i < pr.end; i++) if (tokens[i].w) wordIdx.push(i);
+    for (let i = renderStart; i < renderEnd; i++) if (tokens[i].w) wordIdx.push(i);
     for (let w = 0; w < wordIdx.length; w++) {
       const cands = phraseIndex.get(tokens[wordIdx[w]].k);
       if (!cands) continue;
@@ -591,7 +748,7 @@ export function Reader() {
       }
     }
     return cover;
-  }, [phraseIndex, tokens, pr.start, pr.end]);
+  }, [phraseIndex, tokens, renderStart, renderEnd]);
 
   // ---------- sélection ----------
   const selection: Selection | null = useMemo(() => {
@@ -683,7 +840,6 @@ export function Reader() {
       while (b > a && !tokens[b].w) b--;
       if (!tokens[a]?.w) return;
       setRange({ a, b });
-      setAside("word");
       if (sound !== false) hear(a, b, sound);
       if (a === b) {
         const k = tokens[a].k;
@@ -697,6 +853,12 @@ export function Reader() {
     },
     [tokens, setRange, setStatus, lesson, hear],
   );
+
+  const lookupWord = useCallback((index: number, sound: number | false = 0) => {
+    select(index, index, sound);
+    toggleInlineTranslation(index);
+    autoSaveClip.current(index);
+  }, [select, toggleInlineTranslation]);
 
   const onTranslation = useCallback(
     (key: string, translation: string, note: string, sentence: string, automatic = false) => {
@@ -752,7 +914,7 @@ export function Reader() {
   };
   // toucher le vide (marges, entre deux lignes, titre) éteint la sélection, comme Échap
   const onVoidDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || e.shiftKey || !rangeRef.current || lookOpen) return;
+    if (e.button !== 0 || e.shiftKey || (!rangeRef.current && studyFocusRef.current === null) || lookOpen) return;
     // un mot, un bouton ou un champ gardent leur rôle
     if ((e.target as HTMLElement).closest("[data-i], button, a, input, textarea, select, [role='button']")) return;
     // la barre de défilement n'est pas du vide
@@ -771,11 +933,12 @@ export function Reader() {
       const d = drag.current;
       drag.current = null;
       const r = rangeRef.current;
-      if (r) select(r.a, d.moved ? r.b : r.a);
+      if (r && d.moved) select(r.a, r.b);
+      else if (r) lookupWord(r.a);
     };
     window.addEventListener("pointerup", up);
     return () => window.removeEventListener("pointerup", up);
-  }, [select]);
+  }, [select, lookupWord]);
 
   // ---------- pages ----------
   // la page enregistrée reste celle des pages de 230 mots, quelle que soit la mise en page
@@ -797,55 +960,85 @@ export function Reader() {
         openLesson(nextChapter, { playlist: pl!.id });
         return;
       }
-      if (!lesson || p < 0 || p >= pages.length) return;
+      if (!lesson || p < 0 || p >= pages.length || p === pageNow.current) return;
       // en avançant, la page qu'on quitte est lue
       if (p > pageNow.current) logRead(creditPage(pageNow.current, false));
       setTurn(p >= pageNow.current ? 1 : -1);
       setPage(p);
       setRange(null);
-      scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      const playingAt = cursorNow.current;
+      if (playingAt >= 0 || lesson.media_path) setScrollDetached(true);
+      window.clearTimeout(scrollTimer.current);
+      ignoreScrollUntil.current = performance.now() + 550;
+      const sc = scrollRef.current;
+      const word = !paged ? pageRef.current?.querySelector<HTMLElement>(`[data-i="${pages[p].start}"]`) : null;
+      const top = sc && word ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0;
+      sc?.scrollTo({ top, behavior: "instant" });
       anchorRef.current.want = pages[p].start;
       keepTok.current = pages[p].start;
       savePage(p);
     },
-    [lesson, pages, logRead, creditPage, savePage, nextChapter, openLesson, pl],
+    [lesson, pages, paged, logRead, creditPage, savePage, nextChapter, openLesson, pl, setScrollDetached],
   );
 
   const onPlayerPage = useCallback(
     (p: number) => {
+      if (scrollDetached.current) return;
       // la lecture passe à la page suivante : celle qu'elle quitte est lue
-      if (p === pageNow.current + 1) logRead(creditPage(pageNow.current, false));
+      if (paged && p === pageNow.current + 1) logRead(creditPage(pageNow.current, false));
       setTurn(p >= pageNow.current ? 1 : -1);
       setPage(p);
       setRange(null);
       if (pages[p]) keepTok.current = pages[p].start;
       savePage(p);
     },
-    [pages, logRead, creditPage, savePage],
+    [pages, paged, logRead, creditPage, savePage],
   );
 
-  // mode pages : deux doigts qui glissent sur le trackpad (ou la molette) tournent la page, comme dans Livres
+  // Trackpad and mouse wheel: scroll within the page, then turn at its edges.
   const swipe = useRef({ x: 0, y: 0, lock: false, timer: 0 });
+  useEffect(() => {
+    const gesture = swipe.current;
+    return () => {
+      window.clearTimeout(gesture.timer);
+      swipe.current = { x: 0, y: 0, lock: false, timer: 0 };
+    };
+  }, [lessonId, paged, chunkMode]);
+
   const onSwipe = (e: React.WheelEvent) => {
-    if (chunkMode && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) return;
-    const s = swipe.current;
-    // un seul tour de page par geste : on attend que l'élan du trackpad retombe
-    window.clearTimeout(s.timer);
-    s.timer = window.setTimeout(() => {
-      s.x = 0;
-      s.y = 0;
-      s.lock = false;
+    if (e.ctrlKey || !e.deltaX && !e.deltaY) return;
+    const gesture = swipe.current;
+    // Ignore momentum until the current gesture ends.
+    window.clearTimeout(gesture.timer);
+    gesture.timer = window.setTimeout(() => {
+      gesture.x = 0;
+      gesture.y = 0;
+      gesture.lock = false;
     }, 240);
-    if (s.lock) return;
-    s.x += e.deltaX;
-    s.y += e.deltaY;
-    let forward: boolean;
-    // de côté : vers la gauche pour avancer (vers la droite en arabe) ; de haut en bas : vers le bas
-    if (Math.abs(s.x) >= 50 && Math.abs(s.x) > Math.abs(s.y)) forward = s.x > 0 !== !!langInfo(lang).rtl;
-    else if (Math.abs(s.y) >= 70) forward = s.y > 0;
-    else return;
-    s.lock = true;
-    goPage(pageNow.current + (forward ? 1 : -1));
+    if (gesture.lock) return;
+
+    const scroller = scrollRef.current;
+    const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? (scroller?.clientHeight || e.currentTarget.clientHeight) : 1;
+    const x = e.deltaX * scale;
+    const y = e.deltaY * scale;
+    // With audio playing, vertical trackpad momentum belongs to the current page.
+    if (mediaPlaying && scrollDetached.current && Math.abs(y) >= Math.abs(x)) {
+      gesture.lock = true;
+      return;
+    }
+    if (scroller && Math.abs(y) >= Math.abs(x) && (y < 0
+      ? scroller.scrollTop > 1
+      : scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1)) {
+      gesture.x = gesture.y = 0;
+      gesture.lock = true;
+      return;
+    }
+    gesture.x += x;
+    gesture.y += y;
+    const step = wheelPageStep(gesture.x, gesture.y, !!langInfo(lang).rtl, scroller);
+    if (!step) return;
+    gesture.lock = true;
+    goPage(pageNow.current + step);
   };
 
   // iPhone et iPad : un balayage du doigt tourne la page ; un appui long sur un mot puis
@@ -903,7 +1096,7 @@ export function Reader() {
       if (r) select(r.a, r.b);
       return;
     }
-    if (st.mode !== "swipe") return;
+    if (!paged || st.mode !== "swipe") return;
     const dx = e.changedTouches[0].clientX - st.x;
     if (Math.abs(dx) < 40) return;
     // vers la gauche pour avancer (vers la droite en arabe), comme dans Livres
@@ -925,18 +1118,33 @@ export function Reader() {
   };
 
   const finishPage = async () => {
-    if (!lesson || illum) return;
+    if (!lesson || finishBusy.current) return;
+    const sc = scrollRef.current;
+    const source = pageRef.current;
+    if (!paged && (!sc || !source)) return;
+    const start = paged ? pr.start : scrollCommitted.current;
+    const end = paged ? pr.end : scrollReadEnd(sc!, source!, tokens.length);
+    if (!paged && end <= start && end < tokens.length) return;
+    finishBusy.current = true;
     const marks = settings.finish_marks_known !== "0";
-    const keys: string[] = [];
-    for (let i = pr.start; i < pr.end; i++) if (tokens[i].w && statusOf(tokens[i].k) === 0) keys.push(tokens[i].k);
+    const keys = new Set<string>();
+    const fresh: number[] = [];
+    for (let index = start; index < end; index++) {
+      const token = tokens[index];
+      if (!token?.w) continue;
+      if (statusOf(token.k) === 0) keys.add(token.k);
+      if (!readToks.current[index]) fresh.push(index);
+    }
     let added = 0;
-    // une page déjà comptée (lue par l'audio, relue) ne compte pas deux fois
-    const words = creditPage(page, true);
+    const words = fresh.length;
+    for (const index of fresh) readToks.current[index] = 1;
     try {
-      if (marks && keys.length) {
-        setIllum(true);
-        await sleep(525);
-        added = await api().termsMarkKnown(lesson.lang, keys, words);
+      if (marks && keys.size) {
+        if (paged) {
+          setIllum(true);
+          await sleep(525);
+        }
+        added = await api().termsMarkKnown(lesson.lang, [...keys], words);
         setTerms((prev) => {
           const next = { ...prev };
           for (const k of keys) if (!next[k]) next[k] = { term: k, status: 4, translation: "", note: "", lemma: "", context: "", updated_at: Date.now() / 1000 };
@@ -947,7 +1155,8 @@ export function Reader() {
         await api().activityAdd(lesson.lang, words, 0);
       }
     } catch (e) {
-      if (words) readToks.current.fill(0, pr.start, pr.end);
+      for (const index of fresh) readToks.current[index] = 0;
+      finishBusy.current = false;
       setIllum(false);
       toast(errorText(e), "error");
       return;
@@ -955,20 +1164,27 @@ export function Reader() {
     session.current.read += words;
     session.current.known += added;
     void refreshKnown();
-    if (page < pages.length - 1) {
-      goPage(page + 1);
-      if (added) toast(t(`${added} mot${added > 1 ? "s" : ""} rejoigne${added > 1 ? "nt" : ""} vos mots connus`, `${count(added, "", "", "word joins", "words join")} your known words`), "light");
-    } else {
-      playerRef.current?.stop();
-      // leçon terminée : la prochaine lecture repart du début
-      playerRef.current?.forget();
-      anchorRef.current = { id: lesson.id, want: 0, saved: 0 };
-      await api().lessonUpdate(lesson.id, { completed: true, page: 0, position: 0, anchor: 0 });
-      bump();
-      // le temps de la séance compte tout de suite (objectif du jour, série)
-      await clock.flush();
-      const next = await findNext();
-      setComplete({ ...session.current, secs: clock.session(), next });
+    try {
+      if (!paged) scrollCommitted.current = Math.max(scrollCommitted.current, end);
+      if (paged ? page < pages.length - 1 : end < tokens.length) {
+        if (paged) goPage(page + 1);
+        if (added) toast(t(`${added} mot${added > 1 ? "s" : ""} rejoigne${added > 1 ? "nt" : ""} vos mots connus`, `${count(added, "", "", "word joins", "words join")} your known words`), "light");
+      } else {
+        playerRef.current?.stop();
+        // leçon terminée : la prochaine lecture repart du début
+        playerRef.current?.forget();
+        anchorRef.current = { id: lesson.id, want: 0, saved: 0 };
+        await api().lessonUpdate(lesson.id, { completed: true, page: 0, position: 0, anchor: 0 });
+        bump();
+        // le temps de la séance compte tout de suite (objectif du jour, série)
+        await clock.flush();
+        const next = await findNext();
+        setComplete({ ...session.current, secs: clock.session(), next });
+      }
+    } catch (error) {
+      toast(errorText(error), "error");
+    } finally {
+      finishBusy.current = false;
     }
   };
 
@@ -982,7 +1198,7 @@ export function Reader() {
   }, [data]);
   const onLastPage = !!lesson && tokens.length > 0 && page === pages.length - 1;
   useEffect(() => {
-    if (!lesson || !onLastPage || complete || doneRef.current) return;
+    if (!paged || !lesson || !onLastPage || complete || doneRef.current) return;
     const r = pages[page];
     const wait = Math.min(15, (r?.words ?? 0) / 4) * 1000 - (performance.now() - pageShownAt.current);
     const timer = window.setTimeout(
@@ -999,7 +1215,7 @@ export function Reader() {
       Math.max(0, wait) + 50,
     );
     return () => window.clearTimeout(timer);
-  }, [lesson, onLastPage, page, pages, complete, logRead, creditPage, bump]);
+  }, [paged, lesson, onLastPage, page, pages, complete, logRead, creditPage, bump]);
 
   // ---------- panneau du mot : à droite, ou flottant au-dessus du mot ----------
   // « Auto » : il flotte quand le lecteur est trop étroit pour le garder à droite sans serrer
@@ -1031,11 +1247,102 @@ export function Reader() {
   };
 
   // ---------- clavier ----------
+  const phraseRange = (i: number) => {
+    if (!tokens[i]?.w) return null;
+    const phrasePage = basePages[pageOfToken(basePages, i)] ?? pr;
+    const pageTextStart = tokens[phrasePage.start]?.s ?? 0;
+    const at = tokens[i].s - pageTextStart;
+    const phraseChunks = breakdown.get(segmentText(phrasePage));
+    const chunk = phraseChunks?.find(({ start, end }) => start <= at && at < end);
+    if (chunk) {
+      let first = i;
+      let last = i + 1;
+      while (first > phrasePage.start && tokens[first - 1].e > chunk.start + pageTextStart) first--;
+      while (last < phrasePage.end && tokens[last].s < chunk.end + pageTextStart) last++;
+      return [first, last] as const;
+    }
+    const [first, last] = sentenceBounds(tokens, i);
+    return chunksOf(tokens, first, last).find(([a, b]) => a <= i && i < b) ?? null;
+  };
+  const replayCurrentPhrase = () => {
+    const player = playerRef.current;
+    const selected = rangeRef.current;
+    const i = !player?.isPlaying() && selected ? selected.a : cursor >= 0 ? cursor :
+      tokens.findIndex((token, index) => index >= pr.start && token.w);
+    const bounds = phraseRange(i);
+    const clip = bounds && player?.phraseTime(...bounds);
+    if (clip) player?.replayPhrase(clip.start, clip.end);
+    else toast(t("Aucun audio minuté ici.", "No timed audio here."));
+  };
+  const navigateStudyWords = (key: "w" | "a" | "s" | "d") => {
+    if (lesson?.id !== lessonId) return;
+    const selection = rangeRef.current;
+    const selected = selection && selection.a === selection.b ? selection.a : undefined;
+    const focused = studyStartAtViewport.current ? undefined : studyFocusRef.current ?? selected;
+
+    if (key === "s" || key === "w") {
+      if (focused === undefined || !tokens[focused]?.w) return;
+      if (key === "s") {
+        setAside("word");
+        lookupWord(focused);
+      } else if (termsRef.current[tokens[focused].k]?.status !== 4) {
+        setStatus(tokens[focused].k, 4);
+      }
+      return;
+    }
+
+    const source = pageRef.current;
+    const scroller = scrollRef.current;
+    if (!source || !scroller || (paged && source.dataset.readerPage !== String(page))) return;
+    const previous = key === "a";
+    const above = focused === undefined
+      ? wordAbove(source.querySelectorAll<HTMLElement>("[data-i]"), scroller.getBoundingClientRect().top)
+      : undefined;
+    const anchor = focused ?? (above === undefined ? (previous ? (paged ? pr.start : 0) : undefined)
+      : previous ? above + 1 : above);
+    const index = nextStudyWord(tokens, termsRef.current, paged && !previous ? pr.start : 0,
+      paged ? pr.end : tokens.length, anchor, previous ? -1 : 1);
+    if (index === undefined) return;
+
+    window.clearTimeout(hearTimer.current);
+    if (paged && index < pr.start) goPage(pageOfToken(pages, index));
+    else setRange(null);
+    studyStartAtViewport.current = false;
+    pendingStudyScroll.current = index;
+    setStudyFocus(index);
+  };
+
+  useLayoutEffect(() => {
+    const index = pendingStudyScroll.current;
+    const source = pageRef.current;
+    const scroller = scrollRef.current;
+    if (index === null || !source || !scroller || (paged && source.dataset.readerPage !== String(page))) return;
+    const word = source.querySelector<HTMLElement>(`[data-i="${index}"]`)?.getBoundingClientRect();
+    if (!word) return;
+    pendingStudyScroll.current = null;
+    const viewport = scroller.getBoundingClientRect();
+    if (word.top >= viewport.top && word.bottom <= viewport.bottom) return;
+    seekLantern.current = false;
+    setScrollDetached(true);
+    ignoreScrollUntil.current = performance.now() + 120;
+    const delta = word.top < viewport.top ? word.top - viewport.top - 12 : word.bottom - viewport.bottom + 12;
+    scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: "instant" });
+    keepTok.current = index;
+    anchorRef.current.want = index;
+    if (!paged) setPage(pageOfToken(pages, index));
+  }, [studyFocus, page, paged, pages, relayout, setScrollDetached]);
+
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable], [data-page-ai]") || e.metaKey || e.ctrlKey) return;
-      if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || chunkTools || complete || lookOpen || adding) return;
+      if ((e.key === " " || e.key === "Enter") && t.closest(".player-page-controls button, .leaf-arrow")) return;
+      if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || pageQuiz || complete || lookOpen || adding) return;
+      if (e.key.toLowerCase() === "r" && !e.altKey && !e.shiftKey && lesson?.media_path) {
+        e.preventDefault();
+        if (!e.repeat) replayCurrentPhrase();
+        return;
+      }
       if (e.key.toLowerCase() === "h" && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         if (!e.repeat) void setSetting("blur_known_words", settings.blur_known_words === "1" ? "0" : "1");
@@ -1049,6 +1356,11 @@ export function Reader() {
       }
       const range = rangeRef.current;
       const key = e.key.toLowerCase();
+      if (!e.altKey && !e.shiftKey && (key === "w" || key === "a" || key === "s" || key === "d")) {
+        e.preventDefault();
+        if ((key !== "s" && key !== "w") || !e.repeat) navigateStudyWords(key);
+        return;
+      }
       const status = statusShortcuts.get(key);
       if (status !== undefined && range) {
         const selected = tokens.slice(range.a, range.b + 1).filter((token) => token.w);
@@ -1093,15 +1405,14 @@ export function Reader() {
         playerRef.current?.toggle();
       } else if (e.key === "Enter") {
         e.preventDefault();
-        void finishPage();
+        if (!e.repeat) void finishPage();
       } else if (e.key === "Escape") {
         if (cinema) setCinema(false);
-        else if (floating && aside === "chat") setAside("word");
+        else if (floating && (aside === "chat" || aside === "timeline")) setAside("word");
         else setRange(null);
-      } else if (e.key === "PageDown") {
-        goPage(page + 1);
-      } else if (e.key === "PageUp") {
-        goPage(page - 1);
+      } else if (paged && (e.key === "PageDown" || e.key === "PageUp")) {
+        e.preventDefault();
+        goPage(page + (e.key === "PageDown" ? 1 : -1));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1177,14 +1488,14 @@ export function Reader() {
 
   // le chat cadre l'extrait des longues leçons sur la page lue
   const pageStart = tokens[pr.start]?.s ?? 0;
+  const chatPageStarts = useMemo(() => pages.map(({ start }) => tokens[start]?.s ?? 0), [pages, tokens]);
   useEffect(() => {
-    if (lesson) useChat.setState({ reading: { lesson: lesson.id, offset: pageStart } });
-  }, [lesson, pageStart]);
+    if (lesson) useChat.setState({ reading: { lesson: lesson.id, offset: pageStart, pageStarts: chatPageStarts } });
+  }, [lesson, pageStart, chatPageStarts]);
 
   // ---------- lanterne (mot prononcé) ----------
   // la colonne change de largeur (barre latérale repliée, fenêtre redimensionnée) :
   // les lignes se recomposent, la lanterne se recale une fois le mouvement fini
-  const [relayout, setRelayout] = useState(0);
   const loaded = !!data;
   useEffect(() => {
     const el = scrollRef.current ?? viewRef.current;
@@ -1205,53 +1516,119 @@ export function Reader() {
   }, [loaded, paged]);
 
   useLayoutEffect(() => {
-    const container = pageRef.current;
-    if (!container || cursor < 0 || cursor < pr.start || cursor >= pr.end) {
+    beforeChunkPaint.current = () => {
+      const scroller = scrollRef.current;
+      const source = pageRef.current;
+      if (!chunkMode || !source || !scroller || chunkScrollAnchor.current || scroller.scrollTop < 1) return;
+      const top = scroller.getBoundingClientRect().top;
+      const token = wordAbove(source.querySelectorAll<HTMLElement>("[data-i]"), top + scroller.clientHeight * 0.25);
+      const el = token === undefined ? null : source.querySelector(`[data-i="${token}"]`);
+      if (token !== undefined && el) chunkScrollAnchor.current = { token, y: el.getBoundingClientRect().top - top };
+    };
+    return () => { beforeChunkPaint.current = null; };
+  }, [chunkMode]);
+
+  useLayoutEffect(() => {
+    const anchor = chunkScrollAnchor.current;
+    chunkScrollAnchor.current = null;
+    const scroller = scrollRef.current;
+    const el = anchor && pageRef.current?.querySelector(`[data-i="${anchor.token}"]`);
+    if (!chunkMode || !scroller || !anchor || !el) return;
+    const dy = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - anchor.y;
+    if (Math.abs(dy) > 1) {
+      ignoreScrollUntil.current = performance.now() + 160;
+      scroller.scrollTo({ top: scroller.scrollTop + dy, behavior: "instant" });
+    }
+  }, [breakdown.saved, chunkMode]);
+
+  useLayoutEffect(() => {
+    const source = pageRef.current;
+    const word = source && (!paged || source.dataset.readerPage === String(page)) && cursor >= 0
+      ? source.querySelector<HTMLElement>(`[data-i="${cursor}"]`) : null;
+    if (!highlightWord || !source || !word) {
+      lantern.stop();
+      lanternPosition.current = null;
       setLanternOn(false);
       return;
     }
-    const el = container.querySelector(`[data-i="${cursor}"]`) as HTMLElement | null;
-    if (!el) return;
-    const c = container.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    const fm = chineseStudy ? null : readingMarks(el);
-    const padX = 3;
-    let target = { x: r.left - c.left - padX, y: r.top - c.top - 1.5, width: r.width + padX * 2, height: r.height + 3 };
-    if (fm) {
-      // boîte symétrique autour des lettres : centrée sur la hauteur des capitales
-      const mid = r.top - c.top + fm.padTop + fm.ascent - fm.capMid;
-      target = { ...target, y: mid - fm.half, height: fm.half * 2 };
-    }
-    const samePage = lanternPage.current === page;
-    lanternPage.current = page;
-    // changement de ligne : un saut net plutôt qu'une glissade en travers du paragraphe
-    const prev = lanternBox.current;
-    const newLine = !prev || Math.abs(target.y - prev.y) > target.height * 0.5;
-    lanternBox.current = { y: target.y, height: target.height };
-    if (!lanternOn || !samePage || newLine) {
-      // la glissade vers le mot précédent (fin de la ligne d'avant) tourne peut-être
-      // encore : sans l'arrêter, elle écraserait le saut et ramènerait la lanterne à droite
+    const box = source.getBoundingClientRect();
+    const rect = word.getBoundingClientRect();
+    const marks = chineseStudy ? null : readingMarks(word);
+    const center = marks ? rect.top - box.top + marks.padTop + marks.ascent - marks.capMid : 0;
+    const target = {
+      x: rect.left - box.left - 3,
+      y: marks ? center - marks.half : rect.top - box.top - 1.5,
+      width: rect.width + 6,
+      height: marks ? marks.half * 2 : rect.height + 3,
+    };
+    const previous = lanternPosition.current;
+    lanternPosition.current = { source, y: target.y };
+    if (lang === "zh" || !previous || previous.source !== source ||
+        Math.abs(target.y - previous.y) > target.height * 0.5) {
       lantern.stop();
       lantern.set(target);
-      setLanternOn(true);
-    } else void lantern.start({ ...target, transition: { type: "spring", stiffness: 760, damping: 50, mass: 0.5 } });
-    // garde le mot visible, sauf si la page reste où l'on lit (« Y aller » le rejoint)
-    const sc = scrollRef.current;
-    const seek = seekLantern.current;
+    } else {
+      void lantern.start({ ...target, transition: { type: "spring", stiffness: 760, damping: 50, mass: 0.5 } });
+    }
+    setLanternOn(true);
+  }, [lantern, cursor, page, relayout, chunkMode, paged, highlightWord, lang, chineseStudy,
+    chunkSize, showChunkNotes, breakdown.saved, look.size, look.lineHeight, look.width, look.font.id, annotations]);
+
+  useLayoutEffect(() => () => {
+    cancelAnimationFrame(followFrame.current);
+    followFrame.current = 0;
+  }, [lessonId, paged, chunkMode, follow, mediaPlaying]);
+
+  useLayoutEffect(() => {
+    const source = pageRef.current;
+    const scroller = scrollRef.current;
+    if (!source || !scroller || cursor < 0 || (paged && source.dataset.readerPage !== String(page))) return;
+    const el = source.querySelector<HTMLElement>(`[data-i="${cursor}"]`);
+    if (!el) return;
+
+    const requested = seekLantern.current;
     seekLantern.current = false;
-    if (sc && (follow || seek)) {
-      const sr = sc.getBoundingClientRect();
-      if (chunkMode) {
-        if (r.top < sr.top + 12 || r.bottom > sr.bottom - 12) {
-          sc.scrollBy({ top: r.top - sr.top - sr.height * 0.35, behavior: "instant" });
-        }
-      } else if (r.top < sr.top + 80 || r.bottom > sr.bottom - 120) {
-        sc.scrollBy({ top: r.top - sr.top - sr.height * 0.35, behavior: "smooth" });
+    const now = performance.now();
+    if (!requested && (!mediaPlaying || !follow || scrollDetached.current)) {
+      setLanternOut(lanternSide());
+      return;
+    }
+    if (!requested && (followFrame.current || now < ignoreScrollUntil.current)) return;
+    const rect = el.getBoundingClientRect();
+    const viewport = scroller.getBoundingClientRect();
+    const target = playbackScrollTarget(rect, viewport, scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, requested);
+    if (target !== undefined) {
+      window.clearTimeout(scrollTimer.current);
+      cancelAnimationFrame(followFrame.current);
+      ignoreScrollUntil.current = now + 120;
+      if (reducedMotion) {
+        followFrame.current = 0;
+        scroller.scrollTo({ top: target, behavior: "instant" });
+      } else {
+        // Own every frame so WebKit has no native smooth scroll left to finish after takeover.
+        const initial = scroller.scrollTop;
+        const advance = (time: number) => {
+          followFrame.current = 0;
+          if (scrollDetached.current || scrollRef.current !== scroller) return;
+          const progress = Math.min(1, (time - now) / 340);
+          const eased = 1 - (1 - progress) ** 3;
+          ignoreScrollUntil.current = performance.now() + 120;
+          scroller.scrollTo({ top: initial + (target - initial) * eased, behavior: "instant" });
+          if (progress < 1) followFrame.current = requestAnimationFrame(advance);
+        };
+        followFrame.current = requestAnimationFrame(advance);
       }
-      setLanternOut(0);
-    } else setLanternOut(sc ? lanternSide() : 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cursor, page, pr.start, pr.end, relayout, studyClass, chunkMode, chunkEnglish, breakdown.chunks]);
+    }
+    setLanternOut(target === undefined ? lanternSide() : 0);
+  }, [cursor, page, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
+    mediaPlaying, follow, reducedMotion, studyClass]);
+
+  useLayoutEffect(() => {
+    const element = pageRef.current;
+    if (!inlineEnabled || !element || element.dataset.readerPage !== String(page)) return;
+    inline.removeOverlaps(element);
+  }, [inline.removeOverlaps, inlineEnabled, page, pr.start, pr.end, relayout, look.size, look.lineHeight,
+    look.font.id, look.width, chunkSize, breakdown.chunks, chineseStudy]);
 
   /** Mode défilement : la lanterne est-elle au-dessus (-1), en vue (0) ou au-dessous (1) ? */
   function lanternSide() {
@@ -1260,7 +1637,7 @@ export function Reader() {
     if (!sc || !el) return 0;
     const sr = sc.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    return r.bottom < sr.top + 20 ? -1 : r.top > sr.bottom - 40 ? 1 : 0;
+    return r.bottom <= sr.top ? -1 : r.top >= sr.bottom ? 1 : 0;
   }
 
   /** Rejoint la lanterne : la page où la lecture en est, et le mot lu. */
@@ -1268,13 +1645,15 @@ export function Reader() {
     const c = cursorNow.current;
     if (c < 0) return;
     const p = pageOfToken(pages, c);
-    const turned = p !== pageNow.current;
+    const turned = paged && p !== pageNow.current;
     if (turned) goPage(p);
+    else if (!paged) setPage(p);
+    setScrollDetached(false);
+    if (!follow) void setSetting("auto_turn", "1").catch((error) => toast(errorText(error), "error"));
     keepTok.current = c;
     anchorRef.current.want = c;
     seekLantern.current = true;
-    // la nouvelle page arrive après l'animation : la lanterne s'y pose ensuite
-    window.setTimeout(() => setRelayout((n) => n + 1), turned ? 380 : 0);
+    if (!turned) setRelayout((n) => n + 1);
   };
 
   // la visite guidée arrête la lecture à voix haute quand elle passe à la suite
@@ -1326,8 +1705,7 @@ export function Reader() {
   // ---------- rendu de la page ----------
   const blurKnown = settings.blur_known_words === "1";
   const markClass = blurKnown || settings.word_style === "line" ? "mark-line" : "mark-tint";
-  const paragraphs: React.ReactNode[] = [];
-  let current: ReaderPart[] = [];
+  const activeParagraph = highlightParagraph ? playbackParagraph(tokens, cursor, renderStart, renderEnd) : undefined;
   const total = Math.max(1, pr.end - pr.start);
   const tokenPart = (i: number, source: string): ReaderPart => {
     const t = tokens[i];
@@ -1351,24 +1729,30 @@ export function Reader() {
     const st = statusOf(t.k);
     const selected = range && i >= range.a && i <= range.b;
     let cls = `w s${st}${chineseStudy ? " zh-study-word" : ""}`;
+    if (i === studyFocus) cls += " sel";
     if (selected) cls += range!.a === range!.b ? " sel" : ` sel-range${i === range!.a ? " sel-a" : ""}${i === range!.b ? " sel-b" : ""}`;
     if (ph) cls += ` ph p${ph.status}`;
-    if (i === cursor) cls += " cur";
+    if (i === cursor && highlightWord) cls += " cur";
     if (i === resumeAt) cls += " resume";
     if (glowKeys.has(t.k)) cls += " known-glow";
     const annotation = annotations[t.t];
     const pinyin = showPinyin ? annotation?.pinyin : undefined;
     const gloss = showGloss && annotation?.gloss ? shortChineseGloss(annotation.gloss) : undefined;
+    const pin = inlineEnabled && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
+    if (pin) cls += " has-inline-translation";
     return {
-      known: blurKnown && !selected && !(chunkMode && i === cursor) && (st === 4 || blurLiteral(visible)),
+      known: blurKnown && !pin && !selected && i !== studyFocus && !(highlightWord && i === cursor) && (st === 4 || blurLiteral(visible)),
       node: <span key={i} className={cls} data-i={i} title={[pinyin, gloss].filter(Boolean).join(" · ") || undefined} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
         {chineseStudy ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} /> : visible}
+        {pin && <span className="reader-inline-translation" data-inline-position={t.s} dir="auto" title={pin}>{pin}</span>}
       </span>,
     };
   };
-  const cards = chunkMode ? breakdown.chunks : undefined;
-  if (!cards) {
-    for (let i = pr.start; i < pr.end; i++) {
+  const renderParagraphs = (first: number, last: number) => {
+    const paragraphs: React.ReactNode[] = [];
+    let current: ReaderPart[] = [];
+    let paragraphStart = first;
+    for (let i = first; i < last; i++) {
       const token = tokens[i];
       const lines = token.w ? [token.t] : token.t.split(/\n+/);
       if (lines.length === 1) {
@@ -1376,13 +1760,15 @@ export function Reader() {
         continue;
       }
       if (lines[0]) current.push(tokenPart(i, lines[0]));
-      if (current.length) paragraphs.push(<p key={`p${i}`}>{knownRuns(current, blurKnown)}</p>);
+      if (current.length) paragraphs.push(<p key={`p${i}`} className={activeParagraph && cursor >= paragraphStart && cursor < i ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
       current = [];
+      paragraphStart = i + 1;
       const tail = lines[lines.length - 1];
       if (tail.trim()) current.push(tokenPart(i, tail));
     }
-    if (current.length) paragraphs.push(<p key="last">{knownRuns(current, blurKnown)}</p>);
-  }
+    if (current.length) paragraphs.push(<p key="last" className={activeParagraph && cursor >= paragraphStart && cursor < last ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
+    return paragraphs;
+  };
 
   let newOnPage = 0;
   const seen = new Set<string>();
@@ -1413,7 +1799,8 @@ export function Reader() {
           ? t("Dernière page du chapitre : la page suivante ouvre le chapitre d'après.", "Last page of the chapter: the next page opens the following one.")
           : t("Dernière page de la leçon.", "Last page of the lesson.")
         : t("Tous les mots de cette page sont déjà rencontrés.", "You have already met every word on this page.");
-  const finishLabel = isLast ? t("Terminer la leçon", "Finish the lesson") : t("Terminer la page", "Finish the page");
+  const finishLabel = !paged ? t("Marquer le texte lu jusqu’ici", "Mark read through here")
+    : isLast ? t("Terminer la leçon", "Finish the lesson") : t("Terminer la page", "Finish the page");
 
   const header = (
     <header className="reader-head">
@@ -1437,32 +1824,49 @@ export function Reader() {
       <h1 dir="auto">{displayText(lesson.title, lang)}</h1>
       <div className="reader-chips">
         <span className="chip">{li.name}</span>
-        {paged ? (
-          // pas de nombre qui dépend des pages : ce titre sert aussi à les composer
-          <span className="chip num">{count(lesson.word_count, "mot", "mots", "word", "words")}</span>
-        ) : (
-          <>
-            <span className="chip num">{t(`Page ${page + 1} sur ${pages.length}`, `Page ${page + 1} of ${pages.length}`)}</span>
-            <span className="chip new num">{t(`${newOnPage} nouveau${newOnPage > 1 ? "x" : ""}`, `${newOnPage} new`)}</span>
-            <span className="chip num">{count(pr.words, "mot", "mots", "word", "words")}</span>
-          </>
-        )}
+        <span className="chip num">{count(lesson.word_count, "mot", "mots", "word", "words")}</span>
       </div>
     </header>
   );
+
+  const renderChunkSegment = (segment: Pick<PageRange, "start" | "end">) => {
+    const text = segmentText(segment);
+    const chunks = breakdown.get(text);
+    if (chunks) return <ChunkReading chunks={chunks} tokens={tokens} first={segment.start} last={segment.end}
+      offset={tokens[segment.start]?.s ?? 0} lang={lang} showNotes={showChunkNotes} revealNotes={revealChunkNotes}
+      blur={blurKnown} cursor={highlightWord ? cursor : -1} activeParagraph={activeParagraph} part={tokenPart} />;
+    return <>
+      {segment.start === pr.start && text.trim() && (
+        <div className="reader-chunk-status" role="status">
+          <span>{breakdown.error || (breakdown.stopped
+            ? t("Préparation arrêtée", "Preparation stopped")
+            : t("Préparation de ce passage…", "Preparing this section…"))}</span>
+          {(breakdown.error || breakdown.stopped) && (
+            <button className="btn sm soft" disabled={breakdown.pending} onClick={() => void breakdown.prepare([text], true)}>
+              {t("Réessayer", "Retry")}
+            </button>
+          )}
+        </div>
+      )}
+      {renderParagraphs(segment.start, segment.end)}
+    </>;
+  };
 
   const pageEl = (
     <div
       ref={pageRef}
       data-tour="page"
-      className={`page ${markClass}${chunkMode ? " chunk-page" : ""}${chineseStudy ? studyClass : ""}${illum ? " illuminate" : ""}`}
+      data-reader-page={page}
+      className={`page ${markClass}${inlineEnabled ? " annotation-spacing" : ""}${chunkMode ? " chunk-page" : ""}${chineseStudy ? studyClass : ""}${illum ? " illuminate" : ""}`}
       onPointerDown={onPointerDown}
       onPointerOver={onPointerOver}
       onContextMenu={onWordContextMenu}
       lang={lang}
       dir={li.rtl ? "rtl" : undefined}
     >
-      <motion.div className="lantern" animate={lantern} style={{ opacity: lanternOn && !chunkMode ? 1 : 0, transition: "opacity .3s ease" }} />
+      <div className="reader-lantern-track" aria-hidden="true">
+        <motion.div className="lantern" animate={lantern} style={{ opacity: lanternOn ? 1 : 0 }} />
+      </div>
       {illum && (
         <motion.div
           className="sweep"
@@ -1471,39 +1875,86 @@ export function Reader() {
           transition={{ duration: 0.525, ease: [0.4, 0, 0.2, 1] }}
         />
       )}
-      {cards ? (
-        <ChunkCards chunks={cards} text={pageText} tokens={tokens} first={pr.start} last={pr.end}
-          offset={pageTextStart} english={chunkEnglish} blurEnglish={chunkBlurEnglish} blur={blurKnown} cursor={cursor} part={tokenPart} />
-      ) : (
-        <>
-          {chunkMode && pageText.trim() && (
-            <div className="reader-chunk-status" role="status">
-              <span>{breakdown.error || (breakdown.stopped
-                ? t("Préparation arrêtée", "Preparation stopped")
-                : t("Préparation des expressions avec ChatGPT…", "Preparing chunks with ChatGPT…"))}</span>
-              {(breakdown.error || breakdown.stopped) && (
-                <button className="btn sm soft" disabled={breakdown.pending} onClick={() => void breakdown.prepare([pageText], true)}>
-                  {t("Réessayer", "Retry")}
-                </button>
-              )}
-            </div>
-          )}
-          {paragraphs}
-        </>
-      )}
+      {paged ? chunkMode ? renderChunkSegment(pr) : renderParagraphs(renderStart, renderEnd)
+        : (chunkMode ? basePages : continuousSections).map((segment) => {
+          const { start, end } = segment;
+          const contains = (index: number) => index >= start && index < end;
+          const selected = range && range.a < end && range.b >= start ? range : null;
+          const currentChunk = chunkMode && start === pr.start;
+          return <ReadingSlice key={start} values={[
+            tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
+            blurKnown, inlineEnabled, inline.pins, glowKeys, selected, contains(resumeAt) ? resumeAt : -1,
+            studyFocus !== null && contains(studyFocus) ? studyFocus : null,
+            contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, chunkMode, showChunkNotes, revealChunkNotes,
+            chunkMode ? breakdown.get(segmentText(segment)) : null, currentChunk,
+            currentChunk && breakdown.error, currentChunk && breakdown.stopped, currentChunk && breakdown.pending,
+          ]} draw={() => chunkMode
+            ? <div className="reader-chunk-segment">{renderChunkSegment(segment)}</div>
+            : renderParagraphs(start, end)} />;
+        })}
     </div>
   );
   const selectedWord = selection ? pageWordKey(selection.surface, selection.sentence) : null;
-  const chunkStart = selection ? tokens[selection.tokenIndex].s - pageTextStart : -1;
-  const passageChunk = breakdown.chunks?.find((chunk) => chunk.start <= chunkStart && chunkStart < chunk.end);
+  const selectedPage = selection ? basePages[pageOfToken(basePages, selection.tokenIndex)] : undefined;
+  const selectedChunks = breakdown.get(segmentText(selectedPage));
+  const chunkStart = selection ? tokens[selection.tokenIndex].s - (tokens[selectedPage?.start ?? 0]?.s ?? 0) : -1;
+  const passageChunk = selectedChunks?.find((chunk) => chunk.start <= chunkStart && chunkStart < chunk.end);
+  const saveClipFor = async (key: string, surface: string, a: number, b: number, definition: string, automatic = false) => {
+    const player = playerRef.current;
+    if (!lesson.media_path || !player || !key) return;
+    const [first, last] = sentenceBounds(tokens, a);
+    const sentence = b < last ? player.phraseTime(first, last, true) : null;
+    const preferSentence = !!sentence && sentence.end - sentence.start <= 6;
+    const bounds = preferSentence ? [first, last] as const : a === b ? phraseRange(a) : [a, b + 1] as const;
+    const clip = preferSentence ? sentence : bounds && player.phraseTime(...bounds);
+    if (!bounds || !clip) {
+      if (!automatic) toast(t("Aucun audio minuté ici.", "No timed audio here."));
+      return;
+    }
+    const [left, right] = bounds;
+    const text = displayText(lesson.text.slice(tokens[left].s, tokens[right - 1].e), lang).replace(/\s+/g, " ").trim();
+    const setting = `training_deck_${lang}`;
+    const deck = readTrainingDeck(useApp.getState().settings[setting]);
+    const previous = deck[key] ?? {};
+    const recordings = lessonClips(previous);
+    if (automatic && recordings.length && settings.auto_save_more_word_audio !== "1") return;
+    if (automatic && recordings.some((saved) => saved.lessonId === lesson.id && saved.token === a &&
+        saved.start === clip.start && saved.end === clip.end)) return;
+    if (!automatic && !termsRef.current[key]) setStatus(key, 1, { context: text, translation: definition });
+    deck[key] = withLessonClip({
+      ...previous,
+      definition: previous.definition || termsRef.current[key]?.translation || definition || undefined,
+    }, { ...clip, lessonId: lesson.id, token: a, text, highlight: surface });
+    try {
+      await setSetting(setting, JSON.stringify(deck));
+      if (!automatic) toast(t("Expression audio enregistrée dans Entraînement", "Audio phrase saved to Training"));
+    } catch (error) {
+      toast(errorText(error), "error");
+    }
+  };
+  const saveClip = (definition: string) => {
+    if (selection && range) void saveClipFor(selection.key, selection.surface, range.a, range.b, definition);
+  };
+  autoSaveClip.current = (index) => {
+    const token = tokens[index];
+    if (settings.auto_save_word_audio === "1" && token?.w) {
+      void saveClipFor(token.k, displayText(token.t, lang), index, index, "", true);
+    }
+  };
+  const openPageQuiz = lang === "zh" ? () => { playerRef.current?.pause(); setPageQuiz(true); } : undefined;
   const wordPanel = (
     <WordPanel
       lang={lang}
       sel={selection}
       term={selection ? terms[selection.key] : undefined}
       preparedExplanation={selectedWord && lang === "zh" ? explanations.answers[selectedWord] : undefined}
-      preparedTranslation={selectedWord ? translations.answers[selectedWord] : undefined}
+      preparedTranslation={selection?.words === 1 && (terms[selection.key]?.status ?? 0) < 4
+        ? translations.answers[pageWordKey(selection.surface, selection.sentence, selection.before.length)] : undefined}
+      localWordLookup={translationEngine === "chatgpt"}
+      batchLookup={translationEngine === "chatgpt" && selection?.words === 1 && (terms[selection.key]?.status ?? 0) < 4}
+      shareWordRequest={inlineEnabled && selection?.words === 1}
       passageChunk={passageChunk}
+      onSaveClip={lesson.media_path && lesson.timings && selection && selection.words <= EXPR_MAX_WORDS ? saveClip : undefined}
       onStatus={(k, s) => setStatus(k, s)}
       onTranslation={onTranslation}
       onSelectPhrase={(a, b) => select(a, b)}
@@ -1523,7 +1974,17 @@ export function Reader() {
 
   // page qui ne tourne pas avec la lecture : où en est la lanterne ?
   const cursorPage = cursor >= 0 ? pageOfToken(pages, cursor) : -1;
-  const away = follow || cursor < 0 || cinema || complete ? 0 : cursorPage !== page ? (cursorPage > page ? 1 : -1) : lanternOut;
+  const away = cursor < 0 || cinema || complete ? 0
+    : !paged || cursorPage === page ? lanternOut
+    : !follow || scrollDetached.current ? (cursorPage > page ? 1 : -1) : 0;
+
+  const showBackToCurrent = cursor >= 0 && !cinema && !complete && (manualScroll || away !== 0);
+
+  const timelinePanel = () => <TimelinePanel key={lesson.id} lessonId={lesson.id} source={lesson.text}
+    pageStarts={chatPageStarts} page={page}
+    length={timelineChoice?.id === lesson.id ? timelineChoice.length : null}
+    onLength={(length) => setTimelineChoice({ id: lesson.id, length })}
+    onClose={floating ? () => setAside("word") : undefined} />;
 
   const followPill = (
     <motion.button
@@ -1534,17 +1995,10 @@ export function Reader() {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 6, scale: 0.97, transition: { duration: 0.15 } }}
       transition={{ type: "spring", stiffness: 420, damping: 32 }}
-      title={t("Rejoindre la lanterne : la page et le mot où la lecture en est", "Catch up with the lantern: the page and the word playback has reached")}
+      title={t("Revenir au passage lu", "Return to the current playback position")}
     >
-      <span className="follow-dot" />
-      <span className="follow-text">
-        {cursorPage !== page
-          ? t(`La lecture est page ${cursorPage + 1}`, `Playback is on page ${cursorPage + 1}`)
-          : away > 0
-            ? t("La lecture continue plus bas", "Playback continues further down")
-            : t("La lecture est plus haut", "Playback is further up")}
-      </span>
-      <strong>{t("Y aller", "Go there")}</strong>
+      <span className="follow-position" aria-hidden="true" />
+      {t("Revenir à la lecture", "Back to current")}
     </motion.button>
   );
 
@@ -1554,14 +2008,32 @@ export function Reader() {
     initial: "enter",
     animate: "center",
     exit: "exit",
-    transition: { duration: 0.32, ease: [0.2, 0.8, 0.2, 1] },
+    transition: { duration: reducedMotion ? 0 : 0.32, ease: [0.2, 0.8, 0.2, 1] },
+    onAnimationComplete: (phase: string) => {
+      if (phase === "center" && (seekLantern.current || scrollRef.current || inlineEnabled)) setRelayout((n) => n + 1);
+    },
   } as const;
 
-  const dots = (
-    <div className="page-dots" aria-hidden="true">
-      {pages.map((_, i) => (
-        <button key={i} className={i === page ? "on" : i < page ? "done" : ""} onClick={() => goPage(i)} tabIndex={-1} />
+  const pageControls = (
+    <div className="player-page-controls" role="group" aria-label={t("Pages de la leçon", "Lesson pages")}>
+      {paged && pages.length > 1 && (pages.length <= MAX_DOTS ? (
+        <div className="page-dots">
+          {pages.map((_, i) => (
+            <button key={i} type="button" className={i === page ? "on" : i < page ? "done" : ""}
+              aria-current={i === page ? "page" : undefined} aria-label={t(`Page ${i + 1}`, `Page ${i + 1}`)}
+              title={t(`Page ${i + 1}`, `Page ${i + 1}`)} onClick={() => goPage(i)} />
+          ))}
+        </div>
+      ) : (
+        <div className="page-rail" aria-hidden="true">
+          <i style={{ width: `${((page + 1) / pages.length) * 100}%` }} />
+        </div>
       ))}
+      {paged && <span className="num player-page-number">{page + 1} / {pages.length}</span>}
+      <button type="button" className="icon-btn page-finish" onClick={finishPage} disabled={illum}
+        aria-label={finishLabel} title={paged ? `${finishLabel} · ${hint}` : finishLabel} data-tour="finish">
+        <Icon name="read" size={21} />
+      </button>
     </div>
   );
 
@@ -1593,7 +2065,7 @@ export function Reader() {
   };
 
   return (
-    <div ref={rootRef} className={`reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}${chunkMode ? " chunk-reader" : ""}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
+    <div ref={rootRef} className={`reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
       style={{ ...look.style, "--chunk-size": `${chunkSize}px` } as React.CSSProperties}>
       <div className="reader-col" ref={colRef}>
         <div className="reader-top drag" data-tauri-drag-region>
@@ -1642,11 +2114,11 @@ export function Reader() {
               </motion.span>
             )}
           </AnimatePresence>
-          {!cinema && (
-            <div className="look-anchor no-drag">
+          <div className="look-anchor no-drag">
               <button
                 className={`icon-btn look-btn ${lookOpen ? "on" : ""}`}
                 data-tour="display"
+                data-reader-display
                 onClick={() => setLookOpen((v) => !v)}
                 aria-expanded={lookOpen}
                 aria-label={t("Affichage : police, taille, couleur, mise en page", "Display: font, size, color, layout")}
@@ -1656,37 +2128,36 @@ export function Reader() {
                   A<small>a</small>
                 </span>
               </button>
-              <DisplayMenu open={lookOpen} onClose={closeLook} lang={lang} />
-            </div>
-          )}
+              <DisplayMenu open={lookOpen} onClose={closeLook} lang={lang} media={!!lesson.media_path} onPlaybackHost={setPlaybackHost} />
+          </div>
           <button type="button" className="icon-btn no-drag" onClick={() => void copyPage()}
             disabled={pr.start >= pr.end} aria-label={t("Copier le texte de la page", "Copy page text")}
             title={t("Copier le texte de la page", "Copy page text")}
           >
             <Icon name="copy" size={17} />
           </button>
-          <PagePreloadMenu key={lesson.id} eligible={canPreload} savedCount={settings.translation_preload_ahead ?? "5"}
+          <button type="button" className={`icon-btn no-drag look-btn look-anchor${translations.wholeLesson ? " on" : ""}`}
+            disabled={!tokens.length || translations.progress?.stopping || (!translations.wholeLesson && !!translations.progress?.running) || !!explanations.progress?.running}
+            aria-label={wholePreloadLabel}
+            title={wholePreloadProgress?.running ? `${wholePreloadLabel} · ${wholePreloadProgress.done}/${wholePreloadProgress.total}` : wholePreloadLabel}
+            onKeyDown={(event) => { if (event.key === " ") event.stopPropagation(); }}
+            onClick={translations.wholeLesson ? translations.stop : translations.startWholeLesson}>
+            <Icon name={translations.wholeLesson ? "stop" : "layers"} size={17} />
+            {wholePreloadProgress?.running && <span className="page-ai-busy" aria-hidden="true" />}
+          </button>
+          <PagePreloadMenu key={lesson.id} eligible={canPreload} hasText={!!pageText.trim()} simplify={() => setSimplify(true)}
+            chunks={{ progress: breakdown.progress, stop: breakdown.stop, start: preloadChunks,
+              savedCount: settings.chunk_preload_ahead ?? "0", ready: !!breakdown.chunks }}
+            translationEngine={translationEngine} onTranslationEngine={chooseTranslationEngine}
+            paged={paged} translationModel={translationModel} onTranslationSettings={() => useApp.getState().openSettings("ai")}
             translations={{ progress: translations.progress, stop: translations.stop,
-              enabled: translations.enabled, start: (count) => {
+              enabled: translations.enabled, savedCount: translationCount, start: (count) => {
                 translations.start(count);
                 void setSetting("translation_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
               } }}
             explanations={lang === "zh" ? { progress: explanations.progress, stop: explanations.stop,
               start: () => void explanations.prepare(lang, lesson.text, tokens, pr.start, pr.end, terms) } : undefined}
           />
-          <button type="button" className="icon-btn no-drag" onClick={() => setSimplify(true)}
-            aria-label={t("Simplifier le texte", "Simplify text")} title={t("Simplifier le texte", "Simplify text")}
-          >
-            <Icon name="sparkle" size={17} />
-          </button>
-          <button type="button" className={`icon-btn no-drag chunk-tool${breakdown.chunks || breakdown.pending ? " on" : ""}`}
-            onClick={() => setChunkTools(true)} disabled={!pageText.trim()}
-            aria-label={t("Découpage en expressions", "Chunk breakdown")}
-            title={chunkStatus || t("Découper avec ChatGPT", "Chunk breakdown with ChatGPT")}
-          >
-            <Icon name="chunks" size={17} />
-            {breakdown.pending && <span className="chunk-tool-count">{chunkProgress?.done}/{chunkProgress?.total}</span>}
-          </button>
           {floating && (
             <button
               className={`icon-btn no-drag chat-float-btn ${aside === "chat" ? "on" : ""}`}
@@ -1699,6 +2170,9 @@ export function Reader() {
               {chatBusy && aside !== "chat" && <span className="tab-live" />}
             </button>
           )}
+          {floating && <button type="button" className={`icon-btn no-drag${aside === "timeline" ? " on" : ""}`}
+            aria-label={t("Chronologie", "Timeline")} title={t("Chronologie", "Timeline")} aria-expanded={aside === "timeline"}
+            onClick={() => setAside(aside === "timeline" ? "word" : "timeline")}><Icon name="clock" size={17} /></button>}
           {!cinema && (
             <button
               className="icon-btn no-drag panel-btn"
@@ -1730,7 +2204,7 @@ export function Reader() {
               // la vidéo s'arrête sur le mot touché ; il ne se fait entendre que si elle était déjà en pause
               const wasPlaying = !!playerRef.current?.isPlaying();
               playerRef.current?.pause();
-              select(i, i, wasPlaying ? false : 0);
+              lookupWord(i, wasPlaying ? false : 0);
             }}
             onVideoReady={(path) => setData((d) => (d ? { ...d, lesson: { ...d.lesson, video_path: path } } : d))}
             cinema={cinema}
@@ -1741,17 +2215,19 @@ export function Reader() {
         )}
 
         {paged ? (
-          <div className="reader-leaves" onWheel={onSwipe} onPointerDown={onVoidDown} {...touchProps}>
+          <div className={`reader-leaves${inlineEnabled ? " annotation-gutter" : ""}`} onWheel={onSwipe} onPointerDown={onVoidDown} {...touchProps}>
             {arrow("left")}
             <div className="leaf">
-              <div className={`leaf-view${chunkMode ? " chunk-scroll" : ""}`}
+              <div className="leaf-view"
                 ref={setLeafView}
-                onScroll={chunkMode ? onReaderScroll : undefined}>
+                onScroll={onReaderScroll}
+                onWheelCapture={onManualScroll}
+                onTouchMoveCapture={onManualScroll}>
                 {/* composition des pages : copie invisible du titre et de la page, mêmes styles */}
                 <div className="leaf-ghost" ref={ghostRef} aria-hidden="true" inert>
                   {header}
                 </div>
-                <div className={`page leaf-measure ${markClass}${studyClass}`} ref={measureRef} lang={lang} dir={li.rtl ? "rtl" : undefined} aria-hidden="true" />
+                <div className={`page leaf-measure ${markClass}${chineseStudy ? studyClass : ""}${chunkMode ? " chunk-page" : ""}${inlineEnabled ? " annotation-spacing" : ""}`} ref={measureRef} lang={lang} dir={li.rtl ? "rtl" : undefined} aria-hidden="true" />
                 <AnimatePresence mode="wait" initial={false} custom={turn * flip}>
                   <motion.div key={page} className="leaf-page" {...turnProps}>
                     {page === 0 && header}
@@ -1759,79 +2235,16 @@ export function Reader() {
                   </motion.div>
                 </AnimatePresence>
               </div>
-              <footer className="leaf-foot">
-                <div className="leaf-progress">
-                  {pages.length > 1 &&
-                    (pages.length <= MAX_DOTS ? (
-                      dots
-                    ) : (
-                      <div className="leaf-rail" aria-hidden="true">
-                        <i style={{ width: `${((page + 1) / pages.length) * 100}%` }} />
-                      </div>
-                    ))}
-                  {pages.length > 1 && (
-                    <span className="num">
-                      {page + 1} / {pages.length}
-                    </span>
-                  )}
-                </div>
-                {/* la page ne tourne pas avec la lecture : le conseil cède la place à « Y aller » */}
-                <div className="leaf-mid">
-                  <AnimatePresence mode="wait" initial={false}>
-                    {away !== 0 ? (
-                      followPill
-                    ) : (
-                      <motion.p key="hint" className="leaf-hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
-                        {hint}
-                      </motion.p>
-                    )}
-                  </AnimatePresence>
-                </div>
-                <button className="btn primary glow" onClick={finishPage} disabled={illum} data-tour="finish">
-                  {finishLabel}
-                  <Icon name="forward" size={15} stroke={2} />
-                </button>
-              </footer>
             </div>
             {arrow("right")}
           </div>
         ) : (
-          <div className="reader-scroll" ref={scrollRef} onScroll={onReaderScroll} onPointerDown={onVoidDown} {...touchProps}>
+          <div className="reader-scroll" ref={scrollRef} onScroll={onReaderScroll} onWheelCapture={onManualScroll} onTouchMoveCapture={onManualScroll} onPointerDown={onVoidDown} {...touchProps}>
             <div className="reader-inner">
               {header}
 
-              <AnimatePresence mode="wait" initial={false} custom={turn * flip}>
-                <motion.div key={page} {...turnProps}>
-                  {pageEl}
-                </motion.div>
-              </AnimatePresence>
+              {pageEl}
 
-              <div className="page-end">
-                {pages.length > 1 && (
-                  <div className="page-nav">
-                    <button className="icon-btn" onClick={() => goPage(page - 1)} disabled={page === 0} aria-label={t("Page précédente", "Previous page")}>
-                      <Icon name="left" />
-                    </button>
-                    <span className="num">
-                      {page + 1} / {pages.length}
-                    </span>
-                    <button
-                      className="icon-btn"
-                      onClick={() => goPage(page + 1)}
-                      disabled={isLast && !nextChapter}
-                      aria-label={isLast ? t("Chapitre suivant sans marquer", "Next chapter without marking") : t("Page suivante sans marquer", "Next page without marking")}
-                    >
-                      <Icon name="right" />
-                    </button>
-                  </div>
-                )}
-                <p>{hint}</p>
-                <button className="btn primary lg glow" onClick={finishPage} disabled={illum} data-tour="finish">
-                  {finishLabel}
-                  <Icon name="forward" size={16} stroke={2} />
-                </button>
-              </div>
-              {pages.length > 1 && dots}
             </div>
           </div>
         )}
@@ -1845,10 +2258,12 @@ export function Reader() {
           page={page}
           onPage={onPlayerPage}
           onCursor={setCursor}
+          settingsHost={playbackHost}
+          pageControls={cinema ? undefined : pageControls}
           videoHost={videoHost}
           videoOff={isVideo && !videoShown && !cinema}
           onState={onPlayback}
-          onResynced={(r) => (r.text ? retext(lesson.id) : setData((d) => (d ? { ...d, lesson: { ...d.lesson, timings: r.timings, timing_v: 2 } } : d)))}
+          onResynced={(r) => (r.text ? retext(lesson.id) : setData((d) => (d ? { ...d, lesson: { ...d.lesson, timings: r.timings, timing_v: r.timing_v } } : d)))}
           onVoiced={(v) => setData((d) => (d ? { ...d, lesson: { ...d.lesson, ...v, position: 0 } } : d))}
           autoplay={autoplay}
           onFinished={onFinished}
@@ -1863,12 +2278,12 @@ export function Reader() {
         </AnimatePresence>
 
         <AnimatePresence>
-          {floating && aside === "chat" && (
+          {floating && (aside === "chat" || aside === "timeline") && (
             <motion.div
-              key="chat-float"
+              key={aside}
               className="chat-float"
               role="dialog"
-              aria-label={t("Chat sur la leçon", "Chat about the lesson")}
+              aria-label={aside === "timeline" ? t("Chronologie", "Timeline") : t("Chat sur la leçon", "Chat about the lesson")}
               initial={{ opacity: 0, x: 18, scale: 0.98 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 14, scale: 0.98, transition: { duration: 0.16 } }}
@@ -1877,17 +2292,14 @@ export function Reader() {
                 if (e.key === "Escape" && !e.defaultPrevented) setAside("word");
               }}
             >
-              <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onClose={() => setAside("word")} />
+              {aside === "timeline" ? timelinePanel() : <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onPageQuiz={openPageQuiz} onClose={() => setAside("word")} />}
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* mode défilement : au-dessus du lecteur audio (en mode pages, dans le bas de page) */}
-        {!paged && (
-          <div className="follow-slot">
-            <AnimatePresence>{away !== 0 && followPill}</AnimatePresence>
-          </div>
-        )}
+        <div className="follow-slot">
+          <AnimatePresence>{showBackToCurrent && followPill}</AnimatePresence>
+        </div>
 
         <AnimatePresence>
           {upNext && pl && (
@@ -1901,8 +2313,25 @@ export function Reader() {
         </AnimatePresence>
 
         <AnimatePresence>
-          {complete && (
-            <motion.div className="complete" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          {complete && reviewWords && (
+            <motion.div key="lesson-review" className="complete" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <LessonReview lessonId={lesson.id} lang={lang} words={reviewWords} onBack={() => setReviewWords(null)} onLibrary={() => go("library")}
+                onGrade={async ({ term }, known) => {
+                  if (known) await resetReviewWord(lang, term, () => saveReaderTerm({ lang, term, status: 0 }));
+                  if (useApp.getState().lessonId !== lesson.id) return;
+                  reviewedTerms.current.add(term);
+                  if (known) {
+                    setTerms((previous) => {
+                      const next = { ...previous };
+                      delete next[term];
+                      return next;
+                    });
+                  }
+                }} />
+            </motion.div>
+          )}
+          {complete && !reviewWords && (
+            <motion.div key="lesson-complete" className="complete" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <motion.div className="complete-card" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 22 }}>
                 <div className="burst">
                   {Array.from({ length: 14 }).map((_, i) => (
@@ -1964,6 +2393,8 @@ export function Reader() {
                         readToks.current = new Uint8Array(tokens.length);
                         session.current = { read: 0, known: 0, lingqs: 0 };
                         setComplete(null);
+                        scrollCommitted.current = 0;
+                        if (!paged) scrollRef.current?.scrollTo({ top: 0, behavior: "instant" });
                         goPage(0);
                       }}
                     >
@@ -1971,6 +2402,18 @@ export function Reader() {
                     </button>
                   )}
                 </div>
+                {tokens.some((token) => token.w && (terms[token.k]?.status ?? 0) >= 1 && (terms[token.k]?.status ?? 0) <= 3) && (
+                  <button type="button" className="btn soft" onClick={() => {
+                    const app = useApp.getState();
+                    const queued = new Set(readReviewQueue(app.settings[reviewQueueKey(lang)]).map((card) => card.id));
+                    const remaining = lessonReviewWords(lesson.text, tokens, termsRef.current).filter(({ term }) =>
+                      !reviewedTerms.current.has(term) && !queued.has(JSON.stringify([lesson.id, term])));
+                    if (remaining.length) setReviewWords(remaining);
+                    else toast(t("Les cartes de cette leçon ont été révisées ou envoyées.", "This lesson’s cards have already been reviewed or sent to Training."));
+                  }}>
+                    <Icon name="layers" size={16} /> {t("Réviser les mots à apprendre", "Review Learning words")}
+                  </button>
+                )}
                 <button className="btn danger sm" onClick={() => void removeLesson()}>
                   <Icon name="trash" size={15} />
                   {lesson.kind === "book"
@@ -2006,26 +2449,16 @@ export function Reader() {
                 exit={{ opacity: 0, x: aside === "chat" ? -12 : 12 }}
                 transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
               >
-                {aside === "word" ? wordPanel : <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} />}
+                {aside === "word" ? wordPanel : aside === "timeline" ? timelinePanel()
+                  : <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onPageQuiz={openPageQuiz} />}
               </motion.div>
             </AnimatePresence>
           </motion.div>
         )}
       </aside>
 
-      <Sheet open={chunkTools} onClose={() => setChunkTools(false)} title={t("Découpage en expressions", "Chunk breakdown")} width={420}
-        footer={breakdown.pending
-          ? <button className="btn soft" onClick={breakdown.stop}>{t("Arrêter", "Stop")}</button>
-          : <button className="btn primary" disabled={!validChunkAhead || !pageText.trim()} onClick={preloadChunks}>{t("Préparer", "Prepare")}</button>}>
-        <div className="chunk-preload">
-          <label htmlFor="chunk-pages-ahead">{t("Pages d’avance", "Pages ahead")}</label>
-          <input id="chunk-pages-ahead" className="input" type="number" min="0" step="1"
-            value={chunkAhead} onChange={(e) => setChunkAhead(e.target.value)} disabled={breakdown.pending} />
-          <p className="muted">{t("La page actuelle est incluse. Vous pouvez continuer à lire.", "Includes the current page. You can keep reading while it runs.")}</p>
-          {chunkStatus && <div role="status">{chunkStatus}</div>}
-          {chunkProgress && <progress max={chunkProgress.total} value={chunkProgress.done} />}
-        </div>
-      </Sheet>
+      {pageQuiz && lang === "zh" && <ChinesePageQuiz key={pageKey} text={lesson.text} tokens={tokens}
+        start={pr.start} end={pr.end} terms={terms} onClose={() => setPageQuiz(false)} />}
       <SimplifySheet open={simplify} onClose={() => setSimplify(false)} lessonTitle={lesson.title} text={lesson.text} lang={lang} />
       <AddToPlaylist lesson={adding?.lesson ?? null} all={adding?.all ?? []} onClose={() => setAdding(null)} />
     </div>

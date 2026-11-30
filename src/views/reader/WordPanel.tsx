@@ -1,4 +1,4 @@
-import { ReaderExplain } from "./ReaderExplain";
+import { ExplanationParts, ReaderExplain } from "./ReaderExplain";
 import { displayText } from "../../lib/tokenize";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import { t } from "../../lib/i18n";
 import { preparePronunciation, pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
 import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Status, Term, WordAnswer } from "../../lib/types";
-import { pendingTranslation } from "./pagePreload";
+import { pendingTranslation, requestWordPreload } from "./pagePreload";
 import { loadReaderDictionary } from "./dictionaryLookup";
 
 export interface Selection {
@@ -50,7 +50,11 @@ const statusOpts = (): { s: Status; label: string; sw: string }[] => [
 interface Props {
   preparedExplanation?: Explanation;
   preparedTranslation?: WordAnswer;
+  shareWordRequest?: boolean;
+  localWordLookup?: boolean;
+  batchLookup?: boolean;
   passageChunk?: PassageChunk;
+  onSaveClip?: (definition: string) => void;
   lang: LangCode;
   sel: Selection | null;
   term: Term | undefined;
@@ -129,7 +133,7 @@ function DictionaryDefinitions({ dict, lang, surface, onGloss }: {
   );
 }
 
-export function WordPanel({ lang, sel, term, preparedExplanation, preparedTranslation, passageChunk, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
+export function WordPanel({ lang, sel, term, preparedExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const openGuide = useApp((s) => s.openGuide);
@@ -139,10 +143,12 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
   const llmDownloading = useApp((s) => s.models.some((m) => m.kind === "llm" && !!s.downloads[m.id] && !s.downloads[m.id].error));
   // traduction confiée à l'IA en ligne (Réglages › IA) : fournisseur et modèle font partie de la demande
   const online = useOnline();
-  const onlineKey = online.words ? `${online.provider.id}:${online.model}:${online.ready}` : "";
+  const onlineWords = online.words && !(localWordLookup && sel?.words === 1);
+  const onlineKey = onlineWords ? `${online.provider.id}:${online.model}:${online.ready}` : "";
   const [dict, setDict] = useState<DictResult | null>(null);
   const [ai, setAi] = useState("");
   const [aiNote, setAiNote] = useState("");
+  const [aiPreloaded, setAiPreloaded] = useState(false);
   const [aiState, setAiState] = useState<"idle" | "loading" | "stream" | "done" | "nomodel" | "error">("idle");
   const [aiError, setAiError] = useState("");
   const [slow, setSlow] = useState(false);
@@ -154,6 +160,9 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
   const sentence = sel?.sentence ?? "";
   const surface = sel?.surface ?? "";
   const after = sel?.after ?? "";
+  const localOnly = !!localWordLookup && sel?.words === 1;
+  const batchOffset = batchLookup ? sel?.before.length : undefined;
+  const batchModel = batchLookup ? settings.online_model_chatgpt_preload || settings.online_model_chatgpt : undefined;
   const canLookUp = !!sel && dictLookable(lang, sel);
 
   useLayoutEffect(() => {
@@ -170,6 +179,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
     const showWord = (answer: WordAnswer) => {
       setAi(answer.translation);
       setAiNote(answer.note);
+      setAiPreloaded(!!answer.preloaded);
       setAiState("done");
       if (answer.translation && !termRef.current?.translation && (!sel.isPhrase || termRef.current)) {
         onTranslation(sel.key, answer.translation, answer.note, sel.sentence, true);
@@ -183,6 +193,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
     }
     setAi("");
     setAiNote("");
+    setAiPreloaded(false);
     setAiError("");
     setAiState("loading");
     setSlow(false);
@@ -208,6 +219,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           }
           return;
         }
+        const lookupOptions = { localOnly, batchOffset };
         const translateWord = () => api().aiWord(lang, sel.surface, sel.sentence, (piece) => {
           if (id !== reqId.current) return;
           raw += piece;
@@ -215,9 +227,10 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           const line = raw.split("\n").find((l) => /^\s*(sens|meaning)/i.test(l)) ?? raw.split("\n")[0];
           setAi(line.replace(/^\s*(sens|meaning)\s*[:：]\s*/i, ""));
           setAiState("stream");
-        });
-        const pending = pendingTranslation(lang, sel.surface, sel.sentence);
-        const res = await (pending ?? translateWord());
+        }, false, lookupOptions);
+        const pending = pendingTranslation(lang, sel.surface, sel.sentence, lookupOptions);
+        const res = await (pending ?? (shareWordRequest
+          ? requestWordPreload(lang, sel.surface, sel.sentence, lookupOptions) : translateWord()));
         if (id !== reqId.current) return;
         showWord(res);
       } catch (e) {
@@ -229,14 +242,14 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           setAiError(errorText(e));
         }
       }
-    }, online.words && online.provider.id === "chatgpt" ? 0 : 90);
+    }, onlineWords && online.provider.id === "chatgpt" ? 0 : 90);
     return () => {
       reqId.current++;
       window.clearTimeout(t);
       window.clearTimeout(slowTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation]);
+  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, localOnly, batchOffset, batchModel]);
 
   // la prononciation se prépare dès le toucher : le haut-parleur répond aussitôt
   useEffect(() => {
@@ -304,6 +317,12 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           <div className="wp-block">
             <span className="eyebrow">{t("Raccourcis", "Shortcuts")}</span>
             <div className="shortcuts">
+              <span><span className="kbd">A</span> <span className="kbd">D</span></span>
+              <span>{t("Mot nouveau ou en apprentissage précédent ou suivant", "Previous or next New or Learning word")}</span>
+              <span><span className="kbd">S</span></span>
+              <span>{t("Consulter et apprendre le mot", "Look up and learn the word")}</span>
+              <span><span className="kbd">W</span></span>
+              <span>{t("Marquer comme connu", "Mark as Known")}</span>
               <span>
                 <span className="kbd">←</span>
                 <span className="kbd">→</span>
@@ -406,7 +425,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           ) : aiState === "error" ? (
             <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
               {aiError}
-              {online.words && (
+              {onlineWords && (
                 <button className="btn sm soft" onClick={() => openSettings("ai")}>
                   {t("Réglages de l'IA", "AI settings")}
                 </button>
@@ -417,7 +436,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
               <div className="skeleton" style={{ height: 28, width: "60%" }} />
               {slow && (
                 <span className="muted" style={{ fontSize: 12.5 }}>
-                  {online.words
+                  {onlineWords
                     ? t(`${online.provider.name} réfléchit… La réponse arrive d'Internet.`, `${online.provider.name} is thinking… The answer is coming over the Internet.`)
                     : t("L'IA locale s'éveille… La toute première fois, cela prend quelques secondes.", "The local AI is waking up… The very first time, it takes a few seconds.")}
                 </span>
@@ -431,10 +450,14 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
         {passageChunk && (
           <div className="wp-chunk" aria-label={t("Traduction du groupe de mots", "Chunk translation")}>
             <strong lang={lang} dir="auto">{displayText(passageChunk.text, lang)}</strong>
+            {!!passageChunk.parts?.length && <ExplanationParts parts={passageChunk.parts} lang={lang} />}
             <span className="wp-chunk-translation" lang="en">→ {passageChunk.translation}</span>
           </div>
         )}
         <ReaderExplain key={JSON.stringify([lang, sel.surface, sel.sentence])} lang={lang} selection={sel.surface} sentence={sel.sentence} prepared={preparedExplanation} />
+        {onSaveClip && <button className="btn sm soft" type="button" onClick={() => onSaveClip(aiState === "done" ? ai : "")}>
+          <Icon name="speaker" size={15} /> {t("Enregistrer avec l’audio", "Save with audio")}
+        </button>}
 
         {sel.isPhrase &&
           !term &&
@@ -472,10 +495,12 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
       </div>
       <div className="wp-foot">
         <div className="wp-source">
-          <span className={`dot ${online.words ? "online" : "ok"}`} />
+          <span className={`dot ${onlineWords || aiPreloaded ? "online" : "ok"}`} />
           {aiState === "nomodel"
             ? t("Dictionnaire hors ligne", "Offline dictionary")
-            : online.words
+            : aiPreloaded
+            ? t("Préchargé avec ChatGPT", "Preloaded with ChatGPT")
+            : onlineWords
               ? t(`Traduit en ligne par ${online.provider.name} · la phrase lui est envoyée`, `Translated online by ${online.provider.name} · the sentence is sent to it`)
               : t("Traduit sur votre Mac · aucune donnée envoyée", "Translated on your Mac · no data sent")}
         </div>

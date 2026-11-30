@@ -183,6 +183,8 @@ export interface ExplanationLine {
 
 export interface Explanation {
   meaning: string;
+  usage?: string;
+  reading?: string;
   parts: ExplanationLine[];
   examples: ExplanationLine[];
 }
@@ -190,6 +192,7 @@ export interface Explanation {
 export interface PassageChunk {
   text: string;
   translation: string;
+  parts?: ExplanationLine[];
   start: number;
   end: number;
 }
@@ -308,6 +311,7 @@ export interface WordAnswer {
   translation: string;
   note: string;
   cached: boolean;
+  preloaded?: boolean;
 }
 
 /** Conversation du chat. */
@@ -347,12 +351,25 @@ export interface ChatPatch {
 
 /** Longueur permise à la réflexion. */
 export type ChatEffort = "low" | "medium" | "high";
+export type TimelineLength = "short" | "medium" | "long";
+export interface TimelineEvent {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export type LessonPrompt = "summary" | "primer" | "context" | "timeline" | "tutor";
 
 export interface ChatOptions {
   think: boolean;
   effort: ChatEffort;
   /** passage lu dans la leçon jointe (position UTF-16), pour les longues leçons */
   focus: number | null;
+  preset?: LessonPrompt;
+  pageStarts?: number[];
+  topic?: string;
+  primerPages?: number;
+  difficulty?: "easier" | "harder";
 }
 
 export type ChatEvent = { type: "thought"; text: string } | { type: "answer"; text: string };
@@ -613,6 +630,11 @@ export interface OnlineCheck {
 }
 
 /** Connexion à ChatGPT de cet appareil (miroir de `chatgpt::Status`). */
+export interface ChatGptModelCatalog {
+  models: { id: string; name: string }[];
+  recommended: string | null;
+}
+
 export interface ChatGptStatus {
   signed_in: boolean;
   email: string;
@@ -770,6 +792,7 @@ export interface BackupRestored {
 /** Lanterne recalée sur la voix ; `text` : le texte, quand sa ponctuation oubliée a été reprise. */
 export interface Resynced {
   timings: string;
+  timing_v: number;
   text: string | null;
 }
 

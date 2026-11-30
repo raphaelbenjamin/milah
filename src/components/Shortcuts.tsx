@@ -21,6 +21,9 @@ function groups(arrowSeek: boolean): { title: string; rows: Row[] }[] {
         { keys: [["←", "→"]], label: arrowSeek
           ? t("Reculer ou avancer de 3 secondes avec audio ; sinon, changer de mot", "Back or forward 3 seconds with audio, otherwise move between words")
           : t("Mot précédent, mot suivant", "Previous word, next word") },
+        { keys: [["A"], ["D"]], label: t("Mot nouveau ou en apprentissage précédent ou suivant", "Previous or next New or Learning word") },
+        { keys: [["S"]], label: t("Consulter le mot et l’ajouter à l’apprentissage", "Look up the word and mark it as Learning") },
+        { keys: [["W"]], label: t("Marquer le mot comme connu", "Mark the word as Known") },
         { keys: [[shift, "←"], [shift, "→"]], label: t("Étendre la sélection", "Extend the selection") },
         { keys: [["1", "2", "3"]], label: t("Mot en apprentissage, niveau 1 à 3", "Word being learned, level 1 to 3") },
         { keys: [["K"], ["4"]], label: t("Mot connu", "Known word") },

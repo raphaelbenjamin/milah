@@ -5,19 +5,27 @@ import { Segmented, Switch } from "../components/ui";
 import { api, errorText, isTauri } from "../lib/api";
 import { t } from "../lib/i18n";
 import { naturalVoiceReady, pronounce, stopPronunciation } from "../lib/pronounce";
+import { speak, ttsAvailable } from "../lib/tts";
 import { useApp } from "../lib/store";
-import { needsTraining, readTrainingDeck, type Difficulty, type TrainingCard, type TrainingTask } from "../lib/training";
+import { lessonClipId, lessonClips, needsTraining, readTrainingDeck, type Difficulty, type LessonClip, type TrainingCard, type TrainingTask } from "../lib/training";
 import type { LangCode, Term } from "../lib/types";
 import "../styles/training.css";
+import { LightningCards } from "./training/LightningCards";
+
+type DrillCard = Term & { clipId?: string };
+type ClipTarget = { term: string; clip: LessonClip };
 
 type RecallFilter = "all" | "unchecked" | "checked";
 
 export function Training() {
   const lang = useApp((s) => s.lang)();
-  return <TrainingDeckView key={lang} lang={lang} />;
+  const [lightning, setLightning] = useState(false);
+  return lightning
+    ? <LightningCards key={lang} lang={lang} onBack={() => setLightning(false)} />
+    : <TrainingDeckView key={lang} lang={lang} onLightning={() => setLightning(true)} />;
 }
 
-function TrainingDeckView({ lang }: { lang: LangCode }) {
+function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning(): void }) {
   const key = `training_deck_${lang}`;
   const saved = useApp((s) => s.settings[key]);
   const setSetting = useApp((s) => s.setSetting);
@@ -87,13 +95,16 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
   const [audioProgress, setAudioProgress] = useState<{ done: number; total: number }>();
   const preparingAudio = useRef(false);
   const [shuffle, setShuffle] = useState(false);
-  const [drill, setDrill] = useState<Term[] | null>(null);
+  const [drill, setDrill] = useState<DrillCard[] | null>(null);
   const [position, setPosition] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [limit, setLimit] = useState(100);
   const [busy, setBusy] = useState<{ task: TrainingTask; done: number; total: number }>();
   const job = useRef<AbortController | null>(null);
   const grading = useRef(false);
+  const translationJob = useRef<AbortController | null>(null);
+  const [translating, setTranslating] = useState(false);
+  useEffect(() => () => translationJob.current?.abort(), []);
   useEffect(() => {
     let stale = false;
     void api().termsList({ lang, filter: "learning", limit: -1, offset: 0 }).then(({ items }) => {
@@ -106,6 +117,57 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
     const latest = readTrainingDeck(useApp.getState().settings[key]);
     for (const [term, patch] of updates) latest[term] = { ...latest[term], ...patch };
     await setSetting(key, JSON.stringify(latest));
+  };
+
+  const updateClips = async (updates: { term: string; clip: LessonClip; patch: Partial<Pick<LessonClip, "translation" | "recalled">> }[]) => {
+    const latest = readTrainingDeck(useApp.getState().settings[key]);
+    let changed = false;
+    for (const { term, clip, patch } of updates) {
+      const card = latest[term];
+      const clips = [...lessonClips(card)];
+      const index = clips.findIndex((item) => lessonClipId(item) === lessonClipId(clip) && item.text === clip.text);
+      if (index < 0) continue;
+      clips[index] = { ...clips[index], ...patch };
+      latest[term] = { ...card, clip: undefined, clips };
+      changed = true;
+    }
+    if (changed) await setSetting(key, JSON.stringify(latest));
+  };
+
+  const translateClips = async (targets: ClipTarget[]) => {
+    if (translationJob.current || !targets.length) return;
+    const run = new AbortController();
+    translationJob.current = run;
+    setTranslating(true);
+    try {
+      const texts = [...new Set(targets.map(({ clip }) => clip.text))];
+      const grouped = new Map<string, ClipTarget[]>();
+      for (const target of targets) {
+        const group = grouped.get(target.clip.text) ?? [];
+        group.push(target);
+        grouped.set(target.clip.text, group);
+      }
+      let missing = 0;
+      for (let start = 0; start < texts.length && !run.signal.aborted; start += 16) {
+        const batch = texts.slice(start, start + 16);
+        const answers = await api().learningPhraseGlosses(lang, batch);
+        if (run.signal.aborted) break;
+        await updateClips(batch.flatMap((text, index) => {
+          const translation = answers[index];
+          if (!translation) {
+            missing++;
+            return [];
+          }
+          return (grouped.get(text) ?? []).map((target) => ({ ...target, patch: { translation } }));
+        }));
+      }
+      if (missing && !run.signal.aborted) toast(t("Certaines traductions manquent. Réessayez pour les obtenir.", "Some sentences are still missing translations. Try again to fill them in."));
+    } catch (error) {
+      if (!run.signal.aborted) toast(errorText(error), "error");
+    } finally {
+      translationJob.current = null;
+      if (!run.signal.aborted) setTranslating(false);
+    }
   };
 
   const generate = async (task: TrainingTask, targets: Term[]) => {
@@ -148,15 +210,35 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
     { value: "misc", label: t("Divers", "Misc") },
   ] as const;
   // Previously archived cards rejoin the list if their word is still Learning.
-  const activeWords = words ?? [];
+  const activeWords = useMemo(() => {
+    const learning = words ?? [];
+    const present = new Set(learning.map(({ term }) => term));
+    const saved = Object.entries(deck).flatMap(([term, entry]): Term[] => {
+      const first = lessonClips(entry)[0];
+      return first && !present.has(term) ? [{
+        term, translation: entry.definition ?? "", context: first.text, status: 1,
+        lemma: "", note: "", updated_at: 0,
+      }] : [];
+    });
+    return [...learning, ...saved];
+  }, [deck, words]);
   const eligible = activeWords.filter(({ term }) => difficulty === "all" || deck[term]?.difficulty === difficulty);
-  const matches = eligible.filter(({ term }) => {
-    const recalled = deck[term]?.recalled;
-    return filter === "all" || (filter === "checked" ? recalled === true : recalled !== true);
-  });
-  const practice = matches.filter(({ term, translation }) => deck[term]?.definition?.trim() || translation.trim());
+  const matchesRecall = (recalled?: boolean) => filter === "all" || (filter === "checked" ? recalled === true : recalled !== true);
+  const matchingCards = new Map<string, DrillCard[]>();
+  for (const word of eligible) {
+    const entry = deck[word.term];
+    const clips = lessonClips(entry);
+    const cards = clips.length
+      ? clips.filter((clip) => matchesRecall(clip.recalled)).map((clip) => ({ ...word, clipId: lessonClipId(clip) }))
+      : matchesRecall(entry?.recalled) ? [word] : [];
+    if (cards.length) matchingCards.set(word.term, cards);
+  }
+  const matches = eligible.filter(({ term }) => matchingCards.has(term));
+  const candidates = [...matchingCards.values()].flat();
+  const practice = candidates.filter(({ term, translation, clipId }) => clipId || deck[term]?.definition?.trim() || translation.trim());
   const card = drill?.[position];
   const entry = card ? deck[card.term] : undefined;
+  const currentClip = card?.clipId ? lessonClips(entry).find((clip) => lessonClipId(clip) === card.clipId) : undefined;
   const example = entry?.example?.trim();
   const audioTexts = (term: string, sentence?: string) =>
     [audioMode !== "sentence" ? term : "", audioMode !== "word" ? sentence?.trim() || "" : ""].filter(Boolean);
@@ -165,8 +247,8 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
   const audioSource = azureEnabled ? `azure:${voice}` : `local:${localVoice}:${installedVoice}`;
   const [audioCache, setAudioCache] = useState<{ source: string; texts: Set<string> }>();
   const readyAudio = audioCache?.source === audioSource ? audioCache.texts : undefined;
-  const clipList = useMemo(() => JSON.stringify([...new Set((words ?? []).flatMap(({ term }) =>
-    [term, deck[term]?.example?.trim()].filter(Boolean)))]), [words, deck]);
+  const clipList = useMemo(() => JSON.stringify([...new Set(activeWords.flatMap(({ term }) =>
+    [term, deck[term]?.example?.trim()].filter(Boolean)))]), [activeWords, deck]);
   const markAudioReady = useCallback((texts: string[]) => {
     setAudioCache((previous) => ({
       source: audioSource,
@@ -192,24 +274,39 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
     stopPronunciation();
   };
 
-  const playAudio = async (texts: string[], automatic = false) => {
+  const playAudio = async (texts: string[], automatic = false, clip?: LessonClip) => {
     stopAudio();
     setAudioError(undefined);
-    if (!texts.length) return;
+    if (!texts.length && !clip) return;
     const run = new AbortController();
     playback.current = run;
-    if (!azureEnabled && !canPrepareAudio) {
+    const system = !azureEnabled && !canPrepareAudio;
+    if (system && !clip) {
       await pronounce(texts.join(". "), lang);
       return;
     }
     let played = false;
-    for (const text of texts) {
+    for (const source of [...texts, ...(clip ? [clip] : [])]) {
       if (run.signal.aborted) break;
       try {
-        const path = await generateClip(text);
+        if (typeof source === "string" && system) {
+          if (ttsAvailable()) {
+            await new Promise<void>((resolve) => {
+              const stop = () => speech.stop();
+              const speech = speak(source, { lang, rate: 0.9, onWord() {}, onEnd() {
+                run.signal.removeEventListener("abort", stop);
+                resolve();
+              } });
+              run.signal.addEventListener("abort", stop, { once: true });
+            });
+            played = true;
+          }
+          continue;
+        }
+        const path = typeof source === "string" ? await generateClip(source) : await api().lessonAudioSource(source.lessonId);
         if (run.signal.aborted) break;
         if (!path) throw new Error(t("Clip indisponible.", "Audio clip unavailable."));
-        markAudioReady([text]);
+        if (typeof source === "string") markAudioReady([source]);
         if (played) {
           await new Promise<void>((resolve) => {
             const finish = () => {
@@ -224,9 +321,20 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
         }
         const audio = player.current ??= new Audio();
         await new Promise<void>((resolve, reject) => {
+          const limit = () => {
+            if (typeof source !== "string" && audio.currentTime >= source.end) {
+              audio.pause();
+              done();
+            }
+          };
+          const paused = () => {
+            if (typeof source !== "string" && audio.currentTime >= source.end - 0.05) done();
+          };
           const done = () => {
             audio.removeEventListener("ended", done);
             audio.removeEventListener("error", failed);
+            audio.removeEventListener("timeupdate", limit);
+            audio.removeEventListener("pause", paused);
             run.signal.removeEventListener("abort", done);
             resolve();
           };
@@ -237,7 +345,9 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
           run.signal.addEventListener("abort", done, { once: true });
           audio.addEventListener("ended", done, { once: true });
           audio.addEventListener("error", failed, { once: true });
-          audio.src = api().mediaUrl(path);
+          audio.addEventListener("timeupdate", limit);
+          audio.addEventListener("pause", paused);
+          audio.src = api().mediaUrl(path) + (typeof source === "string" ? "" : `#t=${source.start.toFixed(3)},${source.end.toFixed(3)}`);
           void audio.play().catch((error) => { reject(error); done(); });
         });
         played = true;
@@ -250,9 +360,10 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
   };
   useEffect(() => {
     setAudioError(undefined);
-    if (card && autoplayAudio) void playAudio(audioTexts(card.term, example), true);
+    const clip = audioMode !== "word" ? currentClip : undefined;
+    if (card && autoplayAudio) void playAudio(audioTexts(card.term, clip ? undefined : example), true, clip);
     return () => { if (card) stopAudio(); };
-  }, [card, lang, autoplayAudio, audioMode, example, azureEnabled, voice, canPrepareAudio, localVoice]);
+  }, [card, lang, autoplayAudio, audioMode, example, currentClip?.lessonId, currentClip?.start, currentClip?.end, azureEnabled, voice, canPrepareAudio, localVoice]);
 
   const saveAzure = async () => {
     if (azureSaving) return;
@@ -295,7 +406,7 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
       setWords((previous) => previous?.filter((word) => word.term !== term));
       if (card?.term === term) {
         setRevealed(false);
-        setPosition((n) => n + 1);
+        setDrill((previous) => previous?.filter((item, index) => index < position || item.term !== term) ?? null);
       }
       const latest = readTrainingDeck(useApp.getState().settings[key]);
       delete latest[term];
@@ -315,7 +426,8 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
     if (!card || grading.current) return;
     grading.current = true;
     try {
-      await save([[card.term, { recalled: correct }]]);
+      if (currentClip) await updateClips([{ term: card.term, clip: currentClip, patch: { recalled: correct } }]);
+      else await save([[card.term, { recalled: correct }]]);
       setRevealed(false);
       setPosition((n) => n + 1);
     } catch (error) {
@@ -385,7 +497,11 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
 
   return (
     <div className="view training-view">
-      <header><h1>{t("Entraînement", "Training")}</h1></header>
+      <header className="training-section-header"><h1>{t("Entraînement", "Training")}</h1>
+        {!drill && <button type="button" className="btn soft" onClick={onLightning}>
+          {t("Cartes éclair", "Lightning Cards")}
+        </button>}
+      </header>
       {drill ? (
         <section className="training-drill">
           <div className="training-toolbar">
@@ -401,13 +517,27 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
           </div>
           {card ? (
             <>
-              <RecallCard key={position} card={card} entry={entry} lang={lang} revealed={revealed} reveal={() => setRevealed(true)} />
+              <RecallCard key={JSON.stringify([position, card.term, card.clipId])} card={card} entry={entry} clip={currentClip} lang={lang} revealed={revealed} reveal={() => setRevealed(true)} />
               {audioError && <p className="muted" role="status">{audioError}</p>}
               <div className="training-toolbar">
                 <button className="btn ghost" onClick={() => void playAudio([card.term])}>
                   <Icon name="speaker" size={16} /> {t("Écouter le mot", "Play word")}
                 </button>
-                {example && <button className="btn ghost" onClick={() => void playAudio([example])}>
+                {currentClip && <>
+                  <button className="btn ghost" onClick={() => void playAudio([], false, currentClip)}>
+                    <Icon name="speaker" size={16} /> {t("Écouter l’original", "Play original")}
+                  </button>
+                  <button className="btn ghost" onClick={() => {
+                    const clip = currentClip;
+                    stopAudio();
+                    useApp.getState().openLesson(clip.lessonId, { jump: { position: clip.start, token: clip.token } });
+                  }}>{t("Ouvrir la source", "Open source")}</button>
+                  {canTranslate(currentClip) && <button className="btn soft" disabled={translating}
+                    onClick={() => void translateClips([{ term: card.term, clip: currentClip }])}>
+                    {translating ? t("Traduction…", "Translating…") : t("Traduire la phrase", "Translate sentence")}
+                  </button>}
+                </>}
+                {example && !currentClip && <button className="btn ghost" onClick={() => void playAudio([example])}>
                   <Icon name="speaker" size={16} /> {t("Écouter l’exemple", "Play example")}
                 </button>}
                 <button className="btn soft" disabled={revealed} onClick={() => setRevealed(true)}>{t("Révéler · Espace / ↓", "Reveal · Space / ↓")}</button>
@@ -474,15 +604,17 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
             {revealPicker}
             <button className="btn primary" disabled={!practice.length} onClick={start}>{t("S’entraîner", "Start drill")} · {practice.length}</button>
           </div>
-          {matches.length > practice.length && <p className="muted">{t("Les mots sans définition attendent dans la liste. Créez leurs définitions pour les ajouter à l’exercice.", "Words without a definition stay in the list. Generate definitions to include them in the drill.")}</p>}
+          {candidates.length > practice.length && <p className="muted">{t("Les mots sans définition attendent dans la liste. Créez leurs définitions pour les ajouter à l’exercice.", "Words without a definition stay in the list. Generate definitions to include them in the drill.")}</p>}
           <div className="training-list">
             {[...tiers, { value: "unsorted", label: t("Non classés", "Unsorted") }].map(({ value, label }) => {
               const levelWords = eligible.filter(({ term }) => (deck[term]?.difficulty ?? "unsorted") === value);
               if (!levelWords.length) return null;
-              const selectedClips = [...new Set(levelWords.flatMap(({ term }) => audioTexts(term, deck[term]?.example)))];
+              const selectedClips = [...new Set(levelWords.flatMap(({ term }) => audioTexts(term, lessonClips(deck[term]).length ? undefined : deck[term]?.example)))];
               const missingClips = selectedClips.filter((text) => !readyAudio?.has(text));
               const group = matches.filter(({ term }) => (deck[term]?.difficulty ?? "unsorted") === value);
-              group.sort((a, b) => Number(deck[a.term]?.recalled === true) - Number(deck[b.term]?.recalled === true));
+              group.sort((a, b) => Number(allRecalled(deck[a.term])) - Number(allRecalled(deck[b.term])));
+              const untranslated = levelWords.flatMap(({ term }) =>
+                lessonClips(deck[term]).filter(canTranslate).map((clip) => ({ term, clip })));
               return <section key={value}>
                 <div className="training-level-head">
                   <h2>{label} <small>{levelWords.length}</small></h2>
@@ -491,6 +623,10 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
                     return <button key={task} className="btn sm soft" disabled={!!busy || resetting || !targets.length}
                       onClick={() => void generate(task, targets)}>{labels[task]} · {targets.length}</button>;
                   })}
+                  {untranslated.length > 0 && <button className="btn sm soft" disabled={translating || resetting}
+                    onClick={() => void translateClips(untranslated)}>
+                    {translating ? t("Traduction…", "Translating…") : t("Traduire les phrases", "Translate saved sentences")} · {untranslated.length}
+                  </button>}
                   {canPrepareAudio && readyAudio && selectedClips.length > 0 && (missingClips.length
                     ? <button className="btn sm soft" disabled={!!audioProgress}
                         onClick={() => void prepareAudio(missingClips)}>{t("Préparer l’audio manquant", "Prepare missing audio")} · {missingClips.length}</button>
@@ -498,18 +634,28 @@ function TrainingDeckView({ lang }: { lang: LangCode }) {
                 </div>
                 {group.slice(0, limit).map(({ term, translation }) => {
                   const entry = deck[term];
+                  const clips = lessonClips(entry);
+                  const recalled = allRecalled(entry);
+                  const toggle = () => {
+                    const patch = { recalled: !recalled };
+                    const change = clips.length ? updateClips(clips.map((clip) => ({ term, clip, patch }))) : save([[term, patch]]);
+                    void change.catch((error) => toast(errorText(error), "error"));
+                  };
                   return <motion.div layout="position" key={term} className="training-row">
-                    <button type="button" className="training-check" aria-label={term} aria-pressed={entry?.recalled === true}
-                      onClick={() => void save([[term, { recalled: entry?.recalled !== true }]]).catch((error) => toast(errorText(error), "error"))}>
-                      {entry?.recalled && <Icon name="check" size={12} stroke={2.5} />}
+                    <button type="button" className="training-check" aria-label={term} aria-pressed={recalled} onClick={toggle}>
+                      {recalled && <Icon name="check" size={12} stroke={2.5} />}
                     </button>
                     <div><strong lang={lang} dir="auto">{term}</strong>
                       {(entry?.definition || translation) && <span>{entry?.definition || translation}</span>}
-                      {entry?.example && <small lang={lang} dir="auto">{entry.example}</small>}
+                      {(clips[0]?.text || entry?.example) && <small lang={lang} dir="auto">{clips[0]?.text || entry?.example}</small>}
+                      {clips.length > 1 && <details>
+                        <summary className="muted">{clips.length} {t("exemples audio", "audio examples")}</summary>
+                        {clips.slice(1).map((clip) => <small key={lessonClipId(clip)} lang={lang} dir="auto">{clip.text}</small>)}
+                      </details>}
                     </div>
-                    {readyAudio && <div className="training-audio-status">
-                      <AudioReady label={t("Mot", "Word")} ready={readyAudio.has(term)} />
-                      <AudioReady label={t("Phrase", "Sentence")} ready={!!entry?.example && readyAudio.has(entry.example.trim())} />
+                    {(readyAudio || clips.length > 0) && <div className="training-audio-status">
+                      <AudioReady label={t("Mot", "Word")} ready={!!readyAudio?.has(term)} />
+                      <AudioReady label={t("Phrase", "Sentence")} ready={clips.length > 0 || (!!entry?.example && !!readyAudio?.has(entry.example.trim()))} />
                     </div>}
                     <button className="btn sm ghost training-reset" disabled={!!busy || resetting} onClick={() => void resetWord(term)}
                       title={t("Supprime le mot du vocabulaire", "Remove from vocabulary")}>{t("Rétablir comme nouveau", "Reset to New")}</button>
@@ -534,9 +680,19 @@ function AudioReady({ label, ready }: { label: string; ready: boolean }) {
   </span>;
 }
 
-function RecallCard({ card, entry, lang, revealed, reveal }: {
+function allRecalled(entry?: TrainingCard) {
+  const clips = lessonClips(entry);
+  return clips.length ? clips.every((clip) => clip.recalled === true) : entry?.recalled === true;
+}
+
+function canTranslate(clip: LessonClip) {
+  return !clip.translation && !!clip.text.trim() && Array.from(clip.text).length <= 350;
+}
+
+function RecallCard({ card, entry, clip, lang, revealed, reveal }: {
   card: Term;
   entry?: TrainingCard;
+  clip?: LessonClip;
   lang: LangCode;
   revealed: boolean;
   reveal(): void;
@@ -550,13 +706,13 @@ function RecallCard({ card, entry, lang, revealed, reveal }: {
       onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
       onPointerLeave={() => setHovered(false)}>
       <strong lang={lang} dir="auto">{card.term}</strong>
-      {entry?.example && <span className="training-example" lang={lang} dir="auto">
-        {highlightExample(entry.example, entry.highlight || card.term)}
-      </span>}
+      {clip || entry?.example ? <span className="training-example" lang={lang} dir="auto">
+        {clip ? highlightExample(clip.text, clip.highlight) : highlightExample(entry?.example ?? "", entry?.highlight || card.term)}
+      </span> : null}
       <span className="training-answer" lang="en" aria-hidden={!showAnswer}>
         <b>{entry?.definition?.trim() || card.translation.trim()}</b>
-        {entry?.literal && <span>{entry.literal}</span>}
-        {entry?.note && <small>{entry.note}</small>}
+        {(clip ? clip.translation : entry?.literal) && <span>{clip ? clip.translation : entry?.literal}</span>}
+        {!clip && entry?.note && <small>{entry.note}</small>}
       </span>
     </button>
   );

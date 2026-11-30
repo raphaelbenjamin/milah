@@ -1,10 +1,11 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { phraseTiming } from "./phrase";
 import { Icon } from "../../components/Icon";
-import { Segmented } from "../../components/ui";
 import { api, errorText, isNoModel, isTauri } from "../../lib/api";
 import { confirmAsk } from "../../lib/dialogs";
 import { t } from "../../lib/i18n";
+import { isIOS } from "../../lib/platform";
 import { naturalVoiceSpeaks, stopPronunciation } from "../../lib/pronounce";
 import { playbackRates } from "../../lib/reading";
 import { formatDuration, useApp } from "../../lib/store";
@@ -13,6 +14,8 @@ import { loadVoices, speak, ttsAvailable, voicesFor, type SpeakHandle } from "..
 import type { Lesson, Resynced, Token, VoicedLesson } from "../../lib/types";
 
 export interface PlayerHandle {
+  phraseTime(a: number, b: number, full?: boolean): { start: number; end: number } | null;
+  replayPhrase(start: number, end: number): void;
   toggle(): void;
   playFrom(tokenIndex: number): void;
   pause(): void;
@@ -39,6 +42,8 @@ interface Props {
   page: number;
   onPage(p: number): void;
   onCursor(i: number): void;
+  settingsHost: HTMLDivElement | null;
+  pageControls?: ReactNode;
   /** emplacement (dans la scène vidéo) où afficher l'image */
   videoHost?: HTMLElement | null;
   /** vidéo fermée par l'apprenant : une image à part (son séparé) s'arrête, le son continue */
@@ -168,10 +173,12 @@ export function lastLE(n: number, get: (i: number) => number, x: number): number
   return ans;
 }
 
-export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
+export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, settingsHost, pageControls, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const hasMedia = !!lesson.media_path;
+  const canSpeak = !hasMedia && settings.reader_read_aloud === "1" && ttsAvailable();
+  const lanternLead = lesson.lang === "zh" ? 0 : LANTERN_LEAD;
   const videoPath = lesson.video_path;
   // une seule source (vidéo locale avec son) ou deux (image + son téléchargés séparément)
   const single = !!videoPath && videoPath === lesson.media_path;
@@ -179,6 +186,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const replayEnd = useRef<number | null>(null);
   const master = (): HTMLMediaElement | null => (single ? videoRef.current : audioRef.current);
   // image seule et fermée : elle ne suit plus le son (une vidéo qui porte le son, elle, continue)
   const idle = dual && !!videoOff;
@@ -202,6 +210,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const [voiceName, setVoiceName] = useState<string>("");
   const [ttsPos, setTtsPos] = useState(0);
   const speakRef = useRef<SpeakHandle | null>(null);
+  const nextSpeech = useRef(0);
   const cursorRef = useRef(-1);
   const pageRef = useRef(page);
   pageRef.current = page;
@@ -253,7 +262,45 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const offsetKey = `lantern_offset_${lesson.id}`;
   const parsedOffset = Number(settings[offsetKey] ?? "0");
   const lanternOffset = Number.isFinite(parsedOffset) ? Math.max(-10, Math.min(10, parsedOffset)) : 0;
-  const [timingOpen, setTimingOpen] = useState(false);
+  const [pagesAhead, setPagesAhead] = useState(0);
+  const [pageSync, setPageSync] = useState<{ stage: string; progress?: number; stopping?: boolean } | null>(null);
+  const pageSyncActive = useRef(false);
+  const pageSyncKey = `lantern-pages:${lesson.id}`;
+  useEffect(() => () => {
+    if (pageSyncActive.current) void api().modelCancel(pageSyncKey).catch(() => {});
+  }, [pageSyncKey]);
+  const maxAhead = Math.max(0, Math.min(20, pages.length - page - 1));
+  const ahead = Math.min(maxAhead, pagesAhead);
+  const endPage = page + ahead;
+  const pageSyncStart = tokens[pages[page]?.start]?.s;
+  const pageSyncEnd = tokens[(pages[endPage]?.end ?? 0) - 1]?.e;
+  const syncPages = async () => {
+    if (pageSyncActive.current || pageSyncStart == null || pageSyncEnd == null) return;
+    pageSyncActive.current = true;
+    setPageSync({ stage: "decode" });
+    const app = useApp.getState();
+    try {
+      const result = await api().lessonResyncPages(lesson.id, pageSyncStart, pageSyncEnd, (event) => {
+        setPageSync((s) => s?.stopping ? s : event.type === "stage"
+          ? { stage: event.stage, progress: event.stage === "transcribe" ? 0 : undefined }
+          : { stage: "transcribe", progress: event.value });
+      });
+      if (result && app.lessonId === useApp.getState().lessonId) {
+        onResynced?.(result);
+        app.toast(t("Pages sélectionnées recalées.", "Selected pages realigned."), "light");
+      }
+    } catch (e) {
+      app.toast(errorText(e), "error");
+      if (isNoModel(e)) app.openSettings("ai");
+    } finally {
+      pageSyncActive.current = false;
+      setPageSync(null);
+    }
+  };
+  const stopPageSync = () => {
+    setPageSync((job) => job && { ...job, stopping: true });
+    void api().modelCancel(pageSyncKey).catch((error) => useApp.getState().toast(errorText(error), "error"));
+  };
   const changeOffset = (value: number) => {
     void setSetting(offsetKey, value.toFixed(1)).catch((error) => useApp.getState().toast(errorText(error), "error"));
   };
@@ -262,20 +309,21 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   // (proposé seulement quand c'est flagrant, et une fois : Whisper n'a peut-être rien à prêter)
   const [punctTried, setPunctTried] = useState(false);
   const runOn = useMemo(() => hasMedia && longestRun(tokens) > RUN_ON_WORDS * 2, [hasMedia, tokens]);
-  const punctuate = runOn && !punctTried;
-  const canResync = hasMedia && (!(lesson.timing_v >= 2) || punctuate);
+  const punctuate = lesson.lang !== "zh" && runOn && !punctTried;
+  const canResync = hasMedia && (punctuate || ((isIOS || !lesson.timings) && lesson.timing_v < (lesson.lang === "zh" ? 3 : 2)));
   const recaler = async () => {
     setResync(0);
     try {
       const r = await api().lessonResync(lesson.id, (e) => e.type === "progress" && setResync(e.value));
       onResynced?.(r);
+      if (lesson.lang === "zh" && lanternOffset) changeOffset(0);
       setPunctTried(true);
       useApp
         .getState()
         .toast(
           r.text
             ? t("Le texte a retrouvé ses points et ses phrases, et la lanterne suit la voix", "The text has its full stops and sentences back, and the lantern follows the voice")
-            : t("La lanterne suit maintenant la voix, mot à mot", "The lantern now follows the voice, word by word"),
+            : t("Minutage de la lanterne mis à jour.", "Lantern timings updated."),
           "light",
         );
     } catch (e) {
@@ -333,24 +381,39 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     [onCursor, onPage, pageOf],
   );
 
+  const trackRef = useRef<HTMLDivElement>(null);
+  const displayedSecond = useRef(0);
+  const updateMediaTime = useCallback((media: HTMLMediaElement, exact = false) => {
+    const seconds = media.currentTime;
+    const fraction = Number.isFinite(media.duration) && media.duration > 0 ? seconds / media.duration : 0;
+    const percent = `${(Math.min(1, Math.max(0, fraction)) * 100).toFixed(2)}%`;
+    const style = trackRef.current?.style;
+    if (style && style.getPropertyValue("--playback-progress") !== percent) {
+      style.setProperty("--playback-progress", percent);
+    }
+    const second = Math.round(seconds);
+    if (exact || second !== displayedSecond.current) {
+      displayedSecond.current = second;
+      setTime(seconds);
+    }
+  }, []);
+
   // ---------- boucle de synchronisation (texte et image) ----------
   useEffect(() => {
     if (!hasMedia || !playing) return;
     let raf = 0;
-    let lastPaint = -Infinity;
-    const tick = (now: number) => {
+    const tick = () => {
       const el = single ? videoRef.current : audioRef.current;
       if (el) {
         const t = el.currentTime;
-        // The word cursor still follows every frame. The time display and
-        // progress bar do not need to render at the screen refresh rate.
-        if (now - lastPaint >= 100) {
-          setTime(t);
-          lastPaint = now;
+        if (replayEnd.current !== null && t >= replayEnd.current) {
+          replayEnd.current = null;
+          el.pause();
         }
+        updateMediaTime(el);
         remember(t);
         if (timing) {
-          const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], t + LANTERN_LEAD - lanternOffset);
+          const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], t + lanternLead - lanternOffset);
           if (k >= 0) {
             const [, , , t1] = timing.raw[k];
             const nextStart = timing.raw[k + 1]?.[2] ?? Infinity;
@@ -376,13 +439,13 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [hasMedia, playing, timing, setCursor, single, dual, rate, remember, lanternOffset]);
+  }, [hasMedia, playing, timing, setCursor, single, dual, rate, remember, lanternOffset, lanternLead, updateMediaTime]);
 
   useEffect(() => {
     if (!hasMedia || !timing || playing) return;
-    const index = lastLE(timing.raw.length, (j) => timing.raw[j][2], time + LANTERN_LEAD - lanternOffset);
+    const index = lastLE(timing.raw.length, (j) => timing.raw[j][2], time + lanternLead - lanternOffset);
     setCursor(timing.tokIdx[index] ?? -1);
-  }, [hasMedia, timing, playing, time, lanternOffset, setCursor]);
+  }, [hasMedia, timing, playing, time, lanternOffset, lanternLead, setCursor]);
 
   // temps d'écoute
   useEffect(() => {
@@ -400,6 +463,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   useEffect(
     () => () => {
       if (listenSecs.current > 0) void api().activityAdd(lesson.lang, 0, listenSecs.current);
+      window.clearTimeout(nextSpeech.current);
       speakRef.current?.stop();
     },
     [lesson.lang],
@@ -407,16 +471,18 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
 
   // ---------- voix ----------
   useEffect(() => {
-    if (hasMedia || !ttsAvailable()) return;
+    if (!canSpeak) return;
     loadVoices().then(() => {
       const vs = voicesFor(lesson.lang);
       const chosen = vs.find((v) => v.voiceURI === settings[`voice_${lesson.lang}`]) ?? vs[0];
       setVoiceName(chosen ? chosen.name : "");
     });
-  }, [hasMedia, lesson.lang, settings]);
+  }, [canSpeak, lesson.lang, settings]);
 
   const speakFrom = useCallback(
     (start: number) => {
+      if (!canSpeak) return false;
+      window.clearTimeout(nextSpeech.current);
       speakRef.current?.stop();
       // le mot touché se tait : la leçon reprend la parole
       stopPronunciation();
@@ -448,7 +514,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
           // (la page affichée ne la suit que si elle tourne avec la lecture)
           const next = range.end;
           if (completed && next < tokens.length) {
-            window.setTimeout(() => {
+            nextSpeech.current = window.setTimeout(() => {
               if (followRef.current) onPage(pageOf(next));
               if (speakFromRef.current(next)) return;
               setPlaying(false);
@@ -466,10 +532,19 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       });
       return true;
     },
-    [lesson, tokens, rate, settings, onPage, pageOf, setCursor],
+    [canSpeak, lesson, tokens, rate, settings, onPage, pageOf, setCursor],
   );
   const speakFromRef = useRef(speakFrom);
   speakFromRef.current = speakFrom;
+
+  useLayoutEffect(() => {
+    if (hasMedia || canSpeak) return;
+    window.clearTimeout(nextSpeech.current);
+    speakRef.current?.stop();
+    setPlaying(false);
+    setCursor(-1);
+    setTtsPos(0);
+  }, [hasMedia, canSpeak, setCursor]);
 
   // ---------- commandes ----------
   const toggleRef = useRef<() => void>(() => {});
@@ -477,14 +552,15 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     (t: number) => {
       const m = master();
       if (!m) return;
+      replayEnd.current = null;
       pausedMediaAt.current = null;
       m.currentTime = Math.max(0, t);
       if (dual && videoRef.current) videoRef.current.currentTime = m.currentTime;
-      setTime(m.currentTime);
+      updateMediaTime(m, true);
       remember(m.currentTime, true);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dual, single, remember],
+    [dual, single, remember, updateMediaTime],
   );
 
   const seekToToken = useCallback(
@@ -514,6 +590,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     if (dual && !idleRef.current) void videoRef.current?.play().catch(() => {});
   };
   const pauseMedia = () => {
+    replayEnd.current = null;
     const m = master();
     if (m && !m.paused && !m.ended) {
       pausedMediaAt.current = m.currentTime;
@@ -533,6 +610,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const resumesAway = (cur: number) => !followRef.current && cur >= 0 && (pausedOn.current === null || pausedOn.current === pagesRef.current[pageRef.current]?.start);
 
   const toggle = useCallback(() => {
+    replayEnd.current = null;
     if (hasMedia) {
       const m = master();
       if (!m) return;
@@ -548,7 +626,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       } else pauseMedia();
       return;
     }
-    if (!ttsAvailable()) return;
+    if (!canSpeak) return;
     if (!playing && voicesFor(lesson.lang).length === 0) {
       useApp
         .getState()
@@ -562,6 +640,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       return;
     }
     if (playing) {
+      window.clearTimeout(nextSpeech.current);
       speakRef.current?.stop();
       setPlaying(false);
       markPause();
@@ -571,13 +650,13 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       speakFrom(resumesAway(cur) || (cur >= r.start && cur < r.end) ? cur : r.start);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasMedia, playing, pages, timing, seekTo, seekToToken, speakFrom, lesson.lang, single, dual]);
+  }, [hasMedia, canSpeak, playing, pages, timing, seekTo, seekToToken, speakFrom, lesson.lang, single, dual]);
 
   toggleRef.current = toggle;
 
   // leçon de texte dans une playlist : la voix du système démarre d'elle-même
   useEffect(() => {
-    if (!autoplayRef.current || hasMedia || !ttsAvailable()) return;
+    if (!autoplayRef.current || !canSpeak) return;
     let alive = true;
     void loadVoices().then(() => {
       if (!alive || !autoplayRef.current) return;
@@ -587,12 +666,19 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     return () => {
       alive = false;
     };
-  }, [hasMedia]);
+  }, [canSpeak]);
 
   useImperativeHandle(
     ref,
     () => ({
       toggle,
+      phraseTime: (a, b, full) => timing ? phraseTiming(timing.raw, tokens, a, b, lanternOffset, full) : null,
+      replayPhrase(start, end) {
+        if (!master() || end <= start) return;
+        seekTo(start);
+        replayEnd.current = end;
+        playMedia(true);
+      },
       playFrom(i: number) {
         if (hasMedia) {
           seekToToken(i);
@@ -602,12 +688,14 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       pause() {
         if (hasMedia) pauseMedia();
         else if (playing) {
+          window.clearTimeout(nextSpeech.current);
           speakRef.current?.stop();
           setPlaying(false);
           markPause();
         }
       },
       stop() {
+        window.clearTimeout(nextSpeech.current);
         speakRef.current?.stop();
         pauseMedia();
         setPlaying(false);
@@ -627,7 +715,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [toggle, hasMedia, seekToToken, speakFrom, playing],
+    [toggle, hasMedia, seekToToken, seekTo, speakFrom, playing, timing, tokens, lanternOffset],
   );
 
   useEffect(() => {
@@ -654,7 +742,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     if (hasMedia && duration) {
       seekTo(f * duration);
       if (timing) {
-        const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], f * duration + LANTERN_LEAD - lanternOffset);
+        const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], f * duration + lanternLead - lanternOffset);
         setCursor(timing.tokIdx[k] ?? -1);
       }
     } else if (!hasMedia) {
@@ -676,13 +764,15 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       markPause();
       if (dual) videoRef.current?.pause();
       const media = e.currentTarget;
+      updateMediaTime(media, true);
       if (!media.ended) {
         if (media.paused) pausedMediaAt.current = media.currentTime;
         remember(media.currentTime, true);
       }
     },
     // écoutée jusqu'au bout : la prochaine fois, on repart du début
-    onEnded: () => {
+    onEnded: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      updateMediaTime(e.currentTarget, true);
       pausedMediaAt.current = null;
       setPlaying(false);
       remember(0, true);
@@ -699,21 +789,23 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       }
       // reprise exacte là où l'écoute s'était arrêtée
       const p = posRef.current;
-      if (p > 0.5 && (!d || p < d - 0.5)) {
+      if (p > 0 && (!d || p < d - 0.5)) {
         el.currentTime = p;
         if (dual && videoRef.current && videoRef.current.readyState >= 1) videoRef.current.currentTime = p;
-        setTime(p);
         if (timing) {
-          const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], p + LANTERN_LEAD - lanternOffset);
+          const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], p + lanternLead - lanternOffset);
           setCursor(timing.tokIdx[k] ?? -1);
         }
       }
+      updateMediaTime(el, true);
       if (autoplayRef.current) {
         autoplayRef.current = false;
         playMedia();
       }
     },
-    onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => !playing && setTime(e.currentTarget.currentTime),
+    onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      if (!playing) updateMediaTime(e.currentTarget, true);
+    },
   };
 
   const video = videoPath ? (
@@ -734,82 +826,48 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     <>
       {hasMedia && !single && <audio ref={audioRef} src={api().mediaUrl(lesson.media_path!)} preload="auto" {...masterEvents} />}
       {video && videoHost ? createPortal(video, videoHost) : video && <div style={{ display: "none" }}>{video}</div>}
-      <div className={`player ${canResync ? "has-resync" : ""}`} data-tour="player">
-        <button className={`play-btn ${playing ? "playing" : ""}`} onClick={toggle} aria-label={playing ? t("Pause", "Pause") : t("Lecture", "Play")} disabled={!hasMedia && !ttsAvailable()}>
-          <Icon name={playing ? "pause" : "play"} size={18} />
-        </button>
-        {hasMedia && (
-          <>
-            <button className="icon-btn player-skip" onClick={() => skip(-5)} aria-label={t("Reculer de 5 secondes", "Back 5 seconds")}>
-              <Icon name="back5" size={18} />
-            </button>
-            <button className="icon-btn player-skip" onClick={() => skip(5)} aria-label={t("Avancer de 5 secondes", "Forward 5 seconds")}>
-              <Icon name="fwd5" size={18} />
-            </button>
-            <span className="time">{formatDuration(time)}</span>
-          </>
-        )}
-        <div className="timeline" onClick={onTimeline} role="slider" aria-label={t("Position", "Position")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-          <div className="track">
-            <div className="fill" style={{ width: `${progress * 100}%` }} />
-            <div className="knob" style={{ left: `${progress * 100}%` }} />
+      <div className={`player${hasMedia || canSpeak ? "" : " reader-page-only"}`} data-tour="player">
+        {(hasMedia || canSpeak) && <>
+          <button className={`play-btn ${playing ? "playing" : ""}`} onClick={toggle} aria-label={playing ? t("Pause", "Pause") : t("Lecture", "Play")}>
+            <Icon name={playing ? "pause" : "play"} size={18} />
+          </button>
+          {hasMedia && <span className="time">{formatDuration(time)}</span>}
+          <div className="timeline" onClick={onTimeline} role="slider" aria-label={t("Position", "Position")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+            <div className="track" ref={trackRef}>
+              <div className="fill" style={hasMedia ? undefined : { width: `${ttsPos * 100}%` }} />
+              <div className="knob" style={hasMedia ? undefined : { left: `${ttsPos * 100}%` }} />
+            </div>
           </div>
-        </div>
-        {hasMedia && <span className="time player-total">{formatDuration(duration)}</span>}
-        {!hasMedia && (
-          <div className="rate-full">
-            <Segmented
-              id="rate-t"
-              label={t("Vitesse", "Speed")}
-              value={rates.includes(String(rate)) ? String(rate) : rates[2]}
-              onChange={(v) => setSetting(rateKey, v)}
-              options={rates.map((r) => ({ value: r, label: `${t(r.replace(".", ","), r)}×` }))}
-            />
-          </div>
-        )}
-        <button
-          className={`btn sm soft num ${hasMedia ? "media-rate-cycle" : "rate-compact"}`}
-          onClick={() => setSetting(rateKey, rates[(rates.indexOf(String(rate)) + 1) % rates.length])}
-          aria-label={t(`Vitesse de lecture, ${rate}×`, `Playback speed, ${rate}×`)}
-          title={t("Changer la vitesse de lecture", "Change playback speed")}
-        >
-          {t(String(rate).replace(".", ","), String(rate))}×
-        </button>
-        {/* la page tourne avec la lecture, ou reste où l'on lit pendant que le son continue */}
-        <button
-          className={`icon-btn player-follow ${follow ? "" : "off"}`}
-          onClick={() => {
-            void setSetting("auto_turn", follow ? "0" : "1");
-            useApp
-              .getState()
-              .toast(
-                follow
-                  ? t("La page reste où vous lisez : la lecture continue sans la tourner", "The page stays where you're reading: playback goes on without turning it")
-                  : t("Les pages tournent avec la lecture", "Pages turn with playback"),
-                "light",
-              );
-          }}
-          aria-pressed={follow}
-          aria-label={t("Tourner les pages avec la lecture", "Turn pages with playback")}
-          title={
-            follow
-              ? t("Les pages tournent avec la lecture. Cliquez pour garder la page où vous lisez.", "Pages turn with playback. Click to keep the page where you're reading.")
-              : t("La page reste où vous lisez pendant que la lecture continue. Cliquez pour que les pages tournent avec elle.", "The page stays where you're reading while playback goes on. Click to make pages turn with it.")
-          }
-        >
-          <Icon name={follow ? "pageturn" : "pagestay"} size={18} />
-        </button>
+          {hasMedia && <span className="time player-total">{formatDuration(duration)}</span>}
+          <button
+            className="btn sm soft num media-rate-cycle"
+            onClick={() => setSetting(rateKey, rates[(rates.indexOf(String(rate)) + 1) % rates.length])}
+            aria-label={t(`Vitesse de lecture, ${rate}×`, `Playback speed, ${rate}×`)}
+            title={t("Changer la vitesse de lecture", "Change playback speed")}
+          >
+            {t(String(rate).replace(".", ","), String(rate))}×
+          </button>
+        </>}
+        {pageControls}
+      </div>
+      {settingsHost && createPortal(<>
         {hasMedia && !!timing?.raw.length && (
-          <div className="lantern-timing-wrap">
-            <button className={`icon-btn ${timingOpen || lanternOffset ? "on" : ""}`} type="button"
-              aria-label={t("Minutage de la lanterne", "Lantern timing")} aria-expanded={timingOpen}
-              title={t("Minutage de la lanterne", "Lantern timing")} onClick={() => setTimingOpen((open) => !open)}>
-              <Icon name="clock" size={17} />
-            </button>
-            {timingOpen && (
-              <div className="lantern-timing-panel" onKeyDown={(e) => {
-                if (e.key === "Escape") { e.stopPropagation(); setTimingOpen(false); }
-              }}>
+          <details className="reader-timing">
+            <summary>{t("Minutage de la lanterne", "Lantern timing")}</summary>
+            <div className="lantern-timing-panel">
+                {!isIOS && <div className="lantern-page-sync">
+                  <label htmlFor={`lantern-pages-${lesson.id}`}>{t("Pages d’avance", "Pages ahead")}</label>
+                  <input id={`lantern-pages-${lesson.id}`} className="input" type="number" min={0} max={maxAhead} step={1}
+                    disabled={!!pageSync} value={ahead}
+                    onChange={(e) => setPagesAhead(Math.max(0, Math.min(maxAhead, Math.trunc(e.currentTarget.valueAsNumber || 0))))} />
+                  <small className="muted">{t("0 = cette page ; 1 = cette page et la suivante.", "0 = this page. 1 = this page and the next.")}</small>
+                  <button type="button" className="btn sm soft"
+                    disabled={!!pageSync || resync !== null || pageSyncStart == null || pageSyncEnd == null}
+                    onClick={() => void syncPages()}>
+                    {ahead === 0 ? t("Recaler cette page", "Realign this page")
+                      : t(`Recaler les pages ${page + 1}–${endPage + 1}`, `Realign pages ${page + 1}–${endPage + 1}`)}
+                  </button>
+                </div>}
                 <label htmlFor={`lantern-offset-${lesson.id}`}>{t("Minutage de la lanterne", "Lantern timing")}</label>
                 <output className="num">{lanternOffset > 0 ? "+" : ""}{lanternOffset.toFixed(1)} s</output>
                 <input id={`lantern-offset-${lesson.id}`} className="range" type="range" min="-10" max="10" step="0.1"
@@ -819,14 +877,22 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
                   <button type="button" className="btn sm ghost" onClick={() => changeOffset(0)}>{t("Réinitialiser", "Reset")}</button>
                   <button type="button" className="btn sm soft" disabled={lanternOffset >= 10} onClick={() => changeOffset(lanternOffset + 0.1)}>{t("+0,1 s · Retarder", "+0.1 s · Later")}</button>
                 </div>
-              </div>
-            )}
-          </div>
+            </div>
+          </details>
         )}
+        {pageSync && <span className="player-resync busy num" role="status">
+          <span className="dot busy" />
+          {pageSync.stopping ? t("Arrêt…", "Stopping…")
+            : pageSync.progress != null ? t(`Calage ${Math.round(pageSync.progress)} %`, `Aligning ${Math.round(pageSync.progress)}%`)
+            : pageSync.stage === "model" ? t("Chargement de Whisper…", "Loading Whisper…")
+            : pageSync.stage === "timing" ? t("Mise à jour des minutages…", "Updating timings…")
+            : t("Lecture de l’extrait audio…", "Reading audio section…")}
+          <button type="button" className="btn sm ghost" disabled={pageSync.stopping} onClick={stopPageSync}>{t("Annuler", "Cancel")}</button>
+        </span>}
         {canResync &&
           (resync === null ? (
             punctuate ? (
-              <button className="btn sm soft player-resync" onClick={recaler} aria-label={t("Ponctuer le texte", "Add punctuation")}
+              <button className="btn sm soft player-resync" onClick={recaler} disabled={!!pageSync} aria-label={t("Ponctuer le texte", "Add punctuation")}
                 title={t(
                   "La transcription a oublié la ponctuation sur de longs passages. Umbra réécoute l'audio et remet les points, les virgules et les majuscules entendus. Les mots ne changent pas.",
                   "The transcription left out punctuation in long passages. Umbra listens to the audio again and puts back the full stops, commas and capitals it hears. The words don't change.",
@@ -847,8 +913,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
             </span>
           ))}
         {(!hasMedia || lesson.media_path?.includes(".voice.")) && naturalVoiceSpeaks(lesson.lang) && <MakeAudio lesson={lesson} again={hasMedia} onVoiced={onVoiced} />}
-        {!hasMedia && <span className="player-label">{voiceName ? t(`Voix : ${voiceName}`, `Voice: ${voiceName}`) : ttsAvailable() ? t("Voix du système", "System voice") : t("Synthèse vocale indisponible", "Speech synthesis unavailable")}</span>}
-      </div>
+        {canSpeak && <span className="player-label">{voiceName ? t(`Voix : ${voiceName}`, `Voice: ${voiceName}`) : t("Voix du système", "System voice")}</span>}
+      </>, settingsHost)}
     </>
   );
 });

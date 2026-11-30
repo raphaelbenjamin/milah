@@ -5602,7 +5602,7 @@ dependencies = [
 
 [[package]]
 name = "umbra"
-version = "2.0.26"
+version = "2.0.60"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

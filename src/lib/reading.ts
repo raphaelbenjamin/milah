@@ -127,6 +127,8 @@ export function panelOptions(): { value: PanelMode; label: string }[] {
  */
 export const roomForSidePanel = (colW: number) => colW + 620;
 
+export const ANNOTATION_LINE_HEIGHT = 2.85;
+
 export const SIZE_MIN = 16;
 export const SIZE_MAX = 40;
 
@@ -134,9 +136,12 @@ export const SIZE_MAX = 40;
 export const LOOK_DEFAULTS: Record<string, string> = {
   // "pages" : pages qui tiennent dans l'écran, sans défilement ; "scroll" : une longue page à faire défiler
   reader_layout: "pages",
+  reader_highlight_word: "1",
+  reader_highlight_paragraph: "0",
   read_font: "pingfang",
   font_size: "23",
   line_height: "1.75",
+  reader_inline_translations: "0",
   read_width: "normal",
   // couleur de la page : "auto" suit le thème de Lumen
   read_paper: "auto",
@@ -187,14 +192,26 @@ export function readerFontSize(s: Record<string, string>, lang: string): number 
   return Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
 }
 
-export function readerLook(s: Record<string, string>, lang: string): Look {
-  const font = readFont(s.read_font);
-  const size = readerFontSize(s, lang);
-  const lineHeight = Number(s.line_height) || 1.75;
-  const width = WIDTHS[s.read_width] ?? WIDTHS.normal;
-  const p = paper(s.read_paper);
+export function readerProfile(settings: Record<string, string>, lang: string) {
   return {
-    layout: s.reader_layout === "scroll" ? "scroll" : "pages",
+    sizeKey: fontSizeKey(lang),
+    size: readerFontSize(settings, lang),
+    layout: (settings.reader_layout === "scroll" ? "scroll" : "pages") as ReaderLayout,
+    font: readFont(settings.read_font),
+    lineHeight: Number(settings.line_height) || 1.75,
+    width: settings.read_width || "normal",
+    paper: paper(settings.read_paper),
+    panel: panelMode(settings.word_panel),
+  };
+}
+
+export function readerLook(s: Record<string, string>, lang: string): Look {
+  const { layout, font, size, lineHeight: preferredLineHeight, width: widthKey, paper: p } = readerProfile(s, lang);
+  const lineHeight = s.reader_inline_translations === "1"
+    ? Math.max(preferredLineHeight, ANNOTATION_LINE_HEIGHT) : preferredLineHeight;
+  const width = WIDTHS[widthKey] ?? WIDTHS.normal;
+  return {
+    layout,
     font,
     size,
     lineHeight,

@@ -946,20 +946,29 @@ async fn run_with(v: &Vault, cfg: &Config, ask: Ask<'_>, halted: impl Fn() -> Re
 // ---------- modèles ----------
 
 /// Modèles proposés à ce compte, dans l'ordre du serveur (`visibility` « list »).
-fn models_of(v: &Value) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    if let Some(list) = v["models"].as_array() {
-        for m in list {
-            let visible = m["visibility"].as_str().is_none_or(|x| x == "list");
-            if let Some(slug) = m["slug"].as_str().or(m["id"].as_str()).filter(|_| visible) {
-                out.push(slug.to_string());
-            }
+#[derive(Serialize)]
+pub struct ModelOption {
+    id: String,
+    name: String,
+}
+
+#[derive(Serialize)]
+pub struct Catalog {
+    models: Vec<ModelOption>,
+    recommended: Option<String>,
+}
+
+fn models_of(v: &Value) -> Vec<ModelOption> {
+    let mut seen = std::collections::HashSet::new();
+    v["models"].as_array().or_else(|| v["data"].as_array()).into_iter().flatten().filter_map(|m| {
+        let id = m["slug"].as_str().or_else(|| m["id"].as_str())?.trim();
+        let visible = m["visibility"].as_str().is_none_or(|visibility| visibility == "list");
+        if !visible || id.is_empty() || !seen.insert(id) {
+            return None;
         }
-    } else if let Some(list) = v["data"].as_array() {
-        out.extend(list.iter().filter_map(|m| m["id"].as_str().map(str::to_string)));
-    }
-    out.dedup();
-    out
+        let name = m["display_name"].as_str().map(str::trim).filter(|name| !name.is_empty()).unwrap_or(id);
+        Some(ModelOption { id: id.into(), name: name.into() })
+    }).collect()
 }
 
 /// Conseillé : le plus récent des « mini » (rapide, léger pour le forfait), sinon le premier.
@@ -967,7 +976,7 @@ fn pick(ids: &[String]) -> Option<String> {
     crate::online::newest(ids, "gpt-", "mini").or_else(|| ids.iter().find(|x| x.contains("mini")).cloned()).or_else(|| ids.first().cloned())
 }
 
-async fn list_models(v: &Vault) -> Result<Vec<String>> {
+async fn list_models(v: &Vault) -> Result<Vec<ModelOption>> {
     let token = token(v).await?;
     let r = client()
         .get(format!("{}/models", v.ends.api.trim_end_matches('/')))
@@ -985,6 +994,12 @@ async fn list_models(v: &Vault) -> Result<Vec<String>> {
     Ok(models_of(&serde_json::from_str(&text).unwrap_or(Value::Null)))
 }
 
+pub async fn catalog() -> Result<Catalog> {
+    let models = list_models(vault()?).await?;
+    let ids: Vec<_> = models.iter().map(|model| model.id.clone()).collect();
+    Ok(Catalog { recommended: pick(&ids), models })
+}
+
 fn config_for(v: &Vault, model: &str) -> Config {
     let p = crate::online::find("chatgpt").expect("fournisseur ChatGPT");
     Config { provider: p, name: p.name.into(), base: v.ends.api.clone(), key: String::new(), model: model.into() }
@@ -997,7 +1012,7 @@ pub async fn check(model: &str) -> Result<Check> {
 }
 
 async fn check_with(v: &Vault, model: &str) -> Result<Check> {
-    let models = list_models(v).await?;
+    let models: Vec<_> = list_models(v).await?.into_iter().map(|option| option.id).collect();
     let model = model.trim();
     let chosen = if !model.is_empty() && (models.is_empty() || models.iter().any(|m| m == model)) { model.to_string() } else { pick(&models).unwrap_or_default() };
     if chosen.is_empty() {
@@ -1124,16 +1139,19 @@ mod tests {
     #[test]
     fn models_are_listed_and_picked() {
         let v = json!({ "models": [
-            { "slug": "gpt-6.1-sol", "display_name": "GPT-6.1", "visibility": "list" },
+            { "slug": "gpt-6.2-sol", "display_name": "GPT-6.2 Sol", "visibility": "list" },
             { "slug": "gpt-6.1-mini", "visibility": "list" },
-            { "slug": "gpt-5.4-mini", "visibility": "list" },
-            { "slug": "gpt-internal", "visibility": "hide" }
+            { "slug": "gpt-6.2-astra", "display_name": "GPT-6.2 Astra", "visibility": "list" },
+            { "slug": "gpt-internal", "visibility": "hide" },
+            { "slug": "gpt-6.2-sol", "visibility": "list" }
         ]});
-        let ids = models_of(&v);
-        assert_eq!(ids, ["gpt-6.1-sol", "gpt-6.1-mini", "gpt-5.4-mini"]);
+        let models = models_of(&v);
+        let ids: Vec<_> = models.iter().map(|m| m.id.clone()).collect();
+        assert_eq!(ids, ["gpt-6.2-sol", "gpt-6.1-mini", "gpt-6.2-astra"]);
+        assert_eq!(models[0].name, "GPT-6.2 Sol");
         assert_eq!(pick(&ids).as_deref(), Some("gpt-6.1-mini"));
         assert_eq!(pick(&["gpt-6.1-sol".to_string()]).as_deref(), Some("gpt-6.1-sol"));
-        assert_eq!(models_of(&json!({ "data": [{ "id": "gpt-6.1-mini" }] })), ["gpt-6.1-mini"]);
+        assert_eq!(models_of(&json!({ "data": [{ "id": "gpt-6.1-mini" }] }))[0].id, "gpt-6.1-mini");
     }
 
     /// Un faux OpenAI : connexion, jetons, modèles, et réponses au fil de l'eau.

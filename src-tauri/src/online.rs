@@ -105,6 +105,7 @@ pub enum Role {
     Chat,
     Explain,
     Chunks,
+    WordPreload,
 }
 
 /// Un fournisseur prêt à répondre.
@@ -182,7 +183,7 @@ pub fn config_from(get: impl Fn(&str) -> Option<String>, role: Role) -> Option<R
 }
 
 fn provider_for(setting: impl Fn(&str) -> Option<String>, role: Role) -> Option<&'static Provider> {
-    if role == Role::Chunks {
+    if matches!(role, Role::Chunks | Role::WordPreload) {
         return find("chatgpt");
     }
     if role == Role::Explain {
@@ -191,7 +192,7 @@ fn provider_for(setting: impl Fn(&str) -> Option<String>, role: Role) -> Option<
     let (engine, legacy_flag) = match role {
         Role::Words => ("online_translation_engine", "online_words"),
         Role::Chat => ("online_chat_engine", "online_chat"),
-        Role::Explain | Role::Chunks => unreachable!(),
+        Role::Explain | Role::Chunks | Role::WordPreload => unreachable!(),
     };
     let online = match setting(engine).as_deref() {
         Some(value) => value == "provider",
@@ -207,6 +208,11 @@ fn model_for(p: &Provider, role: Role, setting: impl Fn(&str) -> Option<String>)
                 return model;
             }
         }
+        if role == Role::WordPreload {
+            if let Some(model) = setting("online_model_chatgpt_preload") {
+                return model;
+            }
+        }
         if matches!(role, Role::Chat | Role::Chunks) {
             if let Some(model) = setting("online_model_chatgpt_chat") {
                 return model;
@@ -218,6 +224,12 @@ fn model_for(p: &Provider, role: Role, setting: impl Fn(&str) -> Option<String>)
 
 pub fn config(c: &rusqlite::Connection, role: Role) -> Option<Result<Config, String>> {
     config_from(|k| crate::db::setting(c, k), role)
+}
+
+pub fn word_preload_model(c: &rusqlite::Connection) -> String {
+    model_for(find("chatgpt").expect("built-in ChatGPT provider"), Role::WordPreload, |key| {
+        crate::db::setting(c, key).filter(|value| !value.trim().is_empty())
+    })
 }
 
 // ---------- la demande ----------

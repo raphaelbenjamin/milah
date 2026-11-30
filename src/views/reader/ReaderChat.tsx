@@ -7,7 +7,7 @@ import { useApp } from "../../lib/store";
 import type { LangCode } from "../../lib/types";
 import { ChatThread } from "../chat/ChatThread";
 
-export type AsideTab = "word" | "chat";
+export type AsideTab = "word" | "timeline" | "chat";
 
 /** Onglets du panneau de droite du lecteur : le mot touché, ou le chat sur la leçon. */
 export function AsideTabs({ value, onChange }: { value: AsideTab; onChange(v: AsideTab): void }) {
@@ -15,6 +15,7 @@ export function AsideTabs({ value, onChange }: { value: AsideTab; onChange(v: As
   const busy = useChat((s) => !!s.pending);
   const tabs: { v: AsideTab; label: string }[] = [
     { v: "word", label: t("Mot", "Word") },
+    { v: "timeline", label: t("Chronologie", "Timeline") },
     { v: "chat", label: "Chat" },
   ];
   return (
@@ -29,7 +30,7 @@ export function AsideTabs({ value, onChange }: { value: AsideTab; onChange(v: As
           data-tour={tab.v === "chat" ? "chat-tab" : undefined}
         >
           {value === tab.v && <motion.span layoutId="aside-tab" className="aside-tab-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-          <Icon name={tab.v === "word" ? "text" : "chat"} size={14} />
+          <Icon name={tab.v === "word" ? "text" : tab.v === "timeline" ? "clock" : "chat"} size={14} />
           {tab.label}
           {tab.v === "chat" && busy && value !== "chat" && <span className="tab-live" />}
         </button>
@@ -39,7 +40,7 @@ export function AsideTabs({ value, onChange }: { value: AsideTab; onChange(v: As
 }
 
 /** Le chat dans le lecteur : la conversation de la leçon ouverte (`onClose` : panneau flottant, à refermer). */
-export function ReaderChat({ lesson, onClose }: { lesson: LessonRef & { lang: LangCode }; onClose?(): void }) {
+export function ReaderChat({ lesson, onClose, onPageQuiz }: { lesson: LessonRef & { lang: LangCode }; onClose?(): void; onPageQuiz?(): void }) {
   const forLesson = useChat((s) => s.forLesson);
   const thread = useChat((s) => s.thread);
   const fresh = useChat((s) => s.fresh);
@@ -56,6 +57,8 @@ export function ReaderChat({ lesson, onClose }: { lesson: LessonRef & { lang: La
         <span className="reader-chat-title" title={thread?.chat.title || undefined}>
           {thread?.chat.title || t("Nouvelle conversation", "New conversation")}
         </span>
+        {onPageQuiz && <button className="icon-btn" onClick={onPageQuiz} aria-label={t("Quiz chinois de la page", "Chinese page quiz")}
+          title={t("Quiz chinois de la page", "Chinese page quiz")}><Icon name="bulb" size={15} /></button>}
         <button className="icon-btn" onClick={() => fresh(lesson)} aria-label={t("Nouvelle conversation sur cette leçon", "New conversation about this lesson")}
           title={t("Nouvelle conversation sur cette leçon", "New conversation about this lesson")}
         >

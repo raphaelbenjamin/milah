@@ -138,18 +138,28 @@ pub async fn transcribe(
     #[cfg(target_os = "ios")]
     return transcribe_inapp(model, media, lang, pcm_out, on_event).await;
     #[cfg(not(target_os = "ios"))]
-    return transcribe_sidecar(model, media, lang, pcm_out, on_event).await;
+    return transcribe_sidecar(model, media, lang, pcm_out, None, on_event).await;
+}
+
+#[cfg(not(target_os = "ios"))]
+pub async fn transcribe_clip(
+    model: &Path, media: &Path, lang: &str, clip: (f64, f64), on_event: impl FnMut(ImportEvent),
+) -> Result<Vec<WWord>> {
+    transcribe_sidecar(model, media, lang, None, Some(clip), on_event).await
 }
 
 /// Whisper par le programme à part `lumen-whisper` (Mac et Windows).
 #[cfg(not(target_os = "ios"))]
-async fn transcribe_sidecar(model: &Path, media: &Path, lang: &str, pcm_out: Option<&Path>, mut on_event: impl FnMut(ImportEvent)) -> Result<Vec<WWord>> {
+async fn transcribe_sidecar(model: &Path, media: &Path, lang: &str, pcm_out: Option<&Path>, clip: Option<(f64, f64)>, mut on_event: impl FnMut(ImportEvent)) -> Result<Vec<WWord>> {
     let bin = sidecar_path()?;
     crate::ai::cpu_check()?;
     let mut cmd = crate::proc::tokio_command(bin);
     cmd.arg(model).arg(media).arg(lang);
     if let Some(p) = pcm_out {
         cmd.arg("--pcm").arg(p);
+    }
+    if let Some((start, end)) = clip {
+        cmd.arg("--clip").arg(start.to_string()).arg(end.to_string());
     }
     // Windows : le processeur seul, si l'apprenant l'a choisi (Réglages › IA)
     if !crate::ai::gpu_wanted() {
@@ -931,6 +941,9 @@ pub fn align_keys(a: &[String], b: &[String]) -> Vec<(usize, usize)> {
 /// [[début, fin, t0, t1], …] (positions UTF-16) et la part de mots retrouvés.
 pub fn align_timings(text_in: &str, lang: &str, words: &[WWord]) -> (String, f64) {
     let toks: Vec<text::Token> = text::tokenize(text_in, lang).into_iter().filter(|t| t.w).collect();
+    if lang == "zh" {
+        return align_chinese(&toks, words);
+    }
     let heard = heard_keys(words, lang);
     let a: Vec<String> = toks.iter().map(|t| t.k.clone()).collect();
     let b: Vec<String> = heard.iter().map(|h| h.k.clone()).collect();
@@ -974,6 +987,65 @@ pub fn align_timings(text_in: &str, lang: &str, words: &[WWord]) -> (String, f64
     }
     let found = if toks.is_empty() { 0.0 } else { pairs.len() as f64 / toks.len() as f64 };
     (serde_json::to_string(&out).unwrap_or_else(|_| "[]".into()), found)
+}
+
+/// Match the spoken characters before regrouping into the reader's words.
+/// This keeps timing anchors when Jieba segments the subtitle and Whisper's
+/// transcript differently, or Whisper misses one character of a longer word.
+fn align_chinese(tokens: &[text::Token], words: &[WWord]) -> (String, f64) {
+    let mut source = Vec::new();
+    let mut owners = Vec::new();
+    for (index, token) in tokens.iter().enumerate() {
+        for c in token.k.chars().filter(|c| c.is_alphanumeric()) {
+            source.push(c.to_string());
+            owners.push(index);
+        }
+    }
+    let mut heard = Vec::new();
+    let mut spans = Vec::new();
+    for word in words {
+        if !word.t0.is_finite() || !word.t1.is_finite() || word.t1 <= word.t0 { continue; }
+        let normalized = text::normalize_for(&word.w, "zh");
+        let chars: Vec<_> = normalized.chars().filter(|c| c.is_alphanumeric()).collect();
+        let step = (word.t1 - word.t0) / chars.len().max(1) as f64;
+        for (i, c) in chars.into_iter().enumerate() {
+            heard.push(c.to_string());
+            spans.push((word.t0 + i as f64 * step, word.t0 + (i + 1) as f64 * step));
+        }
+    }
+    let pairs = align_keys(&source, &heard);
+    let mut chars = vec![None; source.len()];
+    for &(i, j) in &pairs {
+        chars[i] = Some(spans[j]);
+    }
+    for window in pairs.windows(2) {
+        let [(left, a), (right, b)] = [window[0], window[1]];
+        let missing = right - left - 1;
+        let gap = spans[b].0 - spans[a].1;
+        // A small mismatch inside speech is usually a recognition error. Long
+        // gaps and unmatched ends cannot be placed reliably.
+        if missing == 0 || missing > 6 || gap <= 0.0 || gap > 1.2 || b - a > 8 { continue; }
+        let step = gap / missing as f64;
+        for i in 0..missing {
+            chars[left + 1 + i] = Some((spans[a].1 + i as f64 * step, spans[a].1 + (i + 1) as f64 * step));
+        }
+    }
+    let mut times: Vec<Option<(f64, f64)>> = vec![None; tokens.len()];
+    for (owner, timing) in owners.into_iter().zip(chars) {
+        if let Some((start, end)) = timing {
+            let entry = times[owner].get_or_insert((start, end));
+            entry.1 = entry.1.max(end);
+        }
+    }
+    let mut last = 0.0f64;
+    let rows: Vec<_> = tokens.iter().zip(times).filter_map(|(token, timing)| {
+        let (start, end) = timing?;
+        let start = start.max(last);
+        last = start;
+        Some([token.s as f64, token.e as f64, round2(start), round2(end.max(start))])
+    }).collect();
+    let found = pairs.len() as f64 / source.len().max(1) as f64;
+    (serde_json::to_string(&rows).unwrap_or_else(|_| "[]".into()), found)
 }
 
 /// Lance yt-dlp et renvoie les lignes de sortie utiles. La progression

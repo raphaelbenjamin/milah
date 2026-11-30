@@ -18,6 +18,7 @@ import {
   extractEpub,
   extractPdf,
   extractSubtitles,
+  splitBookText,
   splitLong,
   wordCount,
   type Chapter,
@@ -50,6 +51,10 @@ interface Pending {
 }
 
 /** Ce qu'on importe d'un lien qui offre à la fois un texte et un son. */
+function splitDocument({ kind, text }: Pending) {
+  return kind === "pdf" ? splitBookText(text) : splitLong(text);
+}
+
 type Choice = "both" | "media" | "article" | "captions" | "videoCaptions";
 
 function canUseCaptions(info: LinkInfo): boolean {
@@ -78,7 +83,7 @@ interface OpenBook {
 /** Les leçons d'un livre : un chapitre trop long se lit en plusieurs parties. */
 function bookLessons(chapters: Chapter[]): BookChapter[] {
   return chapters.flatMap((c) => {
-    const parts = splitLong(c.text);
+    const parts = splitBookText(c.text);
     return parts.map((text, i) => ({ title: parts.length > 1 ? `${c.title} · ${i + 1}/${parts.length}` : c.title, text }));
   });
 }
@@ -277,7 +282,7 @@ export function ImportSheet() {
     const ids: number[] = [];
     let made: { book: CreatedBook; title: string } | null = null;
     for (const it of items) {
-      const parts = splitLong(it.text);
+      const parts = splitDocument(it);
       if (books && parts.length > 1) {
         const chapters = parts.map((text, i) => ({ title: `${it.title} · ${i + 1}/${parts.length}`, text }));
         const book = await api().bookCreate({ lang, title: it.title, kind: it.kind, source: it.source, chapters }, null);
@@ -316,6 +321,8 @@ export function ImportSheet() {
       setProgress(null);
     }
   };
+
+  const previewPartCount = useMemo(() => preview ? splitDocument(preview).length : 0, [preview]);
 
   // ---------- texte ----------
   const createText = () =>
@@ -584,7 +591,7 @@ export function ImportSheet() {
               })
             }
           >
-            {tab === "file" && splitLong(preview.text).length > 1 ? t("Créer le livre", "Create the book") : t("Créer la leçon", "Create the lesson")}
+            {tab === "file" && previewPartCount > 1 ? t("Créer le livre", "Create the book") : t("Créer la leçon", "Create the lesson")}
           </button>
         </>
       );
@@ -685,10 +692,10 @@ export function ImportSheet() {
                   <Icon name="text" size={16} />
                   <span className="grow">
                     {count(wordCount(preview.text), "mot", "mots", "word", "words")}
-                    {splitLong(preview.text).length > 1
+                    {previewPartCount > 1
                       ? tab === "file"
-                        ? t(` · un livre de ${splitLong(preview.text).length} parties, une seule carte dans la bibliothèque`, ` · a book in ${splitLong(preview.text).length} parts, a single card in the library`)
-                        : t(` · découpé en ${splitLong(preview.text).length} leçons`, ` · split into ${splitLong(preview.text).length} lessons`)
+                        ? t(` · un livre de ${previewPartCount} parties, une seule carte dans la bibliothèque`, ` · a book in ${previewPartCount} parts, a single card in the library`)
+                        : t(` · découpé en ${previewPartCount} leçons`, ` · split into ${previewPartCount} lessons`)
                       : ""}
                   </span>
                 </div>

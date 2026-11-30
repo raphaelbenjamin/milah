@@ -171,6 +171,15 @@ const DTW_LEAD: f64 = 0.09;
 /// inverser l'ordre des mots, puis fixe chaque fin avant le silence suivant.
 /// En entrée, `t0` est l'estimation du début et `t1` celle de la fin.
 pub fn refine(words: &mut [Word], env: &Envelope, duration: f64) {
+    refine_with_lead(words, env, duration, DTW_LEAD);
+}
+
+pub fn refine_mandarin(words: &mut [Word], env: &Envelope, duration: f64) {
+    // A 90 ms correction can swallow most of a short Mandarin syllable.
+    refine_with_lead(words, env, duration, 0.035);
+}
+
+fn refine_with_lead(words: &mut [Word], env: &Envelope, duration: f64, lead: f64) {
     let n = words.len();
     let first_voice = |from: f64, to: f64| {
         let mut f = from;
@@ -193,7 +202,7 @@ pub fn refine(words: &mut [Word], env: &Envelope, duration: f64) {
         } else {
             // dans la voix : une micro-pause juste devant marque l'attaque,
             // sinon on corrige l'avance moyenne de l'alignement
-            let ahead = (s + DTW_LEAD + 0.06).min(own_end);
+            let ahead = (s + lead + 0.06).min(own_end);
             let mut f = s;
             let mut found = None;
             while f < ahead {
@@ -203,7 +212,7 @@ pub fn refine(words: &mut [Word], env: &Envelope, duration: f64) {
                 }
                 f += HOP;
             }
-            found.unwrap_or_else(|| (s + DTW_LEAD).min(own_end - HOP).max(s))
+            found.unwrap_or_else(|| (s + lead).min(own_end - HOP).max(s))
         };
         words[k].t0 = (t * 100.0).round() / 100.0;
     }

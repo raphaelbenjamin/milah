@@ -54,7 +54,16 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
           {empty ? (
             <Welcome key={thread?.chat.id ?? "new"} lang={lang} lesson={lesson} compact={compact} />
           ) : (
-            messages.map((m) => <Message key={m.id} m={m} />)
+            messages.map((m) => <Message key={m.id} m={m} lang={lang} />)
+          )}
+          {!empty && !pending && lesson && (
+            <div className="chat-suggest chat-suggest-reply" aria-label={t("Prompts de la leçon", "Lesson prompts")}>
+              {suggestions(lang, true).map((q) => (
+                <button type="button" key={q.preset} onClick={() => void useChat.getState().send(q.text, { preset: q.preset })}>
+                  {q.label ?? q.text}
+                </button>
+              ))}
+            </div>
           )}
           {mine && <Live p={mine} withLesson={!!lesson} />}
           {error && (
@@ -82,7 +91,7 @@ function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef 
   const busy = useChat((s) => !!s.pending);
   const items = suggestions(lang, !!lesson);
   const use = (q: Suggestion) => {
-    if (!q.draft) return void send(q.text);
+    if (!q.draft) return void send(q.text, q.preset ? { preset: q.preset } : undefined);
     // à compléter : le curseur attend le sujet au bout de la phrase
     useChat.getState().setDraft(q.text);
     useChat.getState().focus();
@@ -146,7 +155,75 @@ function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef 
   );
 }
 
-function Message({ m }: { m: ChatMessage }) {
+interface PracticeRow {
+  key: string;
+  word: string;
+  sentence: string;
+  meaning: string;
+  reading: string;
+  note: string;
+}
+
+function parsePractice(content: string): PracticeRow[] | null {
+  const block = /^```umbra-practice\n(.+)\n```$/s.exec(content);
+  if (!block) return null;
+  try {
+    const rows: unknown = JSON.parse(block[1]);
+    return Array.isArray(rows) && rows.length > 0 && rows.length <= 5 && rows.every((row) =>
+      row && ["key", "word", "sentence", "meaning", "reading", "note"].every((field) => typeof row[field] === "string")
+      && row.word.length > 0 && row.sentence.includes(row.word)) ? rows : null;
+  } catch {
+    return null;
+  }
+}
+
+function PracticeTable({ rows, lang }: { rows: PracticeRow[]; lang: LangCode }) {
+  const key = `tutor_recall_${lang}`;
+  const saved = useApp((s) => s.settings[key]);
+  const readScores = (raw: string | undefined): Record<string, boolean> => {
+    try { return Object.assign(Object.create(null), JSON.parse(raw || "{}")); } catch { return Object.create(null); }
+  };
+  const scores = readScores(saved);
+  const busy = useChat((s) => !!s.pending);
+  const grade = (word: string, correct: boolean) => {
+    const app = useApp.getState();
+    const next = readScores(app.settings[key]);
+    next[word] = correct;
+    void app.setSetting(key, JSON.stringify(next)).catch(() => app.toast(t("Échec de l’enregistrement.", "Couldn’t save the practice result."), "error"));
+  };
+  const next = (difficulty: "easier" | "harder") => {
+    const prompt = suggestions(lang, true).find((q) => q.preset === "tutor");
+    if (prompt) void useChat.getState().send(prompt.text, { preset: "tutor", difficulty });
+  };
+  return (
+    <div className="tutor-practice">
+      <table>
+        <thead><tr><th>{t("Phrase", "Sentence")}</th><th>{t("Sens", "Meaning")}</th></tr></thead>
+        <tbody>{rows.map((row) => {
+          const at = row.sentence.indexOf(row.word);
+          return <tr key={row.key}>
+            <td><span lang={lang} dir="auto">{row.sentence.slice(0, at)}<mark>{row.word}</mark>{row.sentence.slice(at + row.word.length)}</span>
+              <div className="tutor-grades">
+                <button type="button" aria-pressed={scores[row.key] === true} onClick={() => grade(row.key, true)}>{t("Je savais", "Knew it")}</button>
+                <button type="button" aria-pressed={scores[row.key] === false} onClick={() => grade(row.key, false)}>{t("À revoir", "Again")}</button>
+              </div>
+            </td>
+            <td><button type="button" className="tutor-reveal" aria-label={t("Révéler le sens", "Reveal meaning")}>
+              <span className="tutor-cover" aria-hidden="true">{t("Révéler", "Reveal")}</span>
+              <span className="tutor-answer"><strong>{row.meaning}</strong>{row.reading && <small>{row.reading}</small>}{row.note && <small>{row.note}</small>}</span>
+            </button></td>
+          </tr>;
+        })}</tbody>
+      </table>
+      <div className="tutor-grades">
+        <button type="button" disabled={busy} onClick={() => next("easier")}>{t("Plus facile", "Easier")}</button>
+        <button type="button" disabled={busy} onClick={() => next("harder")}>{t("Plus difficile", "Harder")}</button>
+      </div>
+    </div>
+  );
+}
+
+function Message({ m, lang }: { m: ChatMessage; lang: LangCode }) {
   if (m.role === "user") {
     return (
       <div className="msg user">
@@ -156,12 +233,13 @@ function Message({ m }: { m: ChatMessage }) {
       </div>
     );
   }
+  const practice = parsePractice(m.content);
   return (
     <div className="msg ai">
       {m.thought && <Thought text={m.thought} secs={m.thought_secs} />}
-      <Markdown text={m.content} />
+      {practice ? <PracticeTable rows={practice} lang={lang} /> : <Markdown text={m.content} />}
       <div className="msg-actions">
-        <CopyButton text={m.content} />
+        <CopyButton text={practice ? practice.map((row) => `${row.sentence} — ${row.meaning}`).join("\n") : m.content} />
       </div>
     </div>
   );
@@ -298,6 +376,13 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
   const [pick, setPick] = useState(-1);
   const [picker, setPicker] = useState(false);
   const [effortMenu, setEffortMenu] = useState(false);
+  const [promptMenu, setPromptMenu] = useState(false);
+  const [topic, setTopic] = useState("");
+  const [primerPages, setPrimerPages] = useState(20);
+  useEffect(() => {
+    setPromptMenu(false);
+    setTopic("");
+  }, [lesson?.id]);
 
   // le champ grandit avec le texte, jusqu'à une limite
   useLayoutEffect(() => {
@@ -405,6 +490,36 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
               />
             </Popover>
           )}
+          {lesson && <Popover className="lesson-prompt-anchor" open={promptMenu} onClose={() => setPromptMenu(false)} anchor={
+            <button type="button" className="ctx-btn" aria-expanded={promptMenu} disabled={busy}
+              onClick={() => setPromptMenu((open) => !open)}>
+              <Icon name="sparkle" size={14} /> {t("Prompts", "Prompts")}
+            </button>
+          }>
+            <div className="lesson-pick lesson-prompts">
+              <span className="eyebrow">{t("Prompts de la leçon", "Lesson prompts")}</span>
+              {suggestions(lang, true).map((q) => (
+                <button type="button" disabled={busy} key={q.preset} onClick={() => {
+                  setPromptMenu(false);
+                  const context = q.preset === "context";
+                  const query = context ? topic.trim() : "";
+                  const prompt = query ? `${q.text} — ${query}` : q.text;
+                  void send(prompt, { preset: q.preset, ...(context ? { topic: query } : {}), ...(q.preset === "primer" ? { primerPages } : {}) });
+                }}>
+                  <span><strong>{q.label ?? q.text}</strong></span>
+                </button>
+              ))}
+              <label className="lesson-prompt-topic">{t("Sujet à rechercher (facultatif)", "Topic to look up (optional)")}
+                <input className="input" value={topic} maxLength={180} onChange={(event) => setTopic(event.target.value)} />
+              </label>
+              <small className="lesson-prompt-topic">{t("Le contexte recherche le sujet ou le titre dans l’actualité.", "Current context looks up the topic or title in recent news.")}</small>
+              <label className="lesson-prompt-topic">{t("Pages à préparer", "Pages to preview")}
+                <select className="select" value={primerPages} onChange={(event) => setPrimerPages(Number(event.target.value))}>
+                  {[10, 20, 30].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            </div>
+          </Popover>}
         </div>
         <textarea
           ref={ref}
@@ -509,7 +624,7 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
 }
 
 /** Petite fenêtre qui s'ouvre au-dessus de son bouton (le champ est en bas de l'écran). */
-function Popover({ open, onClose, anchor, children }: { open: boolean; onClose(): void; anchor: ReactNode; children: ReactNode }) {
+function Popover({ open, onClose, anchor, children, className = "" }: { open: boolean; onClose(): void; anchor: ReactNode; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -530,7 +645,7 @@ function Popover({ open, onClose, anchor, children }: { open: boolean; onClose()
     };
   }, [open, onClose]);
   return (
-    <div ref={ref} className="pop-anchor">
+    <div ref={ref} className={`pop-anchor ${className}`}>
       {anchor}
       <AnimatePresence>
         {open && (

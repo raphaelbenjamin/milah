@@ -1,15 +1,16 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../components/Icon";
-import { Orb, Sheet } from "../components/ui";
+import { Orb, Sheet, Switch } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { openSource } from "../lib/discover";
 import { t } from "../lib/i18n";
 import { latency, onlineProviders, useChatGpt, useOnline, type OnlineProvider } from "../lib/online";
 import { isIOS } from "../lib/platform";
 import { useApp } from "../lib/store";
-import type { OnlineCheck } from "../lib/types";
+import type { ChatGptModelCatalog, OnlineCheck } from "../lib/types";
+import { translationPreloadCount } from "./reader/pagePreload";
 
 /* Réglages › IA : où travaille l'IA (sur ce Mac ou en ligne), et l'IA en ligne :
    fournisseur, clé vérifiée, modèle, ce qu'elle prend en charge. */
@@ -214,38 +215,45 @@ function OnlineKey({ provider: p }: { provider: OnlineProvider }) {
 }
 
 /** Sign in with ChatGPT : connexion dans le navigateur, forfait, modèle, rythme des demandes. */
-function ChatGptAccount({ explain, words, chat }: { explain: boolean; words: boolean; chat: boolean }) {
+function ChatGptAccount({ explain, words, chat, preload }: { explain: boolean; words: boolean; chat: boolean; preload: boolean }) {
   const { status, set } = useChatGpt();
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const model = settings.online_model_chatgpt ?? "";
-  const models = savedModels(settings.online_models_chatgpt);
-  const [busy, setBusy] = useState<"in" | "out" | "check" | null>(null);
+  const [busy, setBusy] = useState<"in" | "out" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<OnlineCheck | null>(null);
+  const [catalog, setCatalog] = useState<ChatGptModelCatalog>();
+  const [loading, setLoading] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   const [welcome, setWelcome] = useState(false);
   const ready = !!status?.signed_in && status.plan && !status.expired;
 
-  const check = async () => {
-    setBusy("check");
-    setError(null);
-    setDone(null);
-    try {
-      const r = await api().onlineCheck("chatgpt", "", undefined, model || undefined);
-      void setSetting("online_models_chatgpt", JSON.stringify(r.models));
-      await setSetting("online_model_chatgpt", r.model);
-      setDone(r);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(null);
+  useEffect(() => {
+    if (!ready) {
+      setCatalog(undefined);
+      setLoading(false);
+      return;
     }
-  };
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void api().chatgptModelCatalog().then(async (result) => {
+      if (!active) return;
+      setCatalog(result);
+      if (result.recommended && !useApp.getState().settings.online_model_chatgpt) {
+        await setSetting("online_model_chatgpt", result.recommended);
+      }
+    }).catch((e) => {
+      if (active) setError(errorText(e));
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [ready, status?.email, refresh, setSetting]);
 
   const signIn = async () => {
     setBusy("in");
     setError(null);
-    setDone(null);
     try {
       const s = await api().chatgptSignIn();
       set(s);
@@ -259,7 +267,6 @@ function ChatGptAccount({ explain, words, chat }: { explain: boolean; words: boo
       }
       // une seule fois : ce que cela veut dire pour le forfait
       if (settings.online_chatgpt_welcomed !== "1") setWelcome(true);
-      await check();
     } catch (e) {
       const m = errorText(e);
       if (m !== "annulé") setError(m);
@@ -271,7 +278,6 @@ function ChatGptAccount({ explain, words, chat }: { explain: boolean; words: boo
   const signOut = async () => {
     setBusy("out");
     setError(null);
-    setDone(null);
     try {
       set(await api().chatgptSignOut());
     } catch (e) {
@@ -284,6 +290,7 @@ function ChatGptAccount({ explain, words, chat }: { explain: boolean; words: boo
   const modelFields = [
     { enabled: explain, key: "online_model_chatgpt_explain", label: t("Modèle pour Expliquer", "Explain model") },
     { enabled: words, key: "online_model_chatgpt", label: t("Modèle de traduction", "Translation model") },
+    { enabled: preload, key: "online_model_chatgpt_preload", label: t("Modèle de préchargement", "Preload model") },
     { enabled: chat, key: "online_model_chatgpt_chat", label: t("Modèle pour Chat et Simplifier", "Chat and Simplify model") },
   ];
   const manage = (e: React.MouseEvent) => {
@@ -332,24 +339,16 @@ function ChatGptAccount({ explain, words, chat }: { explain: boolean; words: boo
             <span>{isIOS ? t("Terminez la connexion dans la page de ChatGPT…", "Finish signing in on the ChatGPT page…") : t("Terminez la connexion dans votre navigateur…", "Finish signing in in your browser…")}</span>
           </motion.div>
         )}
-        {busy === "check" && (
+        {loading && (
           <motion.div key="check" className="key-note" {...enter}>
             <Orb size={16} />
-            <span>{t("Umbra pose une petite question à ChatGPT…", "Umbra is asking ChatGPT a little question…")}</span>
+            <span>{t("Chargement des modèles de votre compte…", "Loading models for your account…")}</span>
           </motion.div>
         )}
         {error && (
           <motion.div key="err" className="key-note error" {...enter}>
             <Icon name="ban" size={15} />
             <span>{error}</span>
-          </motion.div>
-        )}
-        {done && (
-          <motion.div key="ok" className="key-note ok" {...enter}>
-            <span className="key-check">
-              <Icon name="check" size={13} stroke={2.4} />
-            </span>
-            <span>{t(`Prêt. ${done.model} a répondu en ${latency(done.ms)}.`, `Ready. ${done.model} answered in ${latency(done.ms)}.`)}</span>
           </motion.div>
         )}
         {ready && words && status?.paused_minutes != null && (
@@ -367,26 +366,33 @@ function ChatGptAccount({ explain, words, chat }: { explain: boolean; words: boo
 
       {ready && modelFields.filter((field) => field.enabled).map(({ key, label }) => {
         const value = settings[key] ?? "";
-        const options = [...new Set([...models, value, model].filter(Boolean))];
+        const options = catalog?.models ?? [];
+        const missing = !!value && !options.some((option) => option.id === value);
+        const defaultName = options.find((option) => option.id === model)?.name ?? model;
         return (
           <label className="online-model" key={key}>
             <span>{label}</span>
-            <select className="select" value={value} disabled={!!busy} onChange={(e) => void setSetting(key, e.target.value)}>
+            <select className="select" value={value} disabled={!!busy || loading || !options.length}
+              onChange={(e) => void setSetting(key, e.target.value).catch((error) => setError(errorText(error)))}>
               {key !== "online_model_chatgpt" && (
-                <option value="">{model ? t(`Par défaut (${model})`, `Default (${model})`) : t("Modèle par défaut", "Default model")}</option>
+                <option value="">{defaultName ? t(`Par défaut (${defaultName})`, `Default (${defaultName})`) : t("Modèle par défaut", "Default model")}</option>
               )}
               {!model && key === "online_model_chatgpt" && <option value="" disabled>{t("Choisir un modèle", "Choose a model")}</option>}
-              {options.map((m) => <option key={m} value={m}>{m}</option>)}
+              {missing && <option value={value} disabled>{catalog ? t(`${value} (indisponible)`, `${value} (unavailable)`) : value}</option>}
+              {options.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
         );
       })}
-      {ready && modelFields.some((field) => field.enabled) && (
+      {ready && (
         <div className="key-row">
-          <button className="btn sm ghost" disabled={!!busy} onClick={() => void check()}>
+          <button className="btn sm ghost" disabled={!!busy || loading} onClick={() => setRefresh((n) => n + 1)}>
             {t("Actualiser les modèles", "Refresh models")}
           </button>
         </div>
+      )}
+      {ready && !loading && catalog?.models.length === 0 && (
+        <p className="muted">{t("Votre compte ne propose aucun modèle à Umbra pour le moment.", "Your account currently offers no models to Umbra.")}</p>
       )}
 
       <span className="import-hint">
@@ -449,7 +455,9 @@ export function OnlineSection() {
   const st = useOnline();
   const p = st.provider;
   const chatgptProvider = st.on && p.id === "chatgpt";
-  const showAccount = st.explain || chatgptProvider || !!settings.online_key_chatgpt;
+  const batchPreload = settings.translation_preload_engine === "chatgpt";
+  const autoPreload = settings.translation_preload_on_open === "1";
+  const showAccount = batchPreload || st.explain || chatgptProvider || !!settings.online_key_chatgpt;
   const saved = p.id === "custom" ? !!settings.online_url?.trim() : !!settings[p.keySetting]?.trim();
   const local = t("Modèle local", "Local model");
   const provider = t(`Fournisseur · ${p.name}`, `Provider · ${p.name}`);
@@ -461,6 +469,14 @@ export function OnlineSection() {
       value: st.words ? "provider" : "local",
       remote: "provider",
       label: provider,
+    },
+    {
+      key: "translation_preload_engine",
+      title: t("Préchargement des traductions", "Translation preload"),
+      description: t("Prépare les mots nouveaux et en cours. ChatGPT les traduit par lots.", "Prepare translations for New and Learning words. ChatGPT translates them in batches."),
+      value: batchPreload ? "chatgpt" : "local",
+      remote: "chatgpt",
+      label: "ChatGPT",
     },
     {
       key: "online_explain_engine",
@@ -497,6 +513,24 @@ export function OnlineSection() {
               </select>
             </label>
           ))}
+          <div className="set-row">
+            <span className="grow">
+              <strong>{t("Précharger à l’ouverture", "Preload when opening a lesson")}</strong>
+              <span>{t("Utilise le nombre de pages défini dans le menu IA du lecteur.", "Uses the pages-ahead count in the reader’s AI menu.")}</span>
+            </span>
+            <Switch on={autoPreload} onChange={(on) => void setSetting("translation_preload_on_open", on ? "1" : "0")}
+              label={t("Précharger à l’ouverture", "Preload when opening a lesson")} />
+          </div>
+          {autoPreload && (
+            <label className="set-row ai-route">
+              <span className="grow"><strong>{t("Pages suivantes", "Pages ahead")}</strong></span>
+              <input className="select" type="number" min="0" step="1" value={translationPreloadCount(settings)}
+                onChange={(e) => {
+                  const count = e.target.valueAsNumber;
+                  if (Number.isSafeInteger(count) && count >= 0) void setSetting("translation_preload_ahead", String(count));
+                }} style={{ width: "6ch" }} />
+            </label>
+          )}
         </div>
       </section>
 
@@ -509,9 +543,15 @@ export function OnlineSection() {
               "When you click Explain, ChatGPT receives the selection and its surrounding sentence.",
             )}</p>
           )}
+          {batchPreload && (
+            <p>{t(
+              "Le préchargement envoie à ChatGPT les mots sélectionnés et leurs phrases de contexte.",
+              "Preloading sends the selected words and their surrounding sentences to ChatGPT.",
+            )}</p>
+          )}
           <div className="set-card">
             <div className="set-row">
-              <ChatGptAccount explain={st.explain} words={chatgptProvider && st.words} chat={chatgptProvider && st.chat} />
+              <ChatGptAccount preload={batchPreload} explain={st.explain} words={chatgptProvider && st.words} chat={chatgptProvider && st.chat} />
             </div>
           </div>
         </section>

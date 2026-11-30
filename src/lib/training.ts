@@ -2,8 +2,40 @@ import type { Term } from "./types";
 
 export type Difficulty = "beginner" | "intermediate" | "advanced" | "misc";
 export type TrainingTask = "difficulty" | "definition" | "example";
-export type TrainingCard = Partial<Record<TrainingTask, string>> & { recalled?: boolean; literal?: string; note?: string; highlight?: string; concise?: boolean };
+export interface LessonClip {
+  lessonId: number;
+  start: number;
+  end: number;
+  token: number;
+  text: string;
+  highlight: string;
+  translation?: string;
+  recalled?: boolean;
+}
+export type TrainingCard = Partial<Record<TrainingTask, string>> & { recalled?: boolean; literal?: string; note?: string; highlight?: string; concise?: boolean; clip?: LessonClip; clips?: LessonClip[] };
 export type TrainingDeck = Record<string, TrainingCard>;
+
+export const lessonClipId = (clip: LessonClip) => `${clip.lessonId}:${clip.token}`;
+
+/** Older cards stored a single recording and its checkmark on the word. */
+export function lessonClips(card: TrainingCard | undefined): LessonClip[] {
+  if (card?.clips) return card.clips;
+  return card?.clip ? [{ ...card.clip, recalled: card.clip.recalled ?? card.recalled }] : [];
+}
+
+export function withLessonClip(card: TrainingCard, clip: LessonClip): TrainingCard {
+  const clips = lessonClips(card);
+  const index = clips.findIndex((other) => lessonClipId(other) === lessonClipId(clip));
+  if (index < 0) return { ...card, clip: undefined, clips: [...clips, clip] };
+  const old = clips[index];
+  return {
+    ...card,
+    clip: undefined,
+    clips: clips.map((other, at) => at !== index ? other : {
+      ...clip, recalled: old.recalled, translation: old.text === clip.text ? old.translation : undefined,
+    }),
+  };
+}
 
 export function readTrainingDeck(raw: string | undefined): TrainingDeck {
   try {

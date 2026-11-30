@@ -7,6 +7,9 @@ mod ios;
 mod asr;
 mod backup;
 mod chatgpt;
+mod chat_prompts;
+#[cfg(not(target_os = "ios"))]
+mod timing_range;
 mod commands;
 mod compress;
 mod db;
@@ -140,6 +143,7 @@ pub fn run() {
             commands::settings_set,
             commands::lessons_list,
             commands::lesson_open,
+            commands::lesson_audio_source,
             commands::lesson_create,
             commands::lesson_update,
             commands::lesson_delete,
@@ -164,11 +168,14 @@ pub fn run() {
             commands::chinese_annotations,
             commands::dict_status,
             commands::ai_word,
+            commands::preload_word_batch,
             commands::ai_sentence,
             commands::ai_simplify,
             commands::ai_chunk_breakdown,
+            commands::learning_phrase_glosses,
             commands::training_generate,
             commands::explain_selection,
+            commands::explain_page_batch,
             commands::ai_warmup,
             commands::gpu_info,
             commands::chats_list,
@@ -177,6 +184,7 @@ pub fn run() {
             commands::chat_update,
             commands::chat_delete,
             commands::chat_send,
+            commands::lesson_timeline,
             commands::models_list,
             commands::model_download,
             commands::model_cancel,
@@ -198,6 +206,7 @@ pub fn run() {
             commands::media_usage,
             commands::media_lighten,
             commands::lesson_resync,
+            commands::lesson_resync_pages,
             commands::lingq_scan,
             commands::lingq_import,
             commands::lingq_cancel,
@@ -225,6 +234,7 @@ pub fn run() {
             commands::gemini_check,
             commands::online_check,
             commands::chatgpt_status,
+            commands::chatgpt_model_catalog,
             commands::chatgpt_sign_in,
             commands::chatgpt_sign_out,
             commands::podcast_create,

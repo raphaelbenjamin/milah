@@ -1,32 +1,68 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, errorText } from "../../lib/api";
+import { t } from "../../lib/i18n";
 import { onlineState } from "../../lib/online";
 import { useApp } from "../../lib/store";
 import { sentenceBounds } from "../../lib/tokenize";
 import type { Explanation, LangCode, Term, Token, WordAnswer } from "../../lib/types";
 
-export function pageWordKey(selection: string, sentence: string) {
-  return JSON.stringify([selection.trim(), sentence]);
+export function pageWordKey(selection: string, sentence: string, offset?: number) {
+  return JSON.stringify(offset === undefined ? [selection.trim(), sentence] : [selection.trim(), sentence, offset]);
 }
 
 export function selectionContext(text: string, tokens: Token[], first: number, last: number) {
   const [start, end] = sentenceBounds(tokens, first);
   const sentenceStart = tokens[start]?.s ?? 0;
   const sentenceEnd = tokens[Math.max(end, sentenceBounds(tokens, last)[1]) - 1]?.e ?? 0;
-  return { sentenceStart, sentenceEnd, sentence: text.slice(sentenceStart, sentenceEnd).replace(/\s+/g, " ").trim() };
+  return {
+    sentenceStart, sentenceEnd, sentence: text.slice(sentenceStart, sentenceEnd).replace(/\s+/g, " ").trim(),
+    offset: text.slice(sentenceStart, tokens[first]?.s ?? sentenceStart).replace(/\s+/g, " ").trimStart().length,
+  };
 }
 
 const pending = new Map<string, Promise<Explanation>>();
+type Target = { selection: string; sentence: string; offset: number; requireReading?: boolean };
+export type WordLookupOptions = { localOnly?: boolean; batchOffset?: number };
+export type TranslationPreloadEngine = "local" | "chatgpt";
+
+export function translationPreloadCount(settings: Record<string, string>) {
+  return settings.translation_preload_ahead ?? (settings.translation_preload_engine === "chatgpt" ? "20" : "5");
+}
+
+function explanationKey(lang: LangCode, selection: string, sentence: string) {
+  const settings = useApp.getState().settings;
+  return JSON.stringify([lang, pageWordKey(selection, sentence), settings.online_explain_engine,
+    settings.online_model_chatgpt_explain, settings.online_model_chatgpt, settings.llm_model, settings.ui_lang]);
+}
 
 export function requestExplanation(lang: LangCode, selection: string, sentence: string) {
-  const settings = useApp.getState().settings;
-  const key = JSON.stringify([lang, pageWordKey(selection, sentence), settings.online_explain_engine,
-    settings.online_model_chatgpt_explain, settings.online_model_chatgpt, settings.llm_model, settings.ui_lang]);
+  const key = explanationKey(lang, selection, sentence);
   const current = pending.get(key);
   if (current) return current;
   const request = api().explainSelection(lang, selection, sentence).finally(() => pending.delete(key));
   pending.set(key, request);
   return request;
+}
+
+export async function requestExplanationBatch(lang: LangCode, targets: { selection: string; sentence: string; requireReading?: boolean }[]) {
+  const keys = targets.map(({ selection, sentence }) => explanationKey(lang, selection, sentence));
+  const existing = keys.map((key) => pending.get(key));
+  const missing = targets.flatMap((target, index) => existing[index] ? [] : [{ target, index }]);
+  const batch = missing.length ? api().explainPageBatch(lang, missing.map(({ target }) => target)) : null;
+  missing.forEach(({ index }, slot) => {
+    if (!batch) return;
+    const key = keys[index];
+    const answer = batch.then((rows) => rows[slot] ?? null);
+    const promise = answer.then((row) => {
+      if (!row) throw new Error(t("Cette explication est incomplète. Réessayez.", "This explanation was incomplete. Try again."));
+      return row;
+    }).finally(() => pending.delete(key));
+    pending.set(key, promise);
+    void promise.catch(() => {});
+  });
+  const rows = await batch;
+  const byIndex = new Map(missing.map(({ index }, slot) => [index, rows?.[slot] ?? null]));
+  return Promise.all(existing.map((promise, index) => promise ? promise.catch(() => null) : byIndex.get(index) ?? null));
 }
 
 export function translationSettingsKey(settings: Record<string, string>) {
@@ -35,24 +71,36 @@ export function translationSettingsKey(settings: Record<string, string>) {
 }
 
 const pendingTranslations = new Map<string, Promise<WordAnswer>>();
-function translationKey(lang: LangCode, word: string, sentence: string) {
-  return JSON.stringify([lang, pageWordKey(word, sentence), translationSettingsKey(useApp.getState().settings)]);
+function translationKey(lang: LangCode, word: string, sentence: string, options: WordLookupOptions) {
+  const settings = useApp.getState().settings;
+  const local = options.localOnly || !onlineState(settings).words;
+  const engine = local ? [settings.ui_lang, settings.llm_model] : translationSettingsKey(settings);
+  const model = options.batchOffset === undefined ? undefined
+    : settings.online_model_chatgpt_preload || settings.online_model_chatgpt;
+  return JSON.stringify([lang, pageWordKey(word, sentence, options.batchOffset), engine, model]);
 }
 
-export function pendingTranslation(lang: LangCode, word: string, sentence: string) {
-  return pendingTranslations.get(translationKey(lang, word, sentence));
+export function pendingTranslation(lang: LangCode, word: string, sentence: string, options: WordLookupOptions = {}) {
+  return pendingTranslations.get(translationKey(lang, word, sentence, options))
+    ?? (options.localOnly && options.batchOffset !== undefined
+      ? pendingTranslations.get(translationKey(lang, word, sentence, { localOnly: true })) : undefined);
 }
 
-export function requestWordPreload(lang: LangCode, word: string, sentence: string) {
-  const key = translationKey(lang, word, sentence);
+export function requestWordPreload(lang: LangCode, word: string, sentence: string, options: WordLookupOptions = {}) {
+  const key = translationKey(lang, word, sentence, options);
   const current = pendingTranslations.get(key);
   if (current) return current;
-  const request = api().aiWord(lang, word, sentence, () => {}, true).finally(() => pendingTranslations.delete(key));
+  const request = api().aiWord(lang, word, sentence, () => {}, true, options).finally(() => pendingTranslations.delete(key));
   pendingTranslations.set(key, request);
   return request;
 }
 
-export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T>) {
+const requestLocalPreload = (lang: LangCode, word: string, sentence: string) =>
+  requestWordPreload(lang, word, sentence, { localOnly: true });
+const requestChatGptPreload = (lang: LangCode, targets: Target[]) => api().preloadWordBatch(lang, targets);
+
+export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T>,
+  loadBatch?: (lang: LangCode, targets: Target[]) => Promise<(T | null)[]>, translation = false) {
   const active = useRef<AbortController | null>(null);
   const cached = useRef(new Set<string>());
   const [progress, setProgress] = useState<{ done: number; total: number; running: boolean; stopping?: boolean } | null>(null);
@@ -77,14 +125,29 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
 
   const prepare = useCallback(async (lang: LangCode, text: string, tokens: Token[], start: number, end: number, terms: Record<string, Term>) => {
     if (active.current) return;
-    const targets = new Map<string, { selection: string; sentence: string }>();
+    const targets = new Map<string, Target>();
+    let sentence = "";
+    let sentenceEnd = start;
+    let previousStart = 0;
+    let offset = 0;
     for (let index = start; index < end; index++) {
       const token = tokens[index];
       if (!token?.w || (terms[token.k]?.status ?? 0) >= 4) continue;
       const selection = text.slice(token.s, token.e).replace(/\s+/g, " ");
-      const { sentence } = selectionContext(text, tokens, index, index);
-      const key = pageWordKey(selection, sentence);
-      if (!cached.current.has(key)) targets.set(key, { selection, sentence });
+      if (index >= sentenceEnd) {
+        const [first, last] = sentenceBounds(tokens, index);
+        const sentenceStart = tokens[first]?.s ?? 0;
+        sentenceEnd = last;
+        sentence = text.slice(sentenceStart, tokens[last - 1]?.e ?? token.e).replace(/\s+/g, " ").trim();
+        offset = text.slice(sentenceStart, token.s).replace(/\s+/g, " ").trimStart().length;
+      } else if (!translation || sentence.length <= 16_000) {
+        // The previous slice ended at the start of a word, so whitespace never spans both slices.
+        offset += text.slice(previousStart, token.s).replace(/\s+/g, " ").length;
+      }
+      previousStart = token.s;
+      if (translation && (Array.from(selection).length > 160 || sentence.length > 16_000)) continue;
+      const key = pageWordKey(selection, sentence, translation ? offset : undefined);
+      if (!cached.current.has(key)) targets.set(key, { selection, sentence, offset });
     }
     if (!targets.size) {
       setProgress(null);
@@ -95,14 +158,30 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
     let done = 0;
     setProgress({ done, total: targets.size, running: true });
     try {
-      for (const [key, { selection, sentence }] of targets) {
+      const entries = [...targets];
+      const size = loadBatch ? (translation ? 300 : useApp.getState().settings.online_explain_engine === "chatgpt" ? 12 : 6) : 1;
+      for (let i = 0; i < entries.length; i += size) {
         if (batch.signal.aborted) break;
-        const answer = await load(lang, selection, sentence);
+        const group = entries.slice(i, i + size);
+        const results = loadBatch ? await loadBatch(lang, group.map(([, target]) => target))
+          : [await load(lang, group[0][1].selection, group[0][1].sentence)];
         if (batch.signal.aborted) break;
-        done++;
-        cached.current.add(key);
-        setAnswers((previous) => ({ ...previous, [key]: answer }));
+        const ready: Record<string, T> = {};
+        group.forEach(([key], slot) => {
+          const answer = results[slot];
+          if (answer == null) return;
+          done++;
+          cached.current.add(key);
+          ready[key] = answer;
+        });
+        setAnswers((previous) => ({ ...previous, ...ready }));
         setProgress({ done, total: targets.size, running: true });
+      }
+      if (loadBatch && !batch.signal.aborted && done < targets.size) {
+        const missing = targets.size - done;
+        toast(translation
+          ? t(`${missing} traductions manquent. Relancez le préchargement pour réessayer.`, `${missing} translations are missing. Run preload again to retry them.`)
+          : t(`${missing} explications restent à préparer.`, `${missing} explanations still need preparation.`));
       }
       return true;
     } catch (error) {
@@ -114,26 +193,38 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
         setProgress({ done, total: targets.size, running: false });
       }
     }
-  }, [load, toast]);
+  }, [load, loadBatch, toast, translation]);
 
   return { answers, progress, prepare, stop };
 }
 
-export function useTranslationLookahead({ scope, lang, text, tokens, terms, pages, page, blocked }: {
+export function useTranslationLookahead({ scope, lessonId, engine, auto, defaultCount, lang, text, tokens, terms, pages, page, ready, blocked }: {
   scope: string;
+  lessonId: number | null;
+  engine: TranslationPreloadEngine;
+  auto: boolean;
+  defaultCount: number;
   lang: LangCode;
   text: string | undefined;
   tokens: Token[];
   terms: Record<string, Term>;
   pages: { start: number; end: number }[];
   page: number;
+  ready: boolean;
   blocked: boolean;
 }) {
-  const job = usePagePreload(scope, requestWordPreload);
-  const [plan, setPlan] = useState<{ scope: string; count: number } | null>(null);
-  const ahead = plan?.scope === scope ? plan.count : null;
+  const batch = engine === "chatgpt";
+  const job = usePagePreload(scope, requestLocalPreload, batch ? requestChatGptPreload : undefined, true);
+  const [plan, setPlan] = useState<{ scope: string; count: number | null; from: number } | null>(null);
+  const currentPlan = plan?.scope === scope ? plan : null;
   const attempted = useRef<string | null>(null);
+  const autoStarted = useRef<number | null>(null);
   const generation = useRef(0);
+  const startPlan = useCallback((count: number | null) => {
+    generation.current++;
+    attempted.current = null;
+    setPlan({ scope, count, from: page });
+  }, [scope, page]);
 
   useLayoutEffect(() => {
     setPlan(null);
@@ -141,27 +232,41 @@ export function useTranslationLookahead({ scope, lang, text, tokens, terms, page
     return () => { generation.current++; };
   }, [scope]);
 
-  const start = pages[page]?.start;
-  const end = pages[Math.min(page + (ahead ?? 0), pages.length - 1)]?.end;
   useEffect(() => {
-    if (ahead === null || blocked || job.progress?.running || text === undefined ||
+    if (autoStarted.current !== lessonId) autoStarted.current = null;
+    if (!auto || !ready || blocked || !text || lessonId === null || autoStarted.current === lessonId || currentPlan) return;
+    autoStarted.current = lessonId;
+    startPlan(defaultCount);
+  }, [auto, ready, blocked, text, lessonId, currentPlan, startPlan, defaultCount]);
+
+  const wholeLesson = currentPlan?.count === null;
+  const from = batch ? currentPlan?.from ?? page : page;
+  const start = wholeLesson ? 0 : pages[from]?.start;
+  const end = wholeLesson ? tokens.length : pages[Math.min(from + (currentPlan?.count ?? 0), pages.length - 1)]?.end;
+  useEffect(() => {
+    if (!currentPlan || (!ready && !wholeLesson) || blocked || job.progress?.running || text === undefined ||
         start === undefined || end === undefined || start >= end) return;
     const window = `${start}:${end}`;
     if (attempted.current === window) return;
     attempted.current = window;
     const current = generation.current;
     void job.prepare(lang, text, tokens, start, end, terms).then((ok) => {
-      if (ok === false && generation.current === current) setPlan(null);
+      if ((wholeLesson || batch || ok === false) && generation.current === current) setPlan(null);
     });
-  }, [ahead, blocked, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end]);
+  }, [currentPlan, ready, blocked, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end, batch, wholeLesson]);
 
   return {
     answers: job.answers,
     progress: job.progress,
-    enabled: ahead !== null,
+    enabled: !!currentPlan,
+    wholeLesson,
+    startWholeLesson: () => {
+      autoStarted.current = lessonId;
+      startPlan(null);
+    },
     start: (count: number) => {
-      attempted.current = null;
-      setPlan({ scope, count });
+      autoStarted.current = lessonId;
+      startPlan(count);
     },
     stop: () => {
       generation.current++;

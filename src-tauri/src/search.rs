@@ -824,6 +824,48 @@ async fn wiki_site(c: &reqwest::Client, base: &str, name: &str, lo: u8, hi: u8, 
     Ok((hits, more))
 }
 
+pub async fn context_sources(q: &str, include_plot: bool) -> Result<Vec<Hit>> {
+    let c = lyrics::client()?;
+    let (mut hits, _) = wiki_site(&c, "https://en.wikipedia.org", "Wikipedia", 0, 0, q, 0, Sort::Relevance).await?;
+    hits.truncate(3);
+    if let Some(first) = hits.first_mut() {
+        if let Ok(url) = Url::parse(&first.url) {
+            if let Ok(Some((_, paragraphs))) = tokio::time::timeout(
+                std::time::Duration::from_secs(3), wiki_article(&url)
+            ).await {
+                let plot = ["plot", "synopsis", "plot summary"];
+                let start = include_plot.then(|| paragraphs.iter().position(|p| plot.contains(&p.to_lowercase().as_str())))
+                    .flatten().unwrap_or(0);
+                first.summary = paragraphs[start..].join("\n").chars().take(3_000).collect();
+            }
+        }
+    }
+    Ok(hits)
+}
+
+pub async fn news_context(topic: &str) -> Result<Vec<Hit>> {
+    let c = lyrics::client()?;
+    let url = Url::parse_with_params("https://api.gdeltproject.org/api/v2/doc/doc", [
+        ("query", topic), ("mode", "artlist"), ("format", "json"), ("timespan", "90d"),
+        ("maxrecords", "16"), ("sort", "hybridrel"),
+    ])?;
+    let data = link::get_json(&c, url.as_str()).await?;
+    let mut domains = std::collections::HashSet::new();
+    Ok(data["articles"].as_array().into_iter().flatten().filter_map(|article| {
+        let url = Url::parse(article["url"].as_str()?).ok()?;
+        let host = url.host_str()?.trim_start_matches("www.").to_string();
+        if url.scheme() != "https" || !domains.insert(host.clone()) { return None; }
+        let seen = article["seendate"].as_str().and_then(|s| s.get(..8))
+            .and_then(|date| chrono::NaiveDate::parse_from_str(date, "%Y%m%d").ok());
+        Some(Hit {
+            title: article["title"].as_str()?.chars().take(220).collect(),
+            url: url.to_string(),
+            summary: format!("{}; indexed {}", host, seen.map_or_else(|| "date unavailable".into(), |date| date.to_string())),
+            ..Default::default()
+        })
+    }).take(5).collect())
+}
+
 async fn wiki(lang: &str, q: &str, page: usize, f: &Filters) -> Result<SearchPage> {
     let c = lyrics::client()?;
     let sites = encyclopedias(lang);

@@ -1,81 +1,112 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { api, errorText } from "../../lib/api";
+import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
-import type { PassageChunk } from "../../lib/types";
+import type { LangCode, PassageChunk } from "../../lib/types";
 
-export function useChunkBreakdown(text: string, auto: boolean, scope: number | null) {
+export function useChunkBreakdown(lang: LangCode, text: string, nearby: string[], auto: boolean, scope: number | null,
+  beforePaint: RefObject<(() => void) | null>) {
   const toast = useApp((s) => s.toast);
-  const [saved, setSaved] = useState<{ text: string; chunks: PassageChunk[] } | null>(null);
-  const [progress, setProgress] = useState<{ done: number; total: number; running: boolean; error?: string } | null>(null);
-  const [failure, setFailure] = useState<string>();
+  const [saved, setSaved] = useState(() => new Map<string, PassageChunk[]>());
+  const savedNow = useRef(saved);
+  const [progress, setProgress] = useState<{ done: number; total: number; running: boolean; stopping?: boolean; error?: string; failed?: number } | null>(null);
+  const [failures, setFailures] = useState(() => new Map<string, string>());
   const [stoppedPage, setStoppedPage] = useState<string>();
   const active = useRef<AbortController | null>(null);
-  useEffect(() => () => {
-    active.current?.abort();
-    active.current = null;
-  }, [scope]);
+  const checked = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!text.trim()) return;
-    let stale = false;
-    void api().chunkBreakdown(text, true).then((chunks) => {
-      if (!stale && chunks) setSaved((previous) => previous?.text === text ? previous : { text, chunks });
-    }).catch(() => {});
-    return () => { stale = true; };
-  }, [text, progress?.done]);
+    savedNow.current = new Map();
+    checked.current = new Set();
+    setSaved(savedNow.current);
+    setProgress(null);
+    setFailures(new Map());
+    setStoppedPage(undefined);
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [scope, lang]);
 
-  const chunks = saved?.text === text ? saved.chunks : undefined;
-  const prepare = useCallback(async (pages: string[], quiet = false) => {
-    if (active.current || !pages.length) return;
+  const remember = useCallback((source: string, chunks: PassageChunk[]) => {
+    if (savedNow.current.has(source)) return;
+    beforePaint.current?.();
+    savedNow.current = new Map(savedNow.current).set(source, chunks);
+    setSaved(savedNow.current);
+  }, [beforePaint]);
+
+  useEffect(() => {
+    let stale = false;
+    for (const source of new Set([text, ...nearby])) {
+      if (!source.trim() || checked.current.has(source) || savedNow.current.has(source)) continue;
+      void api().chunkBreakdown(lang, source, true).then((chunks) => {
+        if (stale) return;
+        checked.current.add(source);
+        if (chunks) remember(source, chunks);
+      }).catch(() => {});
+    }
+    return () => { stale = true; };
+  }, [text, nearby, lang, scope, remember]);
+
+  const chunks = saved.get(text);
+  const prepare = useCallback(async (sections: string[], quiet = false) => {
+    if (active.current || !sections.length) return;
     const batch = new AbortController();
     active.current = batch;
-    const total = pages.length;
+    const total = sections.length;
     let done = 0;
+    let failed = 0;
     let error: string | undefined;
+    let current = sections[0];
     setProgress({ done, total, running: true });
-    setFailure(undefined);
+    setFailures((previous) => new Map([...previous].filter(([section]) => !sections.includes(section))));
     setStoppedPage(undefined);
     try {
-      for (const page of pages) {
+      for (const section of sections) {
         if (batch.signal.aborted) break;
-        const result = await api().chunkBreakdown(page, false);
+        current = section;
+        const result = savedNow.current.get(section) ?? await api().chunkBreakdown(lang, section, false);
         if (batch.signal.aborted) break;
-        if (page === text && result) setSaved({ text, chunks: result });
-        setProgress({ done: ++done, total, running: true });
+        if (result) {
+          remember(section, result);
+          done++;
+        } else {
+          const message = t("Découpage incomplet pour ce passage.", "This section’s breakdown was incomplete.");
+          setFailures((previous) => new Map(previous).set(section, message));
+          failed++;
+        }
+        setProgress({ done, total, running: true, failed });
       }
     } catch (cause) {
       if (!batch.signal.aborted) {
         error = errorText(cause);
-        setFailure(pages[done]);
+        const message = error;
+        setFailures((previous) => new Map(previous).set(current, message));
         if (!quiet) toast(error, "error");
       }
     } finally {
       if (active.current === batch) {
         active.current = null;
-        setProgress({ done, total, running: false, error });
+        setProgress({ done, total, running: false, error, failed });
       }
     }
-  }, [text, toast]);
+  }, [lang, toast, remember]);
 
-  useEffect(() => {
-    setProgress(null);
-    setFailure(undefined);
-    setStoppedPage(undefined);
-  }, [scope]);
-
-  const error = failure === text ? progress?.error : undefined;
+  const error = failures.get(text);
   const pending = progress?.running ?? false;
   useEffect(() => {
     if (!auto || !text.trim() || chunks || pending || error || stoppedPage === text) return;
-    const timer = window.setTimeout(() => void prepare([text], true), 450);
+    const timer = window.setTimeout(() => void prepare([text], true), 250);
     return () => window.clearTimeout(timer);
   }, [auto, chunks, pending, error, stoppedPage, text, prepare]);
 
   return {
-    chunks, pending, progress, error, prepare,
+    chunks, saved, get: (section: string) => saved.get(section), pending, progress, error, prepare,
     stopped: stoppedPage === text,
     stop: () => {
-      active.current?.abort();
+      if (!active.current) return;
+      active.current.abort();
+      setProgress((previous) => previous && { ...previous, stopping: true });
       setStoppedPage(text);
     },
   };
