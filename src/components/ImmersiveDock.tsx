@@ -84,7 +84,7 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
           return (
             <Button
               key={item.view}
-              variant={active ? "primary" : "quiet"}
+              variant="quiet"
               size="small"
               disabled={disabled}
               aria-current={active ? "page" : undefined}
@@ -93,7 +93,7 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
               leadingIcon={<Glyph size={14} strokeWidth={1.5} />}
               onClick={() => (item.view === "reader" && lessonId ? openLesson(lessonId) : go(item.view))}
             >
-              {!narrowDock || active ? label : null}
+              {active ? label : null}
               {item.view === "progress" && streak && streak.current > 0 && !narrowDock ? (
                 <span className="immersive-dock-badge num">{formatNumber(streak.current)}</span>
               ) : null}

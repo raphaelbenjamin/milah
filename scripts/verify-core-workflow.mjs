@@ -11,11 +11,10 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const PORT = 1429;
-const CDP_PORT = 9233;
+const PORT = Number(process.env.MILA_TEST_PORT || 1429);
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SAMPLE_DB = "/tmp/mila-sample-profile/mila-mock-db.json";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -80,9 +79,7 @@ async function main() {
   const up = await isHttpUp(`http://127.0.0.1:${PORT}/`);
   assert.ok(up, `Dev server expected on http://127.0.0.1:${PORT}/`);
 
-  const profileDir = "/tmp/mila-cdp-e2e-profile";
-  rmSync(profileDir, { recursive: true, force: true });
-  mkdirSync(profileDir, { recursive: true });
+  const profileDir = mkdtempSync("/tmp/mila-cdp-e2e-");
 
   const chrome = spawn(
     CHROME,
@@ -90,7 +87,7 @@ async function main() {
       "--headless=new",
       "--disable-gpu",
       "--no-sandbox",
-      `--remote-debugging-port=${CDP_PORT}`,
+      "--remote-debugging-port=0",
       `--user-data-dir=${profileDir}`,
       "--window-size=1440,900",
       "about:blank",
@@ -103,7 +100,8 @@ async function main() {
     let wsUrl = "";
     for (let i = 0; i < 40; i++) {
       try {
-        const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`);
+        const port = readFileSync(join(profileDir, "DevToolsActivePort"), "utf8").split("\n")[0];
+        const res = await fetch(`http://127.0.0.1:${port}/json/list`);
         const pages = await res.json();
         const page = pages.find((p) => p.type === "page");
         if (page?.webSocketDebuggerUrl) {
@@ -127,14 +125,14 @@ async function main() {
       mobile: false,
     });
 
+    await client.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `if (!localStorage.getItem("mila-mock-db")) localStorage.setItem("mila-mock-db", ${JSON.stringify(dbJson)})`,
+    });
     await client.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
-    await sleep(600);
-    await client.eval(`localStorage.setItem("mila-mock-db", ${JSON.stringify(dbJson)})`);
-    await client.send("Page.reload", { ignoreCache: true });
 
     // Wait for Library ready
     for (let i = 0; i < 40; i++) {
-      const ok = await client.eval(`!!document.querySelector(".immersive-dock") && !!document.querySelector(".lesson-grid")`);
+      const ok = await client.eval(`!!document.querySelector(".immersive-dock") && !!document.querySelector("[data-library-gallery]")`);
       if (ok) break;
       await sleep(200);
     }
@@ -240,7 +238,7 @@ async function main() {
         head: document.querySelector('.wp-float .wp-word h2')?.textContent?.trim() ?? '',
         ai: document.querySelector('.wp-float .wp-ai')?.textContent?.trim() ?? ''
       })`);
-      if (state.floatVisible && state.head && state.ai && state.ai !== "—") {
+      if (state.floatVisible && state.head === w0.text && state.ai === `“${w0.text}” (preview)`) {
         console.log(`PASS step 5: Floating AI popover appeared for "${state.head}" -> "${state.ai}"`);
         break;
       }
@@ -261,7 +259,7 @@ async function main() {
       ai: document.querySelector('.wp-float .wp-ai')?.textContent?.trim() ?? ''
     })`);
     assert.ok(finalPanel.head.includes(finalClicked.text), `Final popover word (${finalPanel.head}) must match last clicked (${finalClicked.text})`);
-    assert.ok(finalPanel.ai.length > 0 && finalPanel.ai !== "—", "Final AI translation populated");
+    assert.equal(finalPanel.ai, `“${finalClicked.text}” (preview)`, "Preview translation belongs to the final word");
     console.log(`PASS step 6: Rapid clicks resolved cleanly to "${finalPanel.head}" -> "${finalPanel.ai}"`);
 
     // Step 7: Save word status (click status "1") -> verify Vocabulary persists across full app reload
@@ -276,21 +274,22 @@ async function main() {
 
     // Trigger page reload (close + reopen) and verify lesson + word status + page resume!
     await client.send("Page.reload", { ignoreCache: true });
+    await sleep(350);
     for (let i = 0; i < 40; i++) {
-      const ready = await client.eval(`!!document.querySelector(".immersive-dock") && !!document.querySelector(".lesson-grid")`);
+      const ready = await client.eval(`!!document.querySelector(".immersive-dock") && !!document.querySelector("[data-library-gallery]")`);
       if (ready) break;
       await sleep(200);
     }
 
     const foundInLibrary = await client.eval(`(() => {
-      const titles = [...document.querySelectorAll('.lesson-title, .hero h2')].map((n) => n.textContent?.trim());
+      const titles = [...document.querySelectorAll('.shelf-caption h3')].map((n) => n.textContent?.trim());
       return titles.includes("E2E Immersion Book");
     })()`);
     assert.equal(foundInLibrary, true, "Imported book persists in Library after reload");
 
     // Click Reader in dock to resume previous book & position
     await client.eval(`(() => {
-      const b = [...document.querySelectorAll('.immersive-dock button')].find((el) => el.textContent?.includes("Reader"));
+      const b = [...document.querySelectorAll('.immersive-dock button')].find((el) => el.getAttribute("aria-label") === "Reader");
       b?.click();
     })()`);
     for (let i = 0; i < 40; i++) {

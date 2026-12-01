@@ -515,6 +515,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
             <span className="wp-chunk-translation" lang="en">→ {passageChunk.translation}</span>
           </div>
         )}
+        <details className="lookup-details"><summary>{t("Dictionnaire et outils", "Dictionary and tools")}</summary><div>
         <ReaderExplain key={JSON.stringify([lang, sel.surface, sel.sentence])} lang={lang} selection={sel.surface} sentence={sel.sentence} prepared={preparedExplanation} />
         {onSaveClip && <button className="btn sm soft" type="button" onClick={() => onSaveClip(aiState === "done" ? ai : "")}>
           <Icon name="speaker" size={15} /> {t("Enregistrer avec l’audio", "Save with audio")}
@@ -553,6 +554,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           <DictionaryDefinitions key={JSON.stringify([lang, key, surface, after])} dict={dict} lang={lang} surface={surface}
             onGloss={(gloss) => onTranslation(sel.key, gloss, term?.note ?? aiNote, sel.sentence)} />
         )}
+        </div></details>
       </div>
       <div className="wp-foot">
         <div className="wp-source">

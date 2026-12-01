@@ -5,7 +5,11 @@
 
 ---
 
-## 1. Current Task & Git Context
+## Current checkout
+
+Work on `codex/mila-reading-room`, based on the recoverable MVP at `85fac42`. The [production reconstruction log](#production-library-and-reader-reconstruction) is the live handoff. The earlier sections below record the MVP verification.
+
+## 1. MVP checkpoint
 
 - **Active Branch:** `redesign/liquid-glass` (based on `main` @ `ef5e60f`, tag `pre-redesign-baseline`)
 - **Approved Visual Direction:** **Immersive (Direction 3)** — codified in [`DESIGN.md`](DESIGN.md)
@@ -66,3 +70,24 @@
 
 - Never stage or commit `.agent/`, `.agents/`, or `skills-lock.json`.
 - Codex compatibility note: Codex reads `AGENTS.md` and `.agents/skills/` natively, and invokes `.agent/skills/impeccable/scripts/impeccable detect src/ --json` manually after UI edits.
+
+## Production Library and Reader reconstruction
+
+The user rejected the visual presentation at `85fac42`. The functional MVP is preserved on `redesign/liquid-glass`. Current work is on `codex/mila-reading-room`. Native window captures use a disposable SQLite copy of the synthetic French book, podcast and article fixture. The review scope is the shell, Library, Reader and contextual lookup.
+
+- The first candidate produced `Finished 1 bundle at:` with `Mila.app (110.91 MiB)`. `npm run test:reader-dictionary` reported `ℹ pass 2` and `ℹ fail 0`. `node --test scripts/reader-chunks.test.mjs scripts/translation-cache.test.mjs` reported `ℹ pass 9` and `ℹ fail 0`. `.agent/skills/impeccable/scripts/impeccable detect src/ --json` returned `[]`.
+- Opened the synthetic SQLite book *Le Phare du Nord* through the packaged Library. Clicked *carnet* in chapter 2 and observed `AXStaticText notebook` and `AXStaticText Translated on your Mac · no data sent` in the same word popover. The isolated profile contained the installed Qwen3.5 2B GGUF and had online inference disabled. The Rust log reported `[mila-glass] backend=liquid-glass reduce_transparency=false`.
+
+- Packaged-window inspection caught a WebKit default button fill obscuring shelf artwork. Explicit button appearance and focus styling fixed the overlay. Secondary Reader commands moved into Reading tools.
+- `PATH="$HOME/.cargo/bin:$PATH" MILA_DATA_DIR="$(mktemp -d /tmp/mila-room-tests.XXXXXX)" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline --locked` reported `test result: ok. 155 passed; 0 failed; 38 ignored; 0 measured; 0 filtered out; finished in 5.81s`.
+- Dedicated local server `npm run dev -- --port 1439 --strictPort --host 127.0.0.1`, then `MILA_TEST_PORT=1439 node scripts/verify-core-workflow.mjs`. The browser harness uses an isolated Chromium profile, an OS-assigned debugging port and the browser preview translation backend. Output follows.
+
+```text
+PASS step 1: Immersive shell & Library loaded with sample lessons
+PASS step 2-3: Imported book & opened in Immersive Reader
+PASS step 4: Navigated page (1 / 5 -> 2 / 5)
+PASS step 5: Floating AI popover appeared for "silencieuse" -> "“silencieuse” (preview)"
+PASS step 6: Rapid clicks resolved cleanly to "une" -> "“une” (preview)"
+PASS step 7: Full reload persisted book, resumed at 2 / 5, and kept word status=1
+ALL E2E CORE WORKFLOW CHECKS PASSED
+```

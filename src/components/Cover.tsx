@@ -226,10 +226,11 @@ export function Cover({
   duration?: number;
 }) {
   const yt = useMemo(() => youtubeId(lesson.source), [lesson.source]);
+  const [failedCover, setFailedCover] = useState<string | null>(null);
   const [stage, setStage] = useState(0);
   const [shown, setShown] = useState<string | null>(null);
   const custom = lesson.cover_path ? api().mediaUrl(lesson.cover_path) : null;
-  const src = custom ?? (yt ? youtubeThumbs(yt)[stage] : undefined) ?? null;
+  const src = (custom !== failedCover ? custom : null) ?? (yt ? youtubeThumbs(yt)[stage] : undefined) ?? null;
   const k = KIND[lesson.kind] ?? KIND.text;
   const ratioClass = big ? "" : coverAspectClass(lesson.kind);
 
@@ -243,11 +244,7 @@ export function Cover({
             : undefined
         }
       >
-        {!src && (
-          <div className="cover-placeholder" aria-hidden="true">
-            <Icon name={yt ? "youtube" : k.icon} size={big ? 28 : 20} stroke={1.5} />
-          </div>
-        )}
+        {!src && <CoverArt seed={lesson.id + 19} hue={lesson.hue || 175} />}
         {src && (
           <img
             key={src}
@@ -256,10 +253,10 @@ export function Cover({
             alt=""
             draggable={false}
             onLoad={(e) => {
-              if (!custom && stage === 0 && e.currentTarget.naturalWidth < 200) setStage(1);
+              if (src !== custom && stage === 0 && e.currentTarget.naturalWidth < 200) setStage(1);
               else setShown(src);
             }}
-            onError={() => !custom && setStage((s) => s + 1)}
+            onError={() => src === custom ? setFailedCover(src) : setStage((s) => s + 1)}
           />
         )}
         {!bare && (
@@ -315,11 +312,7 @@ export function BookCover({
             : undefined
         }
       >
-        {!src && (
-          <div className="cover-placeholder" aria-hidden="true">
-            <Icon name="book" size={22} stroke={1.5} />
-          </div>
-        )}
+        {!on && <CoverArt seed={lesson.id + 37} hue={lesson.hue || 165} />}
         {src && (
           <img
             key={src}

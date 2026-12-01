@@ -311,7 +311,7 @@ async function main() {
       await setTheme("light");
       await setLang("fr");
       await goView("library");
-      await cdp.eval(`document.querySelector(".lesson-card .lesson-hit")?.click()`);
+      await cdp.eval(`document.querySelector(".shelf-open, .lesson-card .lesson-hit")?.click()`);
       await sleep(900);
       const wordPos = await cdp.eval(`(() => {
         const el = document.querySelectorAll(".page .w")[4] || document.querySelector(".page .w");
@@ -342,7 +342,7 @@ async function main() {
 
       await setLang("he");
       await goView("library");
-      await cdp.eval(`document.querySelector(".lesson-card .lesson-hit")?.click()`);
+      await cdp.eval(`document.querySelector(".shelf-open, .lesson-card .lesson-hit")?.click()`);
       await sleep(900);
       const hePos = await cdp.eval(`(() => {
         const el = document.querySelectorAll(".page .w")[1] || document.querySelector(".page .w");

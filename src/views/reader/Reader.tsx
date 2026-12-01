@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "motion/react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ReaderActions } from "../../presentation/WindowControls";
 import { Icon } from "../../components/Icon";
 import { Duration, Orb, Sheet } from "../../components/ui";
 import { api, errorText, isNoModel, type TermUpdate } from "../../lib/api";
@@ -1233,7 +1234,7 @@ export function Reader() {
     return () => ro.disconnect();
   }, [data, need]);
   const wanted = panelMode(settings.word_panel);
-  const floating = (wanted === "float" || (wanted === "auto" && narrow)) && !cinema && tour === null;
+  const floating = (wanted === "float" || (wanted === "auto" && (narrow || aside === "word"))) && !cinema && tour === null;
   // le panneau revient à droite : son contenu attend qu'il ait fini de s'ouvrir
   const dockFade = useRef(false);
   useEffect(() => {
@@ -1243,7 +1244,7 @@ export function Reader() {
   const togglePanel = () => {
     if (cinema) return;
     const next = floating ? "side" : "float";
-    void setSetting("word_panel", wanted === "auto" || (next === "float") !== narrow ? next : "auto");
+    void setSetting("word_panel", next);
   };
 
   // ---------- clavier ----------
@@ -1802,7 +1803,7 @@ export function Reader() {
     : isLast ? t("Terminer la leçon", "Finish the lesson") : t("Terminer la page", "Finish the page");
 
   const header = (
-    <header className="reader-head">
+    <header className="reader-head folio-heading">
       <div className="reader-crumb">
         {pl ? (
           <>
@@ -1821,10 +1822,7 @@ export function Reader() {
         )}
       </div>
       <h1 dir="auto">{displayText(lesson.title, lang)}</h1>
-      <div className="reader-chips">
-        <span className="chip">{li.name}</span>
-        <span className="chip num">{count(lesson.word_count, "mot", "mots", "word", "words")}</span>
-      </div>
+      <p className="folio-byline">{li.name} · {count(lesson.word_count, "mot", "mots", "word", "words")}</p>
     </header>
   );
 
@@ -2106,6 +2104,7 @@ export function Reader() {
               </motion.span>
             )}
           </AnimatePresence>
+          <div className="folio-tools no-drag">
           <div className="look-anchor no-drag">
               <button
                 className={`icon-btn look-btn ${lookOpen ? "on" : ""}`}
@@ -2122,6 +2121,20 @@ export function Reader() {
               </button>
               <DisplayMenu open={lookOpen} onClose={closeLook} lang={lang} media={!!lesson.media_path} onPlaybackHost={setPlaybackHost} />
           </div>
+          <PagePreloadMenu key={lesson.id} eligible={canPreload} hasText={!!pageText.trim()} simplify={() => setSimplify(true)}
+            chunks={{ progress: breakdown.progress, stop: breakdown.stop, start: preloadChunks,
+              savedCount: settings.chunk_preload_ahead ?? "0", ready: !!breakdown.chunks }}
+            translationEngine={translationEngine} onTranslationEngine={chooseTranslationEngine}
+            paged={paged} translationModel={translationModel} onTranslationSettings={() => useApp.getState().openSettings("ai")}
+            translations={{ progress: translations.progress, stop: translations.stop,
+              enabled: translations.enabled, savedCount: translationCount, start: (count) => {
+                translations.start(count);
+                void setSetting("translation_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
+              } }}
+            explanations={lang === "zh" ? { progress: explanations.progress, stop: explanations.stop,
+              start: () => void explanations.prepare(lang, lesson.text, tokens, pr.start, pr.end, terms) } : undefined}
+          />
+          <ReaderActions label={t("Outils de lecture", "Reading tools")}>
           <button type="button" className="icon-btn no-drag" onClick={() => void copyPage()}
             disabled={pr.start >= pr.end} aria-label={t("Copier le texte de la page", "Copy page text")}
             title={t("Copier le texte de la page", "Copy page text")}
@@ -2137,19 +2150,6 @@ export function Reader() {
             <Icon name={translations.wholeLesson ? "stop" : "layers"} size={17} />
             {wholePreloadProgress?.running && <span className="page-ai-busy" aria-hidden="true" />}
           </button>
-          <PagePreloadMenu key={lesson.id} eligible={canPreload} hasText={!!pageText.trim()} simplify={() => setSimplify(true)}
-            chunks={{ progress: breakdown.progress, stop: breakdown.stop, start: preloadChunks,
-              savedCount: settings.chunk_preload_ahead ?? "0", ready: !!breakdown.chunks }}
-            translationEngine={translationEngine} onTranslationEngine={chooseTranslationEngine}
-            paged={paged} translationModel={translationModel} onTranslationSettings={() => useApp.getState().openSettings("ai")}
-            translations={{ progress: translations.progress, stop: translations.stop,
-              enabled: translations.enabled, savedCount: translationCount, start: (count) => {
-                translations.start(count);
-                void setSetting("translation_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
-              } }}
-            explanations={lang === "zh" ? { progress: explanations.progress, stop: explanations.stop,
-              start: () => void explanations.prepare(lang, lesson.text, tokens, pr.start, pr.end, terms) } : undefined}
-          />
           {floating && (
             <button
               className={`icon-btn no-drag chat-float-btn ${aside === "chat" ? "on" : ""}`}
@@ -2165,6 +2165,7 @@ export function Reader() {
           {floating && <button type="button" className={`icon-btn no-drag${aside === "timeline" ? " on" : ""}`}
             aria-label={t("Chronologie", "Timeline")} title={t("Chronologie", "Timeline")} aria-expanded={aside === "timeline"}
             onClick={() => setAside(aside === "timeline" ? "word" : "timeline")}><Icon name="clock" size={17} /></button>}
+          </ReaderActions>
           {!cinema && (
             <button
               className="icon-btn no-drag panel-btn"
@@ -2179,6 +2180,7 @@ export function Reader() {
               <Icon name="panel" size={18} />
             </button>
           )}
+          </div>
         </div>
 
         {isVideo && (

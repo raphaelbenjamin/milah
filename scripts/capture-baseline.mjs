@@ -128,7 +128,7 @@ async function main() {
     await cdp.setViewport(1440, 900);
 
     // 2. Reader (French book chapter, with contextual panel open & without)
-    await cdp.eval(`document.querySelector(".lesson-card .lesson-hit")?.click()`);
+    await cdp.eval(`document.querySelector(".shelf-open, .lesson-card .lesson-hit")?.click()`);
     await sleep(900);
     const wordPos = await cdp.eval(`(() => {
       const el = document.querySelectorAll(".page .w")[4] || document.querySelector(".page .w");
@@ -159,7 +159,7 @@ async function main() {
     `);
     await sleep(800);
     await cdp.shot("library-hebrew-1440x900.png");
-    await cdp.eval(`document.querySelector(".lesson-card .lesson-hit")?.click()`);
+    await cdp.eval(`document.querySelector(".shelf-open, .lesson-card .lesson-hit")?.click()`);
     await sleep(900);
     const hePos = await cdp.eval(`(() => {
       const el = document.querySelectorAll(".page .w")[1] || document.querySelector(".page .w");

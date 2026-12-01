@@ -2,20 +2,21 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AddToPlaylist } from "../components/AddToPlaylist";
 import { BookCover, Cover } from "../components/Cover";
+import { WindowBar, SearchField, ToolButton } from "../presentation/WindowControls";
+import { ShelfItem } from "../presentation/ShelfItem";
 import { Icon } from "../components/Icon";
-import { useCompact } from "../components/MobileNav";
-import { Orb, ScrollTop, Segmented, Sheet } from "../components/ui";
+import { ScrollTop, Sheet } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { confirmAsk } from "../lib/dialogs";
 import { count, t } from "../lib/i18n";
-import { STARTERS, inLang, langInfo, starterCollection } from "../lib/langs";
-import { bookView, isBook, markRead, pagesOf, planBook, progressOf, readBook, type BookView } from "../lib/playlists";
-import { formatDuration, formatNumber, useApp } from "../lib/store";
+import { STARTERS, langInfo, starterCollection } from "../lib/langs";
+import { bookView, isBook, markRead, pagesOf, planBook, readBook, type BookView } from "../lib/playlists";
+import { formatDuration, useApp } from "../lib/store";
 import { isWindows } from "../lib/platform";
 import type { LessonSummary, Playlist } from "../lib/types";
 import { LibraryList } from "./library/LibraryList";
 import {
-  EntryMenu,
+
   completedOf,
   firstDesc,
   idsOf,
@@ -23,7 +24,7 @@ import {
   parseSort,
   sortEntries,
   sortText,
-  useEntryMenu,
+
   viewOf,
   type Entry,
   type EntryActions,
@@ -33,224 +34,7 @@ import {
 
 type Filter = "all" | "text" | "audio" | "book" | "done";
 
-// Les cartes glissent vers leur nouvelle place (recherche, filtre, nouvelle leçon)
-// sans attendre leur tour : seule l'apparition est décalée de l'une à l'autre.
-const SLIDE = { type: "spring", stiffness: 420, damping: 40, mass: 0.8 } as const;
-
-// Une très grande bibliothèque (import LingQ) ne s'affiche pas d'un bloc : les leçons
-// les plus récentes d'abord, les autres par « Voir plus ». Des rangées pleines : 24 pour
-// une, deux ou trois grandes cartes par rangée, 48 jusqu'à six petites ; la liste, plus dense.
 const BATCH: Record<LibraryView, number> = { large: 24, small: 48, list: 60 };
-
-/** Enveloppe animée d'une carte (apparition, glissement) : la carte garde son survol en CSS. */
-function Cell({ rise, children, ref }: { rise?: number; children: React.ReactNode; ref?: React.Ref<HTMLDivElement> }) {
-  return (
-    // deux animations sur la même propriété transform se contrarieraient
-    <motion.div
-      ref={ref}
-      layout="position"
-      className="lesson-cell"
-      initial={rise !== undefined ? { opacity: 0, y: 14 } : { opacity: 0, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.16, ease: "easeOut" } }}
-      transition={{
-        default:
-          rise !== undefined ? { delay: Math.min(rise, 12) * 0.035, type: "spring", stiffness: 260, damping: 28 } : { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] },
-        layout: SLIDE,
-      }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-/** Coche de la sélection, en haut à gauche de la couverture. */
-function Check({ selecting, picked }: { selecting: boolean; picked: boolean }) {
-  return (
-    <AnimatePresence>
-      {selecting && (
-        <motion.span
-          className={`lesson-check ${picked ? "on" : ""}`}
-          aria-hidden="true"
-          initial={{ opacity: 0, scale: 0.5 }}
-          // cochée : un petit rebond de lumière
-          animate={{ opacity: 1, scale: picked ? [null, 1.22, 1] : 1 }}
-          exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.14 } }}
-          transition={{ opacity: { duration: 0.16 }, scale: { duration: 0.32, ease: [0.2, 0.8, 0.2, 1] } }}
-        >
-          <Icon name="check" size={14} stroke={2.8} />
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
-}
-
-interface CardProps {
-  small: boolean;
-  /** rang de la carte quand elle se lève avec les autres (première apparition de la bibliothèque, « Voir plus ») */
-  rise?: number;
-  /** mode sélection : toucher la carte la coche au lieu de l'ouvrir */
-  selecting: boolean;
-  picked: boolean;
-  onPick(e: React.MouseEvent): void;
-  actions: EntryActions;
-  ref?: React.Ref<HTMLDivElement>;
-}
-
-function LessonCard({ l, small, rise, selecting, picked, onPick, actions, ref }: CardProps & { l: LessonSummary }) {
-  const openLesson = useApp((s) => s.openLesson);
-  const { menu, setMenu, onContextMenu } = useEntryMenu();
-  return (
-    <Cell ref={ref} rise={rise}>
-      <div
-        className={`lesson-card ${small ? "small" : ""} ${selecting ? "selecting" : ""} ${picked ? "picked" : ""}`}
-        onContextMenu={selecting ? undefined : onContextMenu}
-      >
-        {selecting ? (
-          <button className="lesson-hit" onClick={onPick} aria-pressed={picked} aria-label={t(`Sélectionner ${l.title}`, `Select ${l.title}`)} />
-        ) : (
-          <button className="lesson-hit" onClick={() => openLesson(l.id)} aria-label={t(`Ouvrir ${l.title}`, `Open ${l.title}`)} />
-        )}
-        <Check selecting={selecting} picked={picked} />
-        <Cover lesson={l} progress={progressOf(l)} duration={l.has_media ? l.duration : 0} editable={!small} />
-        <div className="lesson-body">
-          {l.collection && !small && <span className="lesson-collection">{l.collection}</span>}
-          <h3 className="lesson-title">{l.title}</h3>
-          {!small && <p className="lesson-excerpt">{l.excerpt}</p>}
-          <div className="lesson-meta">
-            {!small && (
-              <>
-                <span className="num">{count(l.word_count, "mot", "mots", "word", "words")}</span>
-                <span className="sep" />
-              </>
-            )}
-            <span className="num new-dot">
-              {formatNumber(l.new_words)} {t("nouveaux", "new")}
-            </span>
-            <span
-              className="num new-pct"
-              title={t(`${l.new_pct} % des mots différents de la leçon sont nouveaux pour vous`, `${l.new_pct}% of the lesson's distinct words are new to you`)}
-            >
-              {t(`${l.new_pct} %`, `${l.new_pct}%`)}
-            </span>
-            {l.completed && (
-              <span className="done-pill">
-                <Icon name="check" size={12} stroke={2.4} /> {t("Lu", "Read")}
-              </span>
-            )}
-          </div>
-          {!small && (
-            <div
-              className="lesson-known"
-              title={t(
-                `${l.known_pct} % des mots différents de la leçon sont déjà connus ou en cours d'apprentissage`,
-                `${l.known_pct}% of the lesson's distinct words are already known or being learned`,
-              )}
-            >
-              <div className="bar">
-                <i style={{ width: `${l.known_pct}%` }} />
-              </div>
-              <span className="num">{t(`${l.known_pct} %`, `${l.known_pct}%`)}</span>
-            </div>
-          )}
-        </div>
-        <div className="lesson-menu">
-          <EntryMenu e={{ key: "", l }} actions={actions} open={menu} setOpen={setMenu} />
-        </div>
-      </div>
-    </Cell>
-  );
-}
-
-/** Un livre : une seule carte pour tous ses chapitres ; la toucher reprend la lecture. */
-function BookCard({ b, small, rise, selecting, picked, onPick, actions, ref }: CardProps & { b: BookView }) {
-  const openPlaylist = useApp((s) => s.openPlaylist);
-  const { menu, setMenu, onContextMenu } = useEntryMenu();
-  const chapters = count(b.ls.length, "chapitre", "chapitres", "chapter", "chapters");
-  const pct = Math.round(b.progress * 100);
-  const where = b.completed
-    ? t("Lu en entier.", "Read cover to cover.")
-    : b.started
-      ? t(`Chapitre ${b.ls.indexOf(b.at) + 1} sur ${b.ls.length} : ${b.at.title}`, `Chapter ${b.ls.indexOf(b.at) + 1} of ${b.ls.length}: ${b.at.title}`)
-      : b.ls[0].excerpt;
-  return (
-    <Cell ref={ref} rise={rise}>
-      <div
-        className={`lesson-card book-card ${small ? "small" : ""} ${selecting ? "selecting" : ""} ${picked ? "picked" : ""}`}
-        onContextMenu={selecting ? undefined : onContextMenu}
-      >
-        {selecting ? (
-          <button className="lesson-hit" onClick={onPick} aria-pressed={picked} aria-label={t(`Sélectionner ${b.p.name}`, `Select ${b.p.name}`)} />
-        ) : (
-          <button
-            className="lesson-hit"
-            onClick={() => readBook(b)}
-            aria-label={b.started ? t(`Reprendre ${b.p.name}`, `Continue ${b.p.name}`) : t(`Commencer ${b.p.name}`, `Start ${b.p.name}`)}
-          />
-        )}
-        <Check selecting={selecting} picked={picked} />
-        <BookCover
-          lesson={b.ls[0]}
-          title={b.p.name}
-          label={small ? t("Livre", "Book") : `${t("Livre", "Book")} · ${chapters}`}
-          progress={b.progress}
-          editable={!small}
-          also={b.ls.slice(1).map((l) => l.id)}
-        />
-        <div className="lesson-body">
-          {!small && <span className="lesson-collection">{b.started && !b.completed ? t("En cours de lecture", "Reading now") : t("Livre", "Book")}</span>}
-          <h3 className="lesson-title">{b.p.name}</h3>
-          {!small && <p className="lesson-excerpt">{where}</p>}
-          <div className="lesson-meta">
-            {/* au-dessus de la zone qui ouvre le livre : mène à ses chapitres */}
-            <button className="book-chapters" onClick={() => openPlaylist(b.p.id)} disabled={selecting} title={t("Voir les chapitres", "See the chapters")}>
-              <Icon name="playlist" size={13} /> {chapters}
-            </button>
-            {!small && (
-              <>
-                <span className="sep" />
-                <span className="num">{count(b.words, "mot", "mots", "word", "words")}</span>
-              </>
-            )}
-            {b.completed && (
-              <span className="done-pill">
-                <Icon name="check" size={12} stroke={2.4} /> {t("Lu", "Read")}
-              </span>
-            )}
-          </div>
-          {!small && (
-            <div className="lesson-known" title={t(`${pct} % du livre lu, ${b.done} chapitre${b.done > 1 ? "s" : ""} terminé${b.done > 1 ? "s" : ""}`, `${pct}% of the book read, ${b.done} chapter${b.done === 1 ? "" : "s"} finished`)}>
-              <div className="bar book-bar">
-                <i style={{ width: `${pct}%` }} />
-              </div>
-              <span className="num">{t(`${pct} %`, `${pct}%`)}</span>
-            </div>
-          )}
-        </div>
-        <div className="lesson-menu">
-          <EntryMenu e={{ key: "", b }} actions={actions} open={menu} setOpen={setMenu} />
-        </div>
-      </div>
-    </Cell>
-  );
-}
-
-/** Choix de la présentation : grandes cartes, petites cartes, liste. */
-function ViewSwitch({ value, onChange }: { value: LibraryView; onChange(v: LibraryView): void }) {
-  return (
-    <Segmented
-      id="lib-view"
-      label={t("Présentation", "View")}
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: "large", label: <Icon name="bigcards" size={17} />, title: t("Grandes cartes", "Large cards") },
-        { value: "small", label: <Icon name="smallcards" size={17} />, title: t("Petites cartes", "Small cards") },
-        { value: "list", label: <Icon name="rows" size={17} />, title: t("Liste", "List") },
-      ]}
-    />
-  );
-}
 
 export function Library() {
   const lang = useApp((s) => s.lang)();
@@ -266,7 +50,6 @@ export function Library() {
   const view = viewOf(useApp((s) => s.settings.library_view));
   const sort = parseSort(useApp((s) => s.settings.library_sort));
   const setSetting = useApp((s) => s.setSetting);
-  const compact = useCompact();
   const [lessons, setLessons] = useState<LessonSummary[] | null>(null);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
@@ -365,7 +148,7 @@ export function Library() {
       return true;
     });
     // les cartes gardent l'ordre de lecture ; la liste se trie par colonne
-    return view === "list" ? sortEntries(list, sort) : list;
+    return sortEntries(list, sort);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, filter, query, view, sort.key, sort.desc]);
 
@@ -575,109 +358,59 @@ export function Library() {
     onChapters: e.b ? () => openPlaylist(e.b.p.id) : undefined,
   });
 
+  const resumePage = resume ? Math.min(resume.page + 1, pagesOf(resume.word_count)) : 0;
+  const galleryModes = [
+    { mode: "large", label: t("Grande galerie", "Large gallery"), icon: "bigcards" },
+    { mode: "small", label: t("Petite galerie", "Small gallery"), icon: "smallcards" },
+    { mode: "list", label: t("Liste", "List"), icon: "rows" },
+  ] as const;
   const rise = (i: number) => (intro ? i : risen !== null && i >= risen ? i - risen : undefined);
   const page = shown.slice(0, limit);
   const more = shown.slice(limit).reduce((n, e) => n + lessonsIn(e), 0);
 
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region>
-        <div style={{ flex: 1 }} data-tauri-drag-region />
-        <label className="search no-drag">
-          <Icon name="search" size={16} />
-          <input data-find placeholder={t("Rechercher une leçon", "Search lessons")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("Rechercher une leçon", "Search lessons")} />
-        </label>
-      </div>
-      <div className="view" ref={scroller}>
-        <div className="view-inner">
-          <header className="page-head">
-            <div>
-              <h1>{langInfo(lang).name}</h1>
-              <p className="num">
-                {lessons
-                  ? `${[
-                      lessons.length - bookOf.size || !books.length ? count(lessons.length - bookOf.size, "leçon", "leçons", "lesson", "lessons") : "",
-                      books.length ? count(books.length, "livre", "livres", "book", "books") : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")} ${inLang(lang)}`
-                  : "…"}{" "}
-                · {count(known, "mot connu", "mots connus", "known word", "known words")}
-              </p>
+      <WindowBar title="Mila">
+        <SearchField label={t("Rechercher dans la bibliothèque", "Search library")} value={query} onChange={setQuery} />
+      </WindowBar>
+      <div className="collection-scroll" ref={scroller}>
+        <div className="collection">
+          <header className="collection-heading">
+            <div><h1>{t("Bibliothèque", "Library")}</h1>
+              <p>{langInfo(lang).name} · {count(entries.length, "titre", "titres", "title", "titles")} · {count(known, "mot connu", "mots connus", "known word", "known words")}</p>
             </div>
-            <button className="btn soft" onClick={() => openImport()}>
-              <Icon name="import" size={16} /> {t("Importer du contenu", "Import content")}
-            </button>
+            {resume && <button className="resume-strip" onClick={() => openLesson(resume.id, resumeBook ? { playlist: resumeBook.p.id } : undefined)}>
+              <span className="resume-thumb">{resumeBook ? <BookCover lesson={resumeBook.ls[0]} title={resumeBook.p.name} bare /> : <Cover lesson={resume} bare />}</span>
+              <span><small>{t("Reprendre", "Continue reading")} · {resume.position > 1 && resume.has_media ? formatDuration(resume.position) : t(`Page ${resumePage}`, `Page ${resumePage}`)}</small>
+              <strong dir="auto">{resumeBook?.p.name || resume.title}</strong></span><Icon name="right" size={15} />
+            </button>}
           </header>
-
-          {resume && (
-            <motion.div
-              className="hero"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <Cover lesson={resume} big progress={progressOf(resume)} duration={resume.has_media ? resume.duration : 0} />
-              <div className="hero-body">
-                <span className="eyebrow">{resumeBook ? t(`Reprendre la lecture · ${resumeBook.p.name}`, `Continue reading · ${resumeBook.p.name}`) : t("Reprendre la lecture", "Continue reading")}</span>
-                <h2 className="display">{resume.title}</h2>
-                <p className="hero-excerpt">{resume.excerpt}…</p>
-                <div className="hero-foot">
-                  <button className="btn primary lg" onClick={() => openLesson(resume.id, resumeBook ? { playlist: resumeBook.p.id } : undefined)}>
-                    <Icon name="book" size={17} /> {t("Continuer", "Continue")}
-                  </button>
-                  <span className="muted num">
-                    {resume.has_media && resume.position > 1
-                      ? t(
-                          `Reprise à ${formatDuration(resume.position)}${resume.duration ? ` sur ${formatDuration(resume.duration)}` : ""}`,
-                          `Resume at ${formatDuration(resume.position)}${resume.duration ? ` of ${formatDuration(resume.duration)}` : ""}`,
-                        )
-                      : t(
-                          `Page ${Math.min(resume.page + 1, pagesOf(resume.word_count))} sur ${pagesOf(resume.word_count)}`,
-                          `Page ${Math.min(resume.page + 1, pagesOf(resume.word_count))} of ${pagesOf(resume.word_count)}`,
-                        )}
-                    {resumeBook
-                      ? t(
-                          ` · chapitre ${resumeBook.ls.findIndex((l) => l.id === resume.id) + 1} sur ${resumeBook.ls.length}`,
-                          ` · chapter ${resumeBook.ls.findIndex((l) => l.id === resume.id) + 1} of ${resumeBook.ls.length}`,
-                        )
-                      : ""}{" "}
-                    · {count(resume.new_words, "mot nouveau", "mots nouveaux", "new word", "new words")}
-                  </span>
-                </div>
+          {lessons && lessons.length > 0 && <div className="collection-tools">
+            <select className="mila-picker collection-filter" aria-label={t("Filtrer", "Filter")} value={filter} onChange={e => setFilter(e.target.value as Filter)}>
+              <option value="all">{t("Tous les titres", "All titles")}</option><option value="book">{t("Livres", "Books")}</option>
+              <option value="audio">{t("Audio et vidéo", "Audio and video")}</option><option value="text">{t("Textes", "Texts")}</option><option value="done">{t("Terminés", "Finished")}</option>
+            </select>
+            <div className="collection-tools-end">
+              <select className="mila-picker" aria-label={t("Trier par", "Sort by")} value={sort.key} onChange={e => onSort(e.target.value as SortKey)}>
+                <option value="date">{t("Date de lecture", "Last opened")}</option><option value="title">{t("Titre", "Title")}</option><option value="kind">{t("Type", "Kind")}</option>
+                <option value="length">{t("Longueur", "Length")}</option><option value="new">{t("Mots nouveaux", "New words")}</option><option value="progress">{t("Progression", "Progress")}</option>
+              </select>
+              <ToolButton aria-label={t("Inverser le tri", "Reverse sort order")} onClick={() => onSort(sort.key)}>{sort.desc ? "↓" : "↑"}</ToolButton>
+              <div className="mila-segment" role="group" aria-label={t("Présentation", "View")}>
+                {galleryModes.map(({ mode, label, icon }) => (
+                  <ToolButton key={mode} aria-pressed={view === mode} aria-label={label} title={label}
+                    onClick={() => void setSetting("library_view", mode)}>
+                    <Icon name={icon} size={15} />
+                  </ToolButton>
+                ))}
               </div>
-            </motion.div>
-          )}
-
-          {lessons && lessons.length > 0 && (
-            <div className="lib-toolbar">
-              <Segmented
-                id="lib-filter"
-                label={t("Filtrer", "Filter")}
-                value={filter}
-                onChange={(v) => setFilter(v as Filter)}
-                options={[
-                  { value: "all", label: t("Tout", "All") },
-                  { value: "text", label: t("Textes", "Texts") },
-                  // sur iPhone, des libellés courts : les cinq tiennent sur la largeur
-                  { value: "audio", label: compact ? t("Audio", "Audio") : t("Audio et vidéo", "Audio and video") },
-                  { value: "book", label: t("Livres", "Books") },
-                  { value: "done", label: compact ? t("Lues", "Read") : t("Terminées", "Finished") },
-                ]}
-              />
-              <div className="lib-tools">
-                <ViewSwitch value={view} onChange={(v) => void setSetting("library_view", v)} />
-                <button className={`btn sm ${selecting ? "soft" : "ghost"} lib-select`} onClick={() => (selecting ? stopSelect() : startSelect())} aria-pressed={selecting}>
-                  <Icon name="check" size={15} stroke={2.4} /> {selecting ? t("Terminé", "Done") : t("Sélectionner", "Select")}
-                </button>
-              </div>
+              <ToolButton aria-pressed={selecting} onClick={() => selecting ? stopSelect() : startSelect()}>{selecting ? t("Terminé","Done") : t("Sélectionner","Select")}</ToolButton>
             </div>
-          )}
-
+          </div>}
           {lessons && lessons.length === 0 && (
             <div className="empty">
-              <Orb size={48} />
-              <h3>{t("Votre bibliothèque attend sa première lumière", "Your library is waiting for its first light")}</h3>
+              <Icon name="book" size={30} />
+              <h3>{t("Votre bibliothèque est vide", "Your library is empty")}</h3>
               <p>
                 {t(
                   "Importez un article, un livre, un podcast ou une vidéo, ou commencez par une courte histoire écrite pour vous.",
@@ -698,33 +431,11 @@ export function Library() {
             </div>
           )}
 
-          {/* d'une présentation à l'autre, un fondu ; puis les éléments se lèvent en cascade */}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={view} className={`lib-shelf ${selecting ? "selecting" : ""}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
-              {view === "list" ? (
-                shown.length > 0 && (
-                  <LibraryList entries={page} sort={sort} onSort={onSort} query={query} selecting={selecting} picked={picked} onPick={pick} actions={actions} rise={rise} />
-                )
-              ) : (
-                // « popLayout » : une carte qui s'en va quitte aussitôt la grille, les autres prennent sa place en glissant
-                <div className={`lesson-grid ${view === "small" ? "small" : ""}`}>
-                  <AnimatePresence mode="popLayout">
-                    {page.map((e, i) => {
-                      const props = {
-                        small: view === "small",
-                        rise: rise(i),
-                        selecting,
-                        picked: picked.has(e.key),
-                        onPick: (ev: React.MouseEvent) => pick(e.key, ev.shiftKey),
-                        actions: actions(e),
-                      };
-                      return e.b ? <BookCard key={e.key} b={e.b} {...props} /> : <LessonCard key={e.key} l={e.l} {...props} />;
-                    })}
-                  </AnimatePresence>
-                </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
+          {view === "list" ? (
+            shown.length > 0 && <LibraryList entries={page} sort={sort} onSort={onSort} query={query} selecting={selecting} picked={picked} onPick={pick} actions={actions} rise={rise} />
+          ) : <div className={`collection-gallery density-${view}`} data-library-gallery>
+            {page.map(entry => <ShelfItem key={entry.key} entry={entry} actions={actions(entry)} selecting={selecting} picked={picked.has(entry.key)} onPick={range => pick(entry.key, range)} />)}
+          </div>}
           {more > 0 && (
             <div className="lib-more">
               <button className="btn outline lg" onClick={showMore}>

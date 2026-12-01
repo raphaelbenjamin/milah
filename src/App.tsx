@@ -191,15 +191,7 @@ export function App() {
     body = (
       <div key={ui} className={`app immersive ${compact ? "compact" : ""}`}>
         <main className="main immersive-main">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={view}
-              style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -2 }}
-              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            >
+          <div className="mila-route" data-view={view}>
               {view === "library" && <Library />}
               {view === "discover" && <DiscoverView />}
               {view === "playlists" && <Playlists />}
@@ -209,8 +201,7 @@ export function App() {
               {view === "training" && <Training />}
               {view === "progress" && <Progress />}
               {view === "settings" && <Settings />}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </main>
         {!compact && <ImmersiveDock appearance={appearance} />}
         {compact && <MobileNav />}
