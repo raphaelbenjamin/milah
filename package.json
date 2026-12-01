@@ -1,16 +1,18 @@
 {
-  "name": "umbra",
+  "name": "mila",
   "private": true,
   "version": "2.0.60",
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "https://github.com/raphaelbenjamin/umbra.git"
+    "url": "https://github.com/raphaelbenjamin/mila.git"
   },
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "sample-data": "node scripts/create-sample-data.mjs",
+    "visuals": "node scripts/capture-visuals.mjs",
     "test:reader-dictionary": "node --test scripts/reader-dictionary.test.mjs",
     "preview": "vite preview",
     "sidecar": "node scripts/build-sidecar.mjs",

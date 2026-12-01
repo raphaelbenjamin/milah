@@ -1432,7 +1432,7 @@ mod tests {
     async fn youtube_captions_keep_a_valid_track_when_another_download_fails() {
         use std::os::unix::fs::PermissionsExt;
 
-        let dir = std::env::temp_dir().join(format!("umbra-captions-{}-{}", std::process::id(), new_stem()));
+        let dir = std::env::temp_dir().join(format!("mila-captions-{}-{}", std::process::id(), new_stem()));
         std::fs::create_dir(&dir).unwrap();
         let downloader = dir.join("yt-dlp");
         std::fs::write(&downloader, r#"#!/bin/sh

@@ -37,8 +37,7 @@ use crate::media::{self, ImportEvent};
 use crate::state::AppState;
 use crate::user;
 
-const ROOT_NAME: &str = "Umbra";
-const LEGACY_ROOT_NAME: &str = "Lumen Hebrew";
+const ROOT_NAME: &str = "Mila";
 const MEDIA: &str = "Médias";
 const HISTORY: &str = "Historique";
 const SNAPSHOT: &str = "Progression.lumen";
@@ -230,24 +229,34 @@ pub fn icloud_drive() -> Option<PathBuf> {
     p.is_dir().then_some(p)
 }
 
-/// Umbra's backup folder, with compatibility for a backup already on disk.
+/// Mila's independent backup folder (`<place>/Mila`). Refuses Umbra or Lumen roots.
 pub fn root(custom: &str) -> Option<PathBuf> {
     let custom = custom.trim();
     let folder = if custom.is_empty() { icloud_drive()? } else { PathBuf::from(custom) };
-    let destination = if folder.file_name().is_some_and(|name| name == ROOT_NAME || name == LEGACY_ROOT_NAME) {
+    let destination = if folder.file_name().is_some_and(|name| name == ROOT_NAME) {
         folder
     } else {
-        let current = folder.join(ROOT_NAME);
-        let legacy = folder.join(LEGACY_ROOT_NAME);
-        if !current.exists() && std::fs::symlink_metadata(&legacy).is_ok() { legacy } else { current }
+        folder.join(ROOT_NAME)
     };
     let parent = destination.parent()?;
     let resolved = parent.canonicalize().unwrap_or_else(|_| parent.to_path_buf());
-    if resolved.components().any(|part| {
-        part.as_os_str().to_str().is_some_and(|name| {
-            name.eq_ignore_ascii_case("Lumen") || name.eq_ignore_ascii_case("app.lumen.reader")
+    let has_forbidden = |p: &Path| {
+        p.components().any(|part| {
+            part.as_os_str().to_str().is_some_and(|name| {
+                let lower = name.to_ascii_lowercase();
+                matches!(
+                    lower.as_str(),
+                    "lumen"
+                        | "lumen hebrew"
+                        | "app.lumen.reader"
+                        | "umbra"
+                        | "com.raphaelbenjamin.umbra"
+                        | "com.raphaelbenjamin.lumenhebrew"
+                )
+            })
         })
-    }) || std::fs::symlink_metadata(&destination).is_ok_and(|m| m.is_symlink()) {
+    };
+    if has_forbidden(&resolved) || has_forbidden(&destination) || std::fs::symlink_metadata(&destination).is_ok_and(|m| m.is_symlink()) {
         return None;
     }
     Some(destination)
@@ -554,13 +563,13 @@ pub fn place_dir(path: &str) -> Result<String, String> {
     let mut dirs: Vec<String> = fs::read_dir(p)
         .map_err(|e| match e.kind() {
             io::ErrorKind::PermissionDenied if cfg!(windows) => crate::i18n::t(
-                "Umbra n'a pas accès à Google Drive. Ouvrez Google Drive, vérifiez que vous êtes connecté, puis réessayez.",
-                "Umbra has no access to Google Drive. Open Google Drive, check that you're signed in, then try again.",
+                "Mila n'a pas accès à Google Drive. Ouvrez Google Drive, vérifiez que vous êtes connecté, puis réessayez.",
+                "Mila has no access to Google Drive. Open Google Drive, check that you're signed in, then try again.",
             )
             .into(),
             io::ErrorKind::PermissionDenied => crate::i18n::t(
-                "Umbra n'a pas accès à Google Drive. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers, puis réessayez.",
-                "Umbra has no access to Google Drive. Allow it in System Settings › Privacy & Security › Files and Folders, then try again.",
+                "Mila n'a pas accès à Google Drive. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers, puis réessayez.",
+                "Mila has no access to Google Drive. Allow it in System Settings › Privacy & Security › Files and Folders, then try again.",
             )
             .into(),
             _ => not_ready(),
@@ -1137,7 +1146,7 @@ pub fn restore(live: &Mutex<Connection>, data_dir: &Path, root: &Path, key: &str
     ensure_local(&mf, Duration::from_secs(30))?;
     let manifest = read_manifest(&mf).ok_or_else(|| anyhow!(crate::i18n::t("Les informations de cette sauvegarde sont illisibles.", "The details of this backup are unreadable.")))?;
     if manifest.format > FORMAT {
-        bail!(crate::i18n::t("Cette sauvegarde vient d'une version plus récente d’Umbra. Mettez Umbra à jour, puis réessayez.", "This backup comes from a newer version of Umbra. Update Umbra, then try again."));
+        bail!(crate::i18n::t("Cette sauvegarde vient d'une version plus récente de Mila. Mettez Mila à jour, puis réessayez.", "This backup comes from a newer version of Mila. Update Mila, then try again."));
     }
     ensure_local(&snap, Duration::from_secs(600))?;
     let scratch = data_dir.join("restauration.tmp");
@@ -1315,8 +1324,8 @@ fn prefs(c: &Connection) -> Prefs {
 fn no_place() -> String {
     if cfg!(target_os = "ios") {
         return crate::i18n::t(
-            "Choisissez le dossier « Umbra » où votre Mac sauvegarde (iCloud Drive, Google Drive, Dropbox…), dans Réglages › Sauvegarde.",
-            "Choose the “Umbra” folder your Mac backs up to (iCloud Drive, Google Drive, Dropbox…), in Settings › Backup.",
+            "Choisissez le dossier « Mila » où votre Mac sauvegarde (iCloud Drive, Google Drive, Dropbox…), dans Réglages › Sauvegarde.",
+            "Choose the “Mila” folder your Mac backs up to (iCloud Drive, Google Drive, Dropbox…), in Settings › Backup.",
         )
         .into();
     }
@@ -1344,14 +1353,14 @@ fn io_message(io: &io::Error, place: &Place) -> Option<String> {
     let name = &place.name;
     match io.kind() {
         io::ErrorKind::PermissionDenied if cloud && cfg!(windows) => Some(crate::tr!(
-            "Umbra n'a pas accès à {name}. Ouvrez {name}, vérifiez que vous êtes connecté, puis réessayez.",
-            "Umbra has no access to {name}. Open {name}, check that you're signed in, then try again."
+            "Mila n'a pas accès à {name}. Ouvrez {name}, vérifiez que vous êtes connecté, puis réessayez.",
+            "Mila has no access to {name}. Open {name}, check that you're signed in, then try again."
         )),
         io::ErrorKind::PermissionDenied if cloud => Some(crate::tr!(
-            "Umbra n'a pas accès à {name}. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers, puis réessayez.",
-            "Umbra has no access to {name}. Allow it in System Settings › Privacy & Security › Files and Folders, then try again."
+            "Mila n'a pas accès à {name}. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers, puis réessayez.",
+            "Mila has no access to {name}. Allow it in System Settings › Privacy & Security › Files and Folders, then try again."
         )),
-        io::ErrorKind::PermissionDenied => Some(crate::i18n::t("Umbra ne peut pas écrire dans ce dossier. Choisissez-en un autre.", "Umbra can't write to this folder. Choose another one.").into()),
+        io::ErrorKind::PermissionDenied => Some(crate::i18n::t("Mila ne peut pas écrire dans ce dossier. Choisissez-en un autre.", "Mila can't write to this folder. Choose another one.").into()),
         // iCloud Drive absent : `no_place` le dit déjà
         io::ErrorKind::NotFound if place.kind == "icloud" => None,
         io::ErrorKind::NotFound if cloud && cfg!(windows) => Some(crate::tr!(
@@ -1789,7 +1798,7 @@ fn merge_original(live: &Mutex<Connection>, source: &Path, data_dir: &Path, incl
             let from = media::media_dir(source);
             let to = media::media_dir(data_dir);
             fs::create_dir_all(&to)?;
-            anyhow::ensure!(to.canonicalize()?.starts_with(data_dir.canonicalize()?), "Destination media must stay insid’Umbra");
+            anyhow::ensure!(to.canonicalize()?.starts_with(data_dir.canonicalize()?), "Destination media must stay inside Mila");
             for name in names {
                 if Path::new(&name).file_name().and_then(|n| n.to_str()) != Some(name.as_str()) {
                     continue;
@@ -2193,9 +2202,11 @@ mod tests {
         assert_eq!(folder_key(Path::new("/x/Médias")), None);
         assert_eq!(key_of("0123456789ab", "ba9876543210"), "012345ba9876");
         assert!(is_day("2026-10-03") && !is_day("2026-1-03") && !is_day("../../x"));
-        assert_eq!(root("/Users/x/Dropbox").unwrap(), PathBuf::from("/Users/x/Dropbox/Umbra"));
-        assert_eq!(root("/Volumes/Clé/Lumen Hebrew").unwrap(), PathBuf::from("/Volumes/Clé/Lumen Hebrew"));
+        assert_eq!(root("/Users/x/Dropbox").unwrap(), PathBuf::from("/Users/x/Dropbox/Mila"));
+        assert_eq!(root("/Volumes/Clé/Mila").unwrap(), PathBuf::from("/Volumes/Clé/Mila"));
         assert!(root("/Volumes/Clé/Lumen").is_none());
+        assert!(root("/Volumes/Clé/Umbra").is_none());
+        assert!(root("/Volumes/Clé/Lumen Hebrew").is_none());
     }
 
     // les nuages tels que macOS les range (chemins du Mac)
@@ -2241,5 +2252,95 @@ mod tests {
         assert!(place_dir(&dropbox.display().to_string()).is_err());
         fs::create_dir_all(&dropbox).unwrap();
         assert_eq!(place_dir(&dropbox.display().to_string()).unwrap(), dropbox.display().to_string());
+    }
+
+    #[test]
+    fn sample_multilingual_backup_restores_covers_and_reports_missing_media() {
+        let src = temp("sample-src");
+        fs::write(src.join("device-id"), "dev0a1b2c3d4").unwrap();
+        let root = src.join("cloud").join(ROOT_NAME);
+        let cover_bytes = b"\x89PNG\r\n\x1a\nsample-cover";
+        let cover_file = src.join("media/sample-book-cover.png");
+        let missing_audio = src.join("media/missing-sample-audio.m4a");
+        fs::write(&cover_file, cover_bytes).unwrap();
+        fs::write(&missing_audio, b"temporary audio").unwrap();
+
+        let mut c = db::open(&db::path(&src)).unwrap();
+        db::setting_set(&c, "langs", "fr,he,zh").unwrap();
+        db::setting_set(&c, "lang", "he").unwrap();
+        let he_id = db::lesson_create(&c, &db::NewLesson {
+            lang: "he".into(),
+            title: "שלום עולם".into(),
+            collection: "Everyday Hebrew".into(),
+            kind: "audio".into(),
+            source: String::new(),
+            text: "📖 שָׁלוֹם־עוֹלָם! Today: 42.".into(),
+            media_path: Some(missing_audio.display().to_string()),
+            timings: None,
+            video_path: None,
+        }).unwrap();
+        let zh_id = db::lesson_create(&c, &db::NewLesson {
+            lang: "zh".into(),
+            title: "清晨的街角".into(),
+            collection: "Mandarin Stories".into(),
+            kind: "text".into(),
+            source: String::new(),
+            text: "清晨的街角很安静。我的丈夫去买面包。".into(),
+            media_path: None,
+            timings: None,
+            video_path: None,
+        }).unwrap();
+        let (_book_pl, book_lessons) = db::book_create(&mut c, &db::NewBook {
+            lang: "fr".into(),
+            title: "Le Phare du Nord".into(),
+            kind: "book".into(),
+            source: "synthetic://book.epub".into(),
+            chapters: vec![
+                db::BookChapter { title: "Chapitre 1".into(), text: "Chaque matin, Clara montait les marches.".into() },
+                db::BookChapter { title: "Chapitre 2".into(), text: "Dans une boîte de fer, elle découvrit un carnet.".into() },
+            ],
+        }, Some(cover_file.to_str().unwrap())).unwrap();
+        db::term_set(&c, &db::TermUpdate { lang: "he".into(), term: "שלום".into(), status: Some(4), translation: Some("peace".into()), note: None, lemma: None, context: None }).unwrap();
+        db::term_set(&c, &db::TermUpdate { lang: "zh".into(), term: "丈夫".into(), status: Some(1), translation: Some("husband".into()), note: None, lemma: None, context: None }).unwrap();
+        db::term_set(&c, &db::TermUpdate { lang: "fr".into(), term: "phare".into(), status: Some(2), translation: Some("lighthouse".into()), note: None, lemma: None, context: None }).unwrap();
+        drop(c);
+
+        let (manifest, warning) = run(&src, &Options { root: root.clone(), audio: true, video: false }).unwrap().unwrap();
+        assert!(warning.is_none());
+        assert_eq!(manifest.counts.lessons, 4);
+        assert_eq!(manifest.counts.langs, vec!["fr", "he", "zh"]);
+
+        // Simulate missing audio in the backup archive while preserving cover artwork
+        fs::remove_file(root.join(MEDIA).join("missing-sample-audio.m4a")).unwrap();
+
+        let dst = temp("sample-dst");
+        fs::write(dst.join("device-id"), "dst0a1b2c3d4").unwrap();
+        let live = Mutex::new(db::open(&db::path(&dst)).unwrap());
+        let backups = list(&dst, &root, None).unwrap();
+        assert_eq!(backups.len(), 1);
+
+        let restored = restore(&live, &dst, &root, &backups[0].key, None, |_| {}).unwrap();
+        assert_eq!(restored.missing_media, 1);
+        assert_eq!(restored.counts.lessons, 4);
+
+        let guard = live.lock();
+        let he = db::lesson_get(&guard, he_id).unwrap();
+        assert_eq!(he.media_path, None);
+        let zh = db::lesson_get(&guard, zh_id).unwrap();
+        assert!(zh.text.contains("丈夫"));
+        let ch1 = db::lesson_get(&guard, book_lessons[0]).unwrap();
+        let expected_cover = dst.join("media/sample-book-cover.png").display().to_string();
+        assert_eq!(ch1.cover_path.as_deref(), Some(expected_cover.as_str()));
+        assert_eq!(fs::read(&expected_cover).unwrap(), cover_bytes);
+        let playlists = db::playlists_list(&guard, "fr").unwrap();
+        assert_eq!(playlists.len(), 1);
+        assert_eq!(playlists[0].kind, "book");
+        assert_eq!(playlists[0].lessons.len(), 2);
+        assert_eq!(db::stats(&guard, "he").unwrap().known, 1);
+        assert_eq!(db::stats(&guard, "fr").unwrap().learning, 1);
+        drop(guard);
+
+        let _ = fs::remove_dir_all(src);
+        let _ = fs::remove_dir_all(dst);
     }
 }

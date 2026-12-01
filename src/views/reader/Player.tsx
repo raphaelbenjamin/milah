@@ -894,8 +894,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
             punctuate ? (
               <button className="btn sm soft player-resync" onClick={recaler} disabled={!!pageSync} aria-label={t("Ponctuer le texte", "Add punctuation")}
                 title={t(
-                  "La transcription a oublié la ponctuation sur de longs passages. Umbra réécoute l'audio et remet les points, les virgules et les majuscules entendus. Les mots ne changent pas.",
-                  "The transcription left out punctuation in long passages. Umbra listens to the audio again and puts back the full stops, commas and capitals it hears. The words don't change.",
+                  "La transcription a oublié la ponctuation sur de longs passages. Mila réécoute l'audio et remet les points, les virgules et les majuscules entendus. Les mots ne changent pas.",
+                  "The transcription left out punctuation in long passages. Mila listens to the audio again and puts back the full stops, commas and capitals it hears. The words don't change.",
                 )}
               >
                 <Icon name="sparkle" size={14} /> <span className="resync-label">{t("Ponctuer le texte", "Add punctuation")}</span>

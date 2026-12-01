@@ -342,7 +342,7 @@ function LinkResult({ lang }: { lang: LangCode }) {
   if (link.loading)
     return (
       <div className="hit-link">
-        <Orb size={26} /> <span>{t("Umbra regarde ce qu'il y a derrière ce lien…", "Umbra is looking at what's behind this link…")}</span>
+        <Orb size={26} /> <span>{t("Mila regarde ce qu'il y a derrière ce lien…", "Mila is looking at what's behind this link…")}</span>
       </div>
     );
   if (link.error || !link.info)
@@ -744,7 +744,7 @@ function FilterPanel({ scope, lang, open }: { scope: SearchTab | "feed"; lang: L
             <div className="filter-foot">
               <span className="muted">
                 {feed
-                  ? t("Sans recherche, les filtres s'appliquent aux trouvailles d’Umbra.", "Without a search, the filters apply to Umbra's finds.")
+                  ? t("Sans recherche, les filtres s'appliquent aux trouvailles de Mila.", "Without a search, the filters apply to Mila's finds.")
                   : scope === "all"
                     ? t("Chaque plateforme applique ce qu'elle sait faire.", "Each platform applies what it can.")
                     : ""}
@@ -788,7 +788,7 @@ export function SearchResults({ lang, local, onBack, renderLocal }: { lang: Lang
                   <h3>
                     <Icon name="sparkle" size={18} /> {t("Dans vos découvertes", "In your finds")}
                   </h3>
-                  <p>{t("Déjà trouvé par Umbra, rangé par niveau", "Already found by Umbra, sorted by level")}</p>
+                  <p>{t("Déjà trouvé par Mila, rangé par niveau", "Already found by Mila, sorted by level")}</p>
                 </div>
               </header>
               {renderLocal(shownLocal)}

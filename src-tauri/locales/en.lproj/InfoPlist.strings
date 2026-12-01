@@ -1,2 +1,2 @@
-/* Shown by macOS when Umbra asks for access to iCloud Drive (or Dropbox, Google Drive…) for backups */
-"NSFileProviderDomainUsageDescription" = "Umbra backs up your progress (words, lessons, settings) to your iCloud Drive or the folder you chose, so that it's never lost.";
+/* Shown by macOS when Mila asks for access to iCloud Drive (or Dropbox, Google Drive…) for backups */
+"NSFileProviderDomainUsageDescription" = "Mila backs up your progress (words, lessons, settings) to your iCloud Drive or the folder you chose, so that it's never lost.";

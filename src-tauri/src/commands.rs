@@ -1957,7 +1957,7 @@ pub async fn azure_speech_clip(state: State<'_, AppState>, lang: String, text: S
         .header("Ocp-Apim-Subscription-Key", creds.key)
         .header("Content-Type", "application/ssml+xml")
         .header("X-Microsoft-OutputFormat", "audio-24khz-48kbitrate-mono-mp3")
-        .header("User-Agent", "Umbra")
+        .header("User-Agent", "Mila")
         .body(ssml).send().await.map_err(err)?;
     if !response.status().is_success() {
         return Err(format!("Azure Speech HTTP {}. {}", response.status().as_u16(),

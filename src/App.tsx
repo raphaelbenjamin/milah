@@ -146,7 +146,7 @@ export function App() {
       <>
         <div className="empty drag" data-tauri-drag-region style={{ height: "100%", justifyContent: "center" }}>
           <Orb size={40} />
-          <h3>{t("Umbra n'a pas pu démarrer", "Umbra couldn't start")}</h3>
+          <h3>{t("Mila n'a pas pu démarrer", "Mila couldn't start")}</h3>
           <p>{failed}</p>
         </div>
         <WindowControls />

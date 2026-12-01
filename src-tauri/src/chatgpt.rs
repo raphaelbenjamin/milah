@@ -43,7 +43,7 @@ use crate::i18n::t;
 use crate::online::{until, Ask, Check, Config, Unreachable};
 
 /// Nom présenté à OpenAI à l'enregistrement (modifiable par l'apprenant avant d'accepter).
-const AGENT_NAME: &str = "Umbra";
+const AGENT_NAME: &str = "Mila";
 const SCOPES: &str = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 /// Droit d'utiliser le forfait : sans lui, la connexion ne sert qu'à s'identifier.
 const PLAN_SCOPE: &str = "chatgpt.tokens.use.direct";
@@ -359,12 +359,12 @@ struct Callback {
 /// Page montrée dans le navigateur au retour.
 fn page(ok: bool) -> String {
     let (title, body) = if ok {
-        (t("Umbra est relié à ChatGPT", "Umbra is connected to ChatGPT"), t("Vous pouvez fermer cette page et revenir dans Umbra.", "You can close this page and go back to Umbra."))
+        (t("Mila est relié à ChatGPT", "Mila is connected to ChatGPT"), t("Vous pouvez fermer cette page et revenir dans Mila.", "You can close this page and go back to Mila."))
     } else {
-        (t("La connexion n'a pas abouti", "Sign-in didn't go through"), t("Revenez dans Umbra pour réessayer.", "Go back to Umbra to try again."))
+        (t("La connexion n'a pas abouti", "Sign-in didn't go through"), t("Revenez dans Mila pour réessayer.", "Go back to Mila to try again."))
     };
     let html = format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Umbra</title>\
+        "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Mila</title>\
          <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;font:16px -apple-system,system-ui,sans-serif;\
          background:radial-gradient(circle at 50% 30%,#fff3d6,#f7efe2 60%);color:#3b2f1e}}\
          @media(prefers-color-scheme:dark){{body{{background:radial-gradient(circle at 50% 30%,#3a2a14,#17120c 60%);color:#f3e6cf}}}}\
@@ -1061,7 +1061,7 @@ mod tests {
         assert_eq!(u.as_str().split('?').next(), Some("https://auth.openai.com/api/accounts/authorize"));
         let q: std::collections::HashMap<String, String> = u.query_pairs().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         assert_eq!(q["client_id"], "dynamic_agent_client");
-        assert_eq!(q["agent_name_hint"], "Umbra");
+        assert_eq!(q["agent_name_hint"], "Mila");
         assert_eq!(q["scope"], SCOPES);
         assert_eq!(q["resource"], RESOURCE);
         assert_eq!(q["code_challenge_method"], "S256");
@@ -1424,7 +1424,7 @@ mod tests {
         });
         let cb = wait_callback(listener, "s1", &cancel, Duration::from_secs(5), back).await.unwrap();
         assert_eq!(cb, Callback { code: "c0de".into(), client_id: "oaiapp_9".into(), scope: "openid".into() });
-        assert!(browser.await.unwrap().contains("Umbra"));
+        assert!(browser.await.unwrap().contains("Mila"));
         assert_eq!(backs.load(Ordering::SeqCst), 1, "Umbra repasse devant au retour, pas pour l'icône");
         // refus dans ChatGPT : le navigateur revient aussi
         let listener = bind_loopback().await.unwrap();
@@ -1476,11 +1476,11 @@ mod tests {
         assert_eq!(st.email, "lea@example.com");
         assert_eq!(backs.load(Ordering::SeqCst), 1);
         let first = f.authorize.lock().clone();
-        assert_eq!((first["client_id"].as_str(), first["agent_name_hint"].as_str()), ("dynamic_agent_client", "Umbra"));
+        assert_eq!((first["client_id"].as_str(), first["agent_name_hint"].as_str()), ("dynamic_agent_client", "Mila"));
         assert_eq!((first["resource"].as_str(), first["scope"].as_str()), (RESOURCE, SCOPES));
         assert!(first["redirect_uri"].starts_with("http://127.0.0.1:") && first["redirect_uri"].ends_with(CALLBACK));
         tokio::time::sleep(Duration::from_millis(50)).await;
-        assert!(opened.lock().as_deref().is_some_and(|p| p.contains("Umbra")), "page de retour montrée");
+        assert!(opened.lock().as_deref().is_some_and(|p| p.contains("Mila")), "page de retour montrée");
         // gardé hors de la base, lisible par l'utilisateur seul, relu au lancement suivant
         let saved: Saved = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let acc = saved.account.unwrap();

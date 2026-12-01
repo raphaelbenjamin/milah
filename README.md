@@ -1,26 +1,52 @@
-# Umbra
+# Mila
 
-Umbra is a macOS language-learning app for reading, listening and building vocabulary from your own material. It is a fork of [Lumen](https://github.com/LivingTwice/lumen), with Hebrew support, synced YouTube captions, and playback controls designed for studying podcasts and videos.
+Mila is an independent, redesigned macOS desktop application for daily language learning through reading, listening, and vocabulary building.
 
-[Download Umbra for Apple silicon](https://github.com/raphaelbenjamin/umbra/releases/latest)
+Mila is derived from [Umbra](https://github.com/raphaelbenjamin/umbra) (branch `umbra`, commit `b2f29bf3e1f0a5478dcbc80e2737d31b53c1f710`, v2.0.60) and [Lumen](https://github.com/LivingTwice/lumen) by Ulysse Rives, and is licensed under [GNU GPLv3 or later](LICENSE).
 
-## What you can do
+## Isolation & Data Directories
 
-- Read in Hebrew with right-to-left layout and unpointed display, and look up words in the bundled Hebrew–English dictionary or the contextual AI dictionary.
-- Look up Mandarin words offline with CC-CEDICT and additional English definitions and pinyin from [Kaikki’s Chinese Wiktionary extract](https://kaikki.org/dictionary/Chinese/).
-- Import a YouTube episode as audio with captions, video with captions, or video transcribed by Whisper.
-- Click the speed button to cycle through 1×, 1.5×, 2× and 0.75×. Turn on three-second arrow seeking in Reading settings.
-- Right-click a learning word to mark it known, then right-click again to return it to Learning level 1. Playback rewinds 0.2 seconds when you resume a paused lesson.
-- Bring vocabulary, study activity, and lessons from the original Lumen through **Settings → Backup → Import from original Lumen**.
+Mila runs completely independently from Umbra and Lumen:
 
-## Install and update
+- **Bundle Identifier**: `com.raphaelbenjamin.mila` (`Mila.app`)
+- **Application Data Directory**: `~/Library/Application Support/com.raphaelbenjamin.mila` (or `MILA_DATA_DIR` when explicitly overridden for disposable profiles)
+- **Backup Root**: `Mila` inside iCloud Drive or your chosen backup folder (compatible with `FORMAT = 1` backup archives, without auto-redirecting to Umbra or Lumen folders)
+- **ChatGPT OAuth Vault**: `<data_dir>/chatgpt.json` (app-owned sign-in screens branded as Mila, with `agent_name_hint = "Mila"`)
+- **Updater**: Disabled in local builds (`canUpdate = false`) so Mila never polls Umbra release feeds
 
-Extract the Apple silicon download and place **Umbra.app** in Applications. Once Umbra is installed, use **Umbra → Check for Updates**. Umbra verifies update signatures before replacing the installed app. It uses the same library as earlier Lumen Hebrew and Lumen 2.0 builds, and keeps its backups separate from the original Lumen.
+## Development & Build (Apple Silicon)
 
-## Development
+Requirements: Node.js, Rust (`rustup`), CMake, and Xcode Command Line Tools.
 
-On Apple silicon, install Node.js, Rust, CMake and the Xcode command-line tools. Run `npm ci` and `npm run app:dev`, or build an app with `npm run app:build -- --bundles app`. See the [development guide](docs/umbra.md) for library migration, media import and test details.
+```sh
+npm ci
+npm run build
+npm run test:reader-dictionary
+node --test scripts/reader-chunks.test.mjs
+cargo test --manifest-path src-tauri/Cargo.toml --lib
+```
 
-Maintainers publish a release by updating the app version and pushing a matching `v*` tag. The macOS release workflow builds an app and signs the updater archive using the repository’s Umbra signing secret. Keep a separate secure copy of the private key for future releases.
+To run the browser preview (port `1429`):
 
-Umbra is licensed under [GPL-3.0-or-later](LICENSE). The original Lumen project and its contributors are credited in the source.
+```sh
+npm run dev
+```
+
+To build the Whisper sidecar and macOS `.app` bundle:
+
+```sh
+npm run sidecar
+npm run app:build -- --bundles app
+```
+
+To launch the compiled app with a disposable data directory:
+
+```sh
+MILA_DATA_DIR=/tmp/mila-disposable src-tauri/target/release/bundle/macos/Mila.app/Contents/MacOS/mila
+```
+
+## Licensing & Attribution
+
+- Application source code: GNU General Public License v3.0 or later ([LICENSE](LICENSE))
+- Upstream projects: Umbra (`raphaelbenjamin/umbra`) and Lumen (`LivingTwice/lumen`, © 2026 Ulysse Rives)
+- Third-party components, fonts, dictionaries, and AI runtimes: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)

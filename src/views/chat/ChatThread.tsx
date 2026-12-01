@@ -115,12 +115,12 @@ function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef 
         {frenchSpaces(
           lesson
             ? t(
-                `Umbra a lu « ${lesson.title} ». Demandez le sens d'un mot, une règle de grammaire, un résumé…`,
-                `Umbra has read “${lesson.title}”. Ask for the meaning of a word, a grammar rule, a summary…`,
+                `Mila a lu « ${lesson.title} ». Demandez le sens d'un mot, une règle de grammaire, un résumé…`,
+                `Mila has read “${lesson.title}”. Ask for the meaning of a word, a grammar rule, a summary…`,
               )
             : t(
-                `Posez vos questions sur ${langWithArticle(lang)}, ou écrivez ${inLang(lang)} pour vous entraîner : Umbra vous répond et vous corrige.`,
-                `Ask your questions about ${langWithArticle(lang)}, or write ${inLang(lang)} to practise: Umbra answers and corrects you.`,
+                `Posez vos questions sur ${langWithArticle(lang)}, ou écrivez ${inLang(lang)} pour vous entraîner : Mila vous répond et vous corrige.`,
+                `Ask your questions about ${langWithArticle(lang)}, or write ${inLang(lang)} to practise: Mila answers and corrects you.`,
               ),
         )}
       </p>
@@ -165,7 +165,7 @@ interface PracticeRow {
 }
 
 function parsePractice(content: string): PracticeRow[] | null {
-  const block = /^```umbra-practice\n(.+)\n```$/s.exec(content);
+  const block = /^```(?:mila|umbra)-practice\n(.+)\n```$/s.exec(content);
   if (!block) return null;
   try {
     const rows: unknown = JSON.parse(block[1]);
@@ -258,7 +258,7 @@ function Live({ p, withLesson }: { p: Pending; withLesson: boolean }) {
         {p.phase === "read" && (
           <motion.div className="chat-reading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}>
             <span className="ember" />
-            <span className="shimmer">{withLesson ? t("Umbra relit la leçon…", "Umbra is rereading the lesson…") : t("Umbra prépare sa réponse…", "Umbra is preparing an answer…")}</span>
+            <span className="shimmer">{withLesson ? t("Mila relit la leçon…", "Mila is rereading the lesson…") : t("Mila prépare sa réponse…", "Mila is preparing an answer…")}</span>
           </motion.div>
         )}
         {p.phase !== "read" && p.think && <Thought text={p.thought} secs={p.thoughtSecs} live={p.phase === "think"} since={p.since} />}

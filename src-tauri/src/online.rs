@@ -352,7 +352,7 @@ fn request(c: &reqwest::Client, cfg: &Config, method: reqwest::Method, path: &st
         // la liste des modèles de Claude ne connaît que cet en-tête
         Dialect::Anthropic => r.header("x-api-key", &cfg.key).header("anthropic-version", "2023-06-01"),
         // présentation facultative demandée par OpenRouter
-        Dialect::OpenRouter => r.header("HTTP-Referer", "https://github.com/raphaelbenjamin/umbra").header("X-Title", "Umbra"),
+        Dialect::OpenRouter => r.header("HTTP-Referer", "https://github.com/raphaelbenjamin/mila").header("X-Title", "Mila"),
         _ => r,
     }
 }

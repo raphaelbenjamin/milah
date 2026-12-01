@@ -5,6 +5,9 @@
 //   curl -s localhost:1428/__remote/run --data 'return document.title'
 // Le code reçoit `api` et `useApp` (voir src/lib/devremote.ts). Rien de tout cela
 // n'existe dans une version compilée.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Plugin } from "vite";
 
 interface Job {
@@ -30,6 +33,22 @@ export function remote(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next_) => {
         const url = req.url ?? "";
+        if (url.startsWith("/__dev/sample-db.json")) {
+          const from = req.socket.remoteAddress ?? "";
+          if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(from)) {
+            res.statusCode = 403;
+            return res.end();
+          }
+          const samplePath = "/tmp/mila-sample-profile/mila-mock-db.json";
+          if (!existsSync(samplePath)) {
+            execFileSync(process.execPath, [join(process.cwd(), "scripts", "create-sample-data.mjs")], {
+              stdio: "ignore",
+            });
+          }
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.setHeader("Cache-Control", "no-store");
+          return res.end(readFileSync(samplePath, "utf8"));
+        }
         if (!url.startsWith("/__remote/")) return next_();
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader("Access-Control-Allow-Headers", "*");

@@ -53,33 +53,81 @@ use parking_lot::Mutex;
 use tauri::Manager;
 
 #[cfg(desktop)]
-fn desktop_data_dir(path: std::path::PathBuf) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
-    if path.file_name().and_then(|name| name.to_str()) != Some("com.raphaelbenjamin.umbra") {
-        return Err("Umbra requires its own application data directory".into());
-    }
-    // Open previous Umbra libraries in place so their database and media paths stay valid.
-    let legacy = path.with_file_name("com.raphaelbenjamin.lumenhebrew");
-    let selected = if !db::path(&path).exists() && std::fs::symlink_metadata(&legacy).is_ok() { legacy } else { path };
+fn forbidden_external_data_dir(path: &std::path::Path) -> bool {
+    path.components().any(|part| {
+        part.as_os_str().to_str().is_some_and(|name| {
+            let lower = name.to_ascii_lowercase();
+            matches!(
+                lower.as_str(),
+                "com.raphaelbenjamin.umbra"
+                    | "com.raphaelbenjamin.lumenhebrew"
+                    | "com.livingtwice.lumen"
+                    | "app.lumen.reader"
+                    | "umbra"
+                    | "lumen"
+                    | "lumen hebrew"
+            )
+        })
+    })
+}
+
+#[cfg(desktop)]
+fn desktop_data_dir_with_override(
+    path: std::path::PathBuf,
+    override_dir: Option<std::path::PathBuf>,
+) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
+    let selected = match override_dir.filter(|p| !p.as_os_str().is_empty()) {
+        Some(custom) => {
+            if forbidden_external_data_dir(&custom) {
+                return Err("Mila refuses to use an Umbra or Lumen data directory".into());
+            }
+            custom
+        }
+        None => {
+            if path.file_name().and_then(|name| name.to_str()) != Some("com.raphaelbenjamin.mila") {
+                return Err("Mila requires its own application data directory".into());
+            }
+            path
+        }
+    };
     if std::fs::symlink_metadata(&selected).is_ok_and(|metadata| metadata.is_symlink()) {
-        return Err("Umbra requires a data directory that is not a symbolic link".into());
+        return Err("Mila requires a data directory that is not a symbolic link".into());
     }
     Ok(selected)
 }
 
+#[cfg(desktop)]
+fn desktop_data_dir(path: std::path::PathBuf) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
+    desktop_data_dir_with_override(path, std::env::var_os("MILA_DATA_DIR").map(std::path::PathBuf::from))
+}
+
 #[cfg(all(test, desktop))]
 #[test]
-fn desktop_identity_preserves_the_previous_umbra_library() {
-    let base = std::env::temp_dir().join(format!("umbra-identity-test-{}", std::process::id()));
-    let current = base.join("com.raphaelbenjamin.umbra");
-    let previous = base.join("com.raphaelbenjamin.lumenhebrew");
+fn desktop_identity_isolates_mila_from_umbra_and_lumen() {
+    let base = std::env::temp_dir().join(format!("mila-identity-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let current = base.join("com.raphaelbenjamin.mila");
+    let umbra = base.join("com.raphaelbenjamin.umbra");
+    let lumen_hebrew = base.join("com.raphaelbenjamin.lumenhebrew");
     let official = base.join("app.lumen.reader");
-    assert_eq!(desktop_data_dir(current.clone()).unwrap(), current);
-    std::fs::create_dir_all(&previous).unwrap();
+    let disposable = base.join("disposable-profile");
+
+    std::fs::create_dir_all(&umbra).unwrap();
+    std::fs::create_dir_all(&lumen_hebrew).unwrap();
     std::fs::create_dir_all(&current).unwrap();
-    assert_eq!(desktop_data_dir(current.clone()).unwrap(), previous);
-    std::fs::write(db::path(&current), []).unwrap();
-    assert_eq!(desktop_data_dir(current.clone()).unwrap(), current);
-    assert!(desktop_data_dir(official).is_err());
+    std::fs::create_dir_all(&disposable).unwrap();
+
+    // Even when Umbra / Lumen directories exist alongside Mila, Mila never redirects to them.
+    assert_eq!(desktop_data_dir_with_override(current.clone(), None).unwrap(), current);
+    assert!(desktop_data_dir_with_override(umbra.clone(), None).is_err());
+    assert!(desktop_data_dir_with_override(lumen_hebrew.clone(), None).is_err());
+    assert!(desktop_data_dir_with_override(official.clone(), None).is_err());
+
+    // MILA_DATA_DIR supports isolated disposable profiles while still blocking Umbra/Lumen paths.
+    assert_eq!(desktop_data_dir_with_override(current.clone(), Some(disposable.clone())).unwrap(), disposable);
+    assert!(desktop_data_dir_with_override(current.clone(), Some(umbra)).is_err());
+    assert!(desktop_data_dir_with_override(current, Some(official)).is_err());
+
     std::fs::remove_dir_all(base).unwrap();
 }
 
@@ -87,8 +135,6 @@ fn desktop_identity_preserves_the_previous_umbra_library() {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init());
-    #[cfg(target_os = "macos")]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -242,7 +288,7 @@ pub fn run() {
             commands::text_stats,
         ])
         .build(tauri::generate_context!())
-        .expect("Umbra couldn't start")
+        .expect("Mila couldn't start")
         .run(|app, event| {
             // dernière sauvegarde en quittant, si la progression a changé
             if let tauri::RunEvent::Exit = event {

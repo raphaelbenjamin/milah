@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react(), remote()],
   clearScreen: false,
   server: {
-    port: 1428,
+    port: 1429,
     strictPort: true,
     host: host || false,
     hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
