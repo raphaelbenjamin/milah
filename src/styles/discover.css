@@ -24,13 +24,7 @@
   animation: disc-twinkle 5.2s ease-in-out infinite;
 }
 .nav-discover.calling > .icon + span {
-  background: linear-gradient(100deg, var(--text) 0%, var(--text) 40%, var(--light-strong) 50%, var(--text) 60%, var(--text) 100%);
-  background-size: 280% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: disc-sheen 6.5s ease-in-out infinite;
+  color: var(--accent);
 }
 /* choisie, elle garde un reflet doré */
 .nav-discover .nav-pill {

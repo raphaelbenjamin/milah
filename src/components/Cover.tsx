@@ -197,9 +197,16 @@ export function CoverArt({ seed, hue }: { seed: number; hue: number }) {
 
 type CoverLesson = Pick<LessonSummary, "id" | "hue" | "kind" | "source" | "cover_path">;
 
+function coverAspectClass(kind: string): string {
+  const k = (kind || "").toLowerCase();
+  if (k === "book" || k === "epub" || k === "pdf") return "cover-book";
+  if (k === "audio" || k === "podcast" || k === "song") return "cover-audio";
+  return "cover-video";
+}
+
 /**
  * Couverture d'une leçon : l'image choisie, sinon la miniature YouTube,
- * sinon l'œuvre générée (qui sert aussi de fond pendant le chargement).
+ * sinon un cadre sobre fidèle aux proportions authentiques.
  */
 export function Cover({
   lesson,
@@ -224,15 +231,23 @@ export function Cover({
   const custom = lesson.cover_path ? api().mediaUrl(lesson.cover_path) : null;
   const src = custom ?? (yt ? youtubeThumbs(yt)[stage] : undefined) ?? null;
   const k = KIND[lesson.kind] ?? KIND.text;
-  // chapitre d'un livre : sa couverture se tient debout sur son reflet, sans être rognée
-  const standing = !!custom && lesson.kind === "book";
+  const ratioClass = big ? "" : coverAspectClass(lesson.kind);
 
   return (
     <div className={`cover-box ${big ? "big" : ""}`}>
-      <div className={`cover ${standing ? "standing" : ""}`}>
-        <CoverArt seed={lesson.id} hue={lesson.hue} />
-        {standing && <img className={`cover-blur ${shown === src ? "on" : ""}`} src={custom} alt="" draggable={false} />}
-        <span className="cover-grain" style={{ backgroundImage: `url(${grainTexture()})` }} />
+      <div
+        className={`cover ${ratioClass}`}
+        style={
+          !src
+            ? { background: `color-mix(in srgb, hsl(${lesson.hue || 215} 38% 52%) 12%, var(--bg-sunk))` }
+            : undefined
+        }
+      >
+        {!src && (
+          <div className="cover-placeholder" aria-hidden="true">
+            <Icon name={yt ? "youtube" : k.icon} size={big ? 28 : 20} stroke={1.5} />
+          </div>
+        )}
         {src && (
           <img
             key={src}
@@ -241,7 +256,6 @@ export function Cover({
             alt=""
             draggable={false}
             onLoad={(e) => {
-              // YouTube renvoie une vignette grise de 120 px quand la haute définition n'existe pas
               if (!custom && stage === 0 && e.currentTarget.naturalWidth < 200) setStage(1);
               else setShown(src);
             }}
@@ -250,7 +264,7 @@ export function Cover({
         )}
         {!bare && (
           <span className="cover-kind">
-            <Icon name={yt ? "youtube" : k.icon} size={14} />
+            <Icon name={yt ? "youtube" : k.icon} size={13} />
             {k.label}
             {duration >= 1 && <span className="cover-duration num">{formatDuration(duration)}</span>}
           </span>
@@ -267,14 +281,12 @@ export function Cover({
 }
 
 /**
- * Couverture d'un livre : le livre debout sur le reflet flou de sa couverture ;
- * sans image, une jaquette générée qui porte son titre. `lesson` : le premier
- * chapitre (couverture partagée par tous) ; `also` : les autres, qui changent
- * de couverture avec lui.
+ * Couverture d'un livre : proportions 2:3 authentiques sans titre superposé sur l'image.
+ * `lesson` : le premier chapitre (couverture partagée par tous) ; `also` : les autres chapitres.
  */
 export function BookCover({
   lesson,
-  title,
+  title: _title,
   label,
   progress = 0,
   editable = false,
@@ -295,24 +307,33 @@ export function BookCover({
   const on = !!src && shown === src;
   return (
     <div className="cover-box">
-      <div className="cover book-cover">
-        <CoverArt seed={lesson.id} hue={lesson.hue} />
-        {src && <img className={`cover-blur ${on ? "on" : ""}`} src={src} alt="" draggable={false} />}
-        <span className="cover-grain" style={{ backgroundImage: `url(${grainTexture()})` }} />
-        <span className={`book-3d ${src && !on ? "waiting" : ""}`}>
-          {src ? (
-            <img key={src} className="book-face" src={src} alt="" draggable={false} onLoad={() => setShown(src)} onError={() => setShown(null)} />
-          ) : (
-            <span className="book-jacket">
-              <CoverArt seed={lesson.id * 31 + 7} hue={lesson.hue} />
-              <span className="book-jacket-title">{title}</span>
-            </span>
-          )}
-          <span className="book-spine" aria-hidden="true" />
-        </span>
+      <div
+        className="cover book-cover cover-book"
+        style={
+          !src
+            ? { background: `color-mix(in srgb, hsl(${lesson.hue || 215} 38% 52%) 12%, var(--bg-sunk))` }
+            : undefined
+        }
+      >
+        {!src && (
+          <div className="cover-placeholder" aria-hidden="true">
+            <Icon name="book" size={22} stroke={1.5} />
+          </div>
+        )}
+        {src && (
+          <img
+            key={src}
+            className={`cover-img ${on ? "on" : ""}`}
+            src={src}
+            alt=""
+            draggable={false}
+            onLoad={() => setShown(src)}
+            onError={() => setShown(null)}
+          />
+        )}
         {!bare && label && (
           <span className="cover-kind">
-            <Icon name="book" size={14} />
+            <Icon name="book" size={13} />
             {label}
           </span>
         )}

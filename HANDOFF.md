@@ -1,0 +1,68 @@
+# Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
+
+> Update this file incrementally after **every verified sub-step** so either **Google Antigravity** or **OpenAI Codex** can resume immediately at any usage-limit boundary.
+> Milestone 1 setup history is archived in [`docs/mila/HANDOFF.md`](docs/mila/HANDOFF.md).
+
+---
+
+## 1. Current Task & Git Context
+
+- **Active Branch:** `redesign/liquid-glass` (based on `main` @ `ef5e60f`, tag `pre-redesign-baseline`)
+- **Approved Visual Direction:** **Immersive (Direction 3)** — codified in [`DESIGN.md`](DESIGN.md)
+- **Current Gate:** **Core Production Immersive Implementation COMPLETE & Verified in Packaged `Mila.app`**
+- **Native Binary Ready:** [`src-tauri/target/release/bundle/macos/Mila.app`](src-tauri/target/release/bundle/macos/Mila.app) (`110.91 MiB`, `com.raphaelbenjamin.mila`) — connects automatically to Mila's SQLite data at `~/Library/Application Support/com.raphaelbenjamin.mila/lumen.db` (never touches Umbra/Lumen).
+
+---
+
+## 2. Why Prototype `?proto=1` Looked Empty vs. Native `Mila.app`
+
+- In a web browser (`http://localhost:1429/`), `isTauri === false`, so `initApi()` reads `localStorage("mila-mock-db")` instead of Mila's native SQLite database (`~/Library/Application Support/com.raphaelbenjamin.mila/lumen.db`). If an empty mock DB already existed in `localStorage`, browser dev mode rendered 0 lessons.
+- **Fix applied (`src/dev/DevBootstrap.tsx`):** Browser dev mode now auto-seeds `/__dev/sample-db.json` even when `mila-mock-db` already exists if it has 0 lessons, 0 terms, and `!onboarded`.
+- **Native `Mila.app` (`isTauri === true`):** Reads and writes directly to `~/Library/Application Support/com.raphaelbenjamin.mila/lumen.db` (confirmed `63.6 MB` present on disk with `dicts/`, `media/`, `models/`, `chatgpt.json`).
+
+---
+
+## 3. Completed Work in This Pass
+
+- **Design Tokens & Accessibility (`src/styles/tokens.css`, `src/main.tsx`):** Centralized Light/Dark semantic tokens, Reader word-status tints, `--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`, and `[data-reduce-transparency="1"]` solid fallbacks.
+- **Iconography & Artwork (`src/components/Icon.tsx`, `src/components/Cover.tsx`):** Migrated `<Icon>` API to `lucide-react` (`1.5px` stroke, distinct `vocab`/`BookMarked` vs `training`/`Layers`), removed overlaid `.book-jacket-title` on books, and enforced authentic cover ratios (`2:3` books/PDF, `1:1` audio/podcasts, `16:9` articles/videos).
+- **Immersive Shell & Dock (`src/App.tsx`, `src/components/ImmersiveDock.tsx`, `src/styles/immersive.css`, `src/dev/DevBootstrap.tsx`):** Removed desktop sidebar and production `?proto=1` switcher/replay chrome; added centered frosted Liquid Glass bottom dock (`Library`, `Reader`, `Vocabulary`, `Training`, `Progress`, `…` overflow for `Playlists`/`Discover`/`Chat`/`Settings`/`Profile`, Language dropdown picker, appearance toggle, `+ Import`), wired Rust `reduce_transparency` onto `<html data-reduce-transparency>`, stretched `<GlassSystemProvider>` child wrapper to `100%`, and preserved `(20, 24)` traffic-light clearance (`padding-left: 88px`).
+- **Functional Immersive Library (`src/views/Library.tsx`):** Removed `.glow-surface` / `.btn.glow` halos and marketing greeting banner, added floating translucent Search capsule, preserved resume spotlight, multi-select toolbar clearance (`bottom: 84px`), book grouping, filters, sorting, and Finder list mode.
+- **Immersive Reader & Instant AI Translation (`src/views/reader/{Reader.tsx, WordPanel.tsx, WordFloat.tsx, translationCache.ts}`, `src/lib/reading.ts`):**
+  - Defaulted `word_panel` to `"float"` (`⌃⌘I` toggles docked mode), added `2px` top `reader-progress-hairline`, removed obsolete `reader-side-toggle`, and updated `WordFloat` `maxY` to clear both `.player` and `.immersive-dock-wrap`.
+  - Built bounded LRU (`500` entries) + in-flight deduplication (`translationCache.ts`): 0ms instant cache hits, `0ms` ChatGPT / `30ms` local debounce, race-safe rapid word selection, non-caching on failure, and explicit **Retry** button on error.
+- **Static Quality Sweep:** Fixed all `9` pre-existing `impeccable detect src/ --json` findings across `app.css`, `chat.css`, `discover.css`, `news.css`, `onboarding.css`, `reader.css`, and `views.css`.
+
+---
+
+## 4. Verbatim Verified Build, Test & E2E Results
+
+- `npm run build` (`tsc -b && vite build`): **PASSED** (`0` errors, `461ms` standalone / `871ms` in `app:build`, CSS `378.58 kB` / `62.88 kB` gzip including `open-glass-ui`, main JS `1,385.48 kB`).
+- `.agent/skills/impeccable/scripts/impeccable detect src/ --json`: **`[]` (0 findings, exit 0)** (down from 9).
+- JS Unit Tests:
+  - `npm run test:reader-dictionary`: **2 / 2 passed** (`189.9ms`)
+  - `node --test scripts/reader-chunks.test.mjs`: **5 / 5 passed** (`160.5ms`)
+  - `node --test scripts/translation-cache.test.mjs`: **4 / 4 passed** (`151.7ms`)
+- Rust Unit Tests (`PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline`): **155 passed, 0 failed, 38 ignored** (`1.40s`, after `cargo fetch --locked` restored `~/.cargo/registry/cache`).
+- Headless E2E Core Workflow (`node scripts/verify-core-workflow.mjs`): **ALL E2E CORE WORKFLOW CHECKS PASSED**:
+  - Library load -> Import multi-page French book -> Open in Reader (`1 / 7`) -> Paginate (`2 / 7`) -> Word click floating popover + AI translation -> 3 rapid consecutive clicks resolved to last clicked word -> Saved status=1 -> Full page reload persisted book, resumed at `2 / 7`, and retained word status=1.
+- Visual Capture (`npm run visuals`): **16 / 16 PNGs** in `docs/mila/screenshots/latest/` + `compare.html`; visually inspected Light, Dark, `980×640`, Reader, Hebrew RTL popover, Vocabulary, Playlists, Settings, and Import.
+- Packaged Native Bundle (`PATH="$HOME/.cargo/bin:$PATH" CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`):
+  - Built `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`110.91 MiB`), `CFBundleIdentifier=com.raphaelbenjamin.mila`.
+  - Disposable launch 1 & 2 (`MILA_DATA_DIR=/tmp/mila-e2e-app MILA_GLASS_MODE=liquid`): both **ALIVE**, logged `[mila-glass] backend=liquid-glass reduce_transparency=false`, created disposable DB (`4096 bytes`), **0** new crash reports in `~/Library/Logs/DiagnosticReports/`.
+
+---
+
+## 5. Pending Next Iterations (After User Daily Testing)
+
+1. Interactive user desktop inspection of `Mila.app` (`open src-tauri/target/release/bundle/macos/Mila.app`) against real `~/Library/Application Support/com.raphaelbenjamin.mila/lumen.db` (test live Liquid Glass refraction, AI model/ChatGPT translations, EPUB/PDF import, Hebrew RTL, Chinese pinyin/chunking).
+2. Remaining planned phases from `REDESIGN_PROGRESS.md`:
+   - Phase 5 Pass 3 deep polish on secondary screens (`Vocabulary`, `Training`, `Progress`, `Discover`, `Playlists`, `Chat`, `Settings`) based on user feedback.
+   - Phase 6–9: Emil Kowalski 8-step motion tuning, bundle optimization, `break-ui` edge-case stress testing, `learn-taste` preservation into `DESIGN.md`, and optional cleanup of unused `src/dev/prototypes/` files.
+
+---
+
+## 6. Local Tooling Reminder (Never Commit)
+
+- Never stage or commit `.agent/`, `.agents/`, or `skills-lock.json`.
+- Codex compatibility note: Codex reads `AGENTS.md` and `.agents/skills/` natively, and invokes `.agent/skills/impeccable/scripts/impeccable detect src/ --json` manually after UI edits.

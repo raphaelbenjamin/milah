@@ -1,0 +1,201 @@
+.proto-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Geist Variable", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  color: var(--proto-fg);
+  background: var(--proto-bg);
+}
+
+.proto-root[data-appearance="light"] {
+  --proto-bg: #f6f6f8;
+  --proto-canvas: #ffffff;
+  --proto-surface: rgba(255, 255, 255, 0.78);
+  --proto-surface-solid: #ffffff;
+  --proto-surface-subtle: rgba(15, 23, 42, 0.04);
+  --proto-fg: #141518;
+  --proto-fg-muted: #5e636e;
+  --proto-fg-subtle: #8b919d;
+  --proto-hairline: rgba(15, 23, 42, 0.085);
+  --proto-hairline-strong: rgba(15, 23, 42, 0.14);
+  --proto-accent: #1d4ed8;
+  --proto-accent-soft: rgba(29, 78, 216, 0.1);
+  --proto-word-new-bg: rgba(37, 99, 235, 0.12);
+  --proto-word-new-line: rgba(37, 99, 235, 0.38);
+  --proto-word-learn-bg: rgba(217, 119, 6, 0.14);
+  --proto-word-learn-line: rgba(217, 119, 6, 0.48);
+  --proto-word-known-fg: inherit;
+  --proto-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --proto-shadow-md: 0 12px 32px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.proto-root[data-appearance="dark"] {
+  --proto-bg: #111215;
+  --proto-canvas: #16181c;
+  --proto-surface: rgba(30, 32, 38, 0.78);
+  --proto-surface-solid: #1c1e23;
+  --proto-surface-subtle: rgba(255, 255, 255, 0.055);
+  --proto-fg: #f3f4f6;
+  --proto-fg-muted: #a1a7b3;
+  --proto-fg-subtle: #6e7480;
+  --proto-hairline: rgba(255, 255, 255, 0.09);
+  --proto-hairline-strong: rgba(255, 255, 255, 0.16);
+  --proto-accent: #60a5fa;
+  --proto-accent-soft: rgba(96, 165, 250, 0.16);
+  --proto-word-new-bg: rgba(96, 165, 250, 0.18);
+  --proto-word-new-line: rgba(96, 165, 250, 0.5);
+  --proto-word-learn-bg: rgba(245, 158, 11, 0.18);
+  --proto-word-learn-line: rgba(245, 158, 11, 0.52);
+  --proto-word-known-fg: inherit;
+  --proto-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --proto-shadow-md: 0 16px 40px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.proto-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-press:active {
+  transform: scale(0.97);
+}
+
+.proto-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--proto-hairline-strong) transparent;
+}
+
+/* Authentic cover frame without duplicate text inside artwork */
+.proto-cover {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--proto-hairline);
+  background: var(--proto-surface-subtle);
+  flex-shrink: 0;
+}
+
+.proto-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.proto-cover-art {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-family: "Newsreader Variable", Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--proto-fg-muted);
+  user-select: none;
+}
+
+/* Interactive token words in Reader */
+.proto-tok-word {
+  display: inline;
+  border-radius: 4px;
+  padding: 1px 2px;
+  margin: 0 -1px;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.proto-tok-word[data-status="0"] {
+  background: var(--proto-word-new-bg);
+  text-decoration: underline;
+  text-decoration-color: var(--proto-word-new-line);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.25px;
+}
+
+.proto-tok-word[data-status="1"],
+.proto-tok-word[data-status="2"],
+.proto-tok-word[data-status="3"] {
+  background: var(--proto-word-learn-bg);
+  text-decoration: underline;
+  text-decoration-color: var(--proto-word-learn-line);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.25px;
+}
+
+.proto-tok-word[data-status="4"],
+.proto-tok-word[data-status="5"] {
+  background: transparent;
+}
+
+.proto-tok-word:hover,
+.proto-tok-word[data-selected="true"] {
+  background: var(--proto-accent-soft);
+}
+
+/* Paper themes for pure non-glass reading surface */
+.proto-paper[data-paper="paper"] {
+  background: #fcfaf5;
+  color: #1f1b16;
+}
+.proto-paper[data-paper="sepia"] {
+  background: #f3e7cf;
+  color: #433423;
+}
+.proto-paper[data-paper="dusk"] {
+  background: #2b2724;
+  color: #ebe3d7;
+}
+.proto-paper[data-paper="night"] {
+  background: #17130f;
+  color: #eadfce;
+}
+.proto-paper[data-paper="ink"] {
+  background: #050505;
+  color: #d6d0c6;
+}
+
+/* Reduced transparency accessibility (driven by macOS NSWorkspace bridge) */
+[data-reduce-transparency="1"] .proto-root .ogui-glass,
+[data-reduce-transparency="1"] .proto-root .proto-glass-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--proto-surface-solid) !important;
+}
+
+.proto-workbench-sidebar {
+  border-inline-end: 1px solid var(--proto-hairline) !important;
+}
+
+.proto-workbench-nav {
+  border-bottom: 1px solid var(--proto-hairline) !important;
+}
+
+/* Entrance animations for Replay (strictly non-intrusive) */
+@keyframes protoFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.proto-enter {
+  animation: protoFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-enter {
+    animation: none;
+  }
+  .proto-press:active {
+    transform: none;
+  }
+}

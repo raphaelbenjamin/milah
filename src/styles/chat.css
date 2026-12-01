@@ -500,22 +500,10 @@
   box-shadow: 0 0 12px var(--light);
   animation: pulse 1.2s ease-in-out infinite;
 }
-/* texte parcouru d'un reflet de lumière, pendant que l'IA travaille */
+/* texte discret pendant que l'IA travaille */
 .shimmer {
-  background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 35%, var(--light-strong) 50%, var(--muted) 65%, var(--muted) 100%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: text-sheen 2.4s linear infinite;
-}
-@keyframes text-sheen {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -150% 0;
-  }
+  color: var(--muted);
+  animation: pulse-soft 1.4s ease-in-out infinite;
 }
 .chat-reading {
   display: flex;

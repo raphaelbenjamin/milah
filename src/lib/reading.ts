@@ -154,8 +154,8 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   chunk_boundaries: "shaded",
   chunk_english: "1",
   chunk_blur_english: "0",
-  // panneau du mot : "auto" flotte au-dessus du mot quand la fenêtre est étroite
-  word_panel: "auto",
+  // panneau du mot : "float" en mode Immersive (contrôlé via ⌃⌘I pour fixer à droite)
+  word_panel: "float",
 };
 
 /** Vitesses de lecture : audio et vidéo, ou voix (réglages `media_rate` et `tts_rate`). */

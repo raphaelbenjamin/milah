@@ -1,127 +1,225 @@
 import type { SVGProps } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  AudioLines,
+  Ban,
+  BookMarked,
+  BookOpen,
+  Box,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Clock,
+  Cloud,
+  Copy,
+  Cpu,
+  Dices,
+  Download,
+  Eye,
+  FastForward,
+  File,
+  FileText,
+  Flame,
+  Folder,
+  Globe,
+  GripVertical,
+  HardDrive,
+  Headphones,
+  Image,
+  Keyboard,
+  Laptop,
+  Layers,
+  LayoutGrid,
+  Library,
+  Lightbulb,
+  Link,
+  List,
+  ListMusic,
+  Maximize2,
+  MessageSquare,
+  MessagesSquare,
+  Mic,
+  Minimize2,
+  Moon,
+  MoreHorizontal,
+  Music,
+  PanelLeft,
+  PanelRight,
+  Paperclip,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  RefreshCw,
+  Repeat,
+  Rewind,
+  RotateCcw,
+  RotateCw,
+  Search,
+  Send,
+  Settings,
+  Smartphone,
+  Sparkles,
+  SplitSquareHorizontal,
+  Square,
+  Sun,
+  Trash2,
+  TrendingUp,
+  Type,
+  Upload,
+  ExternalLink,
+  User,
+  Video,
+  Volume2,
+  VolumeX,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
-const P: Record<string, string> = {
-  playlist: "M4 6.5h11 M4 11.5h11 M4 16.5h6.5 M15 14v6.6l5.2-3.3z",
-  grip: "M9 6.5h.01 M15 6.5h.01 M9 12h.01 M15 12h.01 M9 17.5h.01 M15 17.5h.01",
-  library: "M4 5h4v14H4z M10 5h4v14h-4z M16.2 6.2l3.4-.9 2.6 12.8-3.4.9z",
-  book: "M3 6c3-1.2 6-1.2 9 1 3-2.2 6-2.2 9-1v12c-3-1-6-1-9 1-3-2-6-2-9-1z M12 7v12",
-  cards: "M4 8h16v11H4z M7 5h10",
-  // présentations de la bibliothèque : grandes cartes, petites cartes, liste
-  bigcards: "M3.5 4.5h7.5v6.5H3.5z M13 4.5h7.5v6.5H13z M3.5 14.5h7.5 M3.5 18h4.5 M13 14.5h7.5 M13 18h4.5",
-  smallcards: "M3.5 5h4.6v4.6H3.5z M9.7 5h4.6v4.6H9.7z M15.9 5h4.6v4.6h-4.6z M3.5 14.4h4.6V19H3.5z M9.7 14.4h4.6V19H9.7z M15.9 14.4h4.6V19h-4.6z",
-  rows: "M9 6.5h11.5 M9 12h11.5 M9 17.5h11.5 M4 6.5h1.5 M4 12h1.5 M4 17.5h1.5",
-  chart: "M4 20V10 M10 20V4 M16 20v-7 M21 20H3",
-  settings:
-    "M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z M19.4 13.5l1.6 1.2-1.8 3.1-1.9-.7a7.6 7.6 0 0 1-1.7 1l-.3 2H10.7l-.3-2a7.6 7.6 0 0 1-1.7-1l-1.9.7L5 14.7l1.6-1.2a7.4 7.4 0 0 1 0-2L5 10.3l1.8-3.1 1.9.7a7.6 7.6 0 0 1 1.7-1l.3-2h3.6l.3 2a7.6 7.6 0 0 1 1.7 1l1.9-.7 1.8 3.1-1.6 1.2a7.4 7.4 0 0 1 0 2z",
-  plus: "M12 5v14 M5 12h14",
-  import: "M12 4v11 M7 10l5 5 5-5 M5 20h14",
-  search: "M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z M20 20l-4.2-4.2",
-  play: "M8 5.5v13l11-6.5z",
-  pause: "M7 5h3.5v14H7z M13.5 5H17v14h-3.5z",
-  back: "M15 5l-7 7 7 7",
-  forward: "M9 5l7 7-7 7",
-  left: "M14.5 6l-6 6 6 6",
-  right: "M9.5 6l6 6-6 6",
-  close: "M6 6l12 12 M18 6L6 18",
-  check: "M5 12.5l4.5 4.5L19 7.5",
-  // leçon lue, non lue ; playlist en boucle
-  read: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M8.2 12.4l2.6 2.6 5-5.2",
-  unread: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
-  repeat: "M17 3l3.5 3.5L17 10 M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5h13 M7 21l-3.5-3.5L7 14 M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5h-13",
-  speaker: "M5 9.5h3l4.5-4v13l-4.5-4H5z M16 9a4.2 4.2 0 0 1 0 6 M18.6 6.6a7.6 7.6 0 0 1 0 10.8",
-  moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
-  sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2.5v2 M12 19.5v2 M4.6 4.6l1.4 1.4 M18 18l1.4 1.4 M2.5 12h2 M19.5 12h2 M4.6 19.4L6 18 M18 6l1.4-1.4",
-  more: "M6 12h.01 M12 12h.01 M18 12h.01",
-  trash: "M5 7h14 M10 7V4.5h4V7 M7 7l1 13h8l1-13",
-  edit: "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4",
-  text: "M5 6h14 M5 10h14 M5 14h9 M5 18h11",
-  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
-  file: "M7 3h7l5 5v13H7z M14 3v5h5",
-  wave: "M3 12h2 M7 8v8 M11 5v14 M15 9v6 M19 7v10 M21 12h0",
-  video: "M4 6h11v12H4z M15 10l5-3v10l-5-3z",
-  sidebar: "M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M9.5 5v14",
-  // panneau du mot, à droite du texte
-  panel: "M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M14.5 5v14",
-  // la page tourne avec la lecture (barrée : elle reste où l'on lit)
+const LUCIDE_MAP = {
+  playlist: ListMusic,
+  grip: GripVertical,
+  library: Library,
+  book: BookOpen,
+  cards: Layers,
+  vocab: BookMarked,
+  training: Layers,
+  bigcards: LayoutGrid,
+  smallcards: LayoutGrid,
+  rows: List,
+  chart: TrendingUp,
+  settings: Settings,
+  plus: Plus,
+  import: Download,
+  search: Search,
+  play: Play,
+  pause: Pause,
+  back: ArrowLeft,
+  forward: ArrowRight,
+  left: ChevronLeft,
+  right: ChevronRight,
+  close: X,
+  check: Check,
+  read: CheckCircle2,
+  unread: Circle,
+  repeat: Repeat,
+  speaker: Volume2,
+  moon: Moon,
+  sun: Sun,
+  more: MoreHorizontal,
+  trash: Trash2,
+  edit: Pencil,
+  text: FileText,
+  link: Link,
+  file: File,
+  wave: AudioLines,
+  audio: Headphones,
+  video: Video,
+  sidebar: PanelLeft,
+  panel: PanelRight,
+  expand: Maximize2,
+  shrink: Minimize2,
+  sparkle: Sparkles,
+  chunks: SplitSquareHorizontal,
+  rewind: Rewind,
+  ffwd: FastForward,
+  back5: RotateCcw,
+  fwd5: RotateCw,
+  chevron: ChevronDown,
+  up: ArrowUp,
+  download: Download,
+  cpu: Cpu,
+  globe: Globe,
+  type: Type,
+  layers: Layers,
+  flame: Flame,
+  clock: Clock,
+  eye: Eye,
+  ban: Ban,
+  podcast: Mic,
+  music: Music,
+  export: Upload,
+  external: ExternalLink,
+  image: Image,
+  chat: MessageSquare,
+  debate: MessagesSquare,
+  send: Send,
+  stop: Square,
+  bulb: Lightbulb,
+  attach: Paperclip,
+  laptop: Laptop,
+  phone: Smartphone,
+  cloud: Cloud,
+  refresh: RefreshCw,
+  copy: Copy,
+  mute: VolumeX,
+  lyrics: Music,
+  speed: Clock,
+  user: User,
+  dice: Dices,
+  box: Box,
+  folder: Folder,
+  keyboard: Keyboard,
+  disk: HardDrive,
+} satisfies Record<string, LucideIcon>;
+
+const FALLBACK_PATHS = {
   pageturn: "M6.5 3.5h7.5l4 4v13H6.5z M14 3.5v4h4 M9.5 14h5.5 M12.8 11.6l2.4 2.4-2.4 2.4",
   pagestay: "M6.5 3.5h7.5l4 4v13H6.5z M14 3.5v4h4 M9.5 14h5.5 M12.8 11.6l2.4 2.4-2.4 2.4 M3.5 4l17 16",
-  expand: "M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5",
-  shrink: "M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5",
-  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
-  chunks: "M4 6h4 M12 6h8 M4 12h9 M17 12h3 M4 18h5 M13 18h7",
-  rewind: "M11 7l-6 5 6 5z M19 7l-6 5 6 5z",
-  ffwd: "M13 7l6 5-6 5z M5 7l6 5-6 5z",
-  back5: "M4 12a8 8 0 1 0 2.4-5.7 M4 4v4h4",
-  fwd5: "M20 12a8 8 0 1 1-2.4-5.7 M20 4v4h-4",
-  chevron: "M7 10l5 5 5-5",
-  up: "M12 19V5.5 M6 11l6-6 6 6",
-  download: "M12 4v11 M7 10l5 5 5-5 M5 20h14",
-  cpu: "M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4",
-  globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M3 12h18 M12 3c2.5 2.7 2.5 15.3 0 18 M12 3c-2.5 2.7-2.5 15.3 0 18",
-  type: "M5 7V5h14v2 M12 5v14 M9 19h6",
-  layers: "M12 4l9 5-9 5-9-5z M3 14l9 5 9-5",
-  flame: "M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.6 3-5.6 3.5-9.3 2.4 1.6 3.4 3.4 3.5 5.5 1-.7 1.6-1.8 1.7-3.2 2.4 1.9 4.3 4.4 4.3 7.1C18.5 18.4 16 21 12 21z",
-  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3.5 2",
-  eye: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
-  ban: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M5.6 5.6l12.8 12.8",
-  podcast: "M12 3.5a3 3 0 0 0-3 3V11a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21 M8.5 21h7",
-  music: "M9 17.5V6l10-2.2v11.4 M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z M19 15.2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
-  youtube: "M3 8.5c0-1.6 1.1-2.8 2.7-2.9C7.6 5.4 9.8 5.3 12 5.3s4.4.1 6.3.3c1.6.1 2.7 1.3 2.7 2.9v7c0 1.6-1.1 2.8-2.7 2.9-1.9.2-4.1.3-6.3.3s-4.4-.1-6.3-.3C4.1 18.3 3 17.1 3 15.5z M10 9v6l5-3z",
-  export: "M12 15V4 M7 9l5-5 5 5 M5 14v6h14v-6",
-  external: "M14 4h6v6 M20 4l-9 9 M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
-  image: "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M4 16l4.5-4.5 4 4 2.5-2.5L20 18 M15.5 9h.01",
-  chat: "M6 5h12a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3h-6.2L7.5 21v-3.5H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z M8 10h8 M8 13.5h5",
-  debate: "M4.5 4h8A1.5 1.5 0 0 1 14 5.5v5a1.5 1.5 0 0 1-1.5 1.5H8.5l-3 2.5V12h-1A1.5 1.5 0 0 1 3 10.5v-5A1.5 1.5 0 0 1 4.5 4z M17 9h2.5A1.5 1.5 0 0 1 21 10.5v5a1.5 1.5 0 0 1-1.5 1.5h-1v2.5l-3-2.5h-4A1.5 1.5 0 0 1 10 15.5V14.5",
-  send: "M12 19V5.5 M6.5 11l5.5-5.5 5.5 5.5",
-  stop: "M7.5 6h9a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 16.5v-9A1.5 1.5 0 0 1 7.5 6z",
-  bulb: "M9.5 18.5h5 M10.5 21.5h3 M12 2.5a6.5 6.5 0 0 0-3.9 11.7c.8.6 1.3 1.4 1.4 2.3h5c.1-.9.6-1.7 1.4-2.3A6.5 6.5 0 0 0 12 2.5z",
-  attach: "M20 11.4l-7.6 7.6a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4",
-  laptop: "M5.5 5.5h13a1 1 0 0 1 1 1V15h-15V6.5a1 1 0 0 1 1-1z M2.5 18.5h19 M3.5 15h17l1 3.5h-19z",
-  phone: "M8.5 2.5h7a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z M10.5 5h3 M11 18.5h2",
-  cloud: "M7.2 18.5h10.3a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.4 9.2a4.7 4.7 0 0 0 .8 9.3z",
-  refresh: "M19.5 11a7.5 7.5 0 0 0-13.6-4.2 M5.5 3.5v3.6h3.6 M4.5 13a7.5 7.5 0 0 0 13.6 4.2 M18.5 20.5v-3.6h-3.6",
-  copy: "M9 9h9.5a1.5 1.5 0 0 1 1.5 1.5V20a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 20v-9.5A1.5 1.5 0 0 1 9 9z M16.5 9V5.5A1.5 1.5 0 0 0 15 4H5.5A1.5 1.5 0 0 0 4 5.5V15a1.5 1.5 0 0 0 1.5 1.5h2",
-  mute: "M5 9.5h3l4.5-4v13l-4.5-4H5z M16.5 9.5l5 5 M21.5 9.5l-5 5",
-  lyrics: "M4 6h10 M4 10.5h13 M4 15h8 M15.5 19.5a2 2 0 1 0 0-.01 M17.5 19.5V12.5l3-1",
-  speed: "M12 20a8 8 0 1 1 8-8 M12 12l4.5-3",
-  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4.5 20.5c.9-3.7 3.9-6 7.5-6s6.6 2.3 7.5 6",
-  dice: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M8.5 8.5h.01 M15.5 8.5h.01 M12 12h.01 M8.5 15.5h.01 M15.5 15.5h.01",
-  // emplacements de la sauvegarde : des évocations au trait, pas des logos
+  youtube:
+    "M3 8.5c0-1.6 1.1-2.8 2.7-2.9C7.6 5.4 9.8 5.3 12 5.3s4.4.1 6.3.3c1.6.1 2.7 1.3 2.7 2.9v7c0 1.6-1.1 2.8-2.7 2.9-1.9.2-4.1.3-6.3.3s-4.4-.1-6.3-.3C4.1 18.3 3 17.1 3 15.5z M10 9v6l5-3z",
   dropbox: "M7 3.5l5 3.2-5 3.2-5-3.2z M17 3.5l5 3.2-5 3.2-5-3.2z M2 13.1l5-3.2 5 3.2-5 3.2z M12 13.1l5-3.2 5 3.2-5 3.2z M7 17.8l5 3.2 5-3.2",
   gdrive: "M8.6 3.5h6.8l6.6 11.2-3.4 5.8H5.4L2 14.7z M8.6 3.5l6.6 11.2H22 M15.4 3.5L8.8 14.7l-3.4 5.8 M2 14.7h13.2",
-  onedrive: "M8.6 19.5h9.9a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.6-1.2 4.2 4.2 0 0 0-.7 8.4z M5.2 15.2a3.7 3.7 0 0 1 1-7 5 5 0 0 1 8.4-2.6",
-  box: "M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9",
-  folder: "M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z",
-  keyboard: "M3.5 7A1.5 1.5 0 0 1 5 5.5h14A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17z M7 9.5h.01 M10.3 9.5h.01 M13.7 9.5h.01 M17 9.5h.01 M7 12.5h.01 M10.3 12.5h.01 M13.7 12.5h.01 M17 12.5h.01 M8.5 15.5h7",
-  disk: "M4 14.5h16v4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z M4 14.5l2.5-9h11l2.5 9 M16.5 17.3h.01",
-};
+  onedrive:
+    "M8.6 19.5h9.9a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.6-1.2 4.2 4.2 0 0 0-.7 8.4z M5.2 15.2a3.7 3.7 0 0 1 1-7 5 5 0 0 1 8.4-2.6",
+} as const;
 
-export type IconName = keyof typeof P;
+export type IconName = keyof typeof LUCIDE_MAP | keyof typeof FALLBACK_PATHS;
 
 export function Icon({
   name,
   size = 18,
-  stroke = 1.7,
+  stroke = 1.5,
+  className,
   ...rest
 }: { name: IconName; size?: number; stroke?: number } & Omit<SVGProps<SVGSVGElement>, "stroke">) {
   const filled = name === "play" || name === "pause" || name === "stop";
+  if (name in FALLBACK_PATHS) {
+    const dPath = FALLBACK_PATHS[name as keyof typeof FALLBACK_PATHS];
+    return (
+      <svg
+        className={className ? `icon ${className}` : "icon"}
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill={filled ? "currentColor" : "none"}
+        stroke={filled ? "none" : "currentColor"}
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        {...rest}
+      >
+        {dPath.split(" M").map((d, i) => (
+          <path key={i} d={i === 0 ? d : "M" + d} />
+        ))}
+      </svg>
+    );
+  }
+  const LucideGlyph = LUCIDE_MAP[name as keyof typeof LUCIDE_MAP];
   return (
-    <svg
-      className="icon"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill={filled ? "currentColor" : "none"}
-      stroke={filled ? "none" : "currentColor"}
+    <LucideGlyph
+      className={className ? `icon ${className}` : "icon"}
+      size={size}
       strokeWidth={stroke}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill={filled ? "currentColor" : "none"}
       aria-hidden="true"
       {...rest}
-    >
-      {P[name].split(" M").map((d, i) => (
-        <path key={i} d={i === 0 ? d : "M" + d} />
-      ))}
-    </svg>
+    />
   );
 }

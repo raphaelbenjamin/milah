@@ -7,7 +7,7 @@ import { DesignStudio } from "./DesignStudio";
 
 function DevAppShell({ AppComponent, isTauri }: { AppComponent: React.ComponentType; isTauri: boolean }) {
   const params = new URLSearchParams(window.location.search);
-  const captureMode = params.get("capture") === "1";
+  const studioMode = params.get("studio") === "1";
   const devTheme = params.get("devTheme");
   const devLang = params.get("devLang") as LangCode | null;
   const devView = params.get("devView") as View | null;
@@ -46,9 +46,22 @@ function DevAppShell({ AppComponent, isTauri }: { AppComponent: React.ComponentT
   return (
     <>
       <AppComponent />
-      {!captureMode && <DesignStudio isTauri={isTauri} />}
+      {studioMode && <DesignStudio isTauri={isTauri} />}
     </>
   );
+}
+
+function mockDbNeedsSeed(raw: string | null): boolean {
+  if (!raw) return true;
+  try {
+    const parsed = JSON.parse(raw) as { lessons?: unknown[]; terms?: Record<string, unknown>; settings?: Record<string, string> };
+    const lessonsEmpty = !Array.isArray(parsed.lessons) || parsed.lessons.length === 0;
+    const termsEmpty = !parsed.terms || Object.keys(parsed.terms).length === 0;
+    const notOnboarded = !parsed.settings?.onboarded;
+    return lessonsEmpty && termsEmpty && notOnboarded;
+  } catch {
+    return true;
+  }
 }
 
 export async function renderDevApp(
@@ -59,7 +72,7 @@ export async function renderDevApp(
   const isTauri = Boolean(opts.isTauri);
   const params = new URLSearchParams(window.location.search);
 
-  if (!isTauri && params.get("onboarding") !== "1" && !localStorage.getItem("mila-mock-db")) {
+  if (!isTauri && params.get("onboarding") !== "1" && mockDbNeedsSeed(localStorage.getItem("mila-mock-db"))) {
     try {
       const res = await fetch("/__dev/sample-db.json");
       if (res.ok) {

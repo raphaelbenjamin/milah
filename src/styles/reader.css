@@ -1670,8 +1670,8 @@ span.player-voice .icon-btn {
   display: grid;
   gap: 4px;
   padding: 10px 12px;
-  border-inline-start: 2px solid var(--accent);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   background: var(--chip);
   line-height: 1.45;
   overflow-wrap: anywhere;

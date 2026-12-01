@@ -11,6 +11,11 @@ import { useApp } from "../../lib/store";
 import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Status, Term, WordAnswer } from "../../lib/types";
 import { pendingTranslation, requestWordPreload } from "./pagePreload";
 import { loadReaderDictionary } from "./dictionaryLookup";
+import {
+  buildSentenceCacheKey,
+  buildWordCacheKey,
+  readerTranslationCache,
+} from "./translationCache";
 
 export interface Selection {
   /** texte affiché (mot ou expression) */
@@ -152,6 +157,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
   const [aiState, setAiState] = useState<"idle" | "loading" | "stream" | "done" | "nomodel" | "error">("idle");
   const [aiError, setAiError] = useState("");
   const [slow, setSlow] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const reqId = useRef(0);
   const termRef = useRef(term);
   termRef.current = term;
@@ -164,6 +170,9 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
   const batchOffset = batchLookup ? sel?.before.length : undefined;
   const batchModel = batchLookup ? settings.online_model_chatgpt_preload || settings.online_model_chatgpt : undefined;
   const canLookUp = !!sel && dictLookable(lang, sel);
+  const engineCacheKey = localOnly
+    ? `local:${settings.ui_lang ?? ""}:${settings.llm_model ?? ""}`
+    : `${settings.ui_lang ?? ""}:${settings.llm_model ?? ""}:${onlineKey}:${batchModel ?? ""}`;
 
   useLayoutEffect(() => {
     setDict(null);
@@ -172,7 +181,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
     return loadReaderDictionary(lang, () => client.dictLookup(lang, surface, after), (change) => client.dictListen(change), setDict);
   }, [canLookUp, lang, key, surface, after]);
 
-  // IA à chaque nouvelle sélection
+  // IA à chaque nouvelle sélection (retour instantané depuis le cache mémoire ou préchargement)
   useLayoutEffect(() => {
     if (!sel) return;
     const id = ++reqId.current;
@@ -191,6 +200,38 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
       showWord(preparedTranslation);
       return;
     }
+
+    const isPassage = sel.words > SENSE_MAX_WORDS;
+    const sentenceKey = buildSentenceCacheKey({ lang, selection: sel.surface, engineKey: engineCacheKey });
+    const wordKey = buildWordCacheKey({
+      lang,
+      surface: sel.surface,
+      sentence: sel.sentence,
+      engineKey: engineCacheKey,
+      batchOffset,
+    });
+
+    if (isPassage) {
+      const hit = readerTranslationCache.getCachedSentence(sentenceKey);
+      if (hit !== undefined) {
+        setAiError("");
+        setSlow(false);
+        setAi(hit);
+        setAiNote("");
+        setAiPreloaded(false);
+        setAiState("done");
+        return;
+      }
+    } else {
+      const hit = readerTranslationCache.getCachedWord(wordKey);
+      if (hit) {
+        setAiError("");
+        setSlow(false);
+        showWord(hit);
+        return;
+      }
+    }
+
     setAi("");
     setAiNote("");
     setAiPreloaded(false);
@@ -199,17 +240,20 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
     setSlow(false);
     const slowTimer = window.setTimeout(() => id === reqId.current && setSlow(true), 2500);
 
+    const delayMs = onlineWords && online.provider.id === "chatgpt" ? 0 : 30;
     const t = window.setTimeout(async () => {
       let raw = "";
       try {
         // passage de plus de quelques mots : une traduction globale
-        if (sel.words > SENSE_MAX_WORDS) {
-          const res = await api().aiSentence(lang, sel.surface, (piece) => {
-            if (id !== reqId.current) return;
-            raw += piece;
-            setAi(raw);
-            setAiState("stream");
-          });
+        if (isPassage) {
+          const res = await readerTranslationCache.dedupeSentence(sentenceKey, () =>
+            api().aiSentence(lang, sel.surface, (piece) => {
+              if (id !== reqId.current) return;
+              raw += piece;
+              setAi(raw);
+              setAiState("stream");
+            }),
+          );
           if (id !== reqId.current) return;
           setAi(res);
           setAiState("done");
@@ -220,17 +264,29 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           return;
         }
         const lookupOptions = { localOnly, batchOffset };
-        const translateWord = () => api().aiWord(lang, sel.surface, sel.sentence, (piece) => {
-          if (id !== reqId.current) return;
-          raw += piece;
-          // « Sens : … » (français) ou « Meaning: … » (anglais)
-          const line = raw.split("\n").find((l) => /^\s*(sens|meaning)/i.test(l)) ?? raw.split("\n")[0];
-          setAi(line.replace(/^\s*(sens|meaning)\s*[:：]\s*/i, ""));
-          setAiState("stream");
-        }, false, lookupOptions);
-        const pending = pendingTranslation(lang, sel.surface, sel.sentence, lookupOptions);
-        const res = await (pending ?? (shareWordRequest
-          ? requestWordPreload(lang, sel.surface, sel.sentence, lookupOptions) : translateWord()));
+        const translateWord = () =>
+          api().aiWord(
+            lang,
+            sel.surface,
+            sel.sentence,
+            (piece) => {
+              if (id !== reqId.current) return;
+              raw += piece;
+              // « Sens : … » (français) ou « Meaning: … » (anglais)
+              const line = raw.split("\n").find((l) => /^\s*(sens|meaning)/i.test(l)) ?? raw.split("\n")[0];
+              setAi(line.replace(/^\s*(sens|meaning)\s*[:：]\s*/i, ""));
+              setAiState("stream");
+            },
+            false,
+            lookupOptions,
+          );
+        const res = await readerTranslationCache.dedupeWord(wordKey, () => {
+          const pending = pendingTranslation(lang, sel.surface, sel.sentence, lookupOptions);
+          if (pending) return pending;
+          return shareWordRequest
+            ? requestWordPreload(lang, sel.surface, sel.sentence, lookupOptions)
+            : translateWord();
+        });
         if (id !== reqId.current) return;
         showWord(res);
       } catch (e) {
@@ -242,14 +298,14 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           setAiError(errorText(e));
         }
       }
-    }, onlineWords && online.provider.id === "chatgpt" ? 0 : 90);
+    }, delayMs);
     return () => {
       reqId.current++;
       window.clearTimeout(t);
       window.clearTimeout(slowTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, localOnly, batchOffset, batchModel]);
+  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, localOnly, batchOffset, batchModel, retryNonce]);
 
   // la prononciation se prépare dès le toucher : le haut-parleur répond aussitôt
   useEffect(() => {
@@ -291,7 +347,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
                   <Icon name="close" size={12} />
                 </button>
                 <p>{t("Le principe, la lanterne et les modèles d'IA en quatre images, le temps d'un café.", "The idea, the lantern and the AI models in four pictures, over a coffee.")}</p>
-                <button className="btn sm primary glow" onClick={() => openGuide()}>
+                <button className="btn sm primary" onClick={() => openGuide()}>
                   <Icon name="bulb" size={14} /> {t("Ouvrir le petit guide", "Open the short guide")}
                 </button>
               </motion.div>
@@ -425,11 +481,16 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           ) : aiState === "error" ? (
             <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
               {aiError}
-              {onlineWords && (
-                <button className="btn sm soft" onClick={() => openSettings("ai")}>
-                  {t("Réglages de l'IA", "AI settings")}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button className="btn sm soft" onClick={() => setRetryNonce((n) => n + 1)}>
+                  <Icon name="refresh" size={13} /> {t("Réessayer", "Retry")}
                 </button>
-              )}
+                {onlineWords && (
+                  <button className="btn sm soft" onClick={() => openSettings("ai")}>
+                    {t("Réglages de l'IA", "AI settings")}
+                  </button>
+                )}
+              </div>
             </div>
           ) : aiState === "loading" ? (
             <>
@@ -463,7 +524,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           !term &&
           (sel.words <= EXPR_MAX_WORDS ? (
             <div className="wp-block">
-              <button className="btn primary glow" style={{ alignSelf: "flex-start" }} onClick={() => onTranslation(sel.key, aiState === "done" ? ai : "", aiNote, sel.sentence)}>
+              <button className="btn primary" style={{ alignSelf: "flex-start" }} onClick={() => onTranslation(sel.key, aiState === "done" ? ai : "", aiNote, sel.sentence)}>
                 <Icon name="layers" size={15} /> {t("Créer l'expression", "Create the phrase")}
               </button>
               <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>

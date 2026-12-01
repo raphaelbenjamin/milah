@@ -5,6 +5,8 @@ import "@fontsource-variable/literata";
 import "@fontsource-variable/literata/wght-italic.css";
 import "@fontsource-variable/newsreader";
 import "@fontsource-variable/newsreader/wght-italic.css";
+import "open-glass-ui/styles.css";
+import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/views.css";
 import "./styles/reader.css";
@@ -16,6 +18,7 @@ import "./styles/preview.css";
 import "./styles/news.css";
 import "./styles/tour.css";
 import "./styles/mobile.css";
+import "./styles/immersive.css";
 
 import React from "react";
 import ReactDOM from "react-dom/client";

@@ -1,6 +1,8 @@
-# Mila — Project Handoff & Context
+# Mila — Project Handoff & Context (Archived Milestone 1 Reference)
 
-Open **`/Users/benjaminlevy/Documents/Mila`** as your workspace in Antigravity so every chat has full project context.
+> **Archived Milestone 1 Setup Record:** For the live cross-agent handoff (Antigravity ↔ Codex) and active Phase 4+ redesign state, read root [`HANDOFF.md`](../../HANDOFF.md), [`AGENTS.md`](../../AGENTS.md), [`DESIGN.md`](../../DESIGN.md), and [`REDESIGN_PROGRESS.md`](../../REDESIGN_PROGRESS.md).
+
+Open **`/Users/benjaminlevy/Documents/Mila`** as your workspace in Antigravity or Codex so every chat has full project context.
 
 ---
 

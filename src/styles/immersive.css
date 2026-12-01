@@ -1,0 +1,343 @@
+/* ==========================================================================
+   Mila Immersive Production Layer (Loaded last)
+   ========================================================================== */
+
+/* GlassSystemProvider creates an unstyled inner div that must fill #root */
+#root > div {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Shell & Traffic-Light Safe Zone ---------- */
+
+.app.immersive .main,
+.immersive-main {
+  flex: 1;
+  min-width: 0;
+  border-left: 0;
+  background: var(--bg);
+}
+
+:root.macos .app.immersive .titlebar,
+.app.immersive .titlebar {
+  padding-left: 88px;
+}
+
+.app.immersive .view-inner {
+  max-width: 1080px;
+  padding: 12px 36px 112px;
+}
+
+/* ---------- Remove Legacy SaaS Glow & Promo Chrome ---------- */
+
+.app.immersive .glow-surface::before,
+.app.immersive .btn.glow::after {
+  display: none !important;
+}
+
+.app.immersive .btn.primary,
+.app.immersive .btn.primary.glow {
+  box-shadow: var(--shadow-s);
+}
+
+/* ---------- Cover Artwork & Authentic Ratios ---------- */
+
+.cover-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  opacity: 0.72;
+}
+
+.app.immersive .cover,
+.app.immersive .lesson-card .cover {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.app.immersive .cover.cover-book,
+.app.immersive .book-cover {
+  aspect-ratio: 2 / 3;
+}
+
+.app.immersive .cover.cover-audio {
+  aspect-ratio: 1 / 1;
+}
+
+.app.immersive .cover.cover-video {
+  aspect-ratio: 16 / 9;
+}
+
+.app.immersive .cover-box.big .cover {
+  aspect-ratio: 16 / 10;
+  min-height: 200px;
+  border-radius: 12px;
+}
+
+.app.immersive .cover::after {
+  display: none;
+}
+
+/* ---------- Floating Bottom Liquid Glass Dock ---------- */
+
+.immersive-dock-wrap {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+}
+
+:root.cinema-mode .immersive-dock-wrap {
+  display: none;
+}
+
+.immersive-dock {
+  box-shadow: var(--glass-shadow);
+}
+
+.immersive-dock-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border-strong);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.immersive-dock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--chip-hover);
+  font-size: 10.5px;
+  font-weight: 600;
+  margin-left: 2px;
+}
+
+.immersive-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+}
+
+.immersive-menu-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.immersive-menu-native {
+  color: var(--faint);
+  font-size: 11.5px;
+  margin-left: 4px;
+}
+
+.immersive-menu-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ---------- Floating Search & Multi-select Bar Above Dock ---------- */
+
+.app.immersive .search {
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+[data-reduce-transparency="1"] .app.immersive .search {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--bg-elev);
+}
+
+.app.immersive .lib-selbar-wrap,
+.app.immersive .scroll-top,
+.app.immersive .toasts {
+  bottom: 84px;
+}
+
+/* ---------- Immersive Library Polish ---------- */
+
+.app.immersive .page-head {
+  align-items: baseline;
+  margin-bottom: 22px;
+}
+
+.app.immersive .page-head h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.app.immersive .hero {
+  border-radius: 16px;
+  padding: 16px;
+  gap: 24px;
+  box-shadow: var(--shadow-s);
+  margin-bottom: 26px;
+}
+
+.app.immersive .hero-body h2 {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.app.immersive .lesson-grid {
+  grid-template-columns: repeat(auto-fill, minmax(198px, 1fr));
+  gap: 24px 20px;
+  align-items: end;
+}
+
+.app.immersive .lesson-grid.small {
+  grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+  gap: 18px 14px;
+}
+
+.app.immersive .lesson-card {
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app.immersive .lesson-card:hover {
+  transform: translateY(-2px);
+  box-shadow: none;
+}
+
+.app.immersive .lesson-card .lesson-body {
+  padding: 10px 2px 2px;
+  gap: 4px;
+}
+
+.app.immersive .lesson-title {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.app.immersive .lesson-excerpt {
+  display: none;
+}
+
+/* ---------- Immersive Reader Surface ---------- */
+
+.app.immersive .reader {
+  position: relative;
+  padding-bottom: 72px;
+}
+
+:root.cinema-mode .app.immersive .reader {
+  padding-bottom: 0;
+}
+
+.app.immersive .reader-progress-hairline {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--border);
+  z-index: 42;
+  pointer-events: none;
+}
+
+.app.immersive .reader-progress-hairline > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 180ms var(--ease-out);
+}
+
+:root.macos .app.immersive .reader-top,
+.app.immersive .reader-top {
+  padding-left: 88px;
+}
+
+.app.immersive .reader-head h1 {
+  font-family: var(--font-read);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+
+.app.immersive .reader-inner {
+  padding: 14px 36px 40px;
+}
+
+.app.immersive .wp-float {
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: var(--glass-shadow);
+}
+
+.app.immersive .wp-float-tip {
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+}
+
+.app.immersive .chat-float {
+  bottom: 92px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: var(--glass-shadow);
+}
+
+.app.immersive .follow-slot {
+  bottom: 84px;
+}
+
+/* ---------- Secondary Views Clearance & Restraint ---------- */
+
+.app.immersive .chat-shell,
+.app.immersive .settings-wrap {
+  padding-bottom: 72px;
+}
+
+.app.immersive .settings-nav {
+  padding-top: 44px;
+}
+
+@media (max-width: 980px) {
+  .app.immersive .view-inner {
+    padding: 10px 24px 108px;
+  }
+}
+
+/* ---------- Clean Subtle Transitions ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .app.immersive .lesson-card:hover {
+    transform: none;
+  }
+  .app.immersive .reader-progress-hairline > i {
+    transition: none;
+  }
+}

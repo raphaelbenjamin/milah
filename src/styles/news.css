@@ -123,24 +123,7 @@
 }
 /* un reflet passe une fois sur le nom de la version */
 .news-sheen {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  color: transparent;
-  background: linear-gradient(105deg, transparent 38%, var(--light) 48%, var(--flame-core-top) 50%, var(--light) 52%, transparent 62%);
-  background-size: 260% 100%;
-  background-position: 120% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: news-sheen 2.4s ease-in-out 1s both;
-}
-@keyframes news-sheen {
-  from {
-    background-position: 120% 0;
-  }
-  to {
-    background-position: -20% 0;
-  }
+  display: none;
 }
 .news-title {
   max-width: 44ch;

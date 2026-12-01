@@ -4,9 +4,12 @@ This repository is **Mila** (`com.raphaelbenjamin.mila`), an independent redesig
 
 Read the concise project guide first instead of loading legacy upstream notes:
 
-- **[`AGENTS.md`](AGENTS.md)** — Isolation rules, visual North Star, commands, and `Check → Calibrate → Converge` workflow
+- **[`AGENTS.md`](AGENTS.md)** — Shared cross-agent rules (Antigravity & Codex), isolation, commands, and skill compatibility
+- **[`DESIGN.md`](DESIGN.md)** — Approved Immersive Liquid Glass direction and design system
+- **[`HANDOFF.md`](HANDOFF.md)** — Live cross-agent session state, modified files, verified tests, and next step
+- **[`REDESIGN_PROGRESS.md`](REDESIGN_PROGRESS.md)** — Redesign phase tracker (Phases 0–9) and baseline benchmarks
 - **[`docs/design-rules.md`](docs/design-rules.md)** — Deterministic De-sloppify checks and calibrated taste rules
-- **[`docs/mila/HANDOFF.md`](docs/mila/HANDOFF.md)** — Milestones 2–5 roadmap and environment notes
 - **[`docs/mila/parity_inventory.md`](docs/mila/parity_inventory.md)** — Required feature, shortcut, and Tauri command parity matrix
+- **[`docs/mila/HANDOFF.md`](docs/mila/HANDOFF.md)** — Archived Milestone 1 identity/isolation setup record
 
 Deep upstream Rust/media/sync implementation notes from Lumen were archived to [`docs/upstream-lumen-notes.md`](docs/upstream-lumen-notes.md) — search and read targeted sections there only when modifying backend subsystems.

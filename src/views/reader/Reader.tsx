@@ -1222,7 +1222,7 @@ export function Reader() {
   // le texte (écran de 13 pouces avec la barre latérale). Jamais en plein écran vidéo ni
   // pendant la visite guidée, qui l'éclaire à droite.
   const need = roomForSidePanel(look.width);
-  const [narrow, setNarrow] = useState(() => window.innerWidth - (settings.reader_sidebar === "0" ? 0 : 244) < need);
+  const [narrow, setNarrow] = useState(() => window.innerWidth < need);
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -1783,7 +1783,6 @@ export function Reader() {
   const li = langInfo(lang);
   const isLast = page === pages.length - 1;
   const isVideo = lesson.kind === "video" || !!lesson.video_path;
-  const sideHidden = settings.reader_sidebar === "0";
   // en arabe, la page suivante est à gauche
   const flip = li.rtl ? -1 : 1;
   const showMini = paged ? page > 0 : scrolled;
@@ -2067,18 +2066,11 @@ export function Reader() {
   return (
     <div ref={rootRef} className={`reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
       style={{ ...look.style, "--chunk-size": `${chunkSize}px` } as React.CSSProperties}>
+      <div className="reader-progress-hairline" aria-hidden="true">
+        <i style={{ width: `${pages.length > 0 ? Math.min(100, Math.round(((page + 1) / pages.length) * 100)) : 0}%` }} />
+      </div>
       <div className="reader-col" ref={colRef}>
         <div className="reader-top drag" data-tauri-drag-region>
-          {!cinema && (
-            <button
-              className="icon-btn no-drag reader-side-toggle"
-              onClick={() => setSetting("reader_sidebar", sideHidden ? "1" : "0")}
-              aria-label={sideHidden ? t("Afficher la barre latérale", "Show the sidebar") : t("Masquer la barre latérale", "Hide the sidebar")}
-              title={sideHidden ? t("Afficher la barre latérale", "Show the sidebar") : t("Masquer la barre latérale pour lire plus au large", "Hide the sidebar to read with more room")}
-            >
-              <Icon name="sidebar" size={18} />
-            </button>
-          )}
           <button
             className="icon-btn no-drag"
             // un livre se range dans la bibliothèque, une playlist parmi les playlists
@@ -2382,12 +2374,12 @@ export function Reader() {
                     {t("Bibliothèque", "Library")}
                   </button>
                   {complete.next ? (
-                    <button className="btn primary lg glow" onClick={() => openLesson(complete.next!, pl ? { playlist: pl.id } : undefined)}>
+                    <button className="btn primary lg" onClick={() => openLesson(complete.next!, pl ? { playlist: pl.id } : undefined)}>
                       {pl && isBook(pl) ? t("Chapitre suivant", "Next chapter") : t("Leçon suivante", "Next lesson")} <Icon name="forward" size={16} />
                     </button>
                   ) : (
                     <button
-                      className="btn primary lg glow"
+                      className="btn primary lg"
                       onClick={() => {
                         // relire, c'est lire encore : les pages comptent de nouveau
                         readToks.current = new Uint8Array(tokens.length);
@@ -2525,7 +2517,7 @@ function SimplifySheet({ open, onClose, lessonTitle, text, lang }: { open: boole
             </button>
           </>
         ) : (
-          <button className="btn primary glow" onClick={run} disabled={state === "run"}>
+          <button className="btn primary" onClick={run} disabled={state === "run"}>
             <Icon name="sparkle" size={15} /> {state === "run" ? t("Réécriture…", "Rewriting…") : t("Réécrire", "Rewrite")}
           </button>
         )

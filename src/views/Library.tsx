@@ -4,16 +4,15 @@ import { AddToPlaylist } from "../components/AddToPlaylist";
 import { BookCover, Cover } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
-import { Orb, ScrollTop, Segmented, Sheet, useGlow } from "../components/ui";
+import { Orb, ScrollTop, Segmented, Sheet } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { confirmAsk } from "../lib/dialogs";
-import { count, isEn, t } from "../lib/i18n";
-import { STARTERS, inLang, starterCollection } from "../lib/langs";
+import { count, t } from "../lib/i18n";
+import { STARTERS, inLang, langInfo, starterCollection } from "../lib/langs";
 import { bookView, isBook, markRead, pagesOf, planBook, progressOf, readBook, type BookView } from "../lib/playlists";
 import { formatDuration, formatNumber, useApp } from "../lib/store";
 import { isWindows } from "../lib/platform";
 import type { LessonSummary, Playlist } from "../lib/types";
-import { useUserName } from "../lib/user";
 import { LibraryList } from "./library/LibraryList";
 import {
   EntryMenu,
@@ -33,14 +32,6 @@ import {
 } from "./library/entries";
 
 type Filter = "all" | "text" | "audio" | "book" | "done";
-
-function greeting() {
-  const h = new Date().getHours();
-  if (isEn()) return h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 18 ? "Good afternoon" : "Good evening";
-  if (h < 5) return "Bonne nuit";
-  if (h < 18) return "Bonjour";
-  return "Bonsoir";
-}
 
 // Les cartes glissent vers leur nouvelle place (recherche, filtre, nouvelle leçon)
 // sans attendre leur tour : seule l'apparition est décalée de l'une à l'autre.
@@ -108,14 +99,11 @@ interface CardProps {
 
 function LessonCard({ l, small, rise, selecting, picked, onPick, actions, ref }: CardProps & { l: LessonSummary }) {
   const openLesson = useApp((s) => s.openLesson);
-  const glow = useGlow<HTMLDivElement>();
   const { menu, setMenu, onContextMenu } = useEntryMenu();
   return (
     <Cell ref={ref} rise={rise}>
       <div
-        className={`lesson-card glow-surface ${small ? "small" : ""} ${selecting ? "selecting" : ""} ${picked ? "picked" : ""}`}
-        ref={glow.ref}
-        onMouseMove={glow.onMouseMove}
+        className={`lesson-card ${small ? "small" : ""} ${selecting ? "selecting" : ""} ${picked ? "picked" : ""}`}
         onContextMenu={selecting ? undefined : onContextMenu}
       >
         {selecting ? (
@@ -177,7 +165,6 @@ function LessonCard({ l, small, rise, selecting, picked, onPick, actions, ref }:
 /** Un livre : une seule carte pour tous ses chapitres ; la toucher reprend la lecture. */
 function BookCard({ b, small, rise, selecting, picked, onPick, actions, ref }: CardProps & { b: BookView }) {
   const openPlaylist = useApp((s) => s.openPlaylist);
-  const glow = useGlow<HTMLDivElement>();
   const { menu, setMenu, onContextMenu } = useEntryMenu();
   const chapters = count(b.ls.length, "chapitre", "chapitres", "chapter", "chapters");
   const pct = Math.round(b.progress * 100);
@@ -189,9 +176,7 @@ function BookCard({ b, small, rise, selecting, picked, onPick, actions, ref }: C
   return (
     <Cell ref={ref} rise={rise}>
       <div
-        className={`lesson-card book-card glow-surface ${small ? "small" : ""} ${selecting ? "selecting" : ""} ${picked ? "picked" : ""}`}
-        ref={glow.ref}
-        onMouseMove={glow.onMouseMove}
+        className={`lesson-card book-card ${small ? "small" : ""} ${selecting ? "selecting" : ""} ${picked ? "picked" : ""}`}
         onContextMenu={selecting ? undefined : onContextMenu}
       >
         {selecting ? (
@@ -281,13 +266,11 @@ export function Library() {
   const view = viewOf(useApp((s) => s.settings.library_view));
   const sort = parseSort(useApp((s) => s.settings.library_sort));
   const setSetting = useApp((s) => s.setSetting);
-  const name = useUserName();
   const compact = useCompact();
   const [lessons, setLessons] = useState<LessonSummary[] | null>(null);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const hero = useGlow<HTMLDivElement>();
   const scroller = useRef<HTMLDivElement>(null);
   // l'entrée en cascade ne vaut que pour la première apparition des leçons (et pour
   // une autre présentation) ; ensuite (recherche, filtre), les cartes apparaissent et glissent sans attendre
@@ -609,14 +592,10 @@ export function Library() {
         <div className="view-inner">
           <header className="page-head">
             <div>
-              <h1>
-                {greeting()}
-                {name ? `, ${name}` : ""}.
-              </h1>
-              <p>
+              <h1>{langInfo(lang).name}</h1>
+              <p className="num">
                 {lessons
-                  ? // les chapitres d'un livre ne comptent pas comme des leçons : le livre compte une fois
-                    `${[
+                  ? `${[
                       lessons.length - bookOf.size || !books.length ? count(lessons.length - bookOf.size, "leçon", "leçons", "lesson", "lessons") : "",
                       books.length ? count(books.length, "livre", "livres", "book", "books") : "",
                     ]
@@ -633,12 +612,10 @@ export function Library() {
 
           {resume && (
             <motion.div
-              className="hero glow-surface"
-              ref={hero.ref}
-              onMouseMove={hero.onMouseMove}
-              initial={{ opacity: 0, y: 12 }}
+              className="hero"
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ type: "spring", stiffness: 220, damping: 26 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
               <Cover lesson={resume} big progress={progressOf(resume)} duration={resume.has_media ? resume.duration : 0} />
               <div className="hero-body">
@@ -646,7 +623,7 @@ export function Library() {
                 <h2 className="display">{resume.title}</h2>
                 <p className="hero-excerpt">{resume.excerpt}…</p>
                 <div className="hero-foot">
-                  <button className="btn primary lg glow" onClick={() => openLesson(resume.id, resumeBook ? { playlist: resumeBook.p.id } : undefined)}>
+                  <button className="btn primary lg" onClick={() => openLesson(resume.id, resumeBook ? { playlist: resumeBook.p.id } : undefined)}>
                     <Icon name="book" size={17} /> {t("Continuer", "Continue")}
                   </button>
                   <span className="muted num">
@@ -708,7 +685,7 @@ export function Library() {
                 )}
               </p>
               <div className="empty-actions" style={{ display: "flex", gap: 10, marginTop: 8 }}>
-                <button className="btn primary lg glow" onClick={addStarter}>
+                <button className="btn primary lg" onClick={addStarter}>
                   {t(`Lire « ${STARTERS[lang].title} »`, `Read “${STARTERS[lang].title}”`)}
                 </button>
                 <button className="btn outline lg" onClick={() => openImport()}>

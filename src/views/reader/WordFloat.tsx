@@ -59,10 +59,12 @@ export function WordFloat({ col, page, scroller, a, b, layout, children }: Props
       const rb = eb.getBoundingClientRect();
       const top = Math.min(ra.top, rb.top) - c.top;
       const bottom = Math.max(ra.bottom, rb.bottom) - c.top;
-      // place libre : sous la barre du haut (et la vidéo d'une leçon vidéo), au-dessus du lecteur audio
+      // place libre : sous la barre du haut (et la vidéo d'une leçon vidéo), au-dessus du lecteur audio et du dock
       const over = [".reader-top", ".video-stage"].map((sel) => box.querySelector(sel)?.getBoundingClientRect().bottom ?? c.top);
       const minY = Math.max(...over) - c.top + EDGE;
-      const maxY = (box.querySelector(".player")?.getBoundingClientRect().top ?? c.bottom) - c.top - EDGE;
+      const playerTop = box.querySelector(".player")?.getBoundingClientRect().top ?? c.bottom;
+      const dockTop = document.querySelector(".immersive-dock-wrap")?.getBoundingClientRect().top ?? c.bottom;
+      const maxY = Math.min(playerTop, dockTop) - c.top - EDGE;
       // mot sorti de la vue (défilement) : la carte attend qu'il revienne
       if (bottom < minY || top > maxY) return setSeen(false);
       // sur une ligne : le milieu du passage ; sur plusieurs : son premier mot

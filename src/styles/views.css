@@ -1778,13 +1778,14 @@
   flex: none;
   width: 68px;
   aspect-ratio: 2 / 3;
-  border-radius: 4px 7px 7px 4px;
+  border-radius: 7px;
   overflow: hidden;
   display: grid;
   place-items: center;
   color: var(--muted);
   background: var(--chip);
-  box-shadow: inset 3px 0 0 rgba(0, 0, 0, 0.12), var(--shadow-s);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-s);
 }
 .book-thumb img {
   width: 100%;
@@ -2275,10 +2276,7 @@
   letter-spacing: -0.03em;
 }
 .streak-hero.lit .streak-count strong {
-  background: linear-gradient(180deg, var(--text) 25%, color-mix(in srgb, var(--text) 45%, var(--light-strong)));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text);
 }
 .streak-count span {
   font-family: var(--font-display);
@@ -2638,10 +2636,7 @@
   line-height: 0.95;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  background: linear-gradient(180deg, var(--text) 30%, color-mix(in srgb, var(--text) 55%, var(--light-strong)));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text);
 }
 .milestone {
   margin-top: auto;

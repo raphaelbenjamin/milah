@@ -293,25 +293,7 @@
   display: inline-block;
 }
 .ob-word .sheen {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  color: transparent;
-  background: linear-gradient(105deg, transparent 38%, rgba(255, 214, 150, 0.95) 48%, rgba(255, 255, 255, 0.95) 50%, rgba(255, 214, 150, 0.95) 52%, transparent 62%);
-  background-size: 260% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: sheen 7s ease-in-out 2.4s infinite;
-  background-position: 120% 0;
-}
-@keyframes sheen {
-  0% {
-    background-position: 120% 0;
-  }
-  35%,
-  100% {
-    background-position: -40% 0;
-  }
+  display: none;
 }
 
 .ob-lead {

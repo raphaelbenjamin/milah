@@ -1,12 +1,13 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { GlassSystemProvider } from "open-glass-ui";
+import { useEffect, useState } from "react";
 import { Icon } from "./components/Icon";
 import { Guide } from "./components/Guide";
+import { ImmersiveDock } from "./components/ImmersiveDock";
 import { News, useNewsOnUpdate } from "./components/News";
 import { Tour } from "./components/Tour";
 import { Shortcuts } from "./components/Shortcuts";
 import { MobileNav, useCompact } from "./components/MobileNav";
-import { Sidebar } from "./components/Sidebar";
 import { WindowControls } from "./components/WindowControls";
 import { Orb, Toasts } from "./components/ui";
 import { api, isTauri } from "./lib/api";
@@ -30,17 +31,23 @@ import { Training } from "./views/Training";
 import { Vocabulary } from "./views/Vocabulary";
 import { Reader } from "./views/reader/Reader";
 
-function useTheme() {
+function useTheme(): "light" | "dark" {
   const theme = useApp((s) => s.settings.theme);
+  const [resolved, setResolved] = useState<"light" | "dark">(() => {
+    const prefersDark = typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    return theme === "dark" || (theme !== "light" && prefersDark) ? "dark" : "light";
+  });
+
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
       const dark = theme === "dark" || (theme !== "light" && mq.matches);
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      const next = dark ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      setResolved(next);
     };
     apply();
     mq.addEventListener("change", apply);
-    // la fenêtre suit le thème choisi (sur iPhone et iPad, pas de fenêtre : le système décide)
     if (isTauri && !isMobile) {
       import("@tauri-apps/api/window")
         .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(theme === "system" ? null : (theme as "light" | "dark")))
@@ -48,6 +55,37 @@ function useTheme() {
     }
     return () => mq.removeEventListener("change", apply);
   }, [theme]);
+
+  return resolved;
+}
+
+function useReduceTransparency(initial: boolean | undefined): boolean {
+  const [reduced, setReduced] = useState(() => Boolean(initial));
+
+  useEffect(() => {
+    if (typeof initial === "boolean") setReduced(initial);
+  }, [initial]);
+
+  useEffect(() => {
+    document.documentElement.dataset.reduceTransparency = reduced ? "1" : "0";
+  }, [reduced]);
+
+  useEffect(() => {
+    if (!isTauri || isMobile) return;
+    const sync = async () => {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const active = await invoke<boolean>("macos_accessibility_state");
+        setReduced(Boolean(active));
+      } catch {
+        /* fallback keeps current state */
+      }
+    };
+    window.addEventListener("focus", sync);
+    return () => window.removeEventListener("focus", sync);
+  }, []);
+
+  return reduced;
 }
 
 function useFileDrop(enabled: boolean) {
@@ -55,7 +93,6 @@ function useFileDrop(enabled: boolean) {
   const toast = useApp((s) => s.toast);
   const [over, setOver] = useState(false);
   useEffect(() => {
-    // glisser-déposer : Mac et Windows (sur iPhone et iPad, l'import passe par l'app Fichiers)
     if (!isTauri || isMobile || !enabled) return;
     let unlisten: (() => void) | undefined;
     import("@tauri-apps/api/webview").then(async ({ getCurrentWebview }) => {
@@ -78,47 +115,30 @@ function useFileDrop(enabled: boolean) {
 
 export function App() {
   const ready = useApp((s) => s.ready);
+  const info = useApp((s) => s.info);
   const init = useApp((s) => s.init);
   const view = useApp((s) => s.view);
   const onboarded = useApp((s) => s.settings.onboarded);
   const replay = useApp((s) => s.replay);
-  // langue de l'interface : appliquée avant le rendu des vues (t() la lit au rendu)
   const ui = useApp((s) => s.settings.ui_lang) as UiLang;
   if (ui) setUiLang(ui);
   const [failed, setFailed] = useState<string | null>(null);
-  // iPhone : navigation en bas de l'écran au lieu de la barre latérale
   const compact = useCompact();
   useEffect(() => {
     document.documentElement.classList.toggle("compact", compact);
   }, [compact]);
-  // barre latérale repliée dans une leçon (réglage reader_sidebar), visible partout ailleurs
-  const sideHidden = useApp((s) => s.view === "reader" && s.settings.reader_sidebar === "0");
-  // pendant le repli, le contenu est rogné ; ensuite les menus peuvent déborder
-  const [sliding, setSliding] = useState(false);
-  const firstSide = useRef(true);
-  useEffect(() => {
-    if (firstSide.current) {
-      firstSide.current = false;
-      return;
-    }
-    setSliding(true);
-    const t = window.setTimeout(() => setSliding(false), 600);
-    return () => window.clearTimeout(t);
-  }, [sideHidden]);
 
-  useTheme();
-  // barre des menus du Mac, dans la langue d’Umbra et à jour de son état ;
-  // sous Windows, ses raccourcis (Ctrl) sans barre des menus
+  const appearance = useTheme();
+  const reduceTransparency = useReduceTransparency(info?.reduce_transparency);
   useAppMenu();
   useWindowsKeys();
   const dropping = useFileDrop(ready && !!onboarded);
-  // après une mise à jour : ce qui a changé
   useNewsOnUpdate();
 
   useEffect(() => {
-    // vibrance de la fenêtre : Mac seulement (l'iPhone se dit aussi « like Mac OS X »)
-    if (isTauri && !isMobile && navigator.userAgent.includes("Mac")) document.documentElement.classList.add("vibrant");
-    // formats d'image que cette fenêtre lit : les vidéos en ligne arrivent dans le plus léger
+    if (isTauri && !isMobile && navigator.userAgent.includes("Mac")) {
+      document.documentElement.classList.add("vibrant", "macos");
+    }
     api()
       .mediaCodecs(playableCodecs())
       .catch(() => {});
@@ -129,20 +149,19 @@ export function App() {
       .catch((e) => setFailed(String(e)));
   }, [init]);
 
-  // évite le menu contextuel du navigateur en dehors des champs de saisie
   useEffect(() => {
     if (!isTauri) return;
     const block = (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      if (!t.closest("input, textarea")) e.preventDefault();
+      const target = e.target as HTMLElement;
+      if (!target.closest("input, textarea")) e.preventDefault();
     };
     window.addEventListener("contextmenu", block);
     return () => window.removeEventListener("contextmenu", block);
   }, []);
 
-  // sous Windows, les boutons de la fenêtre restent en haut à droite, quel que soit l'écran
+  let body: React.ReactNode;
   if (failed) {
-    return (
+    body = (
       <>
         <div className="empty drag" data-tauri-drag-region style={{ height: "100%", justifyContent: "center" }}>
           <Orb size={40} />
@@ -152,10 +171,8 @@ export function App() {
         <WindowControls />
       </>
     );
-  }
-
-  if (!ready) {
-    return (
+  } else if (!ready) {
+    body = (
       <>
         <div className="drag" data-tauri-drag-region style={{ height: "100%", display: "grid", placeItems: "center", background: "var(--bg)" }}>
           <Orb size={34} />
@@ -163,68 +180,76 @@ export function App() {
         <WindowControls />
       </>
     );
-  }
-
-  if (!onboarded || replay)
-    return (
+  } else if (!onboarded || replay) {
+    body = (
       <>
         <Onboarding />
         <WindowControls />
       </>
     );
-
-  // changer de langue remonte toute l'interface : chaque texte se recalcule
-  return (
-    <div key={ui} className={`app ${sideHidden && !compact ? "side-hidden" : ""} ${compact ? "compact" : ""}`}>
-      {!compact && (
-        <div className={`sidebar-shell ${sideHidden || sliding ? "clip" : ""}`} inert={sideHidden}>
-          <Sidebar />
-        </div>
-      )}
-      <main className="main">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={view}
-            style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-          >
-            {view === "library" && <Library />}
-            {view === "discover" && <DiscoverView />}
-            {view === "playlists" && <Playlists />}
-            {view === "reader" && <Reader />}
-            {view === "chat" && <Chat />}
-            {view === "vocab" && <Vocabulary />}
-            {view === "training" && <Training />}
-            {view === "progress" && <Progress />}
-            {view === "settings" && <Settings />}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-      {compact && <MobileNav />}
-      <ImportQueueCard />
-      <ImportSheet />
-      <Preview />
-      <Guide />
-      <News />
-      <Tour />
-      <Shortcuts />
-      <Toasts />
-      <WindowControls />
-      <AnimatePresence>
-        {dropping && (
-          <motion.div className="dropzone-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="dropzone-card" initial={{ scale: 0.94 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
-              <Orb size={44} />
-              <h3>{t("Déposez pour importer", "Drop to import")}</h3>
-              <p className="muted">{t("Livres, articles, PDF, sous-titres, audio et vidéo", "Books, articles, PDFs, subtitles, audio and video")}</p>
-              <Icon name="import" size={22} />
+  } else {
+    body = (
+      <div key={ui} className={`app immersive ${compact ? "compact" : ""}`}>
+        <main className="main immersive-main">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={view}
+              style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -2 }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {view === "library" && <Library />}
+              {view === "discover" && <DiscoverView />}
+              {view === "playlists" && <Playlists />}
+              {view === "reader" && <Reader />}
+              {view === "chat" && <Chat />}
+              {view === "vocab" && <Vocabulary />}
+              {view === "training" && <Training />}
+              {view === "progress" && <Progress />}
+              {view === "settings" && <Settings />}
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+          </AnimatePresence>
+        </main>
+        {!compact && <ImmersiveDock appearance={appearance} />}
+        {compact && <MobileNav />}
+        <ImportQueueCard />
+        <ImportSheet />
+        <Preview />
+        <Guide />
+        <News />
+        <Tour />
+        <Shortcuts />
+        <Toasts />
+        <WindowControls />
+        <AnimatePresence>
+          {dropping && (
+            <motion.div className="dropzone-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <motion.div className="dropzone-card" initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}>
+                <Orb size={44} />
+                <h3>{t("Déposez pour importer", "Drop to import")}</h3>
+                <p className="muted">{t("Livres, articles, PDF, sous-titres, audio et vidéo", "Books, articles, PDFs, subtitles, audio and video")}</p>
+                <Icon name="import" size={22} />
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  return (
+    <GlassSystemProvider
+      renderer="css"
+      motion={reduceTransparency ? "off" : "system"}
+      toasts={false}
+      theme={{
+        appearance,
+        theme: { preset: "cobalt", contrast: "standard", glass: "clear" },
+      }}
+    >
+      {body}
+    </GlassSystemProvider>
   );
 }

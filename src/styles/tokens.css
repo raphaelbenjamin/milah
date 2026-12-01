@@ -1,0 +1,129 @@
+/* ==========================================================================
+   Mila Design System — Centralized Immersive Liquid Glass Tokens
+   ========================================================================== */
+
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist Variable", "Inter Variable", system-ui, sans-serif;
+  --font-chinese: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", var(--font-ui);
+  --font-read: "Literata Variable", "Newsreader Variable", Georgia, serif;
+  --font-display: "Newsreader Variable", "Literata Variable", Georgia, serif;
+
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+  --radius-xl: 20px;
+
+  /* Exponential ease-out (zero bounce overshoot) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --sidebar-w: 0px;
+  --panel-w: 360px;
+  --titlebar-h: 52px;
+  --dock-h: 52px;
+  --dock-clearance: 84px;
+}
+
+:root,
+.paper-light {
+  --bg: #f7f7f9;
+  --bg-elev: #ffffff;
+  --bg-sunk: #efeff3;
+  --side: #f2f2f5;
+  --side-vibrant: rgba(247, 247, 249, 0.78);
+  --panel: #ffffff;
+  --border: rgba(15, 23, 42, 0.085);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --text: #141518;
+  --muted: #5e636e;
+  --faint: #8b919d;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: rgba(29, 78, 216, 0.1);
+  --on-accent: #ffffff;
+  --chip: rgba(15, 23, 42, 0.05);
+  --chip-hover: rgba(15, 23, 42, 0.09);
+  --raised: #ffffff;
+  --ok: #15803d;
+  --danger: #dc2626;
+
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(15, 23, 42, 0.1);
+  --glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
+
+  --w-new: rgba(37, 99, 235, 0.12);
+  --w-new-line: rgba(37, 99, 235, 0.42);
+  --w-l1: rgba(217, 119, 6, 0.24);
+  --w-l2: rgba(217, 119, 6, 0.16);
+  --w-l3: rgba(217, 119, 6, 0.1);
+  --w-ln1: rgba(217, 119, 6, 0.88);
+  --w-ln2: rgba(217, 119, 6, 0.56);
+  --w-ln3: rgba(217, 119, 6, 0.34);
+  --w-phrase: rgba(29, 78, 216, 0.48);
+  --w-sel: color-mix(in srgb, var(--accent) 22%, var(--bg));
+
+  --shadow-s: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-m: 0 8px 24px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-l: 0 18px 44px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"],
+.paper-dark {
+  --bg: #0d0e11;
+  --bg-elev: #181a20;
+  --bg-sunk: #121318;
+  --side: #14151a;
+  --side-vibrant: rgba(22, 24, 30, 0.78);
+  --panel: #181a20;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #f3f4f6;
+  --muted: #a1a7b3;
+  --faint: #6e7480;
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-soft: rgba(96, 165, 250, 0.16);
+  --on-accent: #0b1120;
+  --chip: rgba(255, 255, 255, 0.06);
+  --chip-hover: rgba(255, 255, 255, 0.1);
+  --raised: #1f222a;
+  --ok: #34d399;
+  --danger: #f87171;
+
+  --glass-bg: rgba(28, 30, 36, 0.78);
+  --glass-bg-strong: rgba(28, 30, 36, 0.9);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.25);
+
+  --w-new: rgba(96, 165, 250, 0.18);
+  --w-new-line: rgba(96, 165, 250, 0.52);
+  --w-l1: rgba(245, 158, 11, 0.3);
+  --w-l2: rgba(245, 158, 11, 0.2);
+  --w-l3: rgba(245, 158, 11, 0.12);
+  --w-ln1: rgba(245, 158, 11, 0.92);
+  --w-ln2: rgba(245, 158, 11, 0.58);
+  --w-ln3: rgba(245, 158, 11, 0.34);
+  --w-phrase: rgba(96, 165, 250, 0.55);
+  --w-sel: color-mix(in srgb, var(--accent) 34%, var(--bg));
+
+  --shadow-s: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-m: 0 10px 28px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.25);
+  --shadow-l: 0 24px 56px rgba(0, 0, 0, 0.52), 0 3px 10px rgba(0, 0, 0, 0.32);
+
+  color-scheme: dark;
+}
+
+/* macOS Reduce Transparency accessibility fallback (driven via Rust NSWorkspace bridge) */
+[data-reduce-transparency="1"] .ogui-glass,
+[data-reduce-transparency="1"] .mila-glass,
+[data-reduce-transparency="1"] .immersive-dock,
+[data-reduce-transparency="1"] .immersive-capsule,
+[data-reduce-transparency="1"] .wp-float,
+[data-reduce-transparency="1"] .chat-float {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--bg-elev) !important;
+}
