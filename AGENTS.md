@@ -32,6 +32,8 @@ Mila (`Mila.app`, executable `mila`, bundle ID `com.raphaelbenjamin.mila`) is an
 
 ## 3. Architecture & Coding Conventions
 
+The active production presentation lives on `codex/mila-reading-room` under `src/presentation/`. The functional MVP is preserved at `85fac42` on `redesign/liquid-glass`. The current review covers the shell, Library, Reader and contextual lookup. Wait for the user’s visual approval before reconstructing secondary screens.
+
 - **Stack:** Tauri `2.12` + Rust + React `19.3` + TypeScript `5.9` + Vite `8.3` + `motion` `14` + `zustand` `5` + `window-vibrancy` `0.8.1` + `open-glass-ui` `0.5.1` + `lucide-react` `1.85.0`.
 - **Styling:** Plain modular CSS (no Tailwind migration). Semantic tokens go in `src/styles/tokens.css` (Phase 4+) and shared primitives live in `src/components/{Icon,Cover,ui}.tsx`.
 - **Language Edge Cases:** Preserve French elision/conjugations, Hebrew RTL (`dir="rtl"`) + niqqud (`line-height >= 1.8`), and Chinese pinyin/chunking (`src/lib/{tokenize,reading,playlists}.ts`).
@@ -58,7 +60,7 @@ Mila (`Mila.app`, executable `mila`, bundle ID `com.raphaelbenjamin.mila`) is an
 - **Synthetic DB & visuals:** `npm run sample-data`, `npm run visuals` (`docs/mila/screenshots/latest/compare.html`), `node scripts/capture-prototypes.mjs`
 - **Impeccable static scan:** `.agent/skills/impeccable/scripts/impeccable detect src/ --json`
 - **Native WKWebView debug (`tauri dev`):** `curl -s localhost:1428/__remote/run --data '...'` ([`scripts/vite-remote.ts`](scripts/vite-remote.ts))
-- **Shell note:** `rg` is not installed on this machine; use `grep -rn`.
+- **Shell note:** Codex Desktop supplies `rg` in its PATH. In shells without it, use `grep -rn`.
 
 ---
 

@@ -20,8 +20,8 @@ Mila is a minimalist, macOS-native reimagining of Umbra — preserving **100% of
 
 ## 2. Current Phase & Status
 
-* **Current Phase:** **Core Immersive Implementation Complete & Verified in `Mila.app`** (Phases 0–4 + Core Pass 1–2 Shell/Library/Reader/Translation Cache + Packaged `Mila.app` Complete).
-* **Active Git Branch:** `redesign/liquid-glass`
+* **Current phase** — Production shell, Library, Reader and lookup reconstructed. User visual review precedes implementation on secondary screens.
+* **Active branch** — `codex/mila-reading-room`. The preceding functional MVP remains at `85fac42` on `redesign/liquid-glass`.
 * **Baseline Commit / Tag on `main`:** `ef5e60f` (`pre-redesign-baseline`)
 
 ### Phase Tracker
@@ -100,7 +100,7 @@ Mila is a minimalist, macOS-native reimagining of Umbra — preserving **100% of
 
 ## 7. Next Actionable Task
 
-**Ready for Daily Use & Interactive Testing:** Launch packaged [`Mila.app`](src-tauri/target/release/bundle/macos/Mila.app) (`110.91 MiB`), test importing/reading real books + live AI translations on `~/Library/Application Support/com.raphaelbenjamin.mila/lumen.db`, and iterate on secondary screens & Phases 6–9 from [`HANDOFF.md`](HANDOFF.md).
+Inspect the packaged Library, Reader and contextual lookup in both appearances. See [the native comparison](docs/mila/screenshots/reading-room/index.html) and [the handoff](HANDOFF.md) for reproduction and verification. User approval opens the next implementation phase.
 
 ### Phase 3 Live Prototype Harness Summary (`src/dev/prototypes/`)
 * **Isolated Wiring (`src/dev/DevBootstrap.tsx`):** `?proto=1` (or `/prototypes/redesign`) lazily mounts `PrototypeHarness.tsx` without touching production `src/App.tsx` or production stylesheets.

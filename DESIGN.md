@@ -1,6 +1,20 @@
 # Mila Design System — Approved Immersive Liquid Glass Identity
 
-> **Status:** **Immersive (Variant 3)** approved (`http://localhost:1429/?proto=1&v=3`, prototyped in [`src/dev/prototypes/ImmersivePrototype.tsx`](src/dev/prototypes/ImmersivePrototype.tsx)). Phase 4 translates these tokens and primitives into production (`src/styles/tokens.css`, `src/components/{Icon,Cover,ui}.tsx`). Preserve 100% of existing functionality in [`docs/mila/parity_inventory.md`](docs/mila/parity_inventory.md).
+The user approved the Immersive navigation architecture and rejected the first production presentation at `85fac42`. The current shell, Library, Reader and lookup are on `codex/mila-reading-room` for visual review. Extend this design to other screens after user approval.
+
+## Current production slice
+
+| Surface | Presentation and behavior |
+| --- | --- |
+| Window and navigation | The window keeps the system traffic lights. A compact title bar holds Library search. The floating bottom dock labels the active destination and gives each other destination an accessible name. The scrolling area reserves space for the dock. |
+| Library | Put the resume thumbnail and position beside the collection heading. Align covers on a shared baseline with titles and progress immediately below. A book uses a portrait cover, audio a square, and an article or video a landscape image. Search, media filter, sort, gallery density and list view operate on the same collection. |
+| Reader | Center the prose on an opaque reading surface. Use system type for the chapter heading and controls, and the reader’s chosen typeface for the text. Reading tools group secondary commands. Paged text gets a page indicator. Media lessons retain their player. |
+| Lookup | Open at the selected word. Put the contextual translation first, retain the status control, and disclose dictionary and editing tools. Readers can explicitly pin the inspector. |
+| Control materials | The macOS window material comes from the Rust bridge. React renders the dock and contextual controls in WKWebView. Use semantic buttons and search inputs with focus rings, HTML selects for filtering and sorting, grouped pressed buttons for density, and the existing accessible menu and sheet mechanisms. Keep reading text and form rows opaque. |
+| Appearance | Use the system UI font, warm white or charcoal paper, and one subdued selection color. Shared variables and component styles for this slice live in `src/presentation/`. Existing paper and writing-system preferences take precedence within prose. |
+| Secondary surfaces | Tables, forms, sliders and switches continue to operate through their existing components. Use the same typography, focus treatment and compact spacing when their screens enter the approved implementation scope. |
+
+The sections below preserve the original Immersive architecture and prototype specifications. The table above describes the newer production composition.
 
 ---
 

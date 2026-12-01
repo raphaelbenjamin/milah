@@ -94,3 +94,4 @@ ALL E2E CORE WORKFLOW CHECKS PASSED
 
 - Production presentation checkpoint `4903755`. Verified the neutral shelf surface, cover visibility and compact resume control in an actual WKWebView window. The MVP return point is `redesign/liquid-glass` at `85fac42`.
 - A focused synthetic-language check exercised the production Reader in Chromium at 1440 × 900 with a stored line-height of 1.45. Hebrew rendered right-to-left with 1.8 leading across 42 tokens. Chinese retained the saved 1.45 leading across 45 tokens. All tested word bounds were within the viewport. The Hebrew minimum also applies to the hidden pagination measurement.
+- Final native inference fixture uses a fresh synthetic SQLite database and a local Qwen3.5 2B Q4_K_M model. Before launch, the saved translation length for French `carnet` and the row count in `tcache` were both `0`.

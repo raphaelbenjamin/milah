@@ -19,7 +19,7 @@ Run these checks before handing off any UI milestone or view:
 - **Linear-grade density:** Compact vertical rhythm in navigation (`28–32px` row height) and consistent control heights (`28px` / `32px` / `36px`) across all views.
 
 ### 3. Typography & Hierarchy
-- **Font roles:** `Geist Variable` for UI chrome; `Literata Variable` / `Newsreader Variable` for reading surfaces and book/lesson titles.
+- **Font roles:** Use the system UI font for reconstructed chrome, shelf captions and chapter headings. Honor the selected reading font for prose.
 - **Tabular figures:** Apply `font-variant-numeric: tabular-nums` to all word counts, streaks, timers, percentages, and pagination counters so numbers never jitter.
 - **Scannable hierarchy:** Every card or row has a clear primary title, concise muted metadata line, and aligned trailing state.
 
