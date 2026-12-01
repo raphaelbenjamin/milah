@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
 import { frenchSpaces } from "../components/Markdown";
+import { ToolButton, WindowBar } from "../presentation/WindowControls";
 import { api } from "../lib/api";
 import { useChat, type LessonRef } from "../lib/chat";
 import { confirmAsk } from "../lib/dialogs";
@@ -79,7 +80,11 @@ export function Chat() {
   const title = frenchSpaces(thread?.chat.title || t("Nouvelle conversation", "New conversation"));
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region />
+      <WindowBar title="Chat">
+        <ToolButton onClick={startFresh} title={t("Nouvelle conversation", "New conversation")}>
+          <Icon name="edit" size={14} /> {t("Nouvelle conversation", "New conversation")}
+        </ToolButton>
+      </WindowBar>
       <div className={`chat-view ${compact ? (listOpen ? "m-list" : "m-thread") : ""}`}>
         <aside className="chat-side" aria-label={t("Conversations", "Conversations")}>
           <div className="chat-side-head">

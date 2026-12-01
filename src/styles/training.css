@@ -1,7 +1,7 @@
 .training-view {
-  width: min(100%, 1050px);
-  padding: 30px clamp(16px, 4vw, 48px) 60px;
-  margin-inline: auto;
+  width: 100%;
+  padding: 0;
+  margin-inline: 0;
 }
 .training-view > header { margin-block-end: 22px; }
 .training-toolbar {

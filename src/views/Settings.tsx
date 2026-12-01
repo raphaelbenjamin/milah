@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
 import { sampleFor, splitWords } from "../components/Guide";
 import { Orb, Segmented, Switch } from "../components/ui";
+import { WindowBar } from "../presentation/WindowControls";
 import { api, isTauri } from "../lib/api";
 import { useBackup } from "../lib/backup";
 import { confirmAsk } from "../lib/dialogs";
@@ -307,7 +308,7 @@ export function Settings() {
 
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region />
+      <WindowBar title={t("Réglages", "Settings")} />
       <div className={`settings-shell ${compact ? (paneOpen ? "m-pane" : "m-list") : ""}`}>
         <nav className="set-nav" ref={navRef} aria-label={t("Catégories des réglages", "Settings categories")} onKeyDown={onNavKey}>
           <h1 className="set-nav-title">{t("Réglages", "Settings")}</h1>

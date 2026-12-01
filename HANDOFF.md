@@ -95,3 +95,28 @@ ALL E2E CORE WORKFLOW CHECKS PASSED
 - Production presentation checkpoint `4903755`. Verified the neutral shelf surface, cover visibility and compact resume control in an actual WKWebView window. The MVP return point is `redesign/liquid-glass` at `85fac42`.
 - A focused synthetic-language check exercised the production Reader in Chromium at 1440 × 900 with a stored line-height of 1.45. Hebrew rendered right-to-left with 1.8 leading across 42 tokens. Chinese retained the saved 1.45 leading across 45 tokens. All tested word bounds were within the viewport. The Hebrew minimum also applies to the hidden pagination measurement.
 - Final native inference fixture uses a fresh synthetic SQLite database and a local Qwen3.5 2B Q4_K_M model. Before launch, the saved translation length for French `carnet` and the row count in `tcache` were both `0`.
+
+## Full-App Liquid Glass & Reading Room Migration (Antigravity Continuation)
+
+Extended Codex's `src/presentation/` Reading Room & Liquid Glass design system across all remaining views and shared controls on branch `codex/mila-reading-room` (after checkpointing Codex's recovered handoff docs at `b2439c5`):
+
+- **Shared Surface & Control Layer (`src/presentation/surfaces.css`, `src/main.tsx`):**
+  - Promoted Codex's warm-white (`#f8f8f5`) / charcoal (`#20211f`) Reading Room tokens (`--room-paper`, `--room-elev`, `--room-ink`, `--room-muted`, `--room-rule`, `--room-fill`, `--room-glass`, `--room-selected`, `--room-font`) across `:root` and `.app.immersive` (preserving Reader's 6 paper themes and writing-system rules).
+  - Applied selective Liquid Glass (`backdrop-filter: blur(22px) saturate(165%)` with `[data-reduce-transparency="1"]` opaque fallback) strictly to floating chrome: `.menu`, `.sheet`, `.toast`, `.lib-selbar`, `.import-queue-*`, and `ImmersiveDock`.
+  - Unified opaque content cards/tables, system-UI headings (`--font-display: var(--room-font)`), buttons (`.btn`, `.icon-btn`, `.mila-tool`), segmented controls, switches, inputs, selects, focus rings (`2px solid AccentColor`), tactile press (`scale(0.97)`), and disabled/empty states.
+- **Migrated Views to Shared `WindowBar`, `SearchField`, and `ToolButton`:**
+  - `src/views/Vocabulary.tsx`: `WindowBar` with `SearchField` and CSV export `ToolButton`, RTL `dir="auto"` on term/translation/context cells, clean opaque table.
+  - `src/views/Training.tsx` & `src/views/training/LightningCards.tsx`: `WindowBar` with Lightning Cards toggle, full-width scroll container (`src/styles/training.css`), unified `.view-inner` rhythm and opaque level/flashcard surfaces.
+  - `src/views/Progress.tsx`: `WindowBar`, system-UI headings, clean opaque metric cards (removed legacy radial blue wash).
+  - `src/views/Playlists.tsx`: `WindowBar` for home & detail views, removed blurred `.pl-ambient` clutter, neutral dashed `.pl-new` card.
+  - `src/views/Discover.tsx`, `src/views/Chat.tsx`, `src/views/Settings.tsx`: `WindowBar`, unified sidebars/cards, removed fuzzy `.set-pane-icon` shadow glow, clean borderless inactive tabs inside `ImportSheet`.
+- **Verbatim Verification Results:**
+  - `npm run build` (`tsc -b && vite build`): **PASSED** (`524ms`, `0` errors).
+  - `.agent/skills/impeccable/scripts/impeccable detect src/ --json`: **`[]` (0 findings)**.
+  - `npm run test:reader-dictionary`: **2 / 2 passed** (`174.7ms`).
+  - `node --test scripts/reader-chunks.test.mjs scripts/translation-cache.test.mjs`: **9 / 9 passed** (`193.1ms`).
+  - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline --locked`: **155 passed; 0 failed; 38 ignored** (`2.11s`).
+  - `node scripts/verify-core-workflow.mjs`: **ALL E2E CORE WORKFLOW CHECKS PASSED**.
+  - `npm run visuals`: **16 / 16 PNGs** re-captured and visually inspected (`Vocabulary`, `Training`, `Progress`, `Playlists`, `Discover`, `Settings`, `ImportSheet`, `Library` Dark, `Reader` Dark).
+  - Packaged `Mila.app` (`npm run app:build -- --bundles app`): **110.91 MiB**, disposable native launch `STATUS=ALIVE`, `[mila-glass] backend=liquid-glass reduce_transparency=false`, created `/tmp/mila-e2e-verify/lumen.db` (`4.0K`).
+- **Next Actionable Task:** Interactive user inspection of packaged [`Mila.app`](src-tauri/target/release/bundle/macos/Mila.app) in both Light & Dark appearances across all views, followed by Phase 6–9 (motion tuning, `break-ui` stress testing, and prototype cleanup).

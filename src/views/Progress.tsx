@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../components/Icon";
 import { CountUp, Duration, Menu, Segmented } from "../components/ui";
+import { WindowBar } from "../presentation/WindowControls";
 import { api } from "../lib/api";
 import { count, formatNumber, locale, pick, t } from "../lib/i18n";
 import { MILESTONES, inLang } from "../lib/langs";
@@ -53,7 +54,7 @@ export function Progress() {
 
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region />
+      <WindowBar title={t("Progrès", "Progress")} />
       <div className="view progress-view">
         <div className="view-inner">
           <header className="page-head">

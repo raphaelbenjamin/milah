@@ -4,6 +4,7 @@ import { CoverArt } from "../components/Cover";
 import { Icon, type IconName } from "../components/Icon";
 import { prefetchStream } from "../components/Preview";
 import { Menu, Orb, ScrollTop, Segmented, useGlow } from "../components/ui";
+import { WindowBar } from "../presentation/WindowControls";
 import { formatWhen } from "../lib/backup";
 import { grainTexture, youtubeId } from "../lib/covers";
 import { LEVELS, ago, cleanTitle, fits, isNew, levelName, levelRange, markSeen, openSource, seenAt, unitsLabel, useDiscover, useLevel } from "../lib/discover";
@@ -649,7 +650,7 @@ export function DiscoverView() {
   const scroller = useRef<HTMLDivElement>(null);
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region />
+      <WindowBar title={t("Découvrir", "Discover")} />
       <div className="view" ref={scroller}>
         <div className="view-inner">
           <header className="page-head">

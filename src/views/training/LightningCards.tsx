@@ -4,6 +4,7 @@ import { t } from "../../lib/i18n";
 import { readReviewQueue, resetReviewWord, reviewQueueKey, updateReviewQueue, type ReviewCard } from "../../lib/reviewQueue";
 import { useApp } from "../../lib/store";
 import type { LangCode } from "../../lib/types";
+import { ToolButton, WindowBar } from "../../presentation/WindowControls";
 import { ReviewDrill } from "../reader/LessonReview";
 
 export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): void }) {
@@ -66,21 +67,31 @@ export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): voi
     </div>;
   }
 
-  return <div className="view training-view">
-    <header className="training-section-header">
-      <h1>{t("Cartes éclair", "Lightning Cards")}</h1>
-      <button type="button" className="btn ghost" onClick={onBack}>{t("Retour à Entraînement", "Back to Training")}</button>
-    </header>
-    <div className="training-toolbar">
-      <button type="button" className="btn primary" disabled={!queue.length || !!sortProgress} onClick={() => setDrill(queue)}>
-        {t("Réviser", "Start review")} · {queue.length}
-      </button>
-      <button type="button" className="btn soft" disabled={!queue.length || !!sortProgress} onClick={() => void sortByFrequency()}>
-        {t("Trier par fréquence avec ChatGPT", "Sort by frequency with ChatGPT")}
-      </button>
-    </div>
-    {!queue.length && <p className="muted">{t("Les cartes envoyées depuis une révision de leçon apparaissent ici.", "Cards you send from a lesson review appear here.")}</p>}
-    {sortProgress && <p role="status" className="muted">{t("Tri en cours", "Sorting")} · {sortProgress.done} / {sortProgress.total}</p>}
-    {error && <p role="alert">{error}</p>}
-  </div>;
+  return (
+    <>
+      <WindowBar title={t("Cartes éclair", "Lightning Cards")}>
+        <ToolButton onClick={onBack}>{t("Retour à Entraînement", "Back to Training")}</ToolButton>
+      </WindowBar>
+      <div className="view training-view">
+        <div className="view-inner">
+          <header className="page-head">
+            <div>
+              <h1>{t("Cartes éclair", "Lightning Cards")}</h1>
+            </div>
+          </header>
+          <div className="training-toolbar">
+            <button type="button" className="btn primary" disabled={!queue.length || !!sortProgress} onClick={() => setDrill(queue)}>
+              {t("Réviser", "Start review")} · {queue.length}
+            </button>
+            <button type="button" className="btn soft" disabled={!queue.length || !!sortProgress} onClick={() => void sortByFrequency()}>
+              {t("Trier par fréquence avec ChatGPT", "Sort by frequency with ChatGPT")}
+            </button>
+          </div>
+          {!queue.length && <p className="muted">{t("Les cartes envoyées depuis une révision de leçon apparaissent ici.", "Cards you send from a lesson review appear here.")}</p>}
+          {sortProgress && <p role="status" className="muted">{t("Tri en cours", "Sorting")} · {sortProgress.done} / {sortProgress.total}</p>}
+          {error && <p role="alert">{error}</p>}
+        </div>
+      </div>
+    </>
+  );
 }

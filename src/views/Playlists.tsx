@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookCover, Cover, KIND, PlaylistCover } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { Menu, Orb, Segmented, Sheet, useGlow } from "../components/ui";
+import { ToolButton, WindowBar } from "../presentation/WindowControls";
 import { api, errorText } from "../lib/api";
 import { confirmAsk } from "../lib/dialogs";
 import { count, t } from "../lib/i18n";
@@ -201,7 +202,13 @@ function PlaylistsHome({ lists, all, onCreate, onDelete }: { lists: Playlist[] |
   const lang = useApp((s) => s.lang)();
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region />
+      <WindowBar title="Playlists">
+        {lists && lists.length > 0 && (
+          <ToolButton onClick={onCreate}>
+            <Icon name="plus" size={14} /> {t("Nouvelle playlist", "New playlist")}
+          </ToolButton>
+        )}
+      </WindowBar>
       <div className="view">
         <div className="view-inner">
           <header className="page-head">
@@ -209,11 +216,6 @@ function PlaylistsHome({ lists, all, onCreate, onDelete }: { lists: Playlist[] |
               <h1>Playlists</h1>
               <p>{lists && lists.length ? `${plural(lists.length, "playlist", "playlist")} ${inLang(lang)}` : t("Vos leçons, dans l'ordre qui vous plaît", "Your lessons, in the order you like")}</p>
             </div>
-            {lists && lists.length > 0 && (
-              <button className="btn soft" onClick={onCreate}>
-                <Icon name="plus" size={16} /> {t("Nouvelle playlist", "New playlist")}
-              </button>
-            )}
           </header>
 
           {lists && all && lists.length === 0 && (
@@ -528,16 +530,12 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
 
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region>
-        <button className="btn sm ghost no-drag pl-back" onClick={() => openPlaylist(null)}>
-          <Icon name="back" size={15} /> Playlists
-        </button>
-      </div>
+      <WindowBar title={p.name}>
+        <ToolButton onClick={() => openPlaylist(null)}>
+          <Icon name="back" size={14} /> Playlists
+        </ToolButton>
+      </WindowBar>
       <motion.div className="view" layoutScroll>
-        {/* halo des couvertures derrière l'en-tête */}
-        <div className="pl-ambient" aria-hidden="true">
-          {book ? <BookCover lesson={book.ls[0]} title={p.name} bare /> : <PlaylistCover lessons={ls} seed={p.id} />}
-        </div>
         <div className="view-inner">
           <header className="pl-hero">
             {book ? (

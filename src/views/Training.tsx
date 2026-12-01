@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { Segmented, Switch } from "../components/ui";
+import { ToolButton, WindowBar } from "../presentation/WindowControls";
 import { api, errorText, isTauri } from "../lib/api";
 import { t } from "../lib/i18n";
 import { naturalVoiceReady, pronounce, stopPronunciation } from "../lib/pronounce";
@@ -496,12 +497,21 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
   };
 
   return (
-    <div className="view training-view">
-      <header className="training-section-header"><h1>{t("Entraînement", "Training")}</h1>
-        {!drill && <button type="button" className="btn soft" onClick={onLightning}>
-          {t("Cartes éclair", "Lightning Cards")}
-        </button>}
-      </header>
+    <>
+      <WindowBar title={t("Entraînement", "Training")}>
+        {!drill && (
+          <ToolButton onClick={onLightning}>
+            {t("Cartes éclair", "Lightning Cards")}
+          </ToolButton>
+        )}
+      </WindowBar>
+      <div className="view training-view">
+        <div className="view-inner">
+          <header className="page-head">
+            <div>
+              <h1>{t("Entraînement", "Training")}</h1>
+            </div>
+          </header>
       {drill ? (
         <section className="training-drill">
           <div className="training-toolbar">
@@ -668,7 +678,9 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
           </div>
         </>
       )}
-    </div>
+        </div>
+      </div>
+    </>
   );
 }
 

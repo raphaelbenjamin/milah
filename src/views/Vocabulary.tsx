@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
 import { Orb, Segmented } from "../components/ui";
+import { SearchField, ToolButton, WindowBar } from "../presentation/WindowControls";
 import { api, errorText, isTauri } from "../lib/api";
 import { exportVocabulary } from "../lib/menu";
 import { count, t } from "../lib/i18n";
@@ -54,7 +55,18 @@ export function Vocabulary() {
 
   return (
     <>
-      <div className="titlebar drag" data-tauri-drag-region />
+      <WindowBar title={t("Vocabulaire", "Vocabulary")}>
+        <SearchField
+          label={t("Chercher un mot ou un sens", "Search a word or a meaning")}
+          value={search}
+          onChange={setSearch}
+        />
+        {isTauri && (
+          <ToolButton onClick={exportCsv} title={t("Exporter en CSV", "Export as CSV")}>
+            <Icon name="export" size={14} /> {t("Exporter", "Export")}
+          </ToolButton>
+        )}
+      </WindowBar>
       <div className="view">
         <div className="view-inner">
           <header className="page-head">
@@ -62,11 +74,7 @@ export function Vocabulary() {
               <h1>{t("Vocabulaire", "Vocabulary")}</h1>
               <p>{t(`Les mots et expressions que vous avez rencontrés ${inLang(lang)}.`, `The words and phrases you have met ${inLang(lang)}.`)}</p>
             </div>
-            {isTauri && (
-              <button className="btn soft" onClick={exportCsv}>
-                <Icon name="export" size={16} /> {t("Exporter en CSV", "Export as CSV")}
-              </button>
-            )}
+            <span className="muted num">{count(total, "terme", "termes", "term", "terms")}</span>
           </header>
 
           <div className="vocab-toolbar">
@@ -83,11 +91,6 @@ export function Vocabulary() {
                 { value: "all", label: t("Tous", "All") },
               ]}
             />
-            <label className="search" style={{ marginLeft: "auto" }}>
-              <Icon name="search" size={16} />
-              <input data-find placeholder={t("Chercher un mot ou un sens", "Search a word or a meaning")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t("Chercher", "Search")} />
-            </label>
-            <span className="muted num">{count(total, "terme", "termes", "term", "terms")}</span>
           </div>
 
           {!loading && items.length === 0 ? (
@@ -117,7 +120,7 @@ export function Vocabulary() {
                   animate={{ opacity: 1 }}
                   transition={{ delay: Math.min(i, 20) * 0.012 }}
                 >
-                  <span className="vocab-term" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span className="vocab-term" dir="auto" style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     {tm.term}
                     <button
                       className="icon-btn"
@@ -128,8 +131,8 @@ export function Vocabulary() {
                       <Icon name="speaker" size={14} />
                     </button>
                   </span>
-                  <span className={`vocab-tr ${tm.translation ? "" : "empty"}`}>{tm.translation || <span className="muted">·</span>}</span>
-                  <span className={`vocab-ctx ${tm.context ? "" : "empty"}`} title={tm.context}>
+                  <span className={`vocab-tr ${tm.translation ? "" : "empty"}`} dir="auto">{tm.translation || <span className="muted">·</span>}</span>
+                  <span className={`vocab-ctx ${tm.context ? "" : "empty"}`} dir="auto" title={tm.context}>
                     {tm.context || "·"}
                   </span>
                   <span className="status-dots" role="radiogroup" aria-label={t(`Statut de ${tm.term}`, `Status of ${tm.term}`)}>
