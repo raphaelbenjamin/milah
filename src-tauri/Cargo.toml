@@ -51,6 +51,7 @@ getrandom = "0.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 llama-cpp-2 = { version = "0.1.158", default-features = false, features = ["metal", "mtmd"] }
+window-vibrancy = "0.8.1"
 
 # Mac, iPhone et iPad : les mêmes outils d'Apple (AVFoundation, AudioToolbox, Foundation)
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]

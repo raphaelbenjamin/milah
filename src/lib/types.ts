@@ -305,6 +305,8 @@ export interface AppInfo {
   ytdlp: boolean;
   transcriber: boolean;
   dict_langs: string[];
+  glass_backend?: string;
+  reduce_transparency?: boolean;
 }
 
 export interface WordAnswer {

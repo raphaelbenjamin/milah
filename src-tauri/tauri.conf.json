@@ -27,12 +27,6 @@
           "y": 24
         },
         "transparent": true,
-        "windowEffects": {
-          "effects": [
-            "sidebar"
-          ],
-          "state": "followsWindowActiveState"
-        },
         "dragDropEnabled": true,
         "acceptFirstMouse": true
       }

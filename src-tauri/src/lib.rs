@@ -131,6 +131,53 @@ fn desktop_identity_isolates_mila_from_umbra_and_lumen() {
     std::fs::remove_dir_all(base).unwrap();
 }
 
+#[cfg(target_os = "macos")]
+pub fn macos_reduce_transparency() -> bool {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    unsafe {
+        let ws: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
+        if ws.is_null() {
+            return false;
+        }
+        msg_send![ws, accessibilityDisplayShouldReduceTransparency]
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn macos_reduce_transparency() -> bool {
+    false
+}
+
+#[cfg(target_os = "macos")]
+fn apply_macos_glass(window: &tauri::WebviewWindow) -> String {
+    use window_vibrancy::{
+        apply_liquid_glass, apply_vibrancy, LiquidGlassOptions, NSGlassEffectViewStyle,
+        NSVisualEffectMaterial, NSVisualEffectState,
+    };
+    let mode = std::env::var("MILA_GLASS_MODE").unwrap_or_else(|_| "liquid".into());
+    if mode.eq_ignore_ascii_case("off") {
+        return "none".into();
+    }
+    if !mode.eq_ignore_ascii_case("vibrancy") {
+        let options = LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular);
+        if apply_liquid_glass(window, options).is_ok() {
+            return "liquid-glass".into();
+        }
+    }
+    if apply_vibrancy(
+        window,
+        NSVisualEffectMaterial::Sidebar,
+        Some(NSVisualEffectState::FollowsWindowActiveState),
+        None,
+    )
+    .is_ok()
+    {
+        return "vibrancy-sidebar".into();
+    }
+    "none".into()
+}
+
 // iPhone et iPad : point d'entrée appelé par le projet Xcode (gen/apple)
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -156,6 +203,17 @@ pub fn run() {
             let resource_dir = app.path().resource_dir()?.join("dicts");
             let dicts = dict::Dicts::new(resource_dir, dict::dict_dir(&data_dir));
             let discover = discover::Store::open(&data_dir);
+            #[cfg(target_os = "macos")]
+            let glass_backend = app
+                .get_webview_window("main")
+                .map(|w| apply_macos_glass(&w))
+                .unwrap_or_else(|| "none".into());
+            #[cfg(not(target_os = "macos"))]
+            let glass_backend = "none".to_string();
+            eprintln!(
+                "[mila-glass] backend={glass_backend} reduce_transparency={}",
+                macos_reduce_transparency()
+            );
             app.manage(state::AppState {
                 data_dir,
                 db: Mutex::new(conn),
@@ -168,6 +226,7 @@ pub fn run() {
                 discover,
                 levels: Mutex::new(HashMap::new()),
                 codecs: Mutex::new(Vec::new()),
+                glass_backend: Mutex::new(glass_backend),
             });
             // barre des menus (construite par l'interface, lib/menu.ts) : l'élément choisi lui
             // revient par son identifiant ; les actions JavaScript des éléments de sous-menus
@@ -184,6 +243,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::macos_accessibility_state,
             commands::app_relaunch,
             commands::settings_get,
             commands::settings_set,

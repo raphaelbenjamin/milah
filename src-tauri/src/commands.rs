@@ -56,11 +56,14 @@ pub struct AppInfo {
     ytdlp: bool,
     transcriber: bool,
     dict_langs: Vec<String>,
+    glass_backend: String,
+    reduce_transparency: bool,
 }
 
 #[tauri::command]
 pub async fn app_info(state: State<'_, AppState>) -> R<AppInfo> {
     let langs = state.dicts.langs();
+    let glass_backend = state.glass_backend.lock().clone();
     Ok(AppInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
         data_dir: state.data_dir.display().to_string(),
@@ -68,7 +71,14 @@ pub async fn app_info(state: State<'_, AppState>) -> R<AppInfo> {
         ytdlp: crate::tools::status(&state.data_dir).0,
         transcriber: media::sidecar_path().is_ok(),
         dict_langs: langs,
+        glass_backend,
+        reduce_transparency: crate::macos_reduce_transparency(),
     })
+}
+
+#[tauri::command]
+pub fn macos_accessibility_state() -> bool {
+    crate::macos_reduce_transparency()
 }
 
 /// Relance Umbra après une mise à jour, au premier plan (voir `proc::relaunch`).

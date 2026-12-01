@@ -29,4 +29,6 @@ pub struct AppState {
     /// annoncés par l'interface au démarrage : les vidéos en ligne arrivent dans
     /// le plus léger d'entre eux (`media::video_format`)
     pub codecs: Mutex<Vec<String>>,
+    /// active macOS window glass backend ("liquid-glass", "vibrancy-sidebar", "none")
+    pub glass_backend: Mutex<String>,
 }
