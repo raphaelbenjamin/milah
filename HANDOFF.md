@@ -91,3 +91,6 @@ PASS step 6: Rapid clicks resolved cleanly to "une" -> "“une” (preview)"
 PASS step 7: Full reload persisted book, resumed at 2 / 5, and kept word status=1
 ALL E2E CORE WORKFLOW CHECKS PASSED
 ```
+
+- Production presentation checkpoint `4903755`. Verified the neutral shelf surface, cover visibility and compact resume control in an actual WKWebView window. The MVP return point is `redesign/liquid-glass` at `85fac42`.
+- A focused synthetic-language check exercised the production Reader in Chromium at 1440 × 900 with a stored line-height of 1.45. Hebrew rendered right-to-left with 1.8 leading across 42 tokens. Chinese retained the saved 1.45 leading across 45 tokens. All tested word bounds were within the viewport. The Hebrew minimum also applies to the hidden pagination measurement.

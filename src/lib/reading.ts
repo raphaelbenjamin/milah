@@ -207,8 +207,11 @@ export function readerProfile(settings: Record<string, string>, lang: string) {
 
 export function readerLook(s: Record<string, string>, lang: string): Look {
   const { layout, font, size, lineHeight: preferredLineHeight, width: widthKey, paper: p } = readerProfile(s, lang);
-  const lineHeight = s.reader_inline_translations === "1"
-    ? Math.max(preferredLineHeight, ANNOTATION_LINE_HEIGHT) : preferredLineHeight;
+  const lineHeight = Math.max(
+    preferredLineHeight,
+    lang === "he" ? 1.8 : 0,
+    s.reader_inline_translations === "1" ? ANNOTATION_LINE_HEIGHT : 0,
+  );
   const width = WIDTHS[widthKey] ?? WIDTHS.normal;
   return {
     layout,

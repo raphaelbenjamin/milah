@@ -16,7 +16,6 @@ import { isWindows } from "../lib/platform";
 import type { LessonSummary, Playlist } from "../lib/types";
 import { LibraryList } from "./library/LibraryList";
 import {
-
   completedOf,
   firstDesc,
   idsOf,
@@ -24,7 +23,6 @@ import {
   parseSort,
   sortEntries,
   sortText,
-
   viewOf,
   type Entry,
   type EntryActions,
