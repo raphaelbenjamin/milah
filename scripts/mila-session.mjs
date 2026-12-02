@@ -9,7 +9,9 @@ const canonical = "/Users/benjaminlevy/Documents/Mila";
 const executable = path.join(canonical, "src-tauri/target/release/bundle/macos/Mila.app/Contents/MacOS/mila");
 console.log("Checkout", root, root === canonical ? "(authoritative)" : "(alternate; reconcile against authoritative checkout)");
 console.log("Branch", git("branch", "--show-current") || "(detached)", "\nHEAD", git("rev-parse", "HEAD"));
-console.log(git("worktree", "list"), git("log", "-5", "--oneline"), git("status", "--short"));
+console.log(git("worktree", "list"));
+console.log(git("log", "-5", "--oneline"));
+console.log(git("status", "--short"));
 if (existsSync(executable)) {
   const digest = createHash("sha256").update(readFileSync(executable)).digest("hex");
   console.log("Canonical executable", executable, statSync(executable).mtime.toISOString(), digest);

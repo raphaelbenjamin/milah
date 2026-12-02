@@ -1149,6 +1149,45 @@
   color: var(--ok);
 }
 
+/* Results expose chapter links beside a thumbnail, including on short windows. */
+.mila-shelf[data-searching] {
+  grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr));
+  align-items: start;
+}
+.mila-shelf[data-searching] .mila-card {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.mila-shelf--compact[data-searching] .mila-card { grid-template-columns: 56px minmax(0, 1fr); }
+.mila-shelf[data-searching] .mila-card-body { margin-top: 0; }
+.mila-shelf[data-searching] .mila-card-heading { height: auto; }
+.chapter-match {
+  border-top: 1px solid var(--mila-hairline);
+  padding-top: 5px;
+  color: var(--mila-ink-secondary);
+  font: 500 12px/1.5 var(--mila-font);
+}
+.chapter-match button {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 2px;
+  font: inherit;
+  color: var(--mila-ink);
+  text-align: start;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.chapter-match bdi { min-width: 0; overflow-wrap: anywhere; }
+.chapter-match svg { flex: none; align-self: center; }
+.chapter-match button:hover bdi { text-decoration: underline; }
+.chapter-match summary { padding: 4px 2px; cursor: pointer; }
+.chapter-match :is(button, summary):focus-visible { outline: 2px solid var(--mila-accent); }
+
 .mila-card[data-selected] .mila-card-art {
   outline: 2.5px solid var(--mila-accent);
   outline-offset: 3px;

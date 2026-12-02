@@ -406,7 +406,7 @@ export function Library() {
             title={t("Bibliothèque", "Library")}
             meta={`${langInfo(lang).name} · ${count(entries.length, "titre", "titres", "title", "titles")} · ${count(known, "mot connu", "mots connus", "known word", "known words")}`}
           >
-            {resume ? (
+            {resume && !query.trim() ? (
               <Glass material="frosted" className="mila-resume-glass">
                 <button
                   type="button"
@@ -565,11 +565,12 @@ export function Library() {
               />
             )
           ) : (
-            <div className={`mila-shelf ${view === "small" ? "mila-shelf--compact" : ""}`} data-library-gallery>
+            <div className={`mila-shelf ${view === "small" ? "mila-shelf--compact" : ""}`} data-library-gallery data-searching={query.trim() ? true : undefined}>
               {page.map((entry) => (
                 <ShelfItem
                   key={entry.key}
                   entry={entry}
+                  query={query}
                   actions={actions(entry)}
                   selecting={selecting}
                   picked={picked.has(entry.key)}

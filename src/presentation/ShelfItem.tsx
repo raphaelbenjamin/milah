@@ -8,18 +8,28 @@ import { EntryMenu, kindOf, progressOfEntry, titleOf, useEntryMenu, type Entry, 
 
 interface Props {
   entry: Entry;
+  query: string;
   actions: EntryActions;
   selecting: boolean;
   picked: boolean;
   onPick(range: boolean): void;
 }
 
-export function ShelfItem({ entry, actions, selecting, picked, onPick }: Props) {
+export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: Props) {
   const { menu, setMenu, onContextMenu } = useEntryMenu();
   const openLesson = useApp((s) => s.openLesson);
   const title = titleOf(entry);
   const percent = Math.round(progressOfEntry(entry) * 100);
   const book = entry.b;
+  const term = query.trim().toLowerCase();
+  const matches = term && book && !selecting
+    ? book.ls.filter(chapter => chapter.title.toLowerCase().includes(term))
+    : [];
+  const chapterLink = (chapter: NonNullable<typeof book>["ls"][number]) => (
+    <button key={chapter.id} type="button" title={chapter.title} onClick={() => book && readBook(book, chapter.id)}>
+      <Icon name="book" size={13} /><bdi>{chapter.title}</bdi>
+    </button>
+  );
   const open = (range: boolean) => {
     if (selecting) onPick(range);
     else if (entry.b) readBook(entry.b);
@@ -108,6 +118,15 @@ export function ShelfItem({ entry, actions, selecting, picked, onPick }: Props) 
             </span>
           ) : null}
         </div>
+        {matches.length > 0 && (
+          <div className="chapter-match" aria-label={t("Chapitres correspondants", "Matching chapters")}>
+            {matches.slice(0, 2).map(chapterLink)}
+            {matches.length > 2 && <details key={term}>
+              <summary>{count(matches.length - 2, "autre chapitre", "autres chapitres", "more chapter", "more chapters")}</summary>
+              {matches.slice(2).map(chapterLink)}
+            </details>}
+          </div>
+        )}
       </div>
     </article>
   );

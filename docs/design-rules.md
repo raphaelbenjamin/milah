@@ -26,7 +26,7 @@ Run these checks before handing off any UI milestone or view:
 ### 4. Multi-Script & RTL Safety
 - **Hebrew RTL (`dir="rtl"`):** Verify mirrored alignment, page-turn controls, selection bands, and mixed Hebrew + Latin + numeric runs never clip or invert punctuation awkwardly.
 - **Chinese study mode:** Verify inline pinyin and gloss spacing stay aligned across line wraps without colliding with adjacent tokens or status underlines.
-- **Cover aspect ratios:** Preserve true book (`2:3`), podcast/square (`1:1`), and video (`16:9`) proportions without awkward cropping.
+- **Cover aspect ratios:** The current Library contains original artwork inside uniform 3:4 frames. Check for cropping or distortion and verify the waveform fallback. Other surfaces can use media-specific outer proportions.
 
 ### 5. Theme & Paper Contrast
 - **WCAG AA legibility:** Verify text, muted labels, borders, and word-status highlights (`s0`, `s1`, `s2`, `s3`, `phrase`, `sel`) remain clearly legible in both app `light` and `dark` themes, and across all 6 Reader paper themes (`auto`, `paper`, `sepia`, `dusk`, `night`, `ink`).
