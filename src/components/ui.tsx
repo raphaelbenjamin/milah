@@ -1,3 +1,4 @@
+import appIcon from "../../src-tauri/icons/128x128@2x.png";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -7,7 +8,7 @@ import { formatNumber, t } from "../lib/i18n";
 import { timeParts } from "../lib/progress";
 
 export function Orb({ size = 22 }: { size?: number }) {
-  return <span className="orb" style={{ width: size, height: size, ["--s" as string]: `${size}px` }} aria-hidden="true" />;
+  return <img className="orb" src={appIcon} width={size} height={size} alt="" />;
 }
 
 export function Segmented<T extends string>({

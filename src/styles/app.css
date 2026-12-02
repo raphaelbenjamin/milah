@@ -1359,25 +1359,9 @@ button.chip.on {
   font-weight: 500;
 }
 
-/* Umbra’s moon mark */
 .orb {
-  position: relative;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 35%, #91abd3 0 12%, transparent 15%),
-    radial-gradient(circle at 66% 57%, #a7bce0 0 16%, transparent 19%),
-    radial-gradient(circle at 38% 72%, #b1c5e5 0 8%, transparent 11%),
-    radial-gradient(circle at 40% 36%, #f8fbff 0%, #dbe8fc 62%, #8eabd7 100%);
-  box-shadow: 0 0 calc(var(--s, 22px) * 0.45) rgba(126, 168, 247, 0.48);
+  display: inline-block;
   flex-shrink: 0;
-}
-.orb::before {
-  content: "";
-  position: absolute;
-  inset: -55%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(142, 181, 255, 0.42), rgba(142, 181, 255, 0));
-  z-index: -1;
 }
 @keyframes breathe {
   0%,
