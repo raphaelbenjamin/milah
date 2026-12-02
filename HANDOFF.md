@@ -1,5 +1,14 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Current handoff · Library search review
+
+- Branch `codex/mila-reading-room`, implementation `26e122a`, safeguards `dc9c100`. The current checkout contains both. The pre-existing latest screenshot diffs, untracked reading-room captures and local agent tooling remain outside these commits.
+- The user identified the dark Spanish composition as the development starting point. The earlier light French design remains separate on `codex/library-reconstruction-paused` at `ccf3a7f`. The investigation below is historical and its pause has been lifted.
+- The first resumed Library change exposes direct chapter matches in compact search results. The native test opened chapter 1 from a query while the saved chapter was chapter 2. Compare [before](docs/mila/screenshots/library-search/before.jpg) and [after](docs/mila/screenshots/library-search/after.jpg). The preview awaits visual review. Reader, then Training and the remaining pages, follow the order in UI_MIGRATION.md.
+- Development preview uses the repository executable `src-tauri/target/release/mila` with Vite port 1477, the visible Dev preview indicator and `MILA_DATA_DIR=/tmp/mila-baseline-investigation/spanish-fixture`. The verified canonical bundle remains at the path recorded below. No experimental frontend was packaged there.
+- `npm run build` reported `✓ built in 527ms`. `npm run test:reader-dictionary` reported `pass 2`, `fail 0`. `node --test scripts/reader-chunks.test.mjs` reported `pass 5`, `fail 0`. `.agent/skills/impeccable/scripts/impeccable detect src/ --json` returned `[]`. Production JS had zero occurrences of the development badge and fixture endpoint strings.
+- Native search probe `python3 /tmp/mila-baseline-investigation/query-qa.py after` reported `PASS opened matching chapter`. Verified light and dark at 1280 × 800 and 980 × 640. macOS constrained the largest requested window to 1384 × 870. The Chromium query probe exercised exact 1440 × 900 in both appearances along with 1280 × 800, 980 × 640 and the empty state. Later agents should review the compact search composition before canonical delivery.
+
 ## Authoritative baseline investigation · 2 December 2026
 
 UI reconstruction is suspended. The authoritative checkout and original working directory are both `/Users/benjaminlevy/Documents/Mila` on `codex/mila-reading-room`. Both Git inspections returned one worktree. The starting production revision was `c8dda2b`. The top bar came from `18e3983`, following the gallery reconstruction in `6f71ff4` and component checkpoint `2425202`. Antigravity's last Reader changes are committed in `c8dda2b`. At takeover, uncommitted paths consisted of screenshots, a comparison HTML file and local agent tooling.
