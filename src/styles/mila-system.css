@@ -1800,6 +1800,11 @@
   background: var(--mila-surface-subtle);
 }
 
+/* Keep the semantic fill in light appearance and improve small label contrast. */
+:root[data-theme="light"] :is(.word-status button, .word-related-learning) {
+  color: color-mix(in srgb, var(--word-state) 70%, var(--mila-ink));
+}
+
 .word-status button[aria-checked="true"] {
   background: color-mix(in srgb, var(--word-state) 12%, transparent);
   font-weight: 700;
