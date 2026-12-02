@@ -1,5 +1,14 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Authoritative baseline investigation · 2 December 2026
+
+UI reconstruction is suspended. The authoritative checkout and original working directory are both `/Users/benjaminlevy/Documents/Mila` on `codex/mila-reading-room`. Both Git inspections returned one worktree. The starting production revision was `c8dda2b`. The top bar came from `18e3983`, following the gallery reconstruction in `6f71ff4` and component checkpoint `2425202`. Antigravity's last Reader changes are committed in `c8dda2b`. At takeover, uncommitted paths consisted of screenshots, a comparison HTML file and local agent tooling.
+
+Codex launched a standalone Tauri dev executable (PID 79080) with Vite on port 1465 and an explicit disposable French SQLite profile. Its initial source included the Antigravity checkpoints. Codex subsequently changed its live Library layout. The unfinished changes and native before/proposal captures are retained at `codex/library-reconstruction-paused`, commit `ccf3a7f`. The dev process was stopped. After switching back, `git diff --exit-code c8dda2b -- src src-tauri index.html package.json package-lock.json vite.config.ts` exited 0. The source tree IDs are `de420fb715a417c06ef1958c932267ad2c906bb3` (frontend) and `e7eaf1cd9de86fc2966023819b6446ae2183e764` (Tauri), identical at the two revisions. Commit `258d95d` added documentation and verifier changes only.
+
+The Finder package under `src-tauri/target/release/bundle/macos/Mila.app` identifies as `com.raphaelbenjamin.mila`, version 2.0.60. Its executable mtime is 06:57:14 CET, before the final source commit at 06:58:02. It carries the content-addressed asset names `index-D7OA2-FF.js` and `index-BlS9RVrq.css`. The production frontend rebuild generated both names exactly. The signed Finder executable was launched directly with a synthetic Spanish profile. Native capture at 1280 × 800 shows the compact resume card, full-width filter bar, 3:4 containers, missing-audio waveform and bottom dock. Existing Finder executable SHA-256 was `27955734358fc8ca22705cdaf42b732de131a899a1468c155d3b6880d4198d09`. The personal database was never opened during verification.
+
+
 > Update this file incrementally after **every verified sub-step** so either **Google Antigravity** or **OpenAI Codex** can resume immediately at any usage-limit boundary.
 > Milestone 1 setup history is archived in [`docs/mila/HANDOFF.md`](docs/mila/HANDOFF.md).
 
@@ -218,3 +227,11 @@ Applied all 7 targeted Reader fixes from user's real-app screenshots:
 ## 2026-12-02 · Library takeover, baseline
 
 Ran `node scripts/capture-visuals.mjs --out /tmp/mila-takeover-audit` against c8dda2b. Final output was `generated: /tmp/mila-takeover-audit/compare.html`. The current sample shows the resume action at the far right, three titles below a full-width glass controls bar, and an audio cover forced into the same portrait frame as a book. Training presents configuration before practice. The Reader panel-open capture actually shows a floating lookup; the filename alone does not establish inspector coverage. The legacy Library verifier accepted an unrendered page with zero cards and zero defects. Added readiness and expected-content assertions and captured matched baselines with `MILA_TEST_PORT=1467 node scripts/verify-library-visuals.mjs takeover-before` (seven scenarios, card counts 7, 7, 7, 7, 7, 7, 0). Existing working-tree screenshot edits are separate.
+
+## Verification and permanent safeguards · 2 December 2026
+
+The original investigation above is complete. Native Finder PID 93496 and independently rebuilt bundle PID 95042 both opened the same isolated Spanish SQLite fixture. Their 83-line accessibility trees matched exactly, including labels and positions. The two attached screenshots confirm the dark Antigravity composition and the separate light French experiment. Both verification processes were closed. Launch Services still resolves Mila to the canonical repository bundle. Its executable SHA-256 remained unchanged. The old settings candidate under /tmp/mila-migration.PZ18E5 was inactive. Existing Vite servers on 1429 and 1439 point to the canonical checkout. The development process on 1465 and the temporary test server on 1462 were stopped.
+
+Production was rebuilt using `CARGO_NET_OFFLINE=true node_modules/.bin/tauri build --no-bundle`, then packaged via `CARGO_TARGET_DIR=/private/tmp/mila-baseline-investigation/packaging node_modules/.bin/tauri bundle --bundles app`. Result was `Finished 1 bundle at:` and `Mila.app (110.10 MiB)`. Both signatures verified. All 14 JS/CSS asset filenames matched the original executable.
+
+The permanent protocol now lives in AGENTS.md. DESIGN.md contains the approval register. Run `npm run session` to inspect checkout, worktree, changes and recorded canonical executable. Browser and native dev previews display a Dev preview indicator with accessible branch and revision. The production bootstrap excludes that component and the preview fixture loader. The production bundle remains at the c8dda2b visual baseline. The independent build was for comparison only.

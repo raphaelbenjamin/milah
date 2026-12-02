@@ -18,7 +18,8 @@
     "sidecar": "node scripts/build-sidecar.mjs",
     "tauri": "tauri",
     "app:dev": "npm run sidecar && tauri dev",
-    "app:build": "npm run sidecar && tauri build"
+    "app:build": "npm run sidecar && tauri build",
+    "session": "node scripts/mila-session.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

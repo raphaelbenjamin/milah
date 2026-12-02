@@ -71,7 +71,7 @@ Native Chat returned a local reply to “Translate carnet.” The Import sheet r
 
 ## Reconstruction sequence · 2 December 2026
 
-The fresh synthetic walkthrough starts with Library and follows the learning loop. The proposals below are the next design decisions to verify on each route. Implementation in this pass is confined to Library.
+The fresh synthetic walkthrough starts with Library and follows the learning loop. The proposals below are the next design decisions to verify on each route. The proposed Library implementation was subsequently suspended and preserved on `codex/library-reconstruction-paused` at `ccf3a7f`. The authoritative Library uses the compact resume card, glass filter toolbar and uniform 3:4 containers.
 
 | Order | Surface | Current friction and proposed composition |
 | --- | --- | --- |

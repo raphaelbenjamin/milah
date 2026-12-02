@@ -33,6 +33,20 @@ export function remote(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next_) => {
         const url = req.url ?? "";
+        if (url === "/__dev/build-info") {
+          const git = (...args: string[]) => execFileSync("git", args, { cwd: server.config.root, encoding: "utf8" }).trim();
+          res.setHeader("Content-Type", "application/json");
+          res.setHeader("Cache-Control", "no-store");
+          try {
+            return res.end(JSON.stringify({
+              branch: git("branch", "--show-current") || "detached",
+              commit: git("rev-parse", "--short", "HEAD"),
+              modified: Boolean(git("status", "--porcelain", "--", "src", "src-tauri", "vite.config.ts", "package*.json", "scripts")),
+            }));
+          } catch {
+            return res.end(JSON.stringify({ branch: "unknown", commit: "unknown" }));
+          }
+        }
         if (url.startsWith("/__dev/sample-db.json")) {
           const from = req.socket.remoteAddress ?? "";
           if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(from)) {

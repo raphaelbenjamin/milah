@@ -2,12 +2,24 @@
 
 The user approved the Immersive navigation architecture and asked to extend the dock’s design language across Mila. The shell, Library, Reader and lookup under `src/presentation/` form the production reference. See [UI_MIGRATION.md](UI_MIGRATION.md) for per-surface evidence.
 
+## Current design register · 2 December 2026
+
+This register takes precedence over historical prototype dimensions below. Approval applies at the scope stated.
+
+| Status | Surface | Decision and reference |
+| --- | --- | --- |
+| Approved architecture | Shell | Full-bleed canvas, floating bottom dock, dropdown language picker and clear traffic-light area. Glass belongs on functional controls. Content and prose stay opaque. |
+| User-designated starting baseline | Library | The supplied dark Spanish Library has the heading and compact resume card above a full-width glass filter toolbar, uniform 3:4 containers, contained original artwork, waveform fallbacks and aligned captions. Preserve these while iterating. Compare the [canonical capture](docs/mila/screenshots/verified-baseline/finder-library.jpg) and [independent rebuild](docs/mila/screenshots/verified-baseline/rebuilt-library.jpg). |
+| Implemented, pending review | Reader and lookup | System chrome, chosen reading typeface, lavender new-word and gold learning-state marks, violet translations, margin lookup and optional inspector at c8dda2b. Preserve language behavior and readability. |
+| Experimental | Library | The light French proposal moved Library to the title strip and introduced a featured book, recently opened column and mixed-ratio gallery. Preserved at ccf3a7f on codex/library-reconstruction-paused. It has no production approval. |
+| Unfinished | Training, Vocabulary, Progress, Playlists, Discover, Import, Chat, Settings and other views | Existing functionality and earlier migration evidence remain. Follow the page order and acceptance workflow in UI_MIGRATION.md. |
+
 ## Current production slice
 
 | Surface | Presentation and behavior |
 | --- | --- |
 | Window and navigation | The window keeps the system traffic lights. A compact title bar holds Library search. The floating bottom dock labels the active destination and gives each other destination an accessible name. On desktop, scrolling views stop above the dock. The Reader reserves its own space for page and media controls. Portaled menus use the space above the dock when their anchors are in the content. |
-| Library | Put the resume thumbnail and position beside the collection heading. Align covers on a shared baseline with titles and progress immediately below. A book uses a portrait cover, audio a square, and an article or video a landscape image. Search, media filter, sort, gallery density and list view operate on the same collection. |
+| Library | Follow the current design register above. |
 | Reader | Center the prose on an opaque reading surface. Use system type for the chapter heading and controls, and the reader’s chosen typeface for the text. Reading tools group secondary commands. Paged text gets a page indicator. Media lessons retain their player. |
 | Lookup | Open at the selected word. Put the contextual translation first, retain the status control, and disclose dictionary and editing tools. Readers can explicitly pin the inspector. |
 | Control materials | The macOS window material comes from the Rust bridge. React renders the dock and contextual controls in WKWebView. Use semantic buttons and search inputs with focus rings, HTML selects for filtering and sorting, grouped pressed buttons for density, and the existing accessible menu and sheet mechanisms. Keep reading text and form rows opaque. |

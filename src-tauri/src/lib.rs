@@ -98,7 +98,25 @@ fn desktop_data_dir_with_override(
 
 #[cfg(desktop)]
 fn desktop_data_dir(path: std::path::PathBuf) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
-    desktop_data_dir_with_override(path, std::env::var_os("MILA_DATA_DIR").map(std::path::PathBuf::from))
+    let custom = std::env::var_os("MILA_DATA_DIR").map(std::path::PathBuf::from);
+    if tauri::is_dev() && custom.as_ref().is_none_or(|p| p.as_os_str().is_empty()) {
+        return desktop_data_dir_with_override(path.clone(), Some(path.with_file_name("com.raphaelbenjamin.mila.development")));
+    }
+    let selected = desktop_data_dir_with_override(path.clone(), custom)?;
+    if tauri::is_dev() {
+        // Resolve existing ancestors before creating or opening the preview database.
+        let mut ancestor = selected.as_path();
+        while !ancestor.exists() {
+            ancestor = ancestor.parent().ok_or("Invalid development profile")?;
+        }
+        if selected.components().any(|c| c == std::path::Component::ParentDir)
+            || selected.starts_with(&path)
+            || path.canonicalize().is_ok_and(|prod| ancestor.canonicalize().is_ok_and(|a| a.starts_with(prod)))
+        {
+            return Err("Development requires an isolated Mila profile".into());
+        }
+    }
+    Ok(selected)
 }
 
 #[cfg(all(test, desktop))]

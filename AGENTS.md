@@ -4,6 +4,15 @@ Mila (`Mila.app`, executable `mila`, bundle ID `com.raphaelbenjamin.mila`) is an
 
 ---
 
+## Permanent session and delivery protocol
+
+1. Start in `/Users/benjaminlevy/Documents/Mila`. Run `npm run session`, inspect staged and unstaged diffs, recent commits and the listed worktrees. Read the current handoff at the top of HANDOFF.md, the design register in DESIGN.md, REDESIGN_PROGRESS.md and the relevant parity and migration notes. Check evidence against the running app. Resolve discrepancies before implementation.
+2. Maintain one production frontend. Use a separate worktree for concurrent edits and preserve experiments on named branches. Begin from the verified production baseline plus accepted work. A commit records implementation; user review establishes visual approval. Check existing components and dependencies before adding alternatives.
+3. Identify each launch in chat as canonical production, a development preview, or a packaged test with disposable data. Give its executable or URL and profile. Use synthetic data for every test. Native development defaults to a separate support directory. Set `MILA_DATA_DIR` to an isolated directory for repeatable native tests, including packaged tests. Close packaged test instances afterwards so Finder opens the intended library.
+4. Before a UI change, capture the inherited native window and record the screen objective, approved elements and observed defect. Compare matching data and dimensions after implementation. Inspect both appearances at 1440 × 900, 1280 × 800 and 980 × 640, exercise relevant keyboard and pointer interactions and difficult content. Label browser and native evidence explicitly.
+5. Keep unreviewed changes in development. On an accepted milestone, verify Git integration and relevant tests, rebuild the canonical bundle using `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production asset names and native runtime against the source. Record its executable SHA-256, source revision and evidence in `docs/mila/verified-builds.json`. The canonical path is `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`.
+6. Update the current handoff after verified steps. At session end record branch, source commit, dirty paths, preserved experiments, approval status, known defects, completed and remaining screens, before/after evidence, exact checks, preview launch configuration, canonical build status and next task. Mark older entries as historical where they disagree. Update the design register when the user approves or supersedes a decision.
+
 ## 1. Hard Isolation Rules (Always Enforce)
 
 - **NEVER** read, open, edit, quit, replace, reset, or migrate any **Umbra** or **Lumen** checkout, `/Applications/Umbra.app`, `~/Library/Application Support/com.raphaelbenjamin.umbra`, `com.raphaelbenjamin.lumenhebrew`, `app.lumen.reader`, `~/Documents/Umbra`, or `~/Documents/Lumen`.
@@ -46,7 +55,7 @@ The active production presentation lives on `codex/mila-reading-room` under `src
 - **Approved Direction:** **Immersive (Variant 3)** — full-bleed content-first canvas, zero persistent sidebar, bottom-centered floating Liquid Glass dock, top-right floating utility capsule, top reading-progress hairline, `68ch` centered Reader prose, trigger-anchored dictionary popover.
 - **Liquid Glass Discipline:** Apply glass strictly on floating navigation, toolbars, popovers, and audio controls — never behind reading prose, artwork, or list/form rows. Wire Rust `macos_reduce_transparency()` onto `<html data-reduce-transparency>`.
 - **Traffic-Light Safe Zone:** Keep `(20, 24)` (`78×52px` top-leading) clear at `1440×900` and `980×640`.
-- **Non-Negotiables:** Keep the Language dropdown picker (never an `FR | HE | ZH` pill bar), authentic cover ratios (`2:3`, `1:1`, `16:9` with no overlaid `.book-jacket-title`), sentence case, distinct Lucide icons (`1.5px` stroke), zero AI-slop (`gradient-text`, `bounce-easing`, `side-tab` stripes, `.glow-surface`, card-in-card nesting, `LingqCard` promos).
+- **Non-Negotiables:** Keep the Language dropdown picker (never an `FR | HE | ZH` pill bar), the current Library’s uniform 3:4 containers with contained original artwork and no overlaid title, sentence case, distinct Lucide icons (`1.5px` stroke), zero AI-slop (`gradient-text`, `bounce-easing`, `side-tab` stripes, `.glow-surface`, card-in-card nesting, `LingqCard` promos).
 - **Deterministic Checks:** Run [`docs/design-rules.md`](docs/design-rules.md) before finalizing UI passes.
 
 ---

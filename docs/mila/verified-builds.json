@@ -1,0 +1,7 @@
+[
+  {
+    "revision": "c8dda2b243497755ed668de7dc9f790a4d0ed0dd",
+    "sha256": "27955734358fc8ca22705cdaf42b732de131a899a1468c155d3b6880d4198d09",
+    "evidence": "Reproduced production frontend asset names and native Library accessibility tree. Historical executable has no embedded commit."
+  }
+]

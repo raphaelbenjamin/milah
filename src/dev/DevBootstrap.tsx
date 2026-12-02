@@ -6,6 +6,15 @@ import type { LangCode } from "../lib/types";
 import { DesignStudio } from "./DesignStudio";
 
 function DevAppShell({ AppComponent, isTauri }: { AppComponent: React.ComponentType; isTauri: boolean }) {
+  const [revision, setRevision] = React.useState("revision unavailable");
+  useEffect(() => {
+    const refresh = () => fetch("/__dev/build-info").then(r => r.json()).then(info =>
+      setRevision(`${info.branch} · ${info.commit}${info.modified ? " · local edits" : ""}`)).catch(() => {});
+    void refresh();
+    window.addEventListener("focus", refresh);
+    document.title = "Mila · Development preview";
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
   const params = new URLSearchParams(window.location.search);
   const studioMode = params.get("studio") === "1";
   const devTheme = params.get("devTheme");
@@ -46,6 +55,10 @@ function DevAppShell({ AppComponent, isTauri }: { AppComponent: React.ComponentT
   return (
     <>
       <AppComponent />
+      <small tabIndex={0} title={revision} aria-label={`Development preview · ${revision}`}
+        style={{ position: "fixed", bottom: 3, left: 8, zIndex: 100, padding: "2px 6px", borderRadius: 4, color: "#fff", background: "#42434a", font: "11px system-ui" }}>
+        Dev preview
+      </small>
       {studioMode && <DesignStudio isTauri={isTauri} />}
     </>
   );
