@@ -157,3 +157,22 @@ ALL E2E CORE WORKFLOW CHECKS PASSED
 ```
 
 - Resume from [UI_MIGRATION.md](UI_MIGRATION.md). Open the source preview from Discover and exercise the guided-tour prompts and backup restore using a disposable profile. Provider sign-in and download paths need test credentials or fixtures. Existing `docs/mila/screenshots/latest/`, `docs/mila/screenshots/reading-room/`, and local agent files retain their starting worktree status.
+
+## Unified Mila Component Architecture & Screen Reconstruction (Antigravity)
+
+Recovered Codex's useful work (`983f114` approved open-book icon across bundles, `e3a31eb` Hebrew niqqud 1.8 leading, `76b7338` dock clearance / focus traps / menu collision) and built Mila's independent component architecture aligned with `ImmersiveDock`:
+
+- **Startup & Typography (`src/main.tsx`, `src/styles/mila-system.css`):** Removed 14 unused Geist/Inter UI web font chunks and the up-to-1.5s render-blocking `fontsReady()` mount delay so UI chrome renders immediately in native `-apple-system` / SF Pro while `Literata`/`Newsreader` remain for Reader literary prose.
+- **Shared Component Library (`src/components/mila/index.tsx`, `src/presentation/WindowControls.tsx`):** Added reusable `MilaDragBar`, `MilaPageHeader`, `MilaButton`, `MilaIconButton`, `MilaSearchField` (pill input with clear button), `MilaSelect` (custom frosted Liquid Glass dropdown replacing raw `<select>`), `MilaFilterPills`, `MilaSegmented`, `MilaProgressBar`, and `MilaEmptyState`.
+- **Reconstructed Views & Copy:**
+  - `src/views/Library.tsx`: Removed redundant top titlebar text and heavy horizontal divider, rebuilt with `MilaDragBar`, `MilaPageHeader` + compact `mila-resume-pill`, `MilaFilterPills`, `MilaSelect` sort menu, `MilaSegmented` gallery density toggle, elevated artwork shelf, concise empty/filter states, and unified selection toolbar/sheets.
+  - `src/views/reader/WordFloat.tsx` & `src/views/reader/WordPanel.tsx` + `src/styles/mila-system.css`: Calmer word underlines, cohesive frosted Liquid Glass top capsule and word popover, crisp `140–160ms` exponential ease-out transitions, unified `MilaButton`/`MilaIconButton`, concise status/error copy.
+  - `src/views/Vocabulary.tsx`, `src/views/Progress.tsx`, `src/views/Chat.tsx`, `src/views/Training.tsx`, `src/views/training/LightningCards.tsx`, `src/views/Playlists.tsx`, `src/views/Discover.tsx`, `src/views/Settings.tsx`: Eliminated double-headers across all routes, migrated Vocabulary and Progress to `MilaDragBar`/`MilaPageHeader`/`MilaSegmented`/`MilaProgressBar`/`MilaEmptyState`.
+- **Verbatim Verification Results:**
+  - `npm run build` (`tsc -b && vite build`): **PASSED** (`491ms`, `0` errors).
+  - `.agent/skills/impeccable/scripts/impeccable detect src/ --json`: **`[]` (0 findings)**.
+  - `npm run test:reader-dictionary`: **2 / 2 passed** (`175.7ms`).
+  - `node --test scripts/reader-chunks.test.mjs scripts/translation-cache.test.mjs`: **9 / 9 passed** (`172.9ms`).
+  - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline --locked`: **155 passed; 0 failed; 38 ignored** (`2.21s`).
+  - Canonical packaged bundle (`CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`): **`/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`109.68 MiB`)**, `codesign --verify --deep --strict` exited `0`, `CFBundleIdentifier=com.raphaelbenjamin.mila`.
+- **Next Actionable Task:** Continue reconstructing remaining secondary views (`Training`, `Playlists`, `Discover`, `ImportSheet`, `Settings` sub-panes) onto `src/components/mila/` primitives and prune redundant legacy CSS in `src/styles/views.css` as views are migrated.

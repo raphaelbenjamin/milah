@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
-import { Segmented } from "../components/ui";
-import { SearchField, ToolButton, WindowBar } from "../presentation/WindowControls";
+import {
+  MilaButton,
+  MilaDragBar,
+  MilaEmptyState,
+  MilaIconButton,
+  MilaPageHeader,
+  MilaSearchField,
+  MilaSegmented,
+} from "../components/mila";
 import { api, errorText, isTauri } from "../lib/api";
 import { exportVocabulary } from "../lib/menu";
 import { count, t } from "../lib/i18n";
-import { inLang } from "../lib/langs";
+import { langInfo } from "../lib/langs";
 import { useApp } from "../lib/store";
 import { pronounce } from "../lib/pronounce";
 import type { Term, TermQuery } from "../lib/types";
@@ -42,9 +49,9 @@ export function Vocabulary() {
   };
 
   useEffect(() => {
-    const t = window.setTimeout(() => void load(0), search ? 180 : 0);
+    const timer = window.setTimeout(() => void load(0), search ? 160 : 0);
     return () => {
-      window.clearTimeout(t);
+      window.clearTimeout(timer);
       request.current++;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -60,34 +67,28 @@ export function Vocabulary() {
 
   return (
     <>
-      <WindowBar title={t("Vocabulaire", "Vocabulary")}>
-        <SearchField
+      <MilaDragBar>
+        <MilaSearchField
           label={t("Chercher un mot ou un sens", "Search vocabulary")}
           value={search}
           onChange={setSearch}
         />
-        {isTauri && (
-          <ToolButton onClick={exportCsv} title={t("Exporter en CSV", "Export as CSV")}>
-            <Icon name="export" size={14} /> {t("Exporter", "Export")}
-          </ToolButton>
-        )}
-      </WindowBar>
+        {isTauri ? (
+          <MilaButton variant="quiet" size="sm" icon="export" onClick={exportCsv} title={t("Exporter en CSV", "Export CSV")}>
+            {t("Exporter", "Export")}
+          </MilaButton>
+        ) : null}
+      </MilaDragBar>
       <div className="view">
-        <div className="view-inner">
-          <header className="page-head">
-            <div>
-              <h1>{t("Vocabulaire", "Vocabulary")}</h1>
-              <p>{t(`Mots et expressions ${inLang(lang)}`, `Words and phrases ${inLang(lang)}`)}</p>
-            </div>
-            <span className="muted num">{count(total, "terme", "termes", "term", "terms")}</span>
-          </header>
-
-          <div className="vocab-toolbar">
-            <Segmented
-              id="vocab-filter"
+        <div className="mila-library-wrap">
+          <MilaPageHeader
+            title={t("Vocabulaire", "Vocabulary")}
+            meta={`${langInfo(lang).name} · ${count(total, "terme", "termes", "term", "terms")}`}
+          >
+            <MilaSegmented<TermQuery["filter"]>
               label={t("Filtrer", "Filter")}
               value={filter}
-              onChange={(v) => setFilter(v as TermQuery["filter"])}
+              onChange={setFilter}
               options={[
                 { value: "learning", label: compact ? t("À l'étude", "Learning") : t("En apprentissage", "Learning") },
                 { value: "known", label: t("Connus", "Known") },
@@ -96,16 +97,25 @@ export function Vocabulary() {
                 { value: "all", label: t("Tous", "All") },
               ]}
             />
-          </div>
+          </MilaPageHeader>
 
           {!loading && items.length === 0 ? (
-            <div className="empty">
-              <Icon name="vocab" size={28} />
-              <h3>{t("Aucun terme", "No terms")}</h3>
-              <p>{search.trim()
-                ? t("Modifiez la recherche ou le filtre.", "Change the search or filter.")
-                : t("Les mots enregistrés dans le lecteur apparaissent ici.", "Words you save in the Reader appear here.")}</p>
-            </div>
+            <MilaEmptyState
+              icon="vocab"
+              title={search.trim() ? t("Aucun résultat", "No matches") : t("Aucun terme", "No terms yet")}
+              description={
+                search.trim()
+                  ? t("Essayez un autre filtre ou terme de recherche.", "Try a different filter or search term.")
+                  : t("Les mots enregistrés dans le lecteur apparaissent ici.", "Words you look up in the Reader appear here.")
+              }
+              actions={
+                search.trim() ? (
+                  <MilaButton variant="secondary" size="sm" onClick={() => setSearch("")}>
+                    {t("Effacer", "Clear search")}
+                  </MilaButton>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="vocab-list" role="table" aria-label={t("Vocabulaire", "Vocabulary")} aria-busy={loading}>
               <div className="vocab-row head" role="row">
@@ -117,25 +127,34 @@ export function Vocabulary() {
               {items.map((tm) => (
                 <div key={tm.term} className="vocab-row" role="row">
                   <span className="vocab-term" role="cell" lang={lang} dir="auto">
-                    {tm.term}
-                    <button
-                      className="icon-btn"
-                      style={{ width: 26, height: 26 }}
+                    <span>{tm.term}</span>
+                    <MilaIconButton
+                      size="sm"
                       onClick={() => void pronounce(tm.term, lang, settings[`voice_${lang}`])}
                       aria-label={t(`Prononcer ${tm.term}`, `Pronounce ${tm.term}`)}
                       title={t(`Prononcer ${tm.term}`, `Pronounce ${tm.term}`)}
                     >
                       <Icon name="speaker" size={14} />
-                    </button>
+                    </MilaIconButton>
                   </span>
-                  <span className="vocab-tr" role="cell" dir="auto">{tm.translation || <span className="muted">·</span>}</span>
+                  <span className="vocab-tr" role="cell" dir="auto">
+                    {tm.translation || <span className="muted">·</span>}
+                  </span>
                   <span className="vocab-ctx" role="cell" lang={lang} dir="auto" title={tm.context}>
                     {tm.context || "·"}
                   </span>
                   <span role="cell">
                     <span className="status-dots" role="group" aria-label={t(`Statut de ${tm.term}`, `Status of ${tm.term}`)}>
                       {[1, 2, 3, 4].map((s) => (
-                        <button key={s} aria-pressed={tm.status === s} aria-label={s === 4 ? t("Connu", "Known") : t(`Niveau ${s}`, `Level ${s}`)} title={s === 4 ? t("Connu", "Known") : t(`Niveau ${s}`, `Level ${s}`)} className={`s${s} ${tm.status === s ? "on" : ""}`} onClick={() => setStatus(tm, s)}>
+                        <button
+                          key={s}
+                          type="button"
+                          aria-pressed={tm.status === s}
+                          aria-label={s === 4 ? t("Connu", "Known") : t(`Niveau ${s}`, `Level ${s}`)}
+                          title={s === 4 ? t("Connu", "Known") : t(`Niveau ${s}`, `Level ${s}`)}
+                          className={`s${s} ${tm.status === s ? "on" : ""}`}
+                          onClick={() => void setStatus(tm, s)}
+                        >
                           {s === 4 ? <Icon name="check" size={13} stroke={2.4} /> : s}
                         </button>
                       ))}
@@ -145,13 +164,14 @@ export function Vocabulary() {
               ))}
             </div>
           )}
-          {items.length < total && (
+
+          {items.length < total ? (
             <div style={{ display: "flex", justifyContent: "center", padding: 20 }}>
-              <button className="btn soft" onClick={() => load(items.length)} disabled={loading}>
+              <MilaButton variant="secondary" onClick={() => void load(items.length)} disabled={loading}>
                 {t("Afficher plus", "Show more")}
-              </button>
+              </MilaButton>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     </>

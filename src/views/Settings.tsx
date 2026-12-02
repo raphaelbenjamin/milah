@@ -255,7 +255,7 @@ export function Settings() {
 
   return (
     <>
-      <WindowBar title={t("Réglages", "Settings")} />
+      <WindowBar hideTitle />
       <div className={`settings-shell ${compact ? (paneOpen ? "m-pane" : "m-list") : ""}`}>
         <nav className="set-nav" ref={navRef} aria-label={t("Catégories des réglages", "Settings categories")} onKeyDown={onNavKey}>
           <h1 className="set-nav-title">{t("Réglages", "Settings")}</h1>

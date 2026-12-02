@@ -625,7 +625,7 @@ export function DiscoverView() {
   const scroller = useRef<HTMLDivElement>(null);
   return (
     <>
-      <WindowBar title={t("Découvrir", "Discover")} />
+      <WindowBar hideTitle />
       <div className="view" ref={scroller}>
         <div className="view-inner">
           <header className="page-head">

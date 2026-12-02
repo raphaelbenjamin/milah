@@ -1,0 +1,1112 @@
+/* ==========================================================================
+   Mila Design System — Unified macOS / Liquid Glass Component Architecture
+   Single visual language aligned with ImmersiveDock across all views.
+   ========================================================================== */
+
+:root {
+  --mila-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  --mila-font-read: "Literata Variable", "Newsreader Variable", Georgia, serif;
+
+  /* Calm, paper-warm light palette (Things / Apple Books inspired) */
+  --mila-canvas: #f7f7f5;
+  --mila-surface: #ffffff;
+  --mila-surface-subtle: rgba(28, 30, 26, 0.04);
+  --mila-surface-hover: rgba(28, 30, 26, 0.075);
+  --mila-surface-active: rgba(28, 30, 26, 0.11);
+
+  --mila-ink: #1b1d1a;
+  --mila-ink-secondary: #5c605a;
+  --mila-ink-tertiary: #8c9089;
+
+  --mila-hairline: rgba(28, 30, 26, 0.09);
+  --mila-hairline-strong: rgba(28, 30, 26, 0.16);
+
+  /* Accent & selection aligned with ImmersiveDock's serene tone */
+  --mila-accent: #1d4ed8;
+  --mila-accent-hover: #1e40af;
+  --mila-accent-soft: rgba(29, 78, 216, 0.1);
+  --mila-accent-ink: #ffffff;
+  --mila-selected-pill: rgba(28, 30, 26, 0.085);
+
+  /* Liquid Glass — strictly for floating chrome, popovers, sheets, bars */
+  --mila-glass: rgba(252, 252, 250, 0.8);
+  --mila-glass-strong: rgba(254, 254, 252, 0.92);
+  --mila-glass-border: rgba(255, 255, 255, 0.65);
+  --mila-glass-ring: rgba(28, 30, 26, 0.1);
+  --mila-glass-shadow:
+    0 12px 32px rgba(20, 22, 18, 0.1),
+    0 2px 6px rgba(20, 22, 18, 0.05),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.8);
+
+  --mila-card-shadow:
+    0 1px 2px rgba(20, 22, 18, 0.04),
+    0 0 0 1px var(--mila-hairline);
+  --mila-cover-shadow:
+    0 4px 14px rgba(20, 22, 18, 0.08),
+    0 1px 3px rgba(20, 22, 18, 0.06);
+  --mila-cover-shadow-hover:
+    0 12px 28px rgba(20, 22, 18, 0.13),
+    0 2px 6px rgba(20, 22, 18, 0.07);
+
+  --mila-radius-xs: 6px;
+  --mila-radius-sm: 8px;
+  --mila-radius-md: 12px;
+  --mila-radius-lg: 16px;
+  --mila-radius-pill: 999px;
+
+  --mila-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mila-dock-clearance: 88px;
+}
+
+:root[data-theme="dark"] {
+  --mila-canvas: #181918;
+  --mila-surface: #222321;
+  --mila-surface-subtle: rgba(244, 244, 238, 0.06);
+  --mila-surface-hover: rgba(244, 244, 238, 0.105);
+  --mila-surface-active: rgba(244, 244, 238, 0.15);
+
+  --mila-ink: #f2f2ec;
+  --mila-ink-secondary: #a7a9a2;
+  --mila-ink-tertiary: #767871;
+
+  --mila-hairline: rgba(244, 244, 238, 0.1);
+  --mila-hairline-strong: rgba(244, 244, 238, 0.18);
+
+  --mila-accent: #60a5fa;
+  --mila-accent-hover: #93c5fd;
+  --mila-accent-soft: rgba(96, 165, 250, 0.16);
+  --mila-accent-ink: #0c1220;
+  --mila-selected-pill: rgba(244, 244, 238, 0.12);
+
+  --mila-glass: rgba(34, 35, 33, 0.8);
+  --mila-glass-strong: rgba(38, 39, 36, 0.92);
+  --mila-glass-border: rgba(255, 255, 255, 0.12);
+  --mila-glass-ring: rgba(0, 0, 0, 0.36);
+  --mila-glass-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+
+  --mila-card-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 0 0 1px var(--mila-hairline);
+  --mila-cover-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.34),
+    0 1px 3px rgba(0, 0, 0, 0.22);
+  --mila-cover-shadow-hover:
+    0 14px 32px rgba(0, 0, 0, 0.48),
+    0 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+/* Bridge into legacy custom properties so every untouched subsystem harmonizes */
+:is(.app.immersive, .ob) {
+  --room-paper: var(--mila-canvas);
+  --room-elev: var(--mila-surface);
+  --room-ink: var(--mila-ink);
+  --room-muted: var(--mila-ink-secondary);
+  --room-rule: var(--mila-hairline);
+  --room-rule-strong: var(--mila-hairline-strong);
+  --room-fill: var(--mila-surface-subtle);
+  --room-fill-hover: var(--mila-surface-hover);
+  --room-glass: var(--mila-glass);
+  --room-glass-strong: var(--mila-glass-strong);
+  --room-selected: var(--mila-selected-pill);
+  --room-shadow: var(--mila-glass-shadow);
+  --room-font: var(--mila-font);
+
+  --bg: var(--mila-canvas);
+  --bg-elev: var(--mila-surface);
+  --panel: var(--mila-surface);
+  --raised: var(--mila-surface);
+  --text: var(--mila-ink);
+  --muted: var(--mila-ink-secondary);
+  --faint: var(--mila-ink-tertiary);
+  --border: var(--mila-hairline);
+  --border-strong: var(--mila-hairline-strong);
+  --chip: var(--mila-surface-subtle);
+  --chip-hover: var(--mila-surface-hover);
+  --accent: var(--mila-accent);
+  --accent-hover: var(--mila-accent-hover);
+  --accent-soft: var(--mila-accent-soft);
+  --on-accent: var(--mila-accent-ink);
+  --dock-clearance: var(--mila-dock-clearance);
+  --font-ui: var(--mila-font);
+  --font-display: var(--mila-font);
+  font-family: var(--mila-font);
+  color: var(--mila-ink);
+  background: var(--mila-canvas);
+}
+
+/* ==========================================================================
+   1. Unified Window Drag Strip & Single Page Header (Zero Double-Headers)
+   ========================================================================== */
+
+.mila-drag-bar {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 88px 20px;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mila-drag-bar__leading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mila-drag-bar__title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mila-drag-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* Clean, borderless Things-style page header inside scroll container */
+.mila-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.mila-page-head__left {
+  min-width: 0;
+}
+
+.mila-page-head__title {
+  margin: 0;
+  font-family: var(--mila-font);
+  font-size: clamp(26px, 2.5vw, 32px);
+  font-weight: 680;
+  line-height: 1.12;
+  letter-spacing: -0.032em;
+  color: var(--mila-ink);
+}
+
+.mila-page-head__meta {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mila-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mila-page-head__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+/* ==========================================================================
+   2. Shared Interactive Primitives (Buttons, IconButtons, Search, Select)
+   ========================================================================== */
+
+.mila-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--mila-radius-sm);
+  border: 1px solid transparent;
+  font-family: var(--mila-font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--mila-ink);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color 130ms var(--mila-ease),
+    border-color 130ms var(--mila-ease),
+    color 130ms var(--mila-ease),
+    transform 110ms var(--mila-ease),
+    opacity 130ms var(--mila-ease);
+}
+
+.mila-btn--sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-radius: 7px;
+}
+
+.mila-btn--pill {
+  border-radius: var(--mila-radius-pill);
+}
+
+.mila-btn--primary {
+  background: var(--mila-ink);
+  color: var(--mila-canvas);
+}
+
+.mila-btn--primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.mila-btn--secondary {
+  background: var(--mila-surface);
+  border-color: var(--mila-hairline-strong);
+  color: var(--mila-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.mila-btn--secondary:hover:not(:disabled) {
+  background: var(--mila-surface-hover);
+  border-color: var(--mila-hairline-strong);
+}
+
+.mila-btn--quiet {
+  background: transparent;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-btn--quiet:hover:not(:disabled) {
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink);
+}
+
+.mila-btn--quiet[aria-pressed="true"] {
+  background: var(--mila-selected-pill);
+  color: var(--mila-ink);
+}
+
+.mila-btn--danger {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.mila-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.mila-btn:active:not(:disabled),
+.mila-icon-btn:active:not(:disabled),
+.mila-select-trigger:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.mila-btn:disabled,
+.mila-icon-btn:disabled,
+.mila-select-trigger:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.mila-btn:focus-visible,
+.mila-icon-btn:focus-visible,
+.mila-select-trigger:focus-visible,
+.mila-segmented button:focus-visible {
+  outline: 2px solid var(--mila-accent);
+  outline-offset: 2px;
+}
+
+.mila-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--mila-radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--mila-ink-secondary);
+  cursor: pointer;
+  flex: none;
+  transition:
+    background-color 130ms var(--mila-ease),
+    color 130ms var(--mila-ease),
+    transform 110ms var(--mila-ease);
+}
+
+.mila-icon-btn--sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.mila-icon-btn--pill {
+  border-radius: var(--mila-radius-pill);
+}
+
+.mila-icon-btn:hover:not(:disabled) {
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink);
+}
+
+.mila-icon-btn[aria-pressed="true"] {
+  background: var(--mila-selected-pill);
+  color: var(--mila-ink);
+}
+
+/* Unified Pill Search Field matching Dock geometry */
+.mila-search-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px 0 11px;
+  border-radius: var(--mila-radius-pill);
+  background: var(--mila-surface-subtle);
+  border: 1px solid transparent;
+  color: var(--mila-ink-tertiary);
+  transition:
+    background-color 140ms var(--mila-ease),
+    border-color 140ms var(--mila-ease),
+    box-shadow 140ms var(--mila-ease);
+}
+
+.mila-search-field:hover {
+  background: var(--mila-surface-hover);
+}
+
+.mila-search-field:focus-within {
+  background: var(--mila-surface);
+  border-color: var(--mila-hairline-strong);
+  box-shadow: 0 0 0 3px var(--mila-accent-soft);
+  color: var(--mila-ink-secondary);
+}
+
+.mila-search-field input {
+  width: clamp(130px, 16vw, 220px);
+  border: 0;
+  background: transparent;
+  font-family: var(--mila-font);
+  font-size: 13px;
+  color: var(--mila-ink);
+  outline: none;
+}
+
+.mila-search-field input::placeholder {
+  color: var(--mila-ink-tertiary);
+}
+
+.mila-search-field input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.mila-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mila-surface-hover);
+  color: var(--mila-ink-secondary);
+  cursor: pointer;
+}
+
+.mila-search-clear:hover {
+  background: var(--mila-surface-active);
+  color: var(--mila-ink);
+}
+
+/* Custom macOS Select Dropdown (replaces raw <select>) */
+.mila-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--mila-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: var(--mila-font);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mila-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 130ms var(--mila-ease),
+    border-color 130ms var(--mila-ease),
+    transform 110ms var(--mila-ease);
+}
+
+.mila-select-trigger:hover:not(:disabled) {
+  background: var(--mila-surface-subtle);
+}
+
+.mila-select-trigger--bordered {
+  background: var(--mila-surface);
+  border-color: var(--mila-hairline-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.mila-select-trigger--bordered:hover:not(:disabled) {
+  background: var(--mila-surface-hover);
+}
+
+.mila-select-trigger--quiet {
+  color: var(--mila-ink-secondary);
+}
+
+.mila-select-trigger--quiet:hover:not(:disabled) {
+  color: var(--mila-ink);
+}
+
+.mila-select-chevron {
+  color: var(--mila-ink-tertiary);
+  flex: none;
+}
+
+.mila-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-family: var(--mila-font);
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--mila-ink);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 100ms var(--mila-ease);
+}
+
+.mila-menu-item:hover,
+.mila-menu-item:focus-visible {
+  background: var(--mila-surface-hover);
+  outline: none;
+}
+
+.mila-menu-item[aria-checked="true"] {
+  font-weight: 550;
+}
+
+.mila-menu-item__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mila-menu-item__check {
+  color: var(--mila-accent);
+  flex: none;
+}
+
+/* Unified Segmented Control */
+.mila-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--mila-surface-subtle);
+}
+
+.mila-segmented button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6.5px;
+  background: transparent;
+  font-family: var(--mila-font);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 130ms var(--mila-ease), background-color 130ms var(--mila-ease);
+}
+
+.mila-segmented button:hover:not([aria-checked="true"]) {
+  color: var(--mila-ink);
+}
+
+.mila-segmented button[aria-checked="true"] {
+  background: var(--mila-surface);
+  color: var(--mila-ink);
+  box-shadow:
+    0 1px 2.5px rgba(0, 0, 0, 0.08),
+    0 0 0 0.5px var(--mila-hairline);
+}
+
+.mila-segmented--icons button {
+  width: 28px;
+  padding: 0;
+}
+
+/* Unified Progress Bar */
+.mila-progress {
+  position: relative;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--mila-hairline);
+  overflow: hidden;
+}
+
+.mila-progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mila-ink-secondary);
+  transition: width 200ms var(--mila-ease);
+}
+
+.mila-progress--accent .mila-progress__fill {
+  background: var(--mila-accent);
+}
+
+/* Unified Empty State */
+.mila-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: clamp(48px, 10vh, 96px) 24px;
+  gap: 10px;
+}
+
+.mila-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink-secondary);
+  margin-bottom: 4px;
+}
+
+.mila-empty__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--mila-ink);
+}
+
+.mila-empty__desc {
+  margin: 0;
+  max-width: 340px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-empty__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ==========================================================================
+   3. Floating Liquid Glass Chrome (Menus, Popovers, Toolbars, Dock Cohesion)
+   ========================================================================== */
+
+.app.immersive .menu,
+.menu {
+  background: var(--mila-glass-strong);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid var(--mila-hairline);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: var(--mila-glass-shadow);
+}
+
+.mila-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: var(--mila-radius-pill);
+  background: var(--mila-glass);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid var(--mila-hairline);
+  box-shadow:
+    0 4px 16px rgba(20, 22, 18, 0.07),
+    0 1px 2px rgba(20, 22, 18, 0.04);
+}
+
+:root[data-theme="dark"] .mila-glass-pill {
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.34),
+    0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+[data-reduce-transparency="1"] .mila-glass-pill,
+[data-reduce-transparency="1"] .menu,
+[data-reduce-transparency="1"] .app.immersive .menu {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--mila-surface) !important;
+}
+
+/* ==========================================================================
+   4. Library Reconstruction (Things / Apple Books Calm Artwork Shelf)
+   ========================================================================== */
+
+.mila-library-wrap {
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: 8px clamp(24px, 4.5vw, 56px) 116px;
+}
+
+.mila-resume-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  max-width: 340px;
+  padding: 6px 12px 6px 7px;
+  border-radius: 12px;
+  border: 1px solid var(--mila-hairline);
+  background: var(--mila-surface);
+  color: var(--mila-ink);
+  text-align: start;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(20, 22, 18, 0.04);
+  transition:
+    transform 130ms var(--mila-ease),
+    box-shadow 160ms var(--mila-ease),
+    border-color 140ms var(--mila-ease);
+}
+
+.mila-resume-pill:hover {
+  border-color: var(--mila-hairline-strong);
+  box-shadow: 0 6px 18px rgba(20, 22, 18, 0.08);
+  transform: translateY(-1px);
+}
+
+.mila-resume-pill:active {
+  transform: scale(0.985);
+}
+
+.mila-resume-pill:focus-visible {
+  outline: 2px solid var(--mila-accent);
+  outline-offset: 2px;
+}
+
+.mila-resume-pill__thumb {
+  width: 30px;
+  flex: none;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.mila-resume-pill__thumb .cover {
+  border-radius: 5px;
+  border: 0;
+  box-shadow: none;
+}
+
+.mila-resume-pill__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mila-resume-pill__eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--mila-ink-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mila-resume-pill__title {
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--mila-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mila-resume-pill__chevron {
+  color: var(--mila-ink-tertiary);
+  flex: none;
+  margin-inline-start: 2px;
+}
+
+/* Library Filter & Control Toolbar — Calm, Borderless Pills */
+.mila-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--mila-hairline);
+}
+
+.mila-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mila-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.mila-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--mila-radius-pill);
+  border: 0;
+  background: transparent;
+  font-family: var(--mila-font);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+  cursor: pointer;
+  transition: background-color 130ms var(--mila-ease), color 130ms var(--mila-ease), transform 110ms var(--mila-ease);
+}
+
+.mila-filter-pill:hover {
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink);
+}
+
+.mila-filter-pill[aria-pressed="true"] {
+  background: var(--mila-selected-pill);
+  color: var(--mila-ink);
+  font-weight: 560;
+}
+
+.mila-filter-pill:active {
+  transform: scale(0.97);
+}
+
+.mila-filter-pill:focus-visible {
+  outline: 2px solid var(--mila-accent);
+  outline-offset: 2px;
+}
+
+/* Artwork Shelf Grid */
+.mila-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(172px, 100%), 1fr));
+  gap: 32px 26px;
+  align-items: end;
+}
+
+.mila-shelf--compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(128px, 100%), 1fr));
+  gap: 24px 18px;
+}
+
+.mila-shelf .shelf-item {
+  min-width: 0;
+  position: relative;
+}
+
+.mila-shelf .shelf-art {
+  position: relative;
+  isolation: isolate;
+  border-radius: 9px;
+  transition: transform 180ms var(--mila-ease), box-shadow 180ms var(--mila-ease);
+}
+
+.mila-shelf .shelf-item:hover .shelf-art {
+  transform: translateY(-2px);
+}
+
+.mila-shelf .shelf-art .cover {
+  border-radius: 9px;
+  border: 1px solid var(--mila-hairline);
+  box-shadow: var(--mila-cover-shadow);
+  transition: box-shadow 180ms var(--mila-ease);
+}
+
+.mila-shelf .shelf-item:hover .shelf-art .cover {
+  box-shadow: var(--mila-cover-shadow-hover);
+}
+
+.mila-shelf .shelf-caption {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 10px;
+  min-height: 36px;
+}
+
+.mila-shelf .shelf-caption .lesson-title {
+  flex: 1;
+  font-family: var(--mila-font);
+  font-size: 13.5px;
+  font-weight: 560;
+  line-height: 1.32;
+  letter-spacing: -0.014em;
+  color: var(--mila-ink);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mila-shelf .shelf-caption .icon-btn {
+  opacity: 0;
+  transition: opacity 120ms var(--mila-ease), background-color 120ms var(--mila-ease);
+}
+
+.mila-shelf .shelf-item:hover .shelf-caption .icon-btn,
+.mila-shelf .shelf-item:focus-within .shelf-caption .icon-btn,
+.mila-shelf .shelf-caption .menu-anchor.open .icon-btn {
+  opacity: 1;
+}
+
+.mila-shelf .shelf-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--mila-ink-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mila-shelf .shelf-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mila-shelf .shelf-progress progress {
+  width: 28px;
+  height: 3px;
+}
+
+/* ==========================================================================
+   5. Reader Calm Typography, Subtle Word Marks & Cohesive Glass Chrome
+   ========================================================================== */
+
+/* Keep reading prose calm — subtle underlines instead of noisy blue links */
+.app.immersive .reader {
+  --w-new: rgba(29, 78, 216, 0.065);
+  --w-new-line: rgba(29, 78, 216, 0.24);
+  --w-l1: rgba(217, 119, 6, 0.16);
+  --w-l2: rgba(217, 119, 6, 0.11);
+  --w-l3: rgba(217, 119, 6, 0.06);
+  --w-ln1: rgba(217, 119, 6, 0.62);
+  --w-ln2: rgba(217, 119, 6, 0.4);
+  --w-ln3: rgba(217, 119, 6, 0.22);
+}
+
+:root[data-theme="dark"] .app.immersive .reader,
+.app.immersive .reader.paper-dark {
+  --w-new: rgba(96, 165, 250, 0.09);
+  --w-new-line: rgba(96, 165, 250, 0.28);
+  --w-l1: rgba(245, 158, 11, 0.2);
+  --w-l2: rgba(245, 158, 11, 0.13);
+  --w-l3: rgba(245, 158, 11, 0.075);
+  --w-ln1: rgba(245, 158, 11, 0.68);
+  --w-ln2: rgba(245, 158, 11, 0.42);
+  --w-ln3: rgba(245, 158, 11, 0.24);
+}
+
+.app.immersive .reader .w.s0,
+.app.immersive .reader .w.s1,
+.app.immersive .reader .w.s2,
+.app.immersive .reader .w.s3 {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1.25px;
+  border-radius: 4px;
+  transition: background-color 110ms var(--mila-ease), box-shadow 110ms var(--mila-ease);
+}
+
+.app.immersive .reader .w:hover {
+  background: var(--mila-surface-subtle);
+}
+
+.app.immersive .reader .w.sel {
+  background: var(--mila-accent-soft);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mila-accent) 45%, transparent);
+  border-radius: 5px;
+}
+
+/* Reader Top Bar — Calm, minimal, unified Liquid Glass capsules */
+.app.immersive .reader-top {
+  height: 48px;
+  padding-inline: 88px 20px;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.app.immersive .reader .folio-tools {
+  background: var(--mila-glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--mila-hairline);
+  border-radius: var(--mila-radius-pill);
+  padding: 3px 5px;
+  gap: 2px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.app.immersive .folio-heading {
+  border-bottom: 1px solid var(--mila-hairline);
+  padding-block: clamp(10px, 2.5vh, 26px) 16px;
+  margin-bottom: 24px;
+}
+
+.app.immersive .folio-heading h1 {
+  font-family: var(--mila-font);
+  font-weight: 640;
+  letter-spacing: -0.03em;
+}
+
+/* Floating Word Lookup Popover — Crisp Liquid Glass Card */
+.app.immersive .wp-float {
+  border-radius: 16px;
+  background: var(--mila-glass-strong);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border: 1px solid var(--mila-hairline);
+  box-shadow: var(--mila-glass-shadow);
+}
+
+.app.immersive .wp-float .wp-scroll.wp-lookup {
+  padding: 14px 16px 10px;
+  gap: 8px;
+}
+
+.app.immersive .wp-lookup .wp-word h2 {
+  font-family: var(--mila-font);
+  font-size: 19px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+}
+
+.app.immersive .wp-lookup .wp-ai {
+  font-family: var(--mila-font);
+  font-size: 15px;
+  font-weight: 450;
+  line-height: 1.45;
+  color: var(--mila-ink);
+}
+
+.app.immersive .wp-float .wp-foot {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--mila-hairline);
+}
+
+/* ==========================================================================
+   6. Secondary Views — Clean Tables, Cards & Progress Restraint
+   ========================================================================== */
+
+.mila-surface-card {
+  background: var(--mila-surface);
+  border-radius: var(--mila-radius-md);
+  box-shadow: var(--mila-card-shadow);
+}
+
+.mila-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.mila-stat-tile {
+  padding: 16px 18px;
+  border-radius: var(--mila-radius-md);
+  background: var(--mila-surface);
+  box-shadow: var(--mila-card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mila-stat-tile__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-stat-tile__value {
+  font-size: 26px;
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--mila-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.mila-stat-tile__sub {
+  font-size: 12px;
+  color: var(--mila-ink-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 780px) {
+  .mila-stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mila-drag-bar {
+    padding-inline: 16px;
+  }
+  .mila-page-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mila-btn,
+  .mila-icon-btn,
+  .mila-select-trigger,
+  .mila-resume-pill,
+  .mila-shelf .shelf-art,
+  .mila-shelf .shelf-art .cover {
+    transition: none !important;
+    transform: none !important;
+  }
+}

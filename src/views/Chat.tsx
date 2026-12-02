@@ -79,7 +79,7 @@ export function Chat() {
   const title = frenchSpaces(thread?.chat.title || t("Nouvelle conversation", "New conversation"));
   return (
     <>
-      <WindowBar title="Chat">
+      <WindowBar hideTitle>
         <ToolButton onClick={startFresh} title={t("Nouvelle conversation", "New conversation")}>
           <Icon name="edit" size={14} /> {t("Nouvelle conversation", "New conversation")}
         </ToolButton>

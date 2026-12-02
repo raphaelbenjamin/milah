@@ -1,11 +1,11 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../components/Icon";
-import { CountUp, Duration, Menu, Segmented } from "../components/ui";
-import { ToolButton, WindowBar } from "../presentation/WindowControls";
+import { CountUp, Duration, Menu } from "../components/ui";
+import { MilaButton, MilaDragBar, MilaPageHeader, MilaProgressBar, MilaSegmented } from "../components/mila";
 import { api } from "../lib/api";
 import { count, formatNumber, locale, pick, t } from "../lib/i18n";
-import { MILESTONES, inLang } from "../lib/langs";
+import { MILESTONES, langInfo } from "../lib/langs";
 import { GOALS, studyTime } from "../lib/progress";
 import { useApp } from "../lib/store";
 import type { DayStat, Span, Stats, Streak } from "../lib/types";
@@ -54,23 +54,14 @@ export function Progress() {
 
   return (
     <>
-      <WindowBar title={t("Progrès", "Progress")} />
+      <MilaDragBar />
       <div className="view progress-view">
-        <div className="view-inner">
-          <header className="page-head">
-            <div>
-              <h1>{t("Progrès", "Progress")}</h1>
-              <p>{t(`Activité ${inLang(lang)}`, `Activity ${inLang(lang)}`)}</p>
-              {why && <p className="page-why">{t(`« ${why} »`, `“${why}”`)}</p>}
-            </div>
-          </header>
-
-          <DailyActivity st={st} onGoal={load} />
-
-          <div className="period-head">
-            <h2>{periodTitle(period)}</h2>
-            <Segmented<Period>
-              id="progress-period"
+        <div className="mila-library-wrap">
+          <MilaPageHeader
+            title={t("Progrès", "Progress")}
+            meta={why ? `${langInfo(lang).name} · ${why}` : langInfo(lang).name}
+          >
+            <MilaSegmented<Period>
               label={t("Période", "Period")}
               value={period}
               onChange={setPeriod}
@@ -81,6 +72,12 @@ export function Progress() {
                 { value: "total", label: t("Total", "All time") },
               ]}
             />
+          </MilaPageHeader>
+
+          <DailyActivity st={st} onGoal={load} />
+
+          <div className="period-head">
+            <h2>{periodTitle(period)}</h2>
           </div>
 
           <PeriodCards st={st} period={period} />
@@ -134,16 +131,23 @@ function DailyActivity({ st, onGoal }: { st: Stats | null; onGoal(): Promise<voi
           </strong>
           {streak.today_done && <span className="muted num">{studyTime(streak.today_secs)} {t("aujourd’hui", "today")}</span>}
         </div>
-        <progress value={streak.today_done ? goalSecs : streak.today_secs} max={goalSecs} aria-label={t("Objectif quotidien", "Daily goal")} />
+        <MilaProgressBar value={streak.today_done ? goalSecs : streak.today_secs} max={goalSecs} accent />
         <Menu
           open={menu}
           onClose={() => setMenu(false)}
           anchor={
-            <ToolButton aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}
-              aria-label={t("Modifier l’objectif", "Change goal")} title={t("Modifier l’objectif", "Change goal")}>
+            <MilaButton
+              variant="quiet"
+              size="sm"
+              aria-haspopup="menu"
+              aria-expanded={menu}
+              onClick={() => setMenu((v) => !v)}
+              aria-label={t("Modifier l’objectif", "Change goal")}
+              title={t("Modifier l’objectif", "Change goal")}
+            >
               {t(`Objectif · ${streak.goal_min} min`, `Goal · ${streak.goal_min} min`)}
               <Icon name="chevron" size={13} />
-            </ToolButton>
+            </MilaButton>
           }
         >
           <div className="menu-note">{t("Temps actif dans une leçon", "Active time in a lesson")}</div>
@@ -295,8 +299,7 @@ function ActivityChart({ st, period, metric, setMetric }: { st: Stats | null; pe
           <h3>{title}</h3>
           <span className="muted num">{t(`${formatValue(total, metric)} en tout`, `${formatValue(total, metric)} in total`)}</span>
         </div>
-        <Segmented<Metric>
-          id="progress-metric"
+        <MilaSegmented<Metric>
           label={t("Mesure", "Measure")}
           value={metric}
           onChange={setMetric}

@@ -1,4 +1,4 @@
-import { ToolButton } from "../../presentation/WindowControls";
+import { MilaButton, MilaIconButton } from "../../components/mila";
 import { ExplanationParts, ReaderExplain } from "./ReaderExplain";
 import { displayText } from "../../lib/tokenize";
 import { AnimatePresence, motion } from "motion/react";
@@ -443,12 +443,12 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
               )}
             </h2>
             <div className="wp-word-actions">
-              <ToolButton onClick={() => void pronounce(sel.surface, lang, settings[`voice_${lang}`])} aria-label={t("Prononcer", "Pronounce")} title={t("Prononcer", "Pronounce")}>
-                <Icon name="speaker" size={16} />
-              </ToolButton>
-              <ToolButton onClick={onClose} aria-label={t("Fermer", "Close")} title={t("Fermer", "Close")}>
+              <MilaIconButton size="sm" onClick={() => void pronounce(sel.surface, lang, settings[`voice_${lang}`])} aria-label={t("Prononcer", "Pronounce")} title={t("Prononcer", "Pronounce")}>
+                <Icon name="speaker" size={15} />
+              </MilaIconButton>
+              <MilaIconButton size="sm" onClick={onClose} aria-label={t("Fermer", "Close")} title={t("Fermer", "Close")}>
                 <Icon name="close" size={15} />
-              </ToolButton>
+              </MilaIconButton>
             </div>
           </div>
         </div>
@@ -463,44 +463,38 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
 
         <div className="wp-block wp-sense" aria-busy={aiState === "loading" || aiState === "stream"}>
           {aiState === "nomodel" ? (
-            <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
+            <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
               {llmDownloading
-                ? t(
-                    "Le modèle de traduction se télécharge. La traduction en contexte apparaîtra ici dès qu'il sera prêt.",
-                    "The translation model is downloading. The translation in context will appear here as soon as it's ready.",
-                  )
-                : t(
-                    "Installez un modèle local ou configurez un fournisseur dans les réglages.",
-                    "Install a local model or set up a provider in Settings.",
-                  )}
+                ? t("Téléchargement du modèle…", "Downloading translation model…")
+                : t("Installez un modèle local ou configurez un fournisseur.", "Install a local model or set up a provider.")}
               {!llmDownloading && (
-                <button className="btn sm soft" onClick={() => openSettings("ai")}>
-                  {t("Installer un modèle", "Install a model")}
-                </button>
+                <MilaButton variant="secondary" size="sm" onClick={() => openSettings("ai")}>
+                  {t("Installer un modèle", "Install model")}
+                </MilaButton>
               )}
             </div>
           ) : aiState === "error" ? (
-            <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
+            <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
               {aiError}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="btn sm soft" onClick={() => setRetryNonce((n) => n + 1)}>
-                  <Icon name="refresh" size={13} /> {t("Réessayer", "Retry")}
-                </button>
+                <MilaButton variant="secondary" size="sm" icon="refresh" onClick={() => setRetryNonce((n) => n + 1)}>
+                  {t("Réessayer", "Retry")}
+                </MilaButton>
                 {onlineWords && (
-                  <button className="btn sm soft" onClick={() => openSettings("ai")}>
-                    {t("Réglages de l'IA", "AI settings")}
-                  </button>
+                  <MilaButton variant="quiet" size="sm" onClick={() => openSettings("ai")}>
+                    {t("Réglages IA", "AI settings")}
+                  </MilaButton>
                 )}
               </div>
             </div>
           ) : aiState === "loading" ? (
             <>
-              <div className="skeleton" style={{ height: 28, width: "60%" }} />
+              <div className="skeleton" style={{ height: 26, width: "62%" }} />
               {slow && (
-                <span className="muted" style={{ fontSize: 12.5 }}>
+                <span className="muted" style={{ fontSize: 12 }}>
                   {onlineWords
-                    ? t(`${online.provider.name} réfléchit… La réponse arrive d'Internet.`, `${online.provider.name} is thinking… The answer is coming over the Internet.`)
-                    : t("L'IA locale s'éveille… La toute première fois, cela prend quelques secondes.", "The local AI is waking up… The very first time, it takes a few seconds.")}
+                    ? t(`En attente de ${online.provider.name}…`, `Waiting for ${online.provider.name}…`)
+                    : t("Chargement du modèle local…", "Loading local model…")}
                 </span>
               )}
             </>
@@ -573,7 +567,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
             <div className="status-levels" role="radiogroup" aria-label={t("Statut du mot", "Word status")}>
               {statusOpts().map((o) => (
                 <button key={o.s} role="radio" aria-checked={status === o.s} className={status === o.s ? "on" : ""} onClick={() => onStatus(sel.key, o.s)}>
-                  {status === o.s && <motion.span layoutId="st-pill" className="st-pill" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+                  {status === o.s && <motion.span layoutId="st-pill" className="st-pill" transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }} />}
                   <span className="sw" style={{ background: o.sw }} />
                   {o.label}
                 </button>

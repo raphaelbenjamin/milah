@@ -1,40 +1,63 @@
-import { useState, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Menu } from "../components/ui";
-import { Icon, type IconName } from "../components/Icon";
+import { Icon } from "../components/Icon";
+import { MilaDragBar, MilaSearchField, MilaButton, type MilaSearchFieldProps } from "../components/mila";
 
-export function WindowBar({ title, children }: { title: string; children?: ReactNode }) {
-  return <header className="mila-window-bar drag" data-tauri-drag-region>
-    <strong data-tauri-drag-region>{title}</strong>
-    <div className="mila-window-actions no-drag">{children}</div>
-  </header>;
+/**
+ * Unified top window drag bar.
+ * Omit or keep `title` subtle when the view renders its own MilaPageHeader to avoid double titles.
+ */
+export function WindowBar({
+  title,
+  hideTitle = false,
+  children,
+}: {
+  title?: string;
+  hideTitle?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <MilaDragBar title={hideTitle ? undefined : title}>
+      {children}
+    </MilaDragBar>
+  );
 }
 
-type SearchFieldProps = Omit<ComponentPropsWithRef<"input">, "type" | "value" | "onChange" | "aria-label"> & {
-  label: string;
-  icon?: IconName;
-  value: string;
-  onChange(value: string): void;
-};
-
-export function SearchField({ label, placeholder = label, icon = "search", value, onChange, ...inputProps }: SearchFieldProps) {
-  return <label className="mila-search">
-    <Icon name={icon} size={14} />
-    <input {...inputProps} type="search" data-find aria-label={label} placeholder={placeholder}
-      value={value} onChange={(event) => onChange(event.currentTarget.value)} spellCheck={false} />
-  </label>;
+export function SearchField(props: MilaSearchFieldProps) {
+  return <MilaSearchField {...props} />;
 }
 
 export function ToolButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" {...props} className={`mila-tool ${props.className ?? ""}`} />;
+  return <MilaButton variant="quiet" size="sm" {...props} />;
 }
 
 export function ReaderActions({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  return <Menu align="right" open={open} onClose={() => setOpen(false)}
-    anchor={<ToolButton aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open}
-      onClick={() => setOpen(!open)}><Icon name="more" size={16} /></ToolButton>}>
-    <div className="reading-actions" onClick={event => {
-      if ((event.target as Element).closest("button")) setOpen(false);
-    }}>{children}</div>
-  </Menu>;
+  return (
+    <Menu
+      align="right"
+      open={open}
+      onClose={() => setOpen(false)}
+      anchor={
+        <ToolButton
+          aria-label={label}
+          title={label}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="more" size={16} />
+        </ToolButton>
+      }
+    >
+      <div
+        className="reading-actions"
+        onClick={(event) => {
+          if ((event.target as Element).closest("button")) setOpen(false);
+        }}
+      >
+        {children}
+      </div>
+    </Menu>
+  );
 }

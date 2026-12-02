@@ -126,10 +126,10 @@ export function WordFloat({ col, page, scroller, a, b, layout, children }: Props
         role="dialog"
         aria-label={t("Détail du mot", "Word details")}
         style={{ maxHeight: place?.maxH, transformOrigin: `${place?.tip ?? 172}px ${place?.up === false ? "0%" : "100%"}` }}
-        initial={{ opacity: 0, scale: 0.94 }}
+        initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.14 } }}
-        transition={{ type: "spring", stiffness: 520, damping: 36, mass: 0.7 }}
+        exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
+        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
       >
         <span className="wp-float-tip" style={{ left: place?.tip ?? 172 }} aria-hidden="true" />
         {children}

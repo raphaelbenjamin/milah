@@ -202,7 +202,7 @@ function PlaylistsHome({ lists, all, onCreate, onDelete }: { lists: Playlist[] |
   const lang = useApp((s) => s.lang)();
   return (
     <>
-      <WindowBar title="Playlists">
+      <WindowBar hideTitle>
         {lists && (
           <ToolButton onClick={onCreate}>
             <Icon name="plus" size={14} /> {t("Nouvelle playlist", "New playlist")}
@@ -478,7 +478,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
 
   return (
     <>
-      <WindowBar title={p.name}>
+      <WindowBar hideTitle>
         <ToolButton onClick={() => openPlaylist(null)}>
           <Icon name="back" size={14} /> Playlists
         </ToolButton>

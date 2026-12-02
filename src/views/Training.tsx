@@ -498,7 +498,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
 
   return (
     <>
-      <WindowBar title={t("Entraînement", "Training")}>
+      <WindowBar hideTitle>
         {!drill && (
           <ToolButton onClick={onLightning}>
             <Icon name="cards" size={15} /> {t("Cartes éclair", "Lightning cards")}

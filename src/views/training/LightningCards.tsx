@@ -69,7 +69,7 @@ export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): voi
 
   return (
     <>
-      <WindowBar title={t("Cartes éclair", "Lightning cards")}>
+      <WindowBar hideTitle>
         <ToolButton onClick={onBack}>{t("Retour à Entraînement", "Back to training")}</ToolButton>
       </WindowBar>
       <div className="view training-view">

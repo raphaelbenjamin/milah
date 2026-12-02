@@ -1,6 +1,3 @@
-import "@fontsource-variable/geist";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/inter/wght-italic.css";
 import "@fontsource-variable/literata";
 import "@fontsource-variable/literata/wght-italic.css";
 import "@fontsource-variable/newsreader";
@@ -22,6 +19,7 @@ import "./styles/immersive.css";
 import "./presentation/collection.css";
 import "./presentation/reader.css";
 import "./presentation/surfaces.css";
+import "./styles/mila-system.css";
 
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -35,19 +33,8 @@ if (isWindows) document.documentElement.classList.add("win");
 // iPhone et iPad : écran tactile, zones réservées (encoche, barre du bas), mise en page compacte (styles/mobile.css)
 if (isIOS) document.documentElement.classList.add("ios", isIPad ? "ipad" : "iphone");
 
-/**
- * Polices chargées avant le premier affichage : sinon titres et extraits
- * changent de hauteur à leur arrivée (« swap ») et les cartes de la
- * bibliothèque sautent. Une seconde et demie au plus, puis on affiche quand même.
- */
-function fontsReady(): Promise<unknown> {
-  if (!document.fonts?.load) return Promise.resolve();
-  const wanted = ['500 21px "Newsreader Variable"', '400 16px "Literata Variable"', '400 14px "Geist Variable"'];
-  const all = Promise.all(wanted.map((f) => document.fonts.load(f).catch(() => null)));
-  return Promise.race([all, new Promise((r) => setTimeout(r, 1500))]);
-}
-
-Promise.all([initApi(), fontsReady()]).then(async () => {
+// Render immediately with native system typography; literary Reader fonts warm in the background.
+initApi().then(async () => {
   const rootEl = document.getElementById("root") as HTMLElement;
   if (import.meta.env.DEV) {
     if (!isTauri) {
