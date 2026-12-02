@@ -1683,7 +1683,8 @@
 }
 
 .word-context {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 5px;
   padding: 10px 12px;
   border-radius: 12px;
@@ -1774,8 +1775,7 @@
 }
 
 .word-status {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
   gap: 3px;
   padding: 3px;
   border-radius: var(--mila-radius-pill);
@@ -1787,6 +1787,8 @@
 .word-entry [data-status="known"] { --word-state: var(--mila-word-known); }
 
 .word-status button {
+  flex: 1;
+  min-width: 0;
   min-height: 29px;
   padding: 2px 6px;
   border: 0;
