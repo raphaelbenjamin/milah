@@ -68,5 +68,17 @@
     ],
     "iconSha256": "b653a2932f37febba4e9553ba588dbddd900c1619f6520677f4a77f2bd6469ca",
     "evidence": "Canonical Mila.app with the Glass Sunrise Horizon icon, replacement startup and loading artwork, and fast ChatGPT word learning hints. Strict deep signature, embedded frontend asset names, and bundled icon match verified. Native appearance was reserved for user review."
+  },
+  {
+    "revision": "4eb80c6dbeef303514a071ae6357f2bcbccab80e",
+    "sha256": "9bd54623ab63a86ee792738f2e61e381281950ac02dde7bec1631c0d78a731ac",
+    "executableModifiedAt": "2026-12-02T23:15:41.619846+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-CVRcNt1k.js",
+      "index-DC5rnO5q.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical sunrise icon fitted to the macOS rounded tile. Before and after system icon renders from Quick Look verified the gray backing appeared on the previous build and was absent after the change. Strict signature verification and embedded asset and bundled icon checks passed."
   }
 ]

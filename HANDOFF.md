@@ -1,6 +1,12 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical Glass Sunrise Horizon build
+## Current handoff · Canonical sunrise icon with native silhouette
+
+- Packaged source `4eb80c6dbeef303514a071ae6357f2bcbccab80e` on `codex/mila-reading-room` fits the user's existing sunrise artwork to the opaque 824 × 824 macOS rounded tile on a transparent 1024 × 1024 canvas. The macOS Quick Look icon renderer reproduced the gray plate on the earlier bundle and showed a single sunrise tile for the rebuilt bundle. Mila was not launched.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once, including TypeScript and Vite. Release compilation finished in `2m 10s`. Strict deep signature verification and embedded frontend asset checks passed. The bundled `icon.icns` matches the source export byte for byte. Finder itself awaits user review.
+- Canonical path `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`. Executable SHA-256 `9bd54623ab63a86ee792738f2e61e381281950ac02dde7bec1631c0d78a731ac`, modified `2026-12-02T23:15:41.619846+00:00`. Production assets `index-CVRcNt1k.js and index-DC5rnO5q.css`. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Canonical Glass Sunrise Horizon build
 
 - Packaged source `c19641f613fc17fc6757a813c9109f45fde7c29c` on `codex/mila-reading-room` includes the icon change `5d8b434` and fast Word learning hints `4eb0ee7`. The startup and shared loading artwork uses the sunrise PNG. The legacy moon artwork rules were removed.
 - `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once, including TypeScript and Vite. Release compilation finished in `2m 00s`. Strict deep signature verification and embedded frontend asset checks passed. The bundled `icon.icns` matches the source export byte for byte. Native appearance awaits user review.
