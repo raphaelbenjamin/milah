@@ -890,21 +890,50 @@ export function createMockApi(): Api {
       return fakeStream(t(`[Traduction simulée] ${sentence}`, `[Simulated translation] ${sentence}`), onPiece);
     },
     async cachedExplanation() { return null; },
-    async explainSelection(lang, selection) {
-      if (lang !== "zh" || selection !== "丈夫") throw new Error("Tutor responses require the Mila desktop app.");
+    async explainSelection(lang, selection, sentence) {
+      if (lang === "zh" && selection === "丈夫") {
+        return {
+          meaning: "husband",
+          form: "noun · zhàngfu",
+          usage: "Common everyday word for husband; pairs with 妻子 (wife).",
+          related: ["妻子 (wife)", "夫妻 (couple)"],
+          reading: "zhàngfu",
+          parts: [
+            { text: "丈", reading: "zhàng", translation: "traditional unit of length" },
+            { text: "夫", reading: "fū", translation: "man" },
+          ],
+          examples: [
+            { text: "她的丈夫是老师。", reading: "Tā de zhàngfu shì lǎoshī.", translation: "Her husband is a teacher." },
+          ],
+        };
+      }
+      await sleep(160);
       return {
-        meaning: "丈夫 (zhàngfu) means husband.",
-        parts: [
-          { text: "丈", reading: "zhàng", translation: "traditional unit of length" },
-          { text: "夫", reading: "fū", translation: "man" },
-        ],
-        examples: [
-          { text: "她的丈夫是老师。", reading: "Tā de zhàngfu shì lǎoshī.", translation: "Her husband is a teacher." },
-          { text: "我和丈夫去买菜。", reading: "Wǒ hé zhàngfu qù mǎi cài.", translation: "My husband and I are going to buy groceries." },
-        ],
+        meaning: `“${selection}” in context`,
+        form: `preview · ${selection.toLowerCase()}`,
+        usage: `Contextual tutor note for “${selection}” in this sentence (preview mode).`,
+        related: [`${selection.toLowerCase()} (base)`, "context pattern"],
+        parts: [],
+        examples: sentence ? [{ text: sentence.slice(0, 90), reading: "", translation: "Preview example sentence." }] : [],
       };
     },
     async explainPageBatch(lang, targets) { return Promise.all(targets.map(({ selection, sentence }) => mock.explainSelection(lang, selection, sentence))); },
+    async tutorSentence(_lang, sentence, cachedOnly) {
+      if (cachedOnly) return null;
+      await sleep(180);
+      const words = sentence.trim().split(/\s+/);
+      const mid = Math.max(1, Math.floor(words.length / 2));
+      const a = words.slice(0, mid).join(" ");
+      const b = words.slice(mid).join(" ");
+      return {
+        translation: `Preview translation of “${sentence.slice(0, 64)}${sentence.length > 64 ? "…" : ""}”`,
+        structure: "Natural phrasing splits cleanly into an opening context clause and main action.",
+        chunks: [
+          { text: a, gloss: "opening clause (preview)", note: "sets the scene" },
+          ...(b ? [{ text: b, gloss: "main predicate (preview)", note: "" }] : []),
+        ],
+      };
+    },
     async learningPhraseGlosses(_lang, phrases) { return phrases.map(() => null); },
     async chunkBreakdown(_lang, _text, cachedOnly) {
       if (cachedOnly) return null;

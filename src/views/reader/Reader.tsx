@@ -31,7 +31,7 @@ import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, requestExplanation, requestExplanationBatch, selectionContext, translationPreloadCount, type TranslationPreloadEngine, usePagePreload, useTranslationLookahead } from "./pagePreload";
+import { pageWordKey, selectionContext, translationPreloadCount, tutorPreloadCount, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
@@ -194,7 +194,8 @@ export function Reader() {
   const reducedMotion = useReducedMotion();
   const highlightWord = settings.reader_highlight_word !== "0";
   const highlightParagraph = settings.reader_highlight_paragraph === "1";
-  const chunkMode = settings.chunk_mode === "1";
+  const chunkMode = false;
+  const [sentenceTutorOpen, setSentenceTutorOpen] = useState(false);
   const chunkSize = look.size * (settings.chunk_size === "small" ? 0.85 : settings.chunk_size === "large" ? 1.15 : 1);
   const showChunkNotes = settings.chunk_english !== "0";
   const revealChunkNotes = showChunkNotes && settings.chunk_blur_english === "1";
@@ -367,32 +368,38 @@ export function Reader() {
         .map(({ start, end }) => lesson!.text.slice(tokens[start].s, tokens[end - 1].e))
     : [], [paged, chunkMode, basePages, page, lesson, lessonId, tokens]);
   const breakdown = useChunkBreakdown(lang, chunkText, nearbyChunks, chunkMode, lessonId, beforeChunkPaint);
-  const preloadChunks = (count: number) => {
-    const start = pageOfToken(basePages, Math.max(pr.start, Math.min(pr.end - 1, keepTok.current)));
-    const inputs = basePages.slice(start, start + count + 1)
-      .map(segmentText).filter((text) => text.trim());
-    if (!inputs.length) return;
-    void breakdown.prepare(inputs);
-    if (!chunkMode) void setSetting("chunk_mode", "1").catch((error) => toast(errorText(error), "error"));
-    void setSetting("chunk_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
-  };
   const pageKey = JSON.stringify([lessonId, page, pr.start, pr.end]);
-  const explanations = usePagePreload(JSON.stringify([pageKey,
-    settings.online_explain_engine, settings.online_model_chatgpt_explain, settings.online_model_chatgpt,
-    settings.llm_model, settings.ui_lang]), requestExplanation, requestExplanationBatch);
   const translationEngine = settings.translation_preload_engine === "chatgpt" ? "chatgpt" : "local";
   const translationModel = settings.online_model_chatgpt_preload || settings.online_model_chatgpt;
   const translationCount = translationPreloadCount(settings);
   const chooseTranslationEngine = (engine: TranslationPreloadEngine) =>
     void setSetting("translation_preload_engine", engine).catch((error) => toast(errorText(error), "error"));
+  const tutorEngine: TranslationPreloadEngine = settings.online_explain_engine === "chatgpt" ? "chatgpt" : "local";
+  const tutorModel = settings.online_model_chatgpt_explain || settings.online_model_chatgpt;
+  const tutorCount = tutorPreloadCount(settings);
+  const tutorAuto = settings.tutor_preload_on_open === "1";
+  const chooseTutorEngine = (engine: TranslationPreloadEngine) =>
+    void setSetting("online_explain_engine", engine).catch((error) => toast(errorText(error), "error"));
+  const toggleTutorAuto = (on: boolean) =>
+    void setSetting("tutor_preload_on_open", on ? "1" : "0").catch((error) => toast(errorText(error), "error"));
+  const tutorRunningRef = useRef(false);
   const translations = useTranslationLookahead({
     scope: JSON.stringify([lessonId, lang, settings.ui_lang, translationEngine,
       translationEngine === "chatgpt" ? translationModel : settings.llm_model]),
     lessonId, engine: translationEngine, auto: settings.translation_preload_on_open === "1",
     defaultCount: Number(translationCount) || 0,
     lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
-    ready: !paged || chunkMode || fittedOk, blocked: !!explanations.progress?.running,
+    ready: !paged || fittedOk, blocked: tutorRunningRef.current,
   });
+  const tutor = useTutorLookahead({
+    scope: JSON.stringify([lessonId, lang, settings.ui_lang, tutorEngine,
+      tutorEngine === "chatgpt" ? tutorModel : settings.llm_model]),
+    lessonId, auto: tutorAuto,
+    defaultCount: Number(tutorCount) || 0,
+    lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
+    ready: !paged || fittedOk, blocked: !!translations.progress?.running,
+  });
+  tutorRunningRef.current = !!tutor.progress?.running;
   const toggleInlineTranslation = useCallback((index: number) => {
     if (lesson?.id !== lessonId || !lesson) return;
     const token = tokens[index];
@@ -861,6 +868,36 @@ export function Reader() {
     toggleInlineTranslation(index);
     autoSaveClip.current(index);
   }, [select, toggleInlineTranslation]);
+
+  useEffect(() => {
+    if (!range) setSentenceTutorOpen(false);
+  }, [range]);
+
+  const tutorSentenceRange = useMemo<[number, number] | null>(() => {
+    if (!sentenceTutorOpen || !range || !tokens.length) return null;
+    return sentenceBounds(tokens, range.a);
+  }, [sentenceTutorOpen, range, tokens]);
+
+  const selectChunkInSentence = useCallback((chunkText: string) => {
+    if (!lesson || !range || !tokens.length) return;
+    const needle = chunkText.trim().replace(/\s+/g, " ").toLowerCase();
+    if (!needle) return;
+    const [sa, sb] = sentenceBounds(tokens, range.a);
+    const wordIdxs: number[] = [];
+    for (let i = sa; i < sb; i++) if (tokens[i]?.w) wordIdxs.push(i);
+    for (let startIdx = 0; startIdx < wordIdxs.length; startIdx++) {
+      const a = wordIdxs[startIdx];
+      for (let endIdx = startIdx; endIdx < wordIdxs.length; endIdx++) {
+        const b = wordIdxs[endIdx];
+        const span = lesson.text.slice(tokens[a].s, tokens[b].e).replace(/\s+/g, " ").trim().toLowerCase();
+        if (span === needle) {
+          select(a, b);
+          return;
+        }
+        if (span.length > needle.length + 2) break;
+      }
+    }
+  }, [lesson, range, tokens, select]);
 
   const onTranslation = useCallback(
     (key: string, translation: string, note: string, sentence: string, automatic = false) => {
@@ -1730,7 +1767,9 @@ export function Reader() {
     }
     const st = statusOf(t.k);
     const selected = range && i >= range.a && i <= range.b;
+    const inTutorSent = tutorSentenceRange && i >= tutorSentenceRange[0] && i < tutorSentenceRange[1];
     let cls = `w s${st}${chineseStudy ? " zh-study-word" : ""}`;
+    if (inTutorSent) cls += " tutor-sent";
     if (i === studyFocus) cls += " sel";
     if (selected) cls += range!.a === range!.b ? " sel" : ` sel-range${i === range!.a ? " sel-a" : ""}${i === range!.b ? " sel-b" : ""}`;
     if (ph) cls += ` ph p${ph.status}`;
@@ -1881,7 +1920,7 @@ export function Reader() {
           const currentChunk = chunkMode && start === pr.start;
           return <ReadingSlice key={start} values={[
             tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
-            blurKnown, inlineEnabled, inline.pins, glowKeys, selected, contains(resumeAt) ? resumeAt : -1,
+            blurKnown, inlineEnabled, inline.pins, glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
             studyFocus !== null && contains(studyFocus) ? studyFocus : null,
             contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, chunkMode, showChunkNotes, revealChunkNotes,
             chunkMode ? breakdown.get(segmentText(segment)) : null, currentChunk,
@@ -1945,7 +1984,7 @@ export function Reader() {
       lang={lang}
       sel={selection}
       term={selection ? terms[selection.key] : undefined}
-      preparedExplanation={selectedWord && lang === "zh" ? explanations.answers[selectedWord] : undefined}
+      preparedExplanation={selectedWord ? tutor.answers[selectedWord] : undefined}
       preparedTranslation={selection?.words === 1 && (terms[selection.key]?.status ?? 0) < 4
         ? translations.answers[pageWordKey(selection.surface, selection.sentence, selection.before.length)] : undefined}
       localWordLookup={translationEngine === "chatgpt"}
@@ -1956,14 +1995,16 @@ export function Reader() {
       onCopyPage={pr.start < pr.end ? () => void copyPage() : undefined}
       onPreloadWhole={tokens.length ? (translations.wholeLesson ? translations.stop : translations.startWholeLesson) : undefined}
       wholePreloadActive={translations.wholeLesson}
-      wholePreloadDisabled={!tokens.length || translations.progress?.stopping || (!translations.wholeLesson && !!translations.progress?.running) || !!explanations.progress?.running}
+      wholePreloadDisabled={!tokens.length || translations.progress?.stopping || (!translations.wholeLesson && !!translations.progress?.running) || !!tutor.progress?.running}
+      sentenceTutorOpen={sentenceTutorOpen}
+      onToggleSentenceTutor={setSentenceTutorOpen}
+      onSelectChunkText={selectChunkInSentence}
       onStatus={(k, s) => setStatus(k, s)}
       onTranslation={onTranslation}
       onSelectPhrase={(a, b) => select(a, b)}
       onClose={() => setRange(null)}
     />
   );
-  const canPreload = tokens.slice(pr.start, pr.end).some((token) => token.w && (terms[token.k]?.status ?? 0) < 4);
   const copyPage = async () => {
     if (!pageText) return;
     try {
@@ -2150,18 +2191,40 @@ export function Reader() {
               </button>
               <DisplayMenu open={lookOpen} onClose={closeLook} lang={lang} media={!!lesson.media_path} onPlaybackHost={setPlaybackHost} />
           </div>
-          <PagePreloadMenu key={lesson.id} eligible={canPreload} hasText={!!pageText.trim()} simplify={() => setSimplify(true)}
-            chunks={{ progress: breakdown.progress, stop: breakdown.stop, start: preloadChunks,
-              savedCount: settings.chunk_preload_ahead ?? "0", ready: !!breakdown.chunks }}
-            translationEngine={translationEngine} onTranslationEngine={chooseTranslationEngine}
-            paged={paged} translationModel={translationModel} onTranslationSettings={() => useApp.getState().openSettings("ai")}
-            translations={{ progress: translations.progress, stop: translations.stop,
-              enabled: translations.enabled, savedCount: translationCount, start: (count) => {
+          <PagePreloadMenu
+            key={lesson.id}
+            hasText={!!pageText.trim()}
+            simplify={() => setSimplify(true)}
+            translationEngine={translationEngine}
+            onTranslationEngine={chooseTranslationEngine}
+            paged={paged}
+            translationModel={translationModel}
+            tutorEngine={tutorEngine}
+            onTutorEngine={chooseTutorEngine}
+            tutorModel={tutorModel}
+            tutorAuto={tutorAuto}
+            onTutorAuto={toggleTutorAuto}
+            onAiSettings={() => useApp.getState().openSettings("ai")}
+            translations={{
+              progress: translations.progress,
+              stop: translations.stop,
+              enabled: translations.enabled,
+              savedCount: translationCount,
+              start: (count) => {
                 translations.start(count);
                 void setSetting("translation_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
-              } }}
-            explanations={lang === "zh" ? { progress: explanations.progress, stop: explanations.stop,
-              start: () => void explanations.prepare(lang, lesson.text, tokens, pr.start, pr.end, terms) } : undefined}
+              },
+            }}
+            tutor={{
+              progress: tutor.progress,
+              stop: tutor.stop,
+              enabled: tutor.enabled,
+              savedCount: tutorCount,
+              start: (count) => {
+                tutor.start(count);
+                void setSetting("tutor_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
+              },
+            }}
           />
           {floating && (
             <>

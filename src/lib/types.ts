@@ -183,10 +183,24 @@ export interface ExplanationLine {
 
 export interface Explanation {
   meaning: string;
+  form?: string;
   usage?: string;
+  related?: string[];
   reading?: string;
   parts: ExplanationLine[];
   examples: ExplanationLine[];
+}
+
+export interface SentenceChunk {
+  text: string;
+  gloss: string;
+  note?: string;
+}
+
+export interface SentenceTutor {
+  translation: string;
+  structure?: string;
+  chunks: SentenceChunk[];
 }
 
 export interface PassageChunk {

@@ -16,6 +16,7 @@ import type {
   DeviceInfo,
   ChineseAnnotation,
   Explanation,
+  SentenceTutor,
   PassageChunk,
   TimelineEvent,
   TimelineLength,
@@ -142,6 +143,7 @@ export interface Api {
   explainSelection(lang: LangCode, selection: string, sentence: string): Promise<Explanation>;
   cachedExplanation(lang: LangCode, selection: string, sentence: string): Promise<Explanation | null>;
   explainPageBatch(lang: LangCode, targets: { selection: string; sentence: string; requireReading?: boolean }[]): Promise<(Explanation | null)[]>;
+  tutorSentence(lang: LangCode, sentence: string, cachedOnly?: boolean): Promise<SentenceTutor | null>;
   aiWarmup(): Promise<boolean>;
   /** cartes graphiques que l'IA locale peut employer, et où calcule le modèle chargé (Réglages › IA, sous Windows) */
   gpuInfo(): Promise<GpuInfo>;
@@ -313,6 +315,7 @@ async function createTauriApi(): Promise<Api> {
     explainSelection: (lang, selection, sentence) => invoke("explain_selection", { lang, selection, sentence }),
     cachedExplanation: (lang, selection, sentence) => invoke("explain_selection", { lang, selection, sentence, cachedOnly: true }),
     explainPageBatch: (lang, targets) => invoke("explain_page_batch", { lang, targets }),
+    tutorSentence: (lang, sentence, cachedOnly) => invoke("tutor_sentence", { lang, sentence, cachedOnly }),
     aiWarmup: () => invoke("ai_warmup"),
     gpuInfo: () => invoke("gpu_info"),
     chatsList: (lang) => invoke("chats_list", { lang }),

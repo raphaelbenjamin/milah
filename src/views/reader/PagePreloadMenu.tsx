@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
+import { Switch } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import type { TranslationPreloadEngine } from "./pagePreload";
 
 type Progress = { done: number; total: number; running: boolean; stopping?: boolean; error?: string; failed?: number } | null;
-type Job = { progress: Progress; stop(): void; };
+type Job = { progress: Progress; stop(): void };
 type PageJob = Job & { start(count: number): void; savedCount: string; enabled?: boolean; ready?: boolean };
 
 function PageJobRow({ icon, label, job, disabled, countLabel }: {
-  icon: "chunks" | "layers"; label: string; job: PageJob; disabled: boolean; countLabel: string;
+  icon: "bulb" | "layers"; label: string; job: PageJob; disabled: boolean; countLabel: string;
 }) {
   const [count, setCount] = useState(job.savedCount);
   const validCount = /^\d+$/.test(count) && Number.isSafeInteger(Number(count));
@@ -45,23 +46,41 @@ function JobStatus({ progress, ready }: { progress: Progress; ready?: boolean })
   return <small className="page-ai-status" role="status">{status}</small>;
 }
 
-export function PagePreloadMenu({ translations, chunks, explanations, eligible, hasText, simplify, paged, translationEngine, onTranslationEngine, translationModel, onTranslationSettings }: {
+export function PagePreloadMenu({
+  translations,
+  tutor,
+  hasText,
+  simplify,
+  paged,
+  translationEngine,
+  onTranslationEngine,
+  translationModel,
+  tutorEngine,
+  onTutorEngine,
+  tutorModel,
+  tutorAuto,
+  onTutorAuto,
+  onAiSettings,
+}: {
   translations: PageJob;
-  chunks: PageJob;
-  explanations?: Job & { start(): void };
-  eligible: boolean;
+  tutor: PageJob;
   hasText: boolean;
   paged: boolean;
   simplify(): void;
   translationEngine: TranslationPreloadEngine;
   onTranslationEngine(engine: TranslationPreloadEngine): void;
   translationModel?: string;
-  onTranslationSettings(): void;
+  tutorEngine: TranslationPreloadEngine;
+  onTutorEngine(engine: TranslationPreloadEngine): void;
+  tutorModel?: string;
+  tutorAuto: boolean;
+  onTutorAuto(on: boolean): void;
+  onAiSettings(): void;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const running = !!(translations.progress?.running || explanations?.progress?.running);
+  const running = !!(translations.progress?.running || tutor.progress?.running);
   const label = t("Outils IA", "AI tools");
   const countLabel = paged ? t("Pages d’avance", "Pages ahead") : t("Passages suivants", "Sections ahead");
   const runAction = (run: () => void) => {
@@ -91,11 +110,18 @@ export function PagePreloadMenu({ translations, chunks, explanations, eligible, 
 
   return (
     <div ref={anchor} className="look-anchor no-drag" data-page-ai={open ? "" : undefined}>
-      <button ref={trigger} type="button" className={`icon-btn look-btn ${open || translations.enabled ? "on" : ""}`}
+      <button
+        ref={trigger}
+        type="button"
+        className={`icon-btn look-btn ${open || translations.enabled || tutor.enabled ? "on" : ""}`}
         onKeyDown={(event) => { if (event.key === " ") event.stopPropagation(); }}
-        aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen(!open)}
+      >
         <Icon name="sparkle" size={17} />
-        {(running || chunks.progress?.running) && <span className="page-ai-busy" aria-hidden="true" />}
+        {running && <span className="page-ai-busy" aria-hidden="true" />}
       </button>
       {open && (
         <div className="look-pop page-ai-pop mila-ai-pop" role="group" aria-label={label}>
@@ -103,15 +129,16 @@ export function PagePreloadMenu({ translations, chunks, explanations, eligible, 
             <span>{t("Outils IA", "AI tools")}</span>
             <span>{countLabel}</span>
           </div>
-          <div className="page-ai-row">
-            <span className="page-ai-label"><Icon name="sparkle" size={14} /> {t("Simplifier", "Simplify text")}</span>
-            <span />
-            <button type="button" className="btn sm soft" disabled={!hasText} onClick={() => runAction(simplify)} aria-label={t("Ouvrir la simplification", "Open text simplification")}>{t("Ouvrir", "Open")}</button>
-          </div>
-          <PageJobRow icon="chunks" label={t("Expressions", "Chunks")} job={chunks} countLabel={countLabel} disabled={!hasText} />
+
           <div className="mila-ai-preload-row">
-            <PageJobRow key={translationEngine} icon="layers" label={t("Traductions", "Translations")}
-              job={translations} countLabel={countLabel} disabled={!hasText || running} />
+            <PageJobRow
+              key={`tr-${translationEngine}`}
+              icon="layers"
+              label={t("Traductions", "Translations")}
+              job={translations}
+              countLabel={countLabel}
+              disabled={!hasText || running}
+            />
             <div className="mila-ai-engine-row">
               <select
                 className="mila-ai-engine-select"
@@ -124,25 +151,58 @@ export function PagePreloadMenu({ translations, chunks, explanations, eligible, 
                 <option value="chatgpt">ChatGPT</option>
               </select>
               {translationEngine === "chatgpt" && (
-                <button type="button" className="mila-ai-model-btn" onClick={() => runAction(onTranslationSettings)}>
+                <button type="button" className="mila-ai-model-btn" onClick={() => runAction(onAiSettings)}>
                   {translationModel || t("Modèle…", "Model…")}
                 </button>
               )}
             </div>
           </div>
-          {explanations && (
-            <div className="page-ai-row">
-              <span className="page-ai-label"><Icon name="bulb" size={14} /> {t("Explications", "Explanations")}</span>
-              <span />
-              <button type="button" className="btn sm soft"
-                disabled={explanations.progress?.stopping || (!explanations.progress?.running && (!eligible || running))}
-                onClick={explanations.progress?.running ? explanations.stop : explanations.start}
-                aria-label={explanations.progress?.running ? t("Arrêter les explications", "Stop preloading explanations") : t("Lancer les explications", "Go · Preload explanations")}>
-                {explanations.progress?.running ? t("Arrêter", "Stop") : t("Lancer", "Go")}
-              </button>
-              <JobStatus progress={explanations.progress} />
+
+          <div className="mila-ai-preload-row mila-ai-preload-row--sep">
+            <PageJobRow
+              key={`tutor-${tutorEngine}`}
+              icon="bulb"
+              label={t("Fiches tuteur", "Tutor notes")}
+              job={tutor}
+              countLabel={countLabel}
+              disabled={!hasText || running}
+            />
+            <div className="mila-ai-engine-row">
+              <select
+                className="mila-ai-engine-select"
+                aria-label={t("Moteur du tuteur", "Tutor engine")}
+                value={tutorEngine}
+                disabled={tutor.enabled || running}
+                onChange={(event) => onTutorEngine(event.target.value === "chatgpt" ? "chatgpt" : "local")}
+              >
+                <option value="local">{t("IA locale", "Local AI")}</option>
+                <option value="chatgpt">ChatGPT</option>
+              </select>
+              {tutorEngine === "chatgpt" && (
+                <button type="button" className="mila-ai-model-btn" onClick={() => runAction(onAiSettings)}>
+                  {tutorModel || t("Modèle…", "Model…")}
+                </button>
+              )}
             </div>
-          )}
+            <label className="mila-ai-auto-row">
+              <span>{t("Précharger à l’ouverture", "Auto-preload on open")}</span>
+              <Switch label={t("Précharger les fiches tuteur à l’ouverture", "Auto-preload tutor notes on open")} on={tutorAuto} onChange={onTutorAuto} />
+            </label>
+          </div>
+
+          <div className="page-ai-row mila-ai-preload-row--sep">
+            <span className="page-ai-label"><Icon name="sparkle" size={14} /> {t("Simplifier", "Simplify text")}</span>
+            <span />
+            <button
+              type="button"
+              className="btn sm soft"
+              disabled={!hasText}
+              onClick={() => runAction(simplify)}
+              aria-label={t("Ouvrir la simplification", "Open text simplification")}
+            >
+              {t("Ouvrir", "Open")}
+            </button>
+          </div>
         </div>
       )}
     </div>

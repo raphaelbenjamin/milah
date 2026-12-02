@@ -300,6 +300,7 @@ pub fn run() {
             commands::training_generate,
             commands::explain_selection,
             commands::explain_page_batch,
+            commands::tutor_sentence,
             commands::ai_warmup,
             commands::gpu_info,
             commands::chats_list,

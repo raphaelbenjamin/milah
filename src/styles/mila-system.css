@@ -1396,6 +1396,24 @@
   color: var(--mila-ink);
 }
 
+.mila-ai-preload-row--sep {
+  border-top: 1px solid var(--mila-hairline);
+  padding-top: 10px;
+  margin-top: 2px;
+}
+
+.mila-ai-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline-start: 22px;
+  padding-top: 2px;
+  font-size: 12px;
+  color: var(--mila-ink-secondary);
+  cursor: pointer;
+}
+
 .app.immersive .reader .folio-tools {
   background: var(--mila-glass);
   backdrop-filter: blur(20px) saturate(160%);
@@ -1581,6 +1599,23 @@
   box-shadow: var(--mila-glass-shadow);
 }
 
+.app.immersive .wp-float.mila-margin-card {
+  top: 0;
+  bottom: auto;
+  overflow: hidden;
+}
+
+.app.immersive .wp-float .wp-pane {
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app.immersive .wp-float .wp-scroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+
 :root[data-theme="dark"] .app.immersive .wp-float,
 :root[data-theme="dark"] .app.immersive .chat-float {
   background: rgba(28, 29, 28, 0.92);
@@ -1618,6 +1653,294 @@
   line-height: 1.38;
   letter-spacing: -0.015em;
   color: var(--mila-word-translation);
+}
+
+/* Compact Word Tutor Snippet & On-Demand Sentence Tutor */
+.mila-tutor-snippet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mila-tutor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mila-tutor-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--mila-radius-pill);
+  border: 1px solid var(--mila-hairline);
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink-secondary);
+  font-family: var(--mila-font);
+  font-size: 12px;
+  font-weight: 520;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 120ms var(--mila-ease), color 120ms var(--mila-ease), border-color 120ms var(--mila-ease);
+}
+
+.mila-tutor-chip:hover:not(:disabled) {
+  background: var(--mila-surface-hover);
+  color: var(--mila-ink);
+}
+
+.mila-tutor-chip.is-active {
+  background: color-mix(in srgb, var(--mila-word-translation) 14%, transparent);
+  border-color: color-mix(in srgb, var(--mila-word-translation) 42%, transparent);
+  color: var(--mila-word-translation);
+}
+
+.mila-tutor-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mila-tutor-chip:focus-visible,
+.mila-sentence-chunk:focus-visible,
+.mila-sentence-close:focus-visible {
+  outline: 2px solid var(--mila-accent);
+  outline-offset: 2px;
+}
+
+.mila-tutor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--mila-surface-subtle);
+  border: 0;
+}
+
+.mila-tutor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mila-tutor-form {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--mila-radius-pill);
+  background: color-mix(in srgb, var(--mila-word-translation) 13%, transparent);
+  color: var(--mila-word-translation);
+  font-size: 11.5px;
+  font-weight: 560;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+}
+
+.mila-tutor-refresh {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-family: var(--mila-font);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--mila-ink-tertiary);
+  cursor: pointer;
+}
+
+.mila-tutor-refresh:hover:not(:disabled) {
+  background: var(--mila-surface-hover);
+  color: var(--mila-ink);
+}
+
+.mila-tutor-usage {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--mila-ink);
+}
+
+.mila-tutor-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mila-tutor-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--mila-surface);
+  border: 1px solid var(--mila-hairline);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-tutor-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--mila-hairline);
+}
+
+.mila-tutor-example {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.42;
+}
+
+.mila-tutor-example strong {
+  font-weight: 560;
+  color: var(--mila-ink);
+}
+
+.mila-tutor-example-tr {
+  color: var(--mila-ink-secondary);
+}
+
+.mila-tutor-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12.5px;
+}
+
+.mila-tutor-error-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* On-Demand Sentence Tutor Breakdown (flat separated section — zero card-in-card nesting) */
+.mila-sentence-tutor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 0 2px;
+  border-top: 1px solid var(--mila-hairline);
+  background: transparent;
+}
+
+.mila-sentence-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mila-sentence-close {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mila-ink-tertiary);
+  cursor: pointer;
+  transition: background-color 110ms var(--mila-ease), color 110ms var(--mila-ease);
+}
+
+.mila-sentence-close:hover {
+  background: var(--mila-surface-hover);
+  color: var(--mila-ink);
+}
+
+.mila-sentence-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mila-sentence-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mila-sentence-tr {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 560;
+  line-height: 1.42;
+  color: var(--mila-word-translation);
+}
+
+.mila-sentence-structure {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.46;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-sentence-chunks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mila-sentence-chunk {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 0;
+  background: var(--mila-surface-subtle);
+  text-align: start;
+  font-family: var(--mila-font);
+  cursor: pointer;
+  transition: background-color 120ms var(--mila-ease);
+}
+
+.mila-sentence-chunk:hover {
+  background: var(--mila-surface-hover);
+}
+
+.mila-sentence-chunk-src {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--mila-ink);
+}
+
+.mila-sentence-chunk-gloss {
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: var(--mila-word-translation);
+}
+
+.mila-sentence-chunk-note {
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--mila-ink-secondary);
+}
+
+/* Soft in-place sentence spotlight when Sentence Tutor is open (zero layout shift) */
+.app.immersive .reader .w.tutor-sent {
+  background: color-mix(in srgb, var(--mila-word-translation) 12%, transparent);
+  border-radius: 4px;
+}
+
+:root[data-theme="dark"] .app.immersive .reader .w.tutor-sent {
+  background: color-mix(in srgb, var(--mila-word-translation) 15%, transparent);
 }
 
 .app.immersive .wp-lookup .wp-block {

@@ -4,7 +4,7 @@ import { t } from "../../lib/i18n";
 import { onlineState } from "../../lib/online";
 import { useApp } from "../../lib/store";
 import { sentenceBounds } from "../../lib/tokenize";
-import type { Explanation, LangCode, Term, Token, WordAnswer } from "../../lib/types";
+import type { Explanation, LangCode, SentenceTutor, Term, Token, WordAnswer } from "../../lib/types";
 
 export function pageWordKey(selection: string, sentence: string, offset?: number) {
   return JSON.stringify(offset === undefined ? [selection.trim(), sentence] : [selection.trim(), sentence, offset]);
@@ -21,6 +21,9 @@ export function selectionContext(text: string, tokens: Token[], first: number, l
 }
 
 const pending = new Map<string, Promise<Explanation>>();
+const explanationCache = new Map<string, Explanation>();
+const pendingSentence = new Map<string, Promise<SentenceTutor>>();
+const sentenceCache = new Map<string, SentenceTutor>();
 type Target = { selection: string; sentence: string; offset: number; requireReading?: boolean };
 export type WordLookupOptions = { localOnly?: boolean; batchOffset?: number };
 export type TranslationPreloadEngine = "local" | "chatgpt";
@@ -29,17 +32,61 @@ export function translationPreloadCount(settings: Record<string, string>) {
   return settings.translation_preload_ahead ?? (settings.translation_preload_engine === "chatgpt" ? "20" : "5");
 }
 
+export function tutorPreloadCount(settings: Record<string, string>) {
+  return settings.tutor_preload_ahead ?? (settings.online_explain_engine === "chatgpt" ? "3" : "1");
+}
+
+function sentenceTutorKey(lang: LangCode, sentence: string) {
+  const settings = useApp.getState().settings;
+  return JSON.stringify([lang, sentence.trim(), settings.online_explain_engine,
+    settings.online_model_chatgpt_explain, settings.online_model_chatgpt, settings.llm_model, settings.ui_lang]);
+}
+
+export function cachedSentenceTutor(lang: LangCode, sentence: string): SentenceTutor | null {
+  return sentenceCache.get(sentenceTutorKey(lang, sentence)) ?? null;
+}
+
+export async function requestSentenceTutor(lang: LangCode, sentence: string): Promise<SentenceTutor> {
+  const key = sentenceTutorKey(lang, sentence);
+  const hit = sentenceCache.get(key);
+  if (hit) return hit;
+  const current = pendingSentence.get(key);
+  if (current) return current;
+  const request = api()
+    .tutorSentence(lang, sentence)
+    .then((res) => {
+      if (!res) throw new Error(t("L’analyse de la phrase est incomplète. Réessayez.", "The sentence breakdown was incomplete. Try again."));
+      sentenceCache.set(key, res);
+      return res;
+    })
+    .finally(() => pendingSentence.delete(key));
+  pendingSentence.set(key, request);
+  return request;
+}
+
 function explanationKey(lang: LangCode, selection: string, sentence: string) {
   const settings = useApp.getState().settings;
   return JSON.stringify([lang, pageWordKey(selection, sentence), settings.online_explain_engine,
     settings.online_model_chatgpt_explain, settings.online_model_chatgpt, settings.llm_model, settings.ui_lang]);
 }
 
+export function cachedExplanationMemory(lang: LangCode, selection: string, sentence: string): Explanation | null {
+  return explanationCache.get(explanationKey(lang, selection, sentence)) ?? null;
+}
+
 export function requestExplanation(lang: LangCode, selection: string, sentence: string) {
   const key = explanationKey(lang, selection, sentence);
+  const hit = explanationCache.get(key);
+  if (hit) return Promise.resolve(hit);
   const current = pending.get(key);
   if (current) return current;
-  const request = api().explainSelection(lang, selection, sentence).finally(() => pending.delete(key));
+  const request = api()
+    .explainSelection(lang, selection, sentence)
+    .then((res) => {
+      explanationCache.set(key, res);
+      return res;
+    })
+    .finally(() => pending.delete(key));
   pending.set(key, request);
   return request;
 }
@@ -55,6 +102,7 @@ export async function requestExplanationBatch(lang: LangCode, targets: { selecti
     const answer = batch.then((rows) => rows[slot] ?? null);
     const promise = answer.then((row) => {
       if (!row) throw new Error(t("Cette explication est incomplète. Réessayez.", "This explanation was incomplete. Try again."));
+      explanationCache.set(key, row);
       return row;
     }).finally(() => pending.delete(key));
     pending.set(key, promise);
@@ -264,6 +312,77 @@ export function useTranslationLookahead({ scope, lessonId, engine, auto, default
       autoStarted.current = lessonId;
       startPlan(null);
     },
+    start: (count: number) => {
+      autoStarted.current = lessonId;
+      startPlan(count);
+    },
+    stop: () => {
+      generation.current++;
+      setPlan(null);
+      job.stop();
+    },
+  };
+}
+
+export function useTutorLookahead({ scope, lessonId, auto, defaultCount, lang, text, tokens, terms, pages, page, ready, blocked }: {
+  scope: string;
+  lessonId: number | null;
+  auto: boolean;
+  defaultCount: number;
+  lang: LangCode;
+  text: string | undefined;
+  tokens: Token[];
+  terms: Record<string, Term>;
+  pages: { start: number; end: number }[];
+  page: number;
+  ready: boolean;
+  blocked: boolean;
+}) {
+  const job = usePagePreload(scope, requestExplanation, requestExplanationBatch, false);
+  const [plan, setPlan] = useState<{ scope: string; count: number; from: number } | null>(null);
+  const currentPlan = plan?.scope === scope ? plan : null;
+  const attempted = useRef<string | null>(null);
+  const autoStarted = useRef<number | null>(null);
+  const generation = useRef(0);
+  const startPlan = useCallback((count: number) => {
+    generation.current++;
+    attempted.current = null;
+    setPlan({ scope, count, from: page });
+  }, [scope, page]);
+
+  useLayoutEffect(() => {
+    setPlan(null);
+    attempted.current = null;
+    return () => { generation.current++; };
+  }, [scope]);
+
+  useEffect(() => {
+    if (autoStarted.current !== lessonId) autoStarted.current = null;
+    if (!auto || !ready || blocked || !text || lessonId === null || autoStarted.current === lessonId || currentPlan) return;
+    autoStarted.current = lessonId;
+    startPlan(defaultCount);
+  }, [auto, ready, blocked, text, lessonId, currentPlan, startPlan, defaultCount]);
+
+  const from = currentPlan?.from ?? page;
+  const start = pages[from]?.start;
+  const end = pages[Math.min(from + (currentPlan?.count ?? 0), pages.length - 1)]?.end;
+  useEffect(() => {
+    if (!currentPlan || !ready || blocked || job.progress?.running || text === undefined ||
+        start === undefined || end === undefined || start >= end) return;
+    const window = `${start}:${end}`;
+    if (attempted.current === window) return;
+    attempted.current = window;
+    const current = generation.current;
+    void job.prepare(lang, text, tokens, start, end, terms).then((ok) => {
+      if (ok === false && generation.current === current) setPlan(null);
+      else if (generation.current === current) setPlan(null);
+    });
+  }, [currentPlan, ready, blocked, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end]);
+
+  return {
+    answers: job.answers,
+    progress: job.progress,
+    enabled: !!currentPlan,
     start: (count: number) => {
       autoStarted.current = lessonId;
       startPlan(count);

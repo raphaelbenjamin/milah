@@ -1,5 +1,5 @@
 import { MilaButton, MilaIconButton } from "../../components/mila";
-import { ExplanationParts, ReaderExplain } from "./ReaderExplain";
+import { ExplanationParts, SentenceTutorCard, TutorSnippet } from "./ReaderExplain";
 import { displayText } from "../../lib/tokenize";
 import { motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -64,6 +64,9 @@ interface Props {
   onPreloadWhole?: () => void;
   wholePreloadActive?: boolean;
   wholePreloadDisabled?: boolean;
+  sentenceTutorOpen?: boolean;
+  onToggleSentenceTutor?: (open: boolean) => void;
+  onSelectChunkText?: (text: string) => void;
   lang: LangCode;
   sel: Selection | null;
   term: Term | undefined;
@@ -142,7 +145,7 @@ function DictionaryDefinitions({ dict, lang, surface, onGloss }: {
   );
 }
 
-export function WordPanel({ lang, sel, term, preparedExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
+export function WordPanel({ lang, sel, term, preparedExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
   const settings = useApp((s) => s.settings);
   const openSettings = useApp((s) => s.openSettings);
   const llmReady = useApp((s) => s.models.some((m) => m.kind === "llm" && m.installed));
@@ -447,6 +450,26 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           )}
         </div>
 
+        <TutorSnippet
+          key={JSON.stringify([lang, sel.surface, sel.sentence])}
+          lang={lang}
+          selection={sel.surface}
+          sentence={sel.sentence}
+          prepared={preparedExplanation}
+          sentenceOpen={sentenceTutorOpen}
+          onToggleSentence={onToggleSentenceTutor ? () => onToggleSentenceTutor(!sentenceTutorOpen) : undefined}
+        />
+
+        {sentenceTutorOpen && sel.sentence.trim().length > 0 && (
+          <SentenceTutorCard
+            key={JSON.stringify([lang, sel.sentence])}
+            lang={lang}
+            sentence={sel.sentence}
+            onSelectChunk={onSelectChunkText}
+            onClose={() => onToggleSentenceTutor?.(false)}
+          />
+        )}
+
         {passageChunk && (
           <div className="wp-chunk" aria-label={t("Traduction du groupe de mots", "Chunk translation")}>
             <strong lang={lang} dir="auto">{displayText(passageChunk.text, lang)}</strong>
@@ -455,7 +478,6 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           </div>
         )}
         <details className="lookup-details"><summary>{t("Dictionnaire et outils", "Dictionary and tools")}</summary><div>
-        <ReaderExplain key={JSON.stringify([lang, sel.surface, sel.sentence])} lang={lang} selection={sel.surface} sentence={sel.sentence} prepared={preparedExplanation} />
         {onSaveClip && <button className="btn sm soft" type="button" onClick={() => onSaveClip(aiState === "done" ? ai : "")}>
           <Icon name="speaker" size={15} /> {t("Enregistrer avec l’audio", "Save with audio")}
         </button>}

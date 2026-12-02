@@ -23,7 +23,7 @@ import { naturalVoiceFor, naturalVoices, naturalVoiceSpeaks, pronounce } from ".
 import { loadVoices, sayWord, voicesFor } from "../lib/tts";
 import { panelOptions, readerLook, readerProfile, SIZE_MAX, SIZE_MIN } from "../lib/reading";
 import { ChineseStudyOptions } from "./reader/ChineseStudy";
-import { ChunkModeOptions, FontPicker, LayoutPicker, PaperPicker, lineHeightOptions, widthOptions } from "./reader/Display";
+import { FontPicker, LayoutPicker, PaperPicker, lineHeightOptions, widthOptions } from "./reader/Display";
 import type { GpuInfo, LangCode, ModelRow } from "../lib/types";
 import { BackupSection } from "./BackupSection";
 import { StorageSection } from "./StorageSection";
@@ -560,11 +560,8 @@ function ReadingPane() {
   const size = profile.size;
   return (
     <>
-      <Section title={t("Mode expressions", "Chunk mode")}>
-        <div className="set-card"><ChunkModeOptions /></div>
-      </Section>
       <LookPreview />
-      <Section title={t("Lecture normale", "Normal reading")}>
+      <Section title={t("Lecture", "Reading")}>
         <div className="set-card">
           {lang === "zh" && <ChineseStudyOptions />}
           <div className="set-row set-stack">

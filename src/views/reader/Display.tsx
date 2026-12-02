@@ -377,7 +377,6 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
         <div ref={onPlaybackHost} className="reader-playback-settings" />
       </section>
       <section hidden={tab !== "study"} className="reader-preference-section">
-        <ChunkModeOptions compact />
         {lang === "zh" && <ChineseStudyOptions compact />}
         {toggle("reader_inline_translations", t("Traductions sous les mots", "Translations below words"))}
         {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"))}
