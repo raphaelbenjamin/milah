@@ -1,6 +1,14 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical build with AI controls grouped by feature
+## Current handoff · Canonical compact vocabulary inspector
+
+- Packaged source `415cb504df38c2d50f13c5eda749a05f5991e965` on `codex/mila-reading-room` builds on the grouped AI Settings milestone. The contextual translation is authoritative. Tutor notes provide optional vocabulary information and never replace the displayed translation. Translation prompts, routing, and cache keys retain their behavior.
+- The docked inspector shows useful enrichment directly. Sentence breakdown remains an explicit action under Dictionary and tools. Probable transcription corrections appear as suggestions. Vocabulary preparation in the Reader's AI menu covers the current page (zero pages ahead), subsequent pages, or the whole lesson. It skips Known and ignored terms, deduplicates exact word and sentence pairs, reuses compatible notes, and reads any matching contextual translation without making a translation request. Cancellation stops after the in-flight batch.
+- Focused check `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline --locked tutor_` reported `2 passed; 0 failed; 192 filtered out`. The single `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` included TypeScript and Vite and finished the release profile in `2m 27s`. Strict signature and embedded asset verification passed. Native appearance and live model output await user evaluation.
+- Canonical bundle `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`. Executable SHA-256 `b506276622ee5bdaf46ffadd7e88e8d9042b314a9586d00728087dce23758b5d`, modified `2026-12-02T22:37:01.440037+00:00`. Production assets `index-C-kueu94.js and index-BzhCE1I0.css`. [Build receipt](docs/mila/verified-builds.json)
+- Existing working-tree screenshot changes and local agent files remain outside this milestone.
+
+## Historical handoff · Canonical build with AI controls grouped by feature
 
 - Packaged source `c24d0930a7edce458f712615699635c6e91f4fe2` on `codex/mila-reading-room` includes `1230048`. Settings groups each engine with its active model selector. The Word inspector Tutor model also powers page-ahead Tutor notes and sentence breakdown. Translation preload has its own row for batch word translations. Local features share a model. Instant translation and chat share the existing model for providers other than ChatGPT. ChatGPT model lists still come from the account catalog.
 - The ChatGPT account section contains authentication, status, and model refresh. The shared Settings background rule now preserves the dropdown indicator’s position and repeat settings. AI Settings keeps its platform dropdown indicator.

@@ -45,5 +45,16 @@
       "index-DSn1t6od.css"
     ],
     "evidence": "Canonical AI Settings build. Engine and model controls appear together by feature. Provider routing and catalogs are unchanged. Strict deep signature verification and embedded production asset checks passed. Native visual verification is reserved for the user."
+  },
+  {
+    "revision": "415cb504df38c2d50f13c5eda749a05f5991e965",
+    "sha256": "b506276622ee5bdaf46ffadd7e88e8d9042b314a9586d00728087dce23758b5d",
+    "executableModifiedAt": "2026-12-02T22:37:01.440037+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-C-kueu94.js",
+      "index-BzhCE1I0.css"
+    ],
+    "evidence": "Canonical compact vocabulary inspector. Contextual translation remains authoritative. Vocabulary preparation supports the current page, upcoming pages and the whole lesson. Two targeted Tutor parsing and cache tests passed with mocked data. The embedded production assets and strict signature check passed. Native evaluation is reserved for the user."
   }
 ]
