@@ -162,15 +162,16 @@ export function PagePreloadMenu({
             <PageJobRow
               key={`tutor-${tutorEngine}`}
               icon="bulb"
-              label={t("Vocabulaire", "Vocabulary")}
+              label={t("Aides de lecture", "Word learning hints")}
               job={tutor}
               countLabel={t("Pages suivantes (0 = page actuelle)", "Pages ahead (0 = current page)")}
               disabled={!hasText || running}
             />
+            <small className="muted">{t("Affiche des expressions utiles ou des astuces dans le panneau Mot.", "Adds useful phrases or quick tips to the Word inspector.")}</small>
             {tutor.startWholeLesson && (
               <button type="button" className="btn sm ghost" disabled={!hasText || running || tutor.enabled}
                 onClick={tutor.startWholeLesson}>
-                {t("Préparer le vocabulaire de toute la leçon", "Prepare whole lesson vocabulary")}
+                {t("Précharger les aides pour toute la leçon", "Preload hints for the whole lesson")}
               </button>
             )}
             <div className="mila-ai-engine-row">

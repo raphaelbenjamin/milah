@@ -211,6 +211,7 @@ export interface Explanation {
   correction?: string;
   vocabulary?: TutorVocabulary;
   expanded?: boolean;
+  compact?: boolean;
 }
 
 export interface SentenceChunk {

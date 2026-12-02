@@ -96,12 +96,14 @@ export function readCachedExplanation(lang: LangCode, selection: string, sentenc
   return request;
 }
 
-export function requestExplanation(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string) {
+export function requestExplanation(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string): Promise<Explanation> {
   const key = explanationKey(lang, selection, sentence);
   const hit = explanationCache.get(key);
   if (hit?.expanded) return Promise.resolve(hit);
   const current = pending.get(key);
-  if (current) return current;
+  if (current) return current.then((answer) =>
+    answer.compact && explanationKey(lang, selection, sentence) === key ? requestExplanation(lang, selection, sentence, contextualTranslation) : answer,
+  );
   const request = api().explainSelection(lang, selection, sentence, contextualTranslation)
     .then((res) => remember(explanationCache, key, res))
     .finally(() => pending.delete(key));
@@ -231,7 +233,7 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
     setProgress({ done, total: targets.size, running: true });
     try {
       const entries = [...targets];
-      const size = loadBatch ? (translation ? 300 : useApp.getState().settings.online_explain_engine === "chatgpt" ? 6 : 3) : 1;
+      const size = loadBatch ? (translation || useApp.getState().settings.online_explain_engine === "chatgpt" ? 300 : 3) : 1;
       for (let i = 0; i < entries.length; i += size) {
         if (batch.signal.aborted) break;
         const group = entries.slice(i, i + size);

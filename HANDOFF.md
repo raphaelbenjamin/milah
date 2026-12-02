@@ -1,6 +1,12 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical compact vocabulary inspector
+## Current handoff · Fast word learning hints in source
+
+- The Reader’s AI menu now calls the batch job **Word learning hints**. ChatGPT sends up to 300 uncached targets in one request. Each target carries the selected word, its context and offset, and the existing contextual gloss where available. The response is a line per word with a reusable phrase and gloss, a brief usage tip, or an empty result. Local AI still uses smaller batches. Full word details and the Chinese quiz retain separate behavior.
+- Hints appear in the Word inspector, where phrases can be pronounced and saved. **More word details** is optional. The existing contextual translation remains authoritative. Compatible Tutor notes are reused and cancellation still stops after the active batch.
+- TypeScript and three focused Tutor tests passed, including mocked parsing of 300 hints. Canonical Mila.app remains at `415cb50`. This follow-up contains source changes only. Live provider latency is unmeasured.
+
+## Historical handoff · Canonical compact vocabulary inspector
 
 - Packaged source `415cb504df38c2d50f13c5eda749a05f5991e965` on `codex/mila-reading-room` builds on the grouped AI Settings milestone. The contextual translation is authoritative. Tutor notes provide optional vocabulary information and never replace the displayed translation. Translation prompts, routing, and cache keys retain their behavior.
 - The docked inspector shows useful enrichment directly. Sentence breakdown remains an explicit action under Dictionary and tools. Probable transcription corrections appear as suggestions. Vocabulary preparation in the Reader's AI menu covers the current page (zero pages ahead), subsequent pages, or the whole lesson. It skips Known and ignored terms, deduplicates exact word and sentence pairs, reuses compatible notes, and reads any matching contextual translation without making a translation request. Cancellation stops after the in-flight batch.

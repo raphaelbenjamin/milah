@@ -69,8 +69,9 @@ export function WordTutorAction({ tutor }: { tutor: ReturnType<typeof useWordTut
         <Icon name="sparkle" size={14} />
         {tutor.busy ? t("Préparation de la fiche…", "Preparing tutor note…")
           : tutor.error ? t("Réessayer", "Retry")
-          : tutor.answer ? t("Actualiser le vocabulaire", "Refresh vocabulary")
-            : t("Préparer le vocabulaire", "Prepare vocabulary")}
+          : tutor.answer?.compact ? t("Plus de détails", "More word details")
+            : tutor.answer ? t("Actualiser la fiche", "Refresh word details")
+            : t("Obtenir une fiche", "Get word details")}
       </button>
       {tutor.error && (
         <div className="wp-note mila-tutor-error" role="status">
