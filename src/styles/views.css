@@ -2889,14 +2889,19 @@
   font-weight: 550;
   color: var(--muted);
 }
-.chatgpt-account .online-model > span {
-  flex: 1;
+.ai-feature-controls {
+  display: grid;
+  gap: 6px;
+  flex: 0 1 14rem;
   min-width: 0;
 }
-.chatgpt-account .online-model small {
-  display: block;
-  margin-top: 3px;
-  font-weight: 400;
+.set-row.ai-feature-row .ai-feature-controls :is(.select, .input) {
+  width: 100%;
+}
+@container settings (max-width: 480px) {
+  .ai-feature-controls {
+    flex-basis: auto;
+  }
 }
 .online-url .input,
 .online-model .input {

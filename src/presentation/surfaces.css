@@ -627,7 +627,7 @@
 
 .app.immersive .set-row .select {
   font-family: var(--room-font);
-  background: var(--room-fill);
+  background-color: var(--room-fill);
   color: var(--room-ink);
   border: 1px solid var(--room-rule);
   border-radius: 8px;
