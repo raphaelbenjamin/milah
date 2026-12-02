@@ -1,6 +1,11 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Fast word learning hints in source
+## Current handoff · Glass Sunrise Horizon icon in source
+
+- Replaced the app artwork with the user’s Glass Sunrise Horizon image. The 1024 × 1024 export isolates the glass tile on a transparent canvas with macOS-style padding. The existing Tauri pipeline generated the checked-in icon assets used by the bundle, About and onboarding.
+- Confirmed PNG dimensions and transparency with `sips` and extracted the macOS iconset with `iconutil`. The canonical bundle remains at `415cb50` pending a requested build.
+
+## Historical handoff · Fast word learning hints in source
 
 - The Reader’s AI menu now calls the batch job **Word learning hints**. ChatGPT sends up to 300 uncached targets in one request. Each target carries the selected word, its context and offset, and the existing contextual gloss where available. The response is a line per word with a reusable phrase and gloss, a brief usage tip, or an empty result. Local AI still uses smaller batches. Full word details and the Chinese quiz retain separate behavior.
 - Hints appear in the Word inspector, where phrases can be pronounced and saved. **More word details** is optional. The existing contextual translation remains authoritative. Compatible Tutor notes are reused and cancellation still stops after the active batch.

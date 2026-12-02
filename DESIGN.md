@@ -27,7 +27,7 @@ This register takes precedence over historical prototype dimensions below. Appro
 | Control materials | The macOS window material comes from the Rust bridge. React renders the dock and contextual controls in WKWebView. Use semantic buttons and search inputs with focus rings, HTML selects for filtering and sorting, grouped pressed buttons for density, and the existing accessible menu and sheet mechanisms. Keep reading text and form rows opaque. |
 | Appearance | Use the system UI font, warm white or charcoal paper, and one subdued selection color. Shared variables and component styles for this slice live in `src/presentation/`. Existing paper and writing-system preferences take precedence within prose. |
 | Secondary surfaces | Use the shared search field, toolbar controls and segmented controls across routes. Keep tables, forms and list rows opaque. Settings uses a compact category list and grouped rows, with a direct switch between panes. |
-| App identity | Use the approved glass open-book artwork in the macOS bundle, About and onboarding. The original is `design/icon-source.png`. Generate platform exports from the transparent `design/icon-1024.png` with `node scripts/design.mjs`. |
+| App identity | Use the approved Glass Sunrise Horizon artwork in the macOS bundle, About and onboarding. The original is `design/icon-source.png`. Generate platform exports from the centered, transparent macOS-style crop in `design/icon-1024.png` with `node scripts/design.mjs`. |
 
 The sections below preserve the original Immersive architecture and prototype specifications. The table above describes the newer production composition.
 
