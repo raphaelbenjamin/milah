@@ -1,0 +1,44 @@
+.sheet:has(.import-intake) .sheet-head { padding: 20px 24px 14px; border-bottom: 0; }
+.sheet:has(.import-intake) .sheet-head h2 { font-size: 20px; font-weight: 620; letter-spacing: -.025em; }
+.sheet:has(.import-intake) .sheet-body { padding: 0 24px; }
+.sheet:has(.import-intake) .sheet-foot { padding: 14px 24px 20px; border-top: 0; }
+.import-intake { display: grid; gap: 10px; color: var(--mila-ink-secondary); }
+.import-well {
+  display: grid; justify-items: center; align-content: center; gap: 8px;
+  min-height: clamp(148px, 23vh, 200px); padding: 18px; border-radius: 14px;
+  border: 1px dashed var(--mila-hairline-strong); background: var(--mila-surface-subtle);
+  color: var(--mila-ink); cursor: pointer; text-align: center;
+  transition: background-color 140ms var(--mila-ease), border-color 140ms var(--mila-ease), transform 110ms var(--mila-ease);
+}
+.import-well:hover:enabled { background: var(--mila-surface-hover); border-color: var(--mila-ink-tertiary); }
+.import-well:active:enabled { transform: scale(0.992); }
+.import-well:disabled { opacity: 0.72; cursor: default; }
+.import-well-icon { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 2px; border-radius: 12px; background: var(--mila-surface); box-shadow: var(--mila-card-shadow); color: var(--mila-ink); }
+.import-well strong { font: 560 16px/1.35 var(--mila-font); }
+.import-well > span:last-child { font: 400 12px/1.55 var(--mila-font); color: var(--mila-ink-secondary); }
+.import-or { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--mila-ink-tertiary); padding: 2px 0; }
+.import-or::before,.import-or::after { content: ''; height: 1px; background: var(--mila-hairline); flex: 1; }
+.import-paste {
+  box-sizing: border-box; width: 100%; min-height: 84px; max-height: 22vh; resize: vertical;
+  border-radius: 10px; padding: 11px 14px; border: 1px solid var(--mila-hairline-strong);
+  color: var(--mila-ink); background: var(--mila-surface); font: 400 14px/1.5 var(--mila-font);
+  transition: border-color 140ms var(--mila-ease), box-shadow 140ms var(--mila-ease);
+}
+.import-paste::placeholder { color: var(--mila-ink-tertiary); }
+.import-paste:focus { outline: none; border-color: var(--mila-accent); box-shadow: 0 0 0 3px var(--mila-accent-soft); }
+.import-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-end: auto; }
+.import-sources button,.import-back {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px;
+  font: 500 12.5px/1 var(--mila-font); color: var(--mila-ink); padding: 0 11px;
+  border: 1px solid var(--mila-hairline); border-radius: 8px;
+  background: var(--mila-surface-subtle); cursor: pointer;
+  transition: background-color 130ms var(--mila-ease), border-color 130ms var(--mila-ease), transform 110ms var(--mila-ease);
+}
+.import-back { margin-bottom: 12px; }
+.import-sources button:hover,.import-back:hover { background: var(--mila-surface-hover); border-color: var(--mila-hairline-strong); }
+.import-sources button:active,.import-back:active { transform: scale(0.97); }
+.import-intake :focus-visible,.import-sources button:focus-visible,.import-back:focus-visible { outline: 2px solid var(--mila-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .import-well,.import-paste,.import-sources button,.import-back { transition: none; }
+  .import-well:active:enabled,.import-sources button:active,.import-back:active { transform: none; }
+}

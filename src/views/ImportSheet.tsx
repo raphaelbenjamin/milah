@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Upload } from "lucide-react";
 import { Icon, type IconName } from "../components/Icon";
-import { Segmented, Sheet } from "../components/ui";
+import { Sheet } from "../components/ui";
+import "./import/import-sheet.css";
 import { SearchField } from "../presentation/WindowControls";
 import { api, errorText, isTauri } from "../lib/api";
 import { prepareCover, youtubeId } from "../lib/covers";
@@ -9,6 +11,7 @@ import { cleanTitle, useDiscover } from "../lib/discover";
 import { MEASURED, stageText, useImports, type JobSpec } from "../lib/imports";
 import {
   MEDIA_EXT,
+  TEXT_EXT,
   matchSubtitledMedia,
   baseName,
   cleanText,
@@ -31,14 +34,6 @@ import type { BookChapter, CreatedBook, DiscoverItem, ImportEvent, LinkInfo, Lin
 import { PodcastTab, usePodcastForm } from "./import/PodcastTab";
 
 type Tab = ImportTab;
-
-const tabs = (): { id: Tab; label: string; icon: IconName }[] => [
-  { id: "text", label: t("Texte", "Text"), icon: "text" },
-  { id: "link", label: t("Lien", "Link"), icon: "link" },
-  { id: "file", label: t("Fichier", "File"), icon: "file" },
-  { id: "media", label: t("Audio et vidéo", "Audio and video"), icon: "wave" },
-  { id: "podcast", label: "Podcast", icon: "podcast" },
-];
 
 interface Pending {
   title: string;
@@ -236,16 +231,8 @@ export function ImportSheet() {
       return;
     }
     if (files && files.length) {
-      const media = files.filter((f) => MEDIA_EXT.includes(extOf(f)));
-      const docs = files.filter((f) => !MEDIA_EXT.includes(extOf(f)));
-      if (media.length && !docs.length) {
-        setTab("media");
-        setMediaFiles(media);
-      } else {
-        setTab("file");
-        void loadDocs(docs);
-      }
-    }
+      void acceptFiles(files);
+    } else setTab("text");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, files, item, linkToOpen, tabToOpen]);
 
@@ -408,6 +395,7 @@ export function ImportSheet() {
         if (ext === "epub") {
           const b = await extractEpub(data);
           // pages de garde, table des matières, mentions légales : décochées, mais là si on les veut
+          setTab("file");
           setBook({ title: b.title, chapters: b.chapters.map((c) => ({ ...c, on: !c.extra })), cover: b.cover, source: p });
           return;
         }
@@ -423,7 +411,13 @@ export function ImportSheet() {
           pend.push({ title: baseName(p), text: cleanText(decodeText(data)), kind: "text", source: p });
         }
       }
-      if (pend.length === 1) setPreview(pend[0]);
+      if (pend.some(document => !document.text.trim())) {
+        throw new Error(t("Ce fichier ne contient aucun texte lisible.", "The file contains no readable text."));
+      }
+      if (pend.length === 1) {
+        setTab("file");
+        setPreview(pend[0]);
+      }
       else if (pend.length > 1) {
         const ids = await create(pend, true);
         finish(ids, t(`${ids.length} leçons créées`, `${ids.length} lessons created`));
@@ -431,9 +425,38 @@ export function ImportSheet() {
     });
   }
 
+  async function acceptFiles(paths: string[]) {
+    if (!paths.length) return;
+    const media = paths.filter(path => MEDIA_EXT.includes(extOf(path)));
+    if (paths.some(path => ![...MEDIA_EXT, ...TEXT_EXT].includes(extOf(path)))) {
+      setError(t("Ce format de fichier est indisponible.", "This file format is unsupported."));
+      return;
+    }
+    if (media.length && media.length !== paths.length) {
+      setTab("media");
+      setError(t("Pour associer un média à ses sous-titres, sélectionnez-les avec la commande ci-dessous. Importez les documents séparément.",
+        "To pair media and subtitles, choose them together below. Import other documents separately."));
+      return;
+    }
+    if (paths.length > 1 && paths.some(path => extOf(path) === "epub")) {
+      setError(t("Choisissez un livre EPUB à la fois pour vérifier ses chapitres.", "Choose one EPUB at a time to review its chapters."));
+      return;
+    }
+    setError(null);
+    if (media.length) {
+      setTab("media");
+      setMediaFiles(media);
+    } else {
+      await loadDocs(paths);
+    }
+  }
+
   const chooseDocs = async () => {
-    const paths = await pickFiles([{ name: t("Textes et livres", "Texts and books"), extensions: ["epub", "pdf", "txt", "md", "srt", "vtt", "html", "htm"] }]);
-    if (paths.length) await loadDocs(paths);
+    try {
+      await acceptFiles(await pickFiles([{ name: t("Fichiers compatibles", "Supported files"), extensions: [...TEXT_EXT, ...MEDIA_EXT] }]));
+    } catch (e) {
+      setError(errorText(e));
+    }
   };
 
   // un livre : ses chapitres et sa playlist, une seule carte dans la bibliothèque
@@ -538,13 +561,37 @@ export function ImportSheet() {
     );
   };
 
+  const address = text.trim();
+  const link = LONE_LINK.test(address);
+  const multipleLinks = address.split(/\s+/).length > 1 && address.split(/\s+/).every(value => LONE_LINK.test(value));
+  const openSource = (source: Tab) => {
+    setTab(source);
+    setBook(null);
+    setPreview(null);
+    setFound(null);
+    setError(null);
+  };
+  const submitPaste = () => {
+    if (!link) return createText();
+    const target = /^www\./i.test(address) ? `https://${address}` : address;
+    setUrl(target);
+    setTab("link");
+    return probeLink(target);
+  };
+
   let footer: React.ReactNode = null;
   if (!busy) {
     if (tab === "text")
       footer = (
-        <button className="btn primary" disabled={wordCount(text) < 3} onClick={createText}>
-          {t("Créer la leçon", "Create the lesson")}
-        </button>
+        <>
+          <div className="import-sources">
+            <button type="button" onClick={() => openSource("media")}><Icon name="wave" size={15} />{t("Audio et vidéo", "Audio & video")}</button>
+            <button type="button" onClick={() => openSource("podcast")}><Icon name="podcast" size={15} />Podcast</button>
+          </div>
+          <button className="btn primary" disabled={multipleLinks || (!link && wordCount(text) < 3)} onClick={submitPaste}>
+            {link ? t("Ouvrir le lien", "Open link") : t("Importer", "Import")}
+          </button>
+        </>
       );
     if (tab === "link" && !preview && !found)
       footer = (
@@ -578,7 +625,10 @@ export function ImportSheet() {
     if ((tab === "link" || tab === "file") && preview)
       footer = (
         <>
-          <button className="btn ghost" onClick={() => setPreview(null)}>
+          <button className="btn ghost" onClick={() => {
+            setPreview(null);
+            if (tab === "file") setTab("text");
+          }}>
             {t("Retour", "Back")}
           </button>
           <button
@@ -629,26 +679,11 @@ export function ImportSheet() {
   }
 
   return (
-    <Sheet open={open} onClose={() => !busy && close()} title={t(`Importer ${inLang(lang)}`, `Import ${inLang(lang)}`)} footer={footer}>
-      {!busy && (
-        <div className="import-tabs">
-          <Segmented
-            id="import-source"
-            label={t("Source de l’import", "Import source")}
-            value={tab}
-            onChange={(source) => {
-              setTab(source);
-              setPreview(null);
-              setBook(null);
-              setFound(null);
-              setError(null);
-            }}
-            options={tabs().map(({ id, label, icon }) => ({
-              value: id,
-              label: <><Icon name={icon} size={15} /> {label}</>,
-            }))}
-          />
-        </div>
+    <Sheet width={558} open={open} onClose={() => !busy && close()} title={t(`Importer ${inLang(lang)}`, `Import ${inLang(lang)}`)} footer={footer}>
+      {!busy && tab !== "text" && (
+        <button className="import-back" type="button" onClick={() => openSource("text")}>
+          <Icon name="left" size={14} />{t("Sources d’import", "Import sources")}
+        </button>
       )}
 
       {busy ? (
@@ -696,40 +731,34 @@ export function ImportSheet() {
           )}
 
           {!preview && tab === "text" && (
-            <>
-              <div className="field">
-                <label htmlFor="imp-title">{t("Titre (facultatif)", "Title (optional)")}</label>
-                <input id="imp-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("Ex. : Chapitre 1", "E.g. Chapter 1")} />
-              </div>
-              <div className="field">
-                <label htmlFor="imp-text">{t(`Texte ${inLang(lang)}`, `Text ${inLang(lang)}`)}</label>
-                <textarea
-                  id="imp-text"
-                  className="textarea"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder={t("Collez ici un article, un chapitre, des paroles…", "Paste an article, a chapter, song lyrics… here")}
-                />
-              </div>
-              {LONE_LINK.test(text.trim()) ? (
-                <div className="file-item link-pasted">
-                  <Icon name="link" size={16} />
-                  <span className="grow">{t("Vous avez collé un lien.", "You pasted a link.")}</span>
-                  <button
-                    className="btn sm accent"
-                    onClick={() => {
-                      setUrl(text.trim());
-                      setText("");
-                      setTab("link");
-                    }}
-                  >
-                    {t("L'ouvrir comme lien", "Open it as a link")}
-                  </button>
-                </div>
-              ) : (
-                <span className="import-hint num">{count(wordCount(text), "mot", "mots", "word", "words")}</span>
-              )}
-            </>
+            <div className="import-intake">
+              <button type="button" className="import-well" disabled={!isTauri} onClick={chooseDocs}>
+                <span className="import-well-icon"><Upload size={22} strokeWidth={1.5} aria-hidden /></span>
+                <strong>{isTauri ? t("Déposez des fichiers ici ou cliquez pour parcourir", "Drop files here or click to browse") : t("Les fichiers s’importent dans Mila pour ordinateur", "Open Mila on desktop to import files")}</strong>
+                <span>EPUB, PDF, TXT, Markdown, HTML, SRT, VTT<br />{t("Fichiers audio et vidéo", "Audio and video files")}</span>
+              </button>
+              <div className="import-or">{t("ou", "or")}</div>
+              <textarea
+                id="imp-text"
+                className="import-paste"
+                dir="auto"
+                value={text}
+                aria-label={t("Texte ou lien", "Text or link")}
+                placeholder={t("Collez du texte ou un lien…", "Paste text or a link…")}
+                onChange={event => setText(event.target.value)}
+                onKeyDown={event => {
+                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !multipleLinks && (link || wordCount(text) >= 3)) {
+                    event.preventDefault();
+                    void submitPaste();
+                  }
+                }}
+              />
+              {multipleLinks ? <span className="import-hint" role="status">{t("Importez un seul lien à la fois.", "Import one link at a time.")}</span>
+                : address && !link && wordCount(text) < 3 ? <span className="import-hint" role="status">{t("Saisissez au moins trois mots.", "Enter at least three words.")}</span> : null}
+              {address && !link && !multipleLinks && <input id="imp-title" className="input" value={title}
+                aria-label={t("Titre (facultatif)", "Title (optional)")} placeholder={t("Titre (facultatif)", "Title (optional)")}
+                onChange={event => setTitle(event.target.value)} />}
+            </div>
           )}
 
           {!preview && tab === "link" && !found && (

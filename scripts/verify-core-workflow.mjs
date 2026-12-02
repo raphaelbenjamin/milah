@@ -156,22 +156,27 @@ async function main() {
     const longSentence = "La bibliothèque silencieuse gardait chaque manuscrit précieux dans une lumière douce et claire. Les voyageurs lisaient tranquillement jusqu'au soir pendant que la pluie tombait doucement sur le toit vitré.";
     const multiPageText = Array.from({ length: 18 }, (_, i) => `Paragraphe ${i + 1}. ${longSentence}`).join("\n\n");
 
-    const importSubmitted = await client.eval(`(() => {
-      const titleInput = document.querySelector('.sheet input[placeholder*="Chapter"], .sheet input');
+    const importTextFilled = await client.eval(`(() => {
       const textarea = document.querySelector('.sheet textarea');
       if (!textarea) return false;
-      const setVal = (el, val) => {
-        const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-        const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
-        setter.call(el, val);
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      };
-      if (titleInput) setVal(titleInput, "E2E Immersion Book");
-      setVal(textarea, ${JSON.stringify(multiPageText)});
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+      setter.call(textarea, ${JSON.stringify(multiPageText)});
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     })()`);
-    assert.equal(importSubmitted, true, "Filled Import title & multi-page text");
-    await sleep(150);
+    assert.equal(importTextFilled, true, "Filled Import multi-page text");
+    await sleep(120);
+
+    const importTitleFilled = await client.eval(`(() => {
+      const titleInput = document.querySelector('.sheet #imp-title, .sheet input');
+      if (!titleInput) return false;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(titleInput, "E2E Immersion Book");
+      titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    })()`);
+    assert.equal(importTitleFilled, true, "Filled Import optional title");
+    await sleep(100);
 
     const created = await client.eval(`(() => {
       const btn = [...document.querySelectorAll('.sheet button.primary')].find((b) => !b.disabled);
@@ -262,9 +267,10 @@ async function main() {
     assert.equal(finalPanel.ai, `“${finalClicked.text}” (preview)`, "Preview translation belongs to the final word");
     console.log(`PASS step 6: Rapid clicks resolved cleanly to "${finalPanel.head}" -> "${finalPanel.ai}"`);
 
-    // Step 7: Save word status (click status "1") -> verify Vocabulary persists across full app reload
+    // Step 7: Save word status (click "Learning" / status 1) -> verify Vocabulary persists across full app reload
     const savedStatus = await client.eval(`(() => {
-      const btn = document.querySelector('.wp-float .status-levels button');
+      const btns = [...document.querySelectorAll('.wp-float .status-levels button')];
+      const btn = btns.find((b) => /learning|apprentissage/i.test(b.textContent ?? "")) ?? btns[1] ?? btns[0];
       if (!btn) return false;
       btn.click();
       return true;
@@ -282,7 +288,7 @@ async function main() {
     }
 
     const foundInLibrary = await client.eval(`(() => {
-      const titles = [...document.querySelectorAll('.shelf-caption h3')].map((n) => n.textContent?.trim());
+      const titles = [...document.querySelectorAll('.mila-card-title, .shelf-caption h3')].map((n) => n.textContent?.trim());
       return titles.includes("E2E Immersion Book");
     })()`);
     assert.equal(foundInLibrary, true, "Imported book persists in Library after reload");
