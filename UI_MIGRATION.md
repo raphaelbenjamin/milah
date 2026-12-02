@@ -15,7 +15,7 @@ Baseline `37077d7` on `codex/mila-reading-room`. Antigravity added shared Readin
 | Docked word inspector | Functionally verified | Opaque inspector, close, resize, word and phrase lookup, keyboard shortcut, dock clearance, RTL. |
 | Audio and video | Functionally verified | Transport, timeline, rate, volume, follow, TTS, repeat, captions, cinema, audio-only and playlist advance. |
 | Vocabulary | Functionally verified | Find, status filters and counts, CSV, phrase and context columns, table rows, empty and focus. |
-| Training and Lightning cards | Functionally verified | Drill modes and scope, level selection, voice and Azure settings, toggles, keyboard, answer feedback, flashcard controls and results. |
+| Training and Lightning cards | Implemented | Reconstructed Training (action-first header, single scope bar, `Tools` & `Options` popovers, per-level `Prepare` menu, focused drill stage with `134.5px` dock clearance at `980×640`, verified `1 / 4 -> 2 / 4` in Chromium preview). Lightning cards populated review remains to exercise. |
 | Progress | Functionally verified | Goals, streak, period/metric, activity chart, heatmap, milestones, hover details, empty and loading. |
 | Discover | Implemented | Sources/level/media filters, refresh, loading/error/empty states, feed, preview/import, context menus and pagination. |
 | Search results | Implemented | Discover query and providers, filters, sort, saved results, source links, empty/error, preview, duplicate import. Library and Vocabulary find are tracked on their routes. |

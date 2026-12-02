@@ -1,8 +1,17 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
-import { Segmented, Switch } from "../components/ui";
-import { ToolButton, WindowBar } from "../presentation/WindowControls";
+import {
+  Menu,
+  MilaButton,
+  MilaDragBar,
+  MilaEmptyState,
+  MilaFilterPills,
+  MilaPageHeader,
+  MilaProgressBar,
+  MilaSegmented,
+  Switch,
+} from "../components/mila";
 import { api, errorText, isTauri } from "../lib/api";
 import { t } from "../lib/i18n";
 import { naturalVoiceReady, pronounce, stopPronunciation } from "../lib/pronounce";
@@ -72,6 +81,9 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
   const [azureSaved, setAzureSaved] = useState<string | null>(null);
   const [azureSaving, setAzureSaving] = useState(false);
   const [showAudioSettings, setShowAudioSettings] = useState(false);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const [optionsMenuOpen, setOptionsMenuOpen] = useState(false);
+  const [openLevelMenu, setOpenLevelMenu] = useState<string | null>(null);
   const azureEnabled = useApp((s) => s.settings.training_audio_provider === "azure");
   const configuredVoice = useApp((s) => s.settings[`training_azure_voice_${lang}`]);
   const defaultVoice = ({ he: "he-IL-HilaNeural", de: "de-DE-KatjaNeural", en: "en-US-JennyNeural",
@@ -496,93 +508,231 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
     example: t("Créer les exemples", "Generate examples"),
   };
 
+  const uncheckedCount = useMemo(
+    () => activeWords.filter(({ term }) => !allRecalled(deck[term])).length,
+    [activeWords, deck],
+  );
+  const optionsActive = shuffle || delay !== "0" || autoplayAudio || audioMode !== "both";
+
+  const drillOptionsMenu = (
+    <Menu
+      align="right"
+      open={optionsMenuOpen}
+      onClose={() => setOptionsMenuOpen(false)}
+      anchor={
+        <MilaButton
+          variant="quiet"
+          size="sm"
+          icon="settings"
+          aria-haspopup="menu"
+          aria-expanded={optionsMenuOpen}
+          aria-pressed={optionsActive || optionsMenuOpen}
+          onClick={() => setOptionsMenuOpen((open) => !open)}
+        >
+          {t("Options", "Options")}
+        </MilaButton>
+      }
+    >
+      <div className="training-options-pop" onClick={(e) => e.stopPropagation()}>
+        {!drill && (
+          <div className="training-opt-row">
+            <span>{t("Mélanger les cartes", "Shuffle cards")}</span>
+            <Switch label={t("Mélanger", "Shuffle")} on={shuffle} onChange={setShuffle} />
+          </div>
+        )}
+        <div className="training-opt-row">
+          <span>{t("Lecture automatique", "Autoplay audio")}</span>
+          <Switch
+            label={t("Lecture automatique", "Autoplay audio")}
+            on={autoplayAudio}
+            onChange={(on) => void setSetting("training_audio_autoplay", on ? "1" : "0").catch((error) => toast(errorText(error), "error"))}
+          />
+        </div>
+        <div className="training-opt-row">{revealPicker}</div>
+        <div className="training-opt-row">{audioModePicker}</div>
+      </div>
+    </Menu>
+  );
+
   return (
     <>
-      <WindowBar hideTitle>
+      <MilaDragBar>
         {!drill && (
-          <ToolButton onClick={onLightning}>
-            <Icon name="cards" size={15} /> {t("Cartes éclair", "Lightning cards")}
-          </ToolButton>
+          <MilaButton variant="quiet" size="sm" icon="cards" onClick={onLightning}>
+            {t("Cartes éclair", "Lightning cards")}
+          </MilaButton>
         )}
-      </WindowBar>
+      </MilaDragBar>
       <div className="view training-view">
         <div className="view-inner">
           {!drill && (
-            <header className="page-head">
-              <h1>{t("Entraînement", "Training")}</h1>
-            </header>
+            <MilaPageHeader
+              title={t("Entraînement", "Training")}
+              meta={
+                words
+                  ? `${activeWords.length} ${t("mots en cours", "learning words")} · ${uncheckedCount} ${t("à revoir", "to review")}`
+                  : undefined
+              }
+            >
+              <Menu
+                align="right"
+                open={toolsMenuOpen}
+                onClose={() => setToolsMenuOpen(false)}
+                anchor={
+                  <MilaButton
+                    variant="quiet"
+                    size="sm"
+                    icon="more"
+                    aria-label={t("Outils d’entraînement", "Training tools")}
+                    aria-haspopup="menu"
+                    aria-expanded={toolsMenuOpen}
+                    onClick={() => setToolsMenuOpen((open) => !open)}
+                  >
+                    {t("Outils", "Tools")}
+                  </MilaButton>
+                }
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="mila-menu-item"
+                  disabled={!!busy || resetting || !unsorted.length}
+                  onClick={() => {
+                    setToolsMenuOpen(false);
+                    void generate("difficulty", unsorted);
+                  }}
+                >
+                  <span className="mila-menu-item__label">
+                    <Icon name="sparkle" size={14} />
+                    <span>{labels.difficulty}</span>
+                  </span>
+                  <span className="muted num">{unsorted.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="mila-menu-item"
+                  disabled={!!busy || resetting || !activeWords.some(({ term }) => !!deck[term]?.difficulty)}
+                  onClick={() => {
+                    setToolsMenuOpen(false);
+                    void generate("difficulty", activeWords.filter(({ term }) => !!deck[term]?.difficulty));
+                  }}
+                >
+                  <span className="mila-menu-item__label">
+                    <Icon name="refresh" size={14} />
+                    <span>{t("Revérifier les catégories", "Recheck categories")}</span>
+                  </span>
+                </button>
+                {isTauri && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mila-menu-item"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setShowAudioSettings((value) => !value);
+                    }}
+                  >
+                    <span className="mila-menu-item__label">
+                      <Icon name="speaker" size={14} />
+                      <span>{t("Réglages audio", "Audio settings")}</span>
+                    </span>
+                  </button>
+                )}
+              </Menu>
+              <MilaButton variant="primary" icon="play" disabled={!practice.length} onClick={start}>
+                {t("S’entraîner", "Start drill")} · {practice.length}
+              </MilaButton>
+            </MilaPageHeader>
           )}
       {drill ? (
         <section className="training-drill" aria-label={t("Exercice", "Practice drill")}>
-          <div className="training-toolbar">
-            <button className="btn ghost" onClick={() => setDrill(null)}>{t("Retour aux mots", "Back to words")}</button>
-            {revealPicker}
-            <label className="training-shuffle">
-              {t("Lecture automatique", "Autoplay audio")}
-              <Switch label={t("Lecture automatique", "Autoplay audio")} on={autoplayAudio}
-                onChange={(on) => void setSetting("training_audio_autoplay", on ? "1" : "0").catch((error) => toast(errorText(error), "error"))} />
-            </label>
-            {audioModePicker}
-            <span className="muted">{Math.min(position + 1, drill.length)} / {drill.length}</span>
+          <div className="training-drill-top">
+            <MilaButton variant="quiet" size="sm" icon="left" onClick={() => setDrill(null)}>
+              {t("Retour", "Back")}
+            </MilaButton>
+            <div className="training-drill-progress">
+              <span className="muted num">{Math.min(position + 1, drill.length)} / {drill.length}</span>
+              <MilaProgressBar value={Math.min(position, drill.length)} max={Math.max(1, drill.length)} accent />
+            </div>
+            {drillOptionsMenu}
           </div>
           {card ? (
             <>
               <RecallCard key={JSON.stringify([position, card.term, card.clipId])} card={card} entry={entry} clip={currentClip} lang={lang} revealed={revealed} reveal={() => setRevealed(true)} />
-              {audioError && <p className="muted" role="status">{audioError}</p>}
-              <div className="training-toolbar">
-                <button className="btn ghost" onClick={() => void playAudio([card.term])}>
-                  <Icon name="speaker" size={16} /> {t("Écouter le mot", "Play word")}
+              {audioError && <p className="muted training-audio-err" role="status">{audioError}</p>}
+              <div className="training-grade-bar">
+                <button type="button" className="btn soft" onClick={() => void grade(false)}>
+                  {t("Revoir", "Again")} <kbd>←</kbd>
+                </button>
+                {!revealed && (
+                  <button type="button" className="btn outline" onClick={() => setRevealed(true)}>
+                    {t("Révéler", "Reveal")} <kbd>Space</kbd>
+                  </button>
+                )}
+                <button type="button" className="btn primary" onClick={() => void grade(true)}>
+                  {t("Connu", "Known")} <kbd>→</kbd>
+                </button>
+              </div>
+              <div className="training-drill-utils">
+                <button type="button" className="btn sm ghost" onClick={() => void playAudio([card.term])}>
+                  <Icon name="speaker" size={14} /> {t("Mot", "Play word")}
                 </button>
                 {currentClip && <>
-                  <button className="btn ghost" onClick={() => void playAudio([], false, currentClip)}>
-                    <Icon name="speaker" size={16} /> {t("Écouter l’original", "Play original")}
+                  <button type="button" className="btn sm ghost" onClick={() => void playAudio([], false, currentClip)}>
+                    <Icon name="speaker" size={14} /> {t("Original", "Play original")}
                   </button>
-                  <button className="btn ghost" onClick={() => {
+                  <button type="button" className="btn sm ghost" onClick={() => {
                     const clip = currentClip;
                     stopAudio();
                     useApp.getState().openLesson(clip.lessonId, { jump: { position: clip.start, token: clip.token } });
                   }}>{t("Ouvrir la source", "Open source")}</button>
-                  {canTranslate(currentClip) && <button className="btn soft" disabled={translating}
+                  {canTranslate(currentClip) && <button type="button" className="btn sm soft" disabled={translating}
                     onClick={() => void translateClips([{ term: card.term, clip: currentClip }])}>
                     {translating ? t("Traduction…", "Translating…") : t("Traduire la phrase", "Translate sentence")}
                   </button>}
                 </>}
-                {example && !currentClip && <button className="btn ghost" onClick={() => void playAudio([example])}>
-                  <Icon name="speaker" size={16} /> {t("Écouter l’exemple", "Play example")}
+                {example && !currentClip && <button type="button" className="btn sm ghost" onClick={() => void playAudio([example])}>
+                  <Icon name="speaker" size={14} /> {t("Exemple", "Play example")}
                 </button>}
-                <button className="btn soft" disabled={revealed} onClick={() => setRevealed(true)}>{t("Révéler · Espace / ↓", "Reveal · Space / ↓")}</button>
-                <button className="btn ghost" disabled={!!busy || resetting} onClick={() => void resetWord(card.term)}
-                  title={t("Supprime le mot du vocabulaire (Q)", "Remove from vocabulary (Q)")}>{t("Rétablir comme nouveau", "Reset to New")} · Q</button>
-                <button className="btn soft" onClick={() => void grade(false)}>{t("Revoir · , / ←", "Again · , / ←")}</button>
-                <button className="btn primary" onClick={() => void grade(true)}>{t("Connu · Espace / →", "Known · Space / →")}</button>
+                <button type="button" className="btn sm ghost" disabled={!!busy || resetting} onClick={() => void resetWord(card.term)}
+                  title={t("Supprime le mot du vocabulaire (Q)", "Remove from vocabulary (Q)")}>{t("Rétablir comme nouveau", "Reset to New")} <kbd>Q</kbd></button>
               </div>
             </>
-          ) : <p role="status">{t("Entraînement terminé.", "Drill complete.")}</p>}
+          ) : (
+            <MilaEmptyState
+              icon="check"
+              title={t("Entraînement terminé.", "Drill complete.")}
+              description={t("Tous les mots de cette série ont été passés en revue.", "You reviewed every card in this session.")}
+              actions={
+                <MilaButton variant="primary" onClick={() => setDrill(null)}>
+                  {t("Retour aux mots", "Back to words")}
+                </MilaButton>
+              }
+            />
+          )}
         </section>
       ) : (
         <>
-          <div className="training-toolbar">
-            <button className="btn soft" disabled={!!busy || resetting || !unsorted.length} onClick={() => void generate("difficulty", unsorted)}>
-              {labels.difficulty} · {unsorted.length}
-            </button>
-            <button className="btn ghost" disabled={!!busy || resetting || !activeWords.some(({ term }) => !!deck[term]?.difficulty)}
-              onClick={() => void generate("difficulty", activeWords.filter(({ term }) => !!deck[term]?.difficulty))}>
-              {t("Revérifier les catégories", "Recheck categories")}
-            </button>
-            {isTauri && <button className="btn ghost" onClick={() => setShowAudioSettings((value) => !value)}
-              aria-expanded={showAudioSettings}>{t("Réglages audio", "Audio settings")}</button>}
-            {audioProgress && <span role="status">{t("Audio", "Audio")} · {audioProgress.done}/{audioProgress.total}</span>}
-            {busy && <span className="muted" role="status">ChatGPT · {labels[busy.task]} · {busy.done}/{busy.total}</span>}
-          </div>
+          {(audioProgress || busy) && (
+            <div className="training-status-banner" role="status">
+              {audioProgress && <span className="num">{t("Audio", "Audio")} · {audioProgress.done}/{audioProgress.total}</span>}
+              {busy && <span className="muted num">ChatGPT · {labels[busy.task]} · {busy.done}/{busy.total}</span>}
+            </div>
+          )}
           {showAudioSettings && (
-            <div className="training-list"><section>
-              <h2>{t("Audio des cartes", "Card audio")}</h2>
+            <div className="training-list training-audio-drawer"><section>
+              <div className="training-level-head">
+                <h2>{t("Réglages audio", "Audio settings")}</h2>
+                <button type="button" className="icon-btn" aria-label={t("Fermer", "Close")} onClick={() => setShowAudioSettings(false)}>
+                  <Icon name="close" size={14} />
+                </button>
+              </div>
               {audioModePicker}
-              <h2>Azure Speech</h2>
               <div className="training-toolbar">
                 <Switch label="Azure Speech" on={azureEnabled}
                   onChange={(on) => void setSetting("training_audio_provider", on ? "azure" : "local").catch((error) => toast(errorText(error), "error"))} />
-                <span>{t("Utiliser Azure", "Use Azure")}</span>
+                <span>{t("Utiliser Azure Speech", "Use Azure Speech")}</span>
                 <span className="muted">{azureSaved ? t("Clé enregistrée", "Key saved") : t("Non configuré", "Not configured")}</span>
               </div>
               <div className="training-toolbar">
@@ -595,28 +745,30 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
               <p className="muted">{t("Les clips manquants sont créés à la lecture et mis en cache. Azure utilise votre quota.", "Missing clips are generated on first play and saved. Azure generation uses your speech quota.")}</p>
             </section></div>
           )}
-          <section className="training-setup" aria-label={t("Exercice", "Drill setup")}>
-            <h2 className="training-setup-title">{t("Exercice", "Drill setup")}</h2>
-            <Segmented id="training-difficulty" label={t("Difficulté", "Difficulty")} value={difficulty}
+          <div className="training-scope-bar" aria-label={t("Filtres d’exercice", "Drill filters")}>
+            <MilaFilterPills
+              label={t("Difficulté", "Difficulty")}
+              value={difficulty}
               onChange={(v) => { setDifficulty(v); setLimit(100); }}
-              options={[{ value: "all", label: t("Toutes", "All levels") }, ...tiers]} />
-            <div className="training-toolbar">
-              <Segmented id="training-recall" label={t("Dernier résultat", "Last result")} value={filter}
+              options={[{ value: "all", label: t("Toutes", "All levels") }, ...tiers]}
+            />
+            <div className="training-scope-bar__right">
+              <MilaSegmented
+                label={t("Dernier résultat", "Last result")}
+                value={filter}
                 onChange={(v) => { setFilter(v); setLimit(100); }}
                 options={[
-                  { value: "all", label: t("Tous", "All words") },
-                  { value: "unchecked", label: t("Non cochés", "Unchecked") },
-                  { value: "checked", label: t("Cochés", "Checked") },
-                ]} />
-              <div className="training-shuffle">
-                <span>{t("Mélanger", "Shuffle")}</span>
-                <Switch label={t("Mélanger", "Shuffle")} on={shuffle} onChange={setShuffle} />
-              </div>
-              {revealPicker}
-              <button className="btn primary" disabled={!practice.length} onClick={start}>{t("S’entraîner", "Start drill")} · {practice.length}</button>
+                  { value: "all", label: t("Tous", "All") },
+                  { value: "unchecked", label: t("À revoir", "To review") },
+                  { value: "checked", label: t("Revus", "Reviewed") },
+                ]}
+              />
+              {drillOptionsMenu}
             </div>
-          </section>
-          {candidates.length > practice.length && <p className="muted">{t("Ajoutez une définition pour inclure un mot dans l’exercice.", "Add a definition to include a word in the drill.")}</p>}
+          </div>
+          {candidates.length > practice.length && (
+            <p className="training-note muted">{t("Ajoutez une définition pour inclure un mot dans l’exercice.", "Add a definition to include a word in the drill.")}</p>
+          )}
           <div className="training-list">
             {[...tiers, { value: "unsorted", label: t("Non classés", "Unsorted") }].map(({ value, label }) => {
               const levelWords = eligible.filter(({ term }) => (deck[term]?.difficulty ?? "unsorted") === value);
@@ -627,56 +779,131 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
               group.sort((a, b) => Number(allRecalled(deck[a.term])) - Number(allRecalled(deck[b.term])));
               const untranslated = levelWords.flatMap(({ term }) =>
                 lessonClips(deck[term]).filter(canTranslate).map((clip) => ({ term, clip })));
+              const defTargets = needsTraining(levelWords, deck, "definition");
+              const exTargets = needsTraining(levelWords, deck, "example");
+              const hasLevelActions = defTargets.length > 0 || exTargets.length > 0 || untranslated.length > 0 || (canPrepareAudio && readyAudio && missingClips.length > 0);
               return <section key={value}>
                 <div className="training-level-head">
-                  <h2>{label} <small>{levelWords.length}</small></h2>
-                  {(["definition", "example"] as const).map((task) => {
-                    const targets = needsTraining(levelWords, deck, task);
-                    return <button key={task} className="btn sm soft" disabled={!!busy || resetting || !targets.length}
-                      onClick={() => void generate(task, targets)}>{labels[task]} · {targets.length}</button>;
-                  })}
-                  {untranslated.length > 0 && <button className="btn sm soft" disabled={translating || resetting}
-                    onClick={() => void translateClips(untranslated)}>
-                    {translating ? t("Traduction…", "Translating…") : t("Traduire les phrases", "Translate saved sentences")} · {untranslated.length}
-                  </button>}
-                  {canPrepareAudio && readyAudio && selectedClips.length > 0 && (missingClips.length
-                    ? <button className="btn sm soft" disabled={!!audioProgress}
-                        onClick={() => void prepareAudio(missingClips)}>{t("Préparer l’audio manquant", "Prepare missing audio")} · {missingClips.length}</button>
-                    : <small className="muted">{t("Audio prêt", "Audio ready")}</small>)}
-                </div>
-                {group.slice(0, limit).map(({ term, translation }) => {
-                  const entry = deck[term];
-                  const clips = lessonClips(entry);
-                  const recalled = allRecalled(entry);
-                  const toggle = () => {
-                    const patch = { recalled: !recalled };
-                    const change = clips.length ? updateClips(clips.map((clip) => ({ term, clip, patch }))) : save([[term, patch]]);
-                    void change.catch((error) => toast(errorText(error), "error"));
-                  };
-                  return <motion.div layout="position" key={term} className="training-row">
-                    <button type="button" className="training-check" aria-label={term} aria-pressed={recalled} onClick={toggle}>
-                      {recalled && <Icon name="check" size={12} stroke={2.5} />}
+                  <h2>{label} <small className="num">{levelWords.length}</small></h2>
+                  {canPrepareAudio && readyAudio && selectedClips.length > 0 && !missingClips.length && (
+                    <span className="training-ready-pill muted">{t("Audio prêt", "Audio ready")}</span>
+                  )}
+                  <Menu
+                    align="right"
+                    open={openLevelMenu === value}
+                    onClose={() => setOpenLevelMenu(null)}
+                    anchor={
+                      <MilaButton
+                        variant="quiet"
+                        size="sm"
+                        icon="sparkle"
+                        aria-haspopup="menu"
+                        aria-expanded={openLevelMenu === value}
+                        onClick={() => setOpenLevelMenu((cur) => (cur === value ? null : value))}
+                      >
+                        {t("Préparer", "Prepare")}
+                        {hasLevelActions ? ` · ${defTargets.length + exTargets.length + untranslated.length + (canPrepareAudio && readyAudio ? missingClips.length : 0)}` : ""}
+                      </MilaButton>
+                    }
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="mila-menu-item"
+                      disabled={!!busy || resetting || !defTargets.length}
+                      onClick={() => { setOpenLevelMenu(null); void generate("definition", defTargets); }}
+                    >
+                      <span className="mila-menu-item__label"><span>{labels.definition}</span></span>
+                      <span className="muted num">{defTargets.length}</span>
                     </button>
-                    <div><strong lang={lang} dir="auto">{term}</strong>
-                      {(entry?.definition || translation) && <span>{entry?.definition || translation}</span>}
-                      {(clips[0]?.text || entry?.example) && <small lang={lang} dir="auto">{clips[0]?.text || entry?.example}</small>}
-                      {clips.length > 1 && <details>
-                        <summary className="muted">{clips.length} {t("exemples audio", "audio examples")}</summary>
-                        {clips.slice(1).map((clip) => <small key={lessonClipId(clip)} lang={lang} dir="auto">{clip.text}</small>)}
-                      </details>}
-                    </div>
-                    {(readyAudio || clips.length > 0) && <div className="training-audio-status">
-                      <AudioReady label={t("Mot", "Word")} ready={!!readyAudio?.has(term)} />
-                      <AudioReady label={t("Phrase", "Sentence")} ready={clips.length > 0 || (!!entry?.example && !!readyAudio?.has(entry.example.trim()))} />
-                    </div>}
-                    <button className="btn sm ghost training-reset" disabled={!!busy || resetting} onClick={() => void resetWord(term)}
-                      title={t("Supprime le mot du vocabulaire", "Remove from vocabulary")}>{t("Rétablir comme nouveau", "Reset to New")}</button>
-                  </motion.div>;
-                })}
-                {group.length > limit && <button className="btn ghost" onClick={() => setLimit((n) => n + 100)}>{t("Voir plus", "Show more")}</button>}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="mila-menu-item"
+                      disabled={!!busy || resetting || !exTargets.length}
+                      onClick={() => { setOpenLevelMenu(null); void generate("example", exTargets); }}
+                    >
+                      <span className="mila-menu-item__label"><span>{labels.example}</span></span>
+                      <span className="muted num">{exTargets.length}</span>
+                    </button>
+                    {untranslated.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="mila-menu-item"
+                        disabled={translating || resetting}
+                        onClick={() => { setOpenLevelMenu(null); void translateClips(untranslated); }}
+                      >
+                        <span className="mila-menu-item__label"><span>{translating ? t("Traduction…", "Translating…") : t("Traduire les phrases", "Translate saved sentences")}</span></span>
+                        <span className="muted num">{untranslated.length}</span>
+                      </button>
+                    )}
+                    {canPrepareAudio && readyAudio && selectedClips.length > 0 && missingClips.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="mila-menu-item"
+                        disabled={!!audioProgress}
+                        onClick={() => { setOpenLevelMenu(null); void prepareAudio(missingClips); }}
+                      >
+                        <span className="mila-menu-item__label"><span>{t("Préparer l’audio manquant", "Prepare missing audio")}</span></span>
+                        <span className="muted num">{missingClips.length}</span>
+                      </button>
+                    )}
+                  </Menu>
+                </div>
+                <div className="training-rows">
+                  {group.slice(0, limit).map(({ term, translation }) => {
+                    const entry = deck[term];
+                    const clips = lessonClips(entry);
+                    const recalled = allRecalled(entry);
+                    const toggle = () => {
+                      const patch = { recalled: !recalled };
+                      const change = clips.length ? updateClips(clips.map((clip) => ({ term, clip, patch }))) : save([[term, patch]]);
+                      void change.catch((error) => toast(errorText(error), "error"));
+                    };
+                    return <motion.div layout="position" key={term} className="training-row">
+                      <button type="button" className="training-check" aria-label={term} aria-pressed={recalled} onClick={toggle}>
+                        {recalled && <Icon name="check" size={11} stroke={2.5} />}
+                      </button>
+                      <div className="training-row-copy">
+                        <div className="training-row-head">
+                          <strong lang={lang} dir="auto">{term}</strong>
+                          {(entry?.definition || translation) && <span className="training-row-def">{entry?.definition || translation}</span>}
+                        </div>
+                        {(clips[0]?.text || entry?.example) && <small lang={lang} dir="auto">{clips[0]?.text || entry?.example}</small>}
+                        {clips.length > 1 && <details>
+                          <summary className="muted">{clips.length} {t("exemples audio", "audio examples")}</summary>
+                          {clips.slice(1).map((clip) => <small key={lessonClipId(clip)} lang={lang} dir="auto">{clip.text}</small>)}
+                        </details>}
+                      </div>
+                      {(readyAudio || clips.length > 0) && <div className="training-audio-status">
+                        <AudioReady label={t("Mot", "Word")} ready={!!readyAudio?.has(term)} />
+                        <AudioReady label={t("Phrase", "Sentence")} ready={clips.length > 0 || (!!entry?.example && !!readyAudio?.has(entry.example.trim()))} />
+                      </div>}
+                      <button
+                        type="button"
+                        className="icon-btn training-reset"
+                        disabled={!!busy || resetting}
+                        onClick={() => void resetWord(term)}
+                        aria-label={`${t("Rétablir comme nouveau", "Reset to New")} · ${term}`}
+                        title={t("Rétablir comme nouveau (supprime du vocabulaire)", "Reset to New (remove from vocabulary)")}
+                      >
+                        <Icon name="refresh" size={13} />
+                      </button>
+                    </motion.div>;
+                  })}
+                </div>
+                {group.length > limit && <button className="btn sm ghost" style={{ marginTop: 8 }} onClick={() => setLimit((n) => n + 100)}>{t("Voir plus", "Show more")}</button>}
               </section>;
             })}
-            {words && !matches.length && <p className="muted">{t("Aucun mot dans cette sélection.", "No words match this selection.")}</p>}
+            {words && !matches.length && (
+              <MilaEmptyState
+                icon="cards"
+                title={t("Aucun mot dans cette sélection.", "No words match this selection.")}
+                description={t("Lisez une leçon et cliquez sur des mots pour les ajouter à votre entraînement.", "Read a lesson and click words to build your practice deck.")}
+              />
+            )}
           </div>
         </>
       )}

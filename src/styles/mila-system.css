@@ -1795,3 +1795,299 @@
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   7. Global Component Foundation Consolidation (Workstream A)
+      Harmonizes shared legacy controls across all screens with Mila tokens
+      and ImmersiveDock's Liquid Glass material discipline.
+   ========================================================================== */
+
+/* Sheets & Dialogs: Liquid Glass floating surface, zero outer :focus box */
+.sheet {
+  border-radius: 18px;
+  background: var(--mila-glass-strong);
+  border: 1px solid var(--mila-hairline);
+  box-shadow: var(--mila-glass-shadow);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.sheet-head {
+  border-bottom: 1px solid var(--mila-hairline);
+  padding: 16px 20px;
+}
+
+.sheet-head h2 {
+  font: 620 17px / 1.25 var(--mila-font);
+  letter-spacing: -0.02em;
+  color: var(--mila-ink);
+}
+
+.sheet-foot {
+  border-top: 1px solid var(--mila-hairline);
+  padding: 12px 20px;
+  gap: 8px;
+}
+
+/* Unified Buttons & Icon Buttons across all legacy & migrated surfaces */
+:is(.app.immersive, .ob, .sheet, .menu) .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--mila-radius-sm);
+  font-family: var(--mila-font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    background-color 130ms var(--mila-ease),
+    border-color 130ms var(--mila-ease),
+    color 130ms var(--mila-ease),
+    transform 110ms var(--mila-ease),
+    opacity 130ms var(--mila-ease);
+}
+
+:is(.app.immersive, .ob, .sheet, .menu) .btn.sm {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-radius: 7px;
+}
+
+:is(.app.immersive, .ob, .sheet) .btn.primary {
+  background: var(--mila-ink);
+  color: var(--mila-canvas);
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+:is(.app.immersive, .ob, .sheet) .btn.primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+:is(.app.immersive, .ob, .sheet) .btn.soft {
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink);
+  border: 1px solid transparent;
+}
+
+:is(.app.immersive, .ob, .sheet) .btn.soft:hover:not(:disabled) {
+  background: var(--mila-surface-hover);
+}
+
+:is(.app.immersive, .ob, .sheet) .btn.outline {
+  background: var(--mila-surface);
+  color: var(--mila-ink);
+  border: 1px solid var(--mila-hairline-strong);
+}
+
+:is(.app.immersive, .ob, .sheet) .btn.outline:hover:not(:disabled) {
+  background: var(--mila-surface-hover);
+}
+
+:is(.app.immersive, .ob, .sheet) .btn.ghost {
+  background: transparent;
+  color: var(--mila-ink-secondary);
+  border: 1px solid transparent;
+}
+
+:is(.app.immersive, .ob, .sheet) .btn.ghost:hover:not(:disabled) {
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink);
+}
+
+:is(.app.immersive, .ob, .sheet) .icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--mila-radius-sm);
+  color: var(--mila-ink-secondary);
+  transition:
+    background-color 130ms var(--mila-ease),
+    color 130ms var(--mila-ease),
+    transform 110ms var(--mila-ease);
+}
+
+:is(.app.immersive, .ob, .sheet) .icon-btn:hover:not(:disabled) {
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink);
+}
+
+/* Unified Segmented Controls (match .mila-segmented across all views) */
+:is(.app.immersive, .ob, .sheet) .segmented {
+  background: var(--mila-surface-subtle);
+  border: 0;
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+}
+
+:is(.app.immersive, .ob, .sheet) .segmented button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6.5px;
+  font-family: var(--mila-font);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+}
+
+:is(.app.immersive, .ob, .sheet) .segmented button:hover:not(.on) {
+  color: var(--mila-ink);
+}
+
+:is(.app.immersive, .ob, .sheet) .segmented button.on {
+  color: var(--mila-ink);
+}
+
+:is(.app.immersive, .ob, .sheet) .segmented .seg-pill {
+  background: var(--mila-surface);
+  border: 0;
+  border-radius: 6.5px;
+  box-shadow:
+    0 1px 2.5px rgba(0, 0, 0, 0.08),
+    0 0 0 0.5px var(--mila-hairline);
+}
+
+/* Unified Native <select> Controls (crisp macOS chevron, uniform height) */
+:is(.app.immersive, .ob, .sheet) select:is(.select, .input) {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 30px;
+  padding: 0 28px 0 10px;
+  border-radius: var(--mila-radius-sm);
+  border: 1px solid var(--mila-hairline-strong);
+  background-color: var(--mila-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  color: var(--mila-ink);
+  font-family: var(--mila-font);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 130ms var(--mila-ease), border-color 130ms var(--mila-ease);
+}
+
+:root[data-theme="dark"] :is(.app.immersive, .ob, .sheet) select:is(.select, .input) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a7a9a2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:is(.app.immersive, .ob, .sheet) select:is(.select, .input):hover:not(:disabled) {
+  background-color: var(--mila-surface-hover);
+}
+
+/* Unified Text Inputs & Textareas */
+:is(.app.immersive, .ob, .sheet) :is(input.input, textarea.input, .textarea) {
+  font-family: var(--mila-font);
+  font-size: 13.5px;
+  background: var(--mila-surface);
+  color: var(--mila-ink);
+  border: 1px solid var(--mila-hairline-strong);
+  border-radius: var(--mila-radius-sm);
+  transition: border-color 140ms var(--mila-ease), box-shadow 140ms var(--mila-ease);
+}
+
+:is(.app.immersive, .ob, .sheet) :is(input.input, textarea.input):focus {
+  outline: none;
+  border-color: var(--mila-accent);
+  box-shadow: 0 0 0 3px var(--mila-accent-soft);
+}
+
+/* Unified Switches (exact 36×20 macOS geometry + 16px knob) */
+:is(.app.immersive, .ob, .sheet) .switch {
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--mila-hairline-strong);
+  border: 0;
+  transition: background-color 160ms var(--mila-ease);
+}
+
+:is(.app.immersive, .ob, .sheet) .switch::after {
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  transition: transform 180ms var(--mila-ease);
+}
+
+:is(.app.immersive, .ob, .sheet) .switch.on {
+  background: var(--mila-accent);
+}
+
+:is(.app.immersive, .ob, .sheet) .switch.on::after {
+  transform: translateX(16px);
+}
+
+/* Unified Progress Bars (.bar matches .mila-progress) */
+:is(.app.immersive, .ob, .sheet) .bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mila-hairline);
+  overflow: hidden;
+}
+
+:is(.app.immersive, .ob, .sheet) .bar > i {
+  border-radius: inherit;
+  background: var(--mila-accent);
+}
+
+/* Unified File Drop Wells inside Secondary Import Tabs */
+.sheet .file-drop {
+  border-radius: 14px;
+  border: 1px dashed var(--mila-hairline-strong);
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink-secondary);
+  transition: background-color 140ms var(--mila-ease), border-color 140ms var(--mila-ease);
+}
+
+.sheet .file-drop:hover:not(:disabled) {
+  background: var(--mila-surface-hover);
+  border-color: var(--mila-ink-tertiary);
+}
+
+/* Unified Menus & Toasts */
+.menu-item {
+  border-radius: 7px;
+  font-family: var(--mila-font);
+  font-size: 13px;
+  color: var(--mila-ink);
+  transition: background-color 100ms var(--mila-ease);
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--mila-surface-hover);
+  outline: none;
+}
+
+.toast {
+  background: var(--mila-glass-strong);
+  border: 1px solid var(--mila-hairline);
+  box-shadow: var(--mila-glass-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  color: var(--mila-ink);
+}
+
+/* Unified Focus Rings */
+:is(.app.immersive, .ob, .sheet) :is(.btn, .icon-btn, .switch, .segmented button, select.select, select.input):focus-visible {
+  outline: 2px solid var(--mila-accent);
+  outline-offset: 2px;
+}
+
+/* Strict Reduce Transparency Fallbacks */
+[data-reduce-transparency="1"] :is(.sheet, .menu, .toast, .mila-glass-pill, .app.immersive .lib-selbar, .app.immersive .import-queue-toggle, .app.immersive .import-queue-panel) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--mila-surface) !important;
+}

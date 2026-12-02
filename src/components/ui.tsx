@@ -74,6 +74,7 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange(v: boole
 
 export function Toasts() {
   const toasts = useApp((s) => s.toasts);
+  const reduceMotion = useReducedMotion();
   return (
     <div className="toasts" role="status" aria-live="polite">
       <AnimatePresence>
@@ -81,15 +82,15 @@ export function Toasts() {
           <motion.div
             key={t.id}
             className={`toast ${t.kind === "error" ? "error" : ""}`}
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
           >
-            {t.kind === "light" && <span className="toast-glow" />}
             {t.text}
             {t.action && (
               <button
+                type="button"
                 className="toast-action"
                 onClick={() => {
                   t.action!.run();
@@ -180,10 +181,10 @@ export function Sheet({
               focusable[event.shiftKey ? focusable.length - 1 : 0]?.focus();
             }}
             style={width ? { width: `min(${width}px, 100%)` } : undefined}
-            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.97 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
-            transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.99 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.17, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="sheet-head">
               <h2 id={titleId}>{title}</h2>
@@ -242,6 +243,7 @@ export function Menu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
   const [spot, setSpot] = useState<MenuSpot | null>(null);
   const place = useCallback(() => {
     const a = ref.current?.getBoundingClientRect();
@@ -368,10 +370,10 @@ export function Menu({
                 visibility: spot ? "visible" : "hidden",
                 transformOrigin: `${align === "right" ? "right" : "left"} ${spot?.up ? "bottom" : "top"}`,
               }}
-              initial={{ opacity: 0, y: spot?.up ? 6 : -6, scale: 0.97 }}
+              initial={reduceMotion ? false : { opacity: 0, y: spot?.up ? 4 : -4, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: spot?.up ? 4 : -4, scale: 0.98 }}
-              transition={{ duration: 0.16 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: spot?.up ? 3 : -3, scale: 0.985 }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
             >
               {children}
             </motion.div>
