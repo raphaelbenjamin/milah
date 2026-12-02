@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
-import { api, errorText } from "../../lib/api";
+import { errorText } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
 import type { Explanation, ExplanationLine, LangCode, SentenceTutor } from "../../lib/types";
-import { cachedExplanationMemory, cachedSentenceTutor, requestExplanation, requestSentenceTutor } from "./pagePreload";
+import { cachedExplanationMemory, cachedSentenceTutor, readCachedExplanation, readCachedSentenceTutor, requestExplanation, requestSentenceTutor, tutorSettingsKey } from "./pagePreload";
 
 export function ExplanationParts({ parts, lang }: { parts: ExplanationLine[]; lang: LangCode }) {
   return (
@@ -22,152 +22,80 @@ export function ExplanationParts({ parts, lang }: { parts: ExplanationLine[]; la
   );
 }
 
-/**
- * Compact Word Tutor Snippet rendered directly below the AI translation
- * in both the docked Word Inspector and the floating margin card.
- * Loads preloaded/SQLite-cached snippets instantly for all languages.
- */
-export function TutorSnippet({
-  lang,
-  selection,
-  sentence,
-  prepared,
-  sentenceOpen,
-  onToggleSentence,
-}: {
-  lang: LangCode;
-  selection: string;
-  sentence: string;
-  prepared?: Explanation;
-  sentenceOpen?: boolean;
-  onToggleSentence?: () => void;
-}) {
-  const [loaded, setAnswer] = useState<Explanation | null>(() => cachedExplanationMemory(lang, selection, sentence));
-  const answer = loaded?.usage || loaded?.form ? loaded : prepared ?? loaded;
-  const canRefresh = answer && !answer.usage && !answer.form;
-  const requested = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const openSettings = useApp((s) => s.openSettings);
+export function useWordTutor(lang: LangCode, word: string, sentence: string, prepared?: Explanation) {
+  const settings = useApp((s) => s.settings);
+  const scope = JSON.stringify([lang, word, sentence, tutorSettingsKey(settings, lang)]);
+  const active = useRef(scope);
+  active.current = scope;
+  const [loaded, setLoaded] = useState<{ scope: string; answer: Explanation }>();
+  const [request, setRequest] = useState<{ scope: string; busy: boolean; error?: string }>();
+  const memory = word ? cachedExplanationMemory(lang, word, sentence) : null;
+  const latest = loaded?.scope === scope ? loaded.answer : memory;
+  const answer = latest?.expanded ? latest : prepared ?? latest;
+  const state = request?.scope === scope ? request : undefined;
+  const available = !!word.trim() && Array.from(word).length <= 320;
 
   useEffect(() => {
-    if (prepared) return;
-    let active = true;
-    void api()
-      .cachedExplanation(lang, selection, sentence)
-      .then((cached) => {
-        if (active && cached && !requested.current) setAnswer(cached);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [lang, selection, sentence, prepared]);
+    if (!available || prepared?.expanded) return;
+    let current = true;
+    void readCachedExplanation(lang, word, sentence).then((row) => {
+      if (current && row) setLoaded({ scope, answer: row });
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [scope, lang, word, sentence, available, prepared]);
 
   const explain = async () => {
-    requested.current = true;
-    setBusy(true);
-    setError("");
+    if (!available || state?.busy) return;
+    setRequest({ scope, busy: true });
     try {
-      setAnswer(await requestExplanation(lang, selection, sentence));
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
+      const row = await requestExplanation(lang, word, sentence);
+      if (active.current !== scope) return;
+      setLoaded({ scope, answer: row });
+      setRequest({ scope, busy: false });
+    } catch (error) {
+      if (active.current === scope) setRequest({ scope, busy: false, error: errorText(error) });
     }
   };
 
+  return { answer, explain, busy: !!state?.busy, error: state?.error, available, scope };
+}
+
+export function WordTutorAction({ tutor }: { tutor: ReturnType<typeof useWordTutor> }) {
+  const openSettings = useApp((s) => s.openSettings);
+  if (!tutor.available || (tutor.answer?.expanded && !tutor.busy)) return null;
   return (
-    <section className="mila-tutor-snippet" aria-label={t("Note du tuteur", "Tutor note")}>
-      <div className="mila-tutor-actions">
-        {!answer && (
-          <button
-            type="button"
-            className="mila-tutor-chip"
-            data-tutor-word-btn=""
-            disabled={busy}
-            onClick={() => void explain()}
-          >
-            <Icon name="sparkle" size={13} />
-            {busy ? t("Analyse…", "Loading note…") : t("Note tuteur", "Tutor note")}
-          </button>
-        )}
-        {onToggleSentence && sentence.trim().length > 0 && (
-          <button
-            type="button"
-            className={`mila-tutor-chip${sentenceOpen ? " is-active" : ""}`}
-            data-tutor-sentence-btn=""
-            aria-pressed={!!sentenceOpen}
-            onClick={onToggleSentence}
-          >
-            <Icon name="layers" size={13} />
-            {sentenceOpen ? t("Masquer la phrase", "Hide sentence") : t("Décomposer la phrase", "Break down sentence")}
-          </button>
-        )}
-      </div>
-
-      {error && (
+    <div className="word-tutor-request">
+      <button type="button" className="word-tutor-action" data-tutor-word-btn="" disabled={tutor.busy} onClick={() => void tutor.explain()}>
+        <Icon name="sparkle" size={14} />
+        {tutor.busy ? t("Préparation de la fiche…", "Preparing tutor note…")
+          : tutor.error ? t("Réessayer", "Retry")
+          : t("Générer la fiche tuteur", "Generate tutor note")}
+      </button>
+      {tutor.error && (
         <div className="wp-note mila-tutor-error" role="status">
-          <span>{error}</span>
-          <div className="mila-tutor-error-actions">
-            <button type="button" className="btn sm soft" onClick={() => void explain()}>
-              {t("Réessayer", "Retry")}
-            </button>
-            <button type="button" className="btn sm ghost" onClick={() => openSettings("ai")}>
-              {t("Réglages IA", "AI settings")}
-            </button>
-          </div>
+          <span>{tutor.error}</span>
+          <button type="button" className="btn sm ghost" onClick={() => openSettings("ai")}>
+            {t("Réglages IA", "AI settings")}
+          </button>
         </div>
       )}
-
-      {answer && (
-        <div className="mila-tutor-card" data-tutor-snippet="" aria-live="polite">
-          {(answer.form || canRefresh) && (
-            <div className="mila-tutor-head">
-              {answer.form ? <span className="mila-tutor-form">{answer.form}</span> : <span className="eyebrow">{t("Tuteur", "Tutor")}</span>}
-              {canRefresh && (
-                <button type="button" className="mila-tutor-refresh" disabled={busy} onClick={() => void explain()}>
-                  {busy ? t("…", "…") : t("Actualiser", "Refresh")}
-                </button>
-              )}
-            </div>
-          )}
-
-          {answer.usage ? (
-            <p className="mila-tutor-usage">{answer.usage}</p>
-          ) : (
-            answer.meaning && <p className="mila-tutor-usage">{answer.meaning}</p>
-          )}
-
-          {!!answer.related?.length && (
-            <div className="mila-tutor-related" aria-label={t("Mots liés", "Related forms")}>
-              {answer.related.slice(0, 3).map((item, i) => (
-                <span key={i} className="mila-tutor-tag" lang={lang} dir="auto">{item}</span>
-              ))}
-            </div>
-          )}
-
-          {answer.parts.length > 0 && <ExplanationParts parts={answer.parts} lang={lang} />}
-
-          {answer.examples.length > 0 && (
-            <div className="mila-tutor-examples">
-              {answer.examples.slice(0, 2).map((example, i) => (
-                <div className="mila-tutor-example" key={i}>
-                  <strong lang={lang} dir="auto">{example.text}</strong>
-                  {example.reading && (
-                    <span className="muted" lang={lang === "zh" ? "zh-Latn" : undefined}>
-                      {example.reading}
-                    </span>
-                  )}
-                  <span className="mila-tutor-example-tr">{example.translation}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </section>
+    </div>
   );
+}
+
+export function useTutorSentenceTranslation(lang: LangCode, sentence: string, translation?: string) {
+  const settings = useApp((s) => s.settings);
+  const scope = JSON.stringify([lang, sentence, tutorSettingsKey(settings, lang)]);
+  const [cached, setCached] = useState<{ scope: string; translation: string }>();
+  useEffect(() => {
+    if (!sentence.trim() || translation) return;
+    let current = true;
+    void readCachedSentenceTutor(lang, sentence).then((answer) => {
+      if (current && answer) setCached({ scope, translation: answer.translation });
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [lang, sentence, scope, translation]);
+  return translation || (cached?.scope === scope ? cached.translation : cachedSentenceTutor(lang, sentence)?.translation);
 }
 
 /**
@@ -179,11 +107,13 @@ export function SentenceTutorCard({
   sentence,
   onSelectChunk,
   onClose,
+  onAnswer,
 }: {
   lang: LangCode;
   sentence: string;
   onSelectChunk?: (text: string) => void;
   onClose: () => void;
+  onAnswer?: (translation: string) => void;
 }) {
   const [answer, setAnswer] = useState<SentenceTutor | null>(() => cachedSentenceTutor(lang, sentence));
   const [busy, setBusy] = useState(false);
@@ -216,6 +146,10 @@ export function SentenceTutorCard({
       active = false;
     };
   }, [lang, sentence]);
+
+  useEffect(() => {
+    if (answer?.translation) onAnswer?.(answer.translation);
+  }, [answer, onAnswer]);
 
   const retry = () => {
     setError("");
@@ -262,12 +196,11 @@ export function SentenceTutorCard({
           {answer.translation && <p className="mila-sentence-tr">{answer.translation}</p>}
           {answer.structure && <p className="mila-sentence-structure">{answer.structure}</p>}
           {answer.chunks.length > 0 && (
-            <div className="mila-sentence-chunks" role="list">
+            <div className="mila-sentence-chunks">
               {answer.chunks.map((chunk, index) => (
                 <button
                   key={index}
                   type="button"
-                  role="listitem"
                   className="mila-sentence-chunk"
                   onClick={() => onSelectChunk?.(chunk.text)}
                   title={t("Inspecter ce bloc dans le texte", "Inspect this chunk in the text")}
@@ -284,6 +217,3 @@ export function SentenceTutorCard({
     </section>
   );
 }
-
-/** Backwards-compatible alias if imported elsewhere */
-export const ReaderExplain = TutorSnippet;

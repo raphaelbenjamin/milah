@@ -1,7 +1,7 @@
 import { MilaButton, MilaIconButton } from "../../components/mila";
-import { ExplanationParts, SentenceTutorCard, TutorSnippet } from "./ReaderExplain";
+import { ExplanationParts, SentenceTutorCard, useTutorSentenceTranslation, useWordTutor, WordTutorAction } from "./ReaderExplain";
+import { WordTutorDetails } from "./WordTutorDetails";
 import { displayText } from "../../lib/tokenize";
-import { motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { api, errorText, isNoModel } from "../../lib/api";
@@ -9,8 +9,8 @@ import { useOnline } from "../../lib/online";
 import { t } from "../../lib/i18n";
 import { preparePronunciation, pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
-import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Term, WordAnswer } from "../../lib/types";
-import { pendingTranslation, requestWordPreload } from "./pagePreload";
+import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Term, TutorRelative, WordAnswer } from "../../lib/types";
+import { pendingTranslation, readCachedExplanation, requestWordPreload, tutorSettingsKey } from "./pagePreload";
 import { loadReaderDictionary } from "./dictionaryLookup";
 import {
   buildSentenceCacheKey,
@@ -46,14 +46,124 @@ const SENSE_MAX_WORDS = 5;
  *  « học sinh ») ; en japonais, découpé caractère par caractère, un mot entier. */
 const dictLookable = (lang: LangCode, sel: Selection) => !sel.isPhrase || sel.words <= (lang === "ja" ? 10 : lang === "zh" ? 6 : 4);
 
-const statusOpts = (): { s: number; label: string; sw: string }[] => [
-  { s: 0, label: t("Nouveau", "New"), sw: "var(--mila-word-new)" },
-  { s: 1, label: t("À l'étude", "Learning"), sw: "var(--mila-word-learning)" },
-  { s: 4, label: t("Connu", "Known"), sw: "var(--mila-word-known)" },
+const statusOpts = () => [
+  { value: 0, name: "new", label: t("Nouveau", "New") },
+  { value: 1, name: "learning", label: t("À l’étude", "Learning") },
+  { value: 4, name: "known", label: t("Connu", "Known") },
 ];
+
+function WordStatus({ status, onChange }: { status: number; onChange(status: number): void }) {
+  const options = statusOpts();
+  const current = status >= 1 && status <= 3 ? 1 : status;
+  return (
+    <div className="word-status" data-tour="status" role="radiogroup" aria-label={t("Statut du mot", "Word status")}>
+      {options.map((option, index) => (
+        <button key={option.value} type="button" role="radio" aria-checked={current === option.value}
+          data-status={option.name} tabIndex={current === option.value || (current === 5 && index === 0) ? 0 : -1}
+          onClick={() => onChange(option.value)}
+          onKeyDown={(event) => {
+            const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
+              : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            const next = (index + step + options.length) % options.length;
+            onChange(options[next].value);
+            event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+          }}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function dictionaryGrammar(dict: DictResult | null, surface: string, answer?: Explanation | null) {
+  if (answer?.form && !answer.lemma && !answer.grammar) return answer.form;
+  if (dict?.breakdown) return answer?.grammar;
+  const entry = dict?.entries[0];
+  const lemma = answer?.lemma || dict?.lemma || (entry?.word !== surface ? entry?.word : "");
+  return [lemma, answer?.grammar || dict?.form_note || entry?.pos].filter(Boolean).join(" · ");
+}
+
+function WordHeading({ lang, word, pronunciation, grammar, reading, onClose }: {
+  lang: LangCode; word: string; pronunciation?: string; grammar?: string; reading?: string; onClose?: () => void;
+}) {
+  const voice = useApp((state) => state.settings[`voice_${lang}`]);
+  return (
+    <div className="word-heading">
+      <div className="wp-word">
+        <h2 className={word.length > 36 ? "long" : ""} lang={lang} dir="auto">
+          {displayText(word, lang)}
+          {reading && <bdi className="wp-pinyin" lang={`${lang}-Latn`}>{reading}</bdi>}
+        </h2>
+        <div className="wp-word-actions">
+          <MilaIconButton size="sm" onClick={() => void pronounce(pronunciation ?? word, lang, voice)} aria-label={t("Prononcer", "Pronounce")} title={t("Prononcer", "Pronounce")}>
+            <Icon name="speaker" size={15} />
+          </MilaIconButton>
+          {onClose && (
+            <MilaIconButton size="sm" onClick={onClose} aria-label={t("Fermer", "Close")} title={t("Fermer", "Close")}>
+              <Icon name="close" size={15} />
+            </MilaIconButton>
+          )}
+        </div>
+      </div>
+      {grammar && <bdi className="word-grammar">{grammar}</bdi>}
+    </div>
+  );
+}
+
+type RelatedEntry = { relative: TutorRelative; record?: Term };
+
+function RelatedWord({ entry, lang, terms, onBack, onClose, onSaved, onRelated, onExplore }: {
+  entry: RelatedEntry; lang: LangCode; terms: Record<string, Term>;
+  onBack(): void; onClose(): void; onSaved(term: Term): void;
+  onRelated(relative: TutorRelative, record: Term | undefined, button: HTMLButtonElement): void; onExplore?: (word: string) => void;
+}) {
+  const { relative, record } = entry;
+  const lookup = relative.lookup || relative.text;
+  const tutor = useWordTutor(lang, lookup, "");
+  const [dict, setDict] = useState<DictResult | null>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    const client = api();
+    return loadReaderDictionary(lang, () => client.dictLookup(lang, lookup), (listener) => client.dictListen(listener), setDict);
+  }, [lang, lookup]);
+  const term = record ? terms[record.term] ?? record : undefined;
+  const status = term && statusOpts().find(({ value }) => value === (term.status <= 3 ? 1 : term.status));
+
+  return (
+    <div className="word-entry word-related-entry" onKeyDown={(event) => {
+      if (event.key === "Escape") { event.stopPropagation(); onBack(); }
+    }}>
+      <button ref={back} type="button" className="word-tutor-action word-related-back" onClick={onBack}>
+        <Icon name="back" size={14} /> {t("Retour", "Back")}
+      </button>
+      <WordHeading lang={lang} word={relative.text} pronunciation={lookup} grammar={dictionaryGrammar(dict, lookup, tutor.answer)}
+        reading={dict?.pinyin || tutor.answer?.reading || relative.reading} onClose={onClose} />
+      <p className="wp-ai" dir="auto">{tutor.answer?.meaning || dict?.entries[0]?.glosses[0] || term?.translation || relative.translation}</p>
+      {status && <span className="word-related-learning" data-status={status.name}>{status.label}</span>}
+      {tutor.answer?.usage && <p className="word-context-usage">{tutor.answer.usage}</p>}
+      <WordTutorAction tutor={tutor} />
+      {tutor.answer && (
+        <WordTutorDetails key={tutor.scope} answer={tutor.answer} lang={lang} terms={terms} onSaved={onSaved} onRelated={onRelated} />
+      )}
+      {onExplore && (
+        <button type="button" className="word-tutor-action word-explore" onClick={() => onExplore(lookup)}>
+          <Icon name="chat" size={14} /> {t("Explorer avec l’IA", "Explore with AI")}
+        </button>
+      )}
+    </div>
+  );
+}
 
 interface Props {
   preparedExplanation?: Explanation;
+  compact?: boolean;
+  onDock?: () => void;
+  onExplore?: (word: string, sentence?: string) => void;
+  terms: Record<string, Term>;
+  onSavedExpression(term: Term): void;
   preparedTranslation?: WordAnswer;
   shareWordRequest?: boolean;
   localWordLookup?: boolean;
@@ -70,7 +180,7 @@ interface Props {
   lang: LangCode;
   sel: Selection | null;
   term: Term | undefined;
-  onStatus(key: string, status: number): void;
+  onStatus(key: string, status: number, definition?: string, sentence?: string): void;
   onTranslation(key: string, translation: string, note: string, sentence: string, automatic?: boolean): void;
   /** ouvre l'expression enregistrée [a, b] */
   onSelectPhrase(a: number, b: number): void;
@@ -145,7 +255,7 @@ function DictionaryDefinitions({ dict, lang, surface, onGloss }: {
   );
 }
 
-export function WordPanel({ lang, sel, term, preparedExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
+export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, onSavedExpression, preparedExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
   const settings = useApp((s) => s.settings);
   const openSettings = useApp((s) => s.openSettings);
   const llmReady = useApp((s) => s.models.some((m) => m.kind === "llm" && m.installed));
@@ -174,6 +284,39 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
   const batchOffset = batchLookup ? sel?.before.length : undefined;
   const batchModel = batchLookup ? settings.online_model_chatgpt_preload || settings.online_model_chatgpt : undefined;
   const canLookUp = !!sel && dictLookable(lang, sel);
+  const tutor = useWordTutor(lang, sel && sel.words <= SENSE_MAX_WORDS ? surface : "", sentence, preparedExplanation);
+  const sentenceScope = JSON.stringify([lang, sentence, tutorSettingsKey(settings, lang)]);
+  const [sentenceAnswer, setSentenceAnswer] = useState<{ scope: string; translation: string }>();
+  const translatedSentence = useTutorSentenceTranslation(lang, sentence,
+    tutor.answer?.sentence_translation || (sentenceAnswer?.scope === sentenceScope ? sentenceAnswer.translation : undefined));
+  const rootScope = JSON.stringify([lang, sel?.tokenIndex, surface, sentence]);
+  const [trail, setTrail] = useState<{ scope: string; entries: RelatedEntry[] }>();
+  const entries = trail?.scope === rootScope && !compact ? trail.entries : [];
+  const related = entries.at(-1);
+  const scroll = useRef<HTMLDivElement>(null);
+  const from = useRef<{ button: HTMLButtonElement; top: number }[]>([]);
+  const returning = useRef<(typeof from.current)[number] | undefined>(undefined);
+  useLayoutEffect(() => { from.current = []; returning.current = undefined; }, [rootScope]);
+  useLayoutEffect(() => {
+    const previous = returning.current;
+    returning.current = undefined;
+    if (previous) {
+      if (scroll.current) scroll.current.scrollTop = previous.top;
+      if (previous.button.isConnected) previous.button.focus({ preventScroll: true });
+    } else if (related && scroll.current) {
+      scroll.current.scrollTop = 0;
+    }
+  }, [related]);
+
+  function openRelated(relative: TutorRelative, record: Term | undefined, button: HTMLButtonElement) {
+    from.current.push({ button, top: scroll.current?.scrollTop ?? 0 });
+    setTrail({ scope: rootScope, entries: [...entries, { relative, record }] });
+  }
+
+  function goBack() {
+    returning.current = from.current.pop();
+    setTrail({ scope: rootScope, entries: entries.slice(0, -1) });
+  }
   const engineCacheKey = localOnly
     ? `local:${settings.ui_lang ?? ""}:${settings.llm_model ?? ""}`
     : `${settings.ui_lang ?? ""}:${settings.llm_model ?? ""}:${onlineKey}:${batchModel ?? ""}`;
@@ -198,6 +341,11 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
         onTranslation(sel.key, answer.translation, answer.note, sel.sentence, true);
       }
     };
+    if (preparedExplanation?.meaning && !preparedTranslation?.translation) {
+      setAi("");
+      setAiState("done");
+      return;
+    }
     if (preparedTranslation?.translation) {
       setAiError("");
       setSlow(false);
@@ -267,6 +415,12 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           }
           return;
         }
+        const cachedTutor = await readCachedExplanation(lang, sel.surface, sel.sentence).catch(() => null);
+        if (id !== reqId.current) return;
+        if (cachedTutor?.meaning) {
+          setAiState("done");
+          return;
+        }
         const lookupOptions = { localOnly, batchOffset };
         const translateWord = () =>
           api().aiWord(
@@ -309,7 +463,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
       window.clearTimeout(slowTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, localOnly, batchOffset, batchModel, retryNonce]);
+  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedExplanation, preparedTranslation, shareWordRequest, localOnly, batchOffset, batchModel, retryNonce]);
 
   // la prononciation se prépare dès le toucher : le haut-parleur répond aussitôt
   useEffect(() => {
@@ -373,42 +527,23 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
     );
   }
 
-  const status = term?.status ?? 0;
-  const pinyin = dict?.pinyin;
+  const dictionaryGloss = dict?.breakdown ? "" : dict?.entries[0]?.glosses.find(Boolean);
+  const meaning = tutor.answer?.meaning || ai || term?.translation || dictionaryGloss || "";
+  const inferredUsage = tutor.answer?.usage || aiNote;
+  const source = tutor.answer?.meaning
+    ? settings.online_explain_engine === "chatgpt"
+      ? t("Fiche tuteur ChatGPT · le texte de la leçon est envoyé au fournisseur", "ChatGPT tutor note · lesson text is shared with the provider")
+      : t("Fiche tuteur créée sur votre Mac", "Tutor note generated on your Mac")
+    : ai && aiPreloaded
+      ? t("Préchargé avec ChatGPT", "Preloaded with ChatGPT")
+      : ai && onlineWords
+        ? t(`Traduit en ligne par ${online.provider.name} · la phrase lui est envoyée`, `Translated online by ${online.provider.name} · the sentence is sent to it`)
+        : ai ? t("Traduit sur votre Mac · aucune donnée envoyée", "Translated on your Mac · no data sent")
+          : term?.translation ? t("Vocabulaire enregistré", "Saved vocabulary")
+            : dictionaryGloss ? t("Dictionnaire hors ligne", "Offline dictionary") : "";
 
-  return (
-    <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
-      <div key={key} className="wp-scroll wp-lookup">
-        <div>
-          <div className="wp-word">
-            <h2 className={sel.surface.length > 36 ? "long" : ""} lang={lang} dir="auto">
-              {displayText(sel.surface, lang)}
-              {pinyin && (
-                <span className="wp-pinyin" lang="zh-Latn">
-                  <span aria-hidden="true">·</span> {pinyin}
-                </span>
-              )}
-            </h2>
-            <div className="wp-word-actions">
-              <MilaIconButton size="sm" onClick={() => void pronounce(sel.surface, lang, settings[`voice_${lang}`])} aria-label={t("Prononcer", "Pronounce")} title={t("Prononcer", "Pronounce")}>
-                <Icon name="speaker" size={15} />
-              </MilaIconButton>
-              <MilaIconButton size="sm" onClick={onClose} aria-label={t("Fermer", "Close")} title={t("Fermer", "Close")}>
-                <Icon name="close" size={15} />
-              </MilaIconButton>
-            </div>
-          </div>
-        </div>
-
-        {sel.phrase && (
-          <button className="wp-expr" onClick={() => onSelectPhrase(sel.phrase!.a, sel.phrase!.b)} title={t("Ouvrir l'expression", "Open the phrase")}>
-            <span className="eyebrow">{t("Fait partie de l'expression", "Part of the phrase")}</span>
-            <strong>{displayText(sel.phrase.surface, lang)}</strong>
-            {sel.phrase.translation && <span className="wp-expr-tr">{sel.phrase.translation}</span>}
-          </button>
-        )}
-
-        <div className="wp-block wp-sense" aria-busy={aiState === "loading" || aiState === "stream"}>
+  const translationFeedback = (
+    <div className="wp-block wp-sense" aria-busy={aiState === "loading" || aiState === "stream"}>
           {aiState === "nomodel" ? (
             <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
               {llmDownloading
@@ -445,105 +580,135 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
                 </span>
               )}
             </>
-          ) : (
-            <div className={`wp-ai ${aiState === "stream" ? "stream" : ""} ${sel.words > SENSE_MAX_WORDS ? "passage" : ""}`}>{ai || "—"}</div>
+          ) : null}
+    </div>
+  );
+
+  return (
+    <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
+      <div ref={scroll} key={rootScope} className="wp-scroll wp-lookup">
+        {related && (
+          <RelatedWord key={JSON.stringify([entries.length, related.relative.text])} entry={related} lang={lang} terms={terms}
+            onBack={goBack} onClose={onClose} onSaved={onSavedExpression} onRelated={openRelated} onExplore={onExplore} />
+        )}
+        <div hidden={!!related} className="word-entry">
+          <WordHeading lang={lang} word={surface} grammar={dictionaryGrammar(dict, surface, tutor.answer)}
+            reading={dict?.pinyin || tutor.answer?.reading} onClose={onClose} />
+          {meaning ? <p className={`wp-ai${aiState === "stream" && !tutor.answer ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
+
+          {(sentence || inferredUsage) && (
+            <section className="word-context" aria-label={t("Dans la leçon", "In the lesson")}>
+              {sentence && (
+                <p className="word-context-source" dir="auto" lang={lang}>
+                  {displayText(sel.before, lang)}<strong>{displayText(surface, lang)}</strong>{displayText(sel.after, lang)}
+                </p>
+              )}
+              {translatedSentence && <p className="word-context-translation" dir="auto">{translatedSentence}</p>}
+              {inferredUsage && <p className="word-context-usage">{inferredUsage}</p>}
+              {onToggleSentenceTutor && sentence.trim() && (
+                <button type="button" className="word-tutor-action" data-tutor-sentence-btn=""
+                  aria-expanded={!!sentenceTutorOpen} onClick={() => onToggleSentenceTutor(!sentenceTutorOpen)}>
+                  <Icon name="layers" size={13} />
+                  {sentenceTutorOpen ? t("Masquer l’analyse", "Hide breakdown") : t("Décomposer la phrase", "Break down sentence")}
+                </button>
+              )}
+            </section>
           )}
-        </div>
 
-        <TutorSnippet
-          key={JSON.stringify([lang, sel.surface, sel.sentence])}
-          lang={lang}
-          selection={sel.surface}
-          sentence={sel.sentence}
-          prepared={preparedExplanation}
-          sentenceOpen={sentenceTutorOpen}
-          onToggleSentence={onToggleSentenceTutor ? () => onToggleSentenceTutor(!sentenceTutorOpen) : undefined}
-        />
+          {(!sel.isPhrase || term) && (
+            <WordStatus status={term?.status ?? 0} onChange={(status) => onStatus(sel.key, status, meaning, sentence)} />
+          )}
 
-        {sentenceTutorOpen && sel.sentence.trim().length > 0 && (
-          <SentenceTutorCard
-            key={JSON.stringify([lang, sel.sentence])}
-            lang={lang}
-            sentence={sel.sentence}
-            onSelectChunk={onSelectChunkText}
-            onClose={() => onToggleSentenceTutor?.(false)}
-          />
-        )}
+          {sentenceTutorOpen && sentence.trim() && (
+            <SentenceTutorCard key={sentenceScope} lang={lang} sentence={sentence}
+              onSelectChunk={onSelectChunkText} onClose={() => onToggleSentenceTutor?.(false)}
+              onAnswer={(translation) => {
+                if (sentenceAnswer?.scope !== sentenceScope || sentenceAnswer.translation !== translation) {
+                  setSentenceAnswer({ scope: sentenceScope, translation });
+                }
+              }} />
+          )}
 
-        {passageChunk && (
-          <div className="wp-chunk" aria-label={t("Traduction du groupe de mots", "Chunk translation")}>
-            <strong lang={lang} dir="auto">{displayText(passageChunk.text, lang)}</strong>
-            {!!passageChunk.parts?.length && <ExplanationParts parts={passageChunk.parts} lang={lang} />}
-            <span className="wp-chunk-translation" lang="en">→ {passageChunk.translation}</span>
-          </div>
-        )}
-        <details className="lookup-details"><summary>{t("Dictionnaire et outils", "Dictionary and tools")}</summary><div>
-        {onSaveClip && <button className="btn sm soft" type="button" onClick={() => onSaveClip(aiState === "done" ? ai : "")}>
-          <Icon name="speaker" size={15} /> {t("Enregistrer avec l’audio", "Save with audio")}
-        </button>}
+          {sel.phrase && (
+            <button type="button" className="wp-expr" onClick={() => onSelectPhrase(sel.phrase!.a, sel.phrase!.b)} title={t("Ouvrir l’expression", "Open the phrase")}>
+              <span>{t("Fait partie de l’expression", "Part of the phrase")}</span>
+              <strong lang={lang} dir="auto">{displayText(sel.phrase.surface, lang)}</strong>
+              {sel.phrase.translation && <span className="wp-expr-tr">{sel.phrase.translation}</span>}
+            </button>
+          )}
 
-        {sel.isPhrase &&
-          !term &&
-          (sel.words <= EXPR_MAX_WORDS ? (
-            <div className="wp-block">
-              <button className="btn primary" style={{ alignSelf: "flex-start" }} onClick={() => onTranslation(sel.key, aiState === "done" ? ai : "", aiNote, sel.sentence)}>
-                <Icon name="layers" size={15} /> {t("Créer l'expression", "Create the phrase")}
-              </button>
+          {compact ? (
+            <div className="word-compact-actions">
+              {!tutor.answer && <WordTutorAction tutor={tutor} />}
+              {onDock && (
+                <button type="button" className="word-tutor-action" onClick={onDock}>
+                  <Icon name="panel" size={14} />{t("Explorer le mot", "Explore word")}
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <WordTutorAction tutor={tutor} />
+              {tutor.answer && (
+                <WordTutorDetails key={tutor.scope} answer={tutor.answer} lang={lang} terms={terms} onSaved={onSavedExpression} onRelated={openRelated} />
+              )}
+              {onExplore && (
+                <button type="button" className="word-tutor-action word-explore" onClick={() => onExplore(surface, sentence)}>
+                  <Icon name="chat" size={14} /> {t("Explorer avec l’IA", "Explore with AI")}
+                </button>
+              )}
+            </>
+          )}
+
+          {passageChunk && (
+            <div className="wp-chunk" aria-label={t("Traduction du groupe de mots", "Chunk translation")}>
+              <strong lang={lang} dir="auto">{displayText(passageChunk.text, lang)}</strong>
+              {!!passageChunk.parts?.length && <ExplanationParts parts={passageChunk.parts} lang={lang} />}
+              <span className="wp-chunk-translation" lang="en">→ {passageChunk.translation}</span>
+            </div>
+          )}
+          <details className="lookup-details"><summary>{t("Dictionnaire et outils", "Dictionary and tools")}</summary><div>
+          {onSaveClip && <button className="btn sm soft" type="button" onClick={() => onSaveClip(meaning)}>
+            <Icon name="speaker" size={15} /> {t("Enregistrer avec l’audio", "Save with audio")}
+          </button>}
+
+          {sel.isPhrase &&
+            !term &&
+            (sel.words <= EXPR_MAX_WORDS ? (
+              <div className="wp-block">
+                <button className="btn primary" style={{ alignSelf: "flex-start" }} onClick={() => onTranslation(sel.key, meaning, aiNote, sel.sentence)}>
+                  <Icon name="layers" size={15} /> {t("Créer l'expression", "Create the phrase")}
+                </button>
+                <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                  {t("Elle sera repérée dans toutes vos leçons, avec son niveau d'apprentissage.", "It will be spotted in all your lessons, with its learning level.")}
+                </span>
+              </div>
+            ) : (
               <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-                {t("Elle sera repérée dans toutes vos leçons, avec son niveau d'apprentissage.", "It will be spotted in all your lessons, with its learning level.")}
+                {t(
+                  `Au-delà de ${EXPR_MAX_WORDS} mots, la sélection est traduite sans devenir une expression.`,
+                  `Beyond ${EXPR_MAX_WORDS} words, the selection is translated without becoming a phrase.`,
+                )}
+              </span>
+            ))}
+
+          {dict?.pending && (
+            <div className="wp-block">
+              <span className="eyebrow">{t("Dictionnaire", "Dictionary")}</span>
+              <span className="muted shimmer" style={{ fontSize: 12.5 }}>
+                {t("Téléchargement du dictionnaire…", "Downloading the dictionary… it will be ready in a moment.")}
               </span>
             </div>
-          ) : (
-            <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-              {t(
-                `Au-delà de ${EXPR_MAX_WORDS} mots, la sélection est traduite sans devenir une expression.`,
-                `Beyond ${EXPR_MAX_WORDS} words, the selection is translated without becoming a phrase.`,
-              )}
-            </span>
-          ))}
+          )}
 
-        {dict?.pending && (
-          <div className="wp-block">
-            <span className="eyebrow">{t("Dictionnaire", "Dictionary")}</span>
-            <span className="muted shimmer" style={{ fontSize: 12.5 }}>
-              {t("Téléchargement du dictionnaire…", "Downloading the dictionary… it will be ready in a moment.")}
-            </span>
-          </div>
-        )}
-
-        {!!dict?.entries.length && (
-          <DictionaryDefinitions key={JSON.stringify([lang, key, surface, after])} dict={dict} lang={lang} surface={surface}
-            onGloss={(gloss) => onTranslation(sel.key, gloss, term?.note ?? aiNote, sel.sentence)} />
-        )}
+          {!!dict?.entries.length && (
+            <DictionaryDefinitions key={JSON.stringify([lang, key, surface, after])} dict={dict} lang={lang} surface={surface}
+              onGloss={(gloss) => onTranslation(sel.key, gloss, term?.note ?? aiNote, sel.sentence)} />
+          )}
+            {meaning && (aiState === "nomodel" || aiState === "error") && translationFeedback}
+            {source && <p className="wp-source">{source}</p>}
         </div></details>
-      </div>
-      <div className="wp-foot">
-        <div className="wp-source">
-          <span className={`dot ${onlineWords || aiPreloaded ? "online" : "ok"}`} />
-          {aiState === "nomodel"
-            ? t("Dictionnaire hors ligne", "Offline dictionary")
-            : aiPreloaded
-            ? t("Préchargé avec ChatGPT", "Preloaded with ChatGPT")
-            : onlineWords
-              ? t(`Traduit en ligne par ${online.provider.name} · la phrase lui est envoyée`, `Translated online by ${online.provider.name} · the sentence is sent to it`)
-              : t("Traduit sur votre Mac · aucune donnée envoyée", "Translated on your Mac · no data sent")}
         </div>
-        {(!sel.isPhrase || term) && (
-          <div className="status-bar mila-status-3" data-tour="status">
-            <div className="status-levels" role="radiogroup" aria-label={t("Statut du mot", "Word status")}>
-              {statusOpts().map((o) => {
-                const active = o.s === 1 ? status >= 1 && status <= 3 : status === o.s;
-                return (
-                  <button key={o.s} role="radio" aria-checked={active} className={active ? "on" : ""} onClick={() => onStatus(sel.key, o.s)}>
-                    {active && <motion.span layoutId="st-pill" className="st-pill" transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }} />}
-                    <span className="sw" style={{ background: o.sw }} />
-                    {o.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

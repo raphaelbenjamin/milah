@@ -36,56 +36,89 @@ export function tutorPreloadCount(settings: Record<string, string>) {
   return settings.tutor_preload_ahead ?? (settings.online_explain_engine === "chatgpt" ? "3" : "1");
 }
 
+export function tutorSettingsKey(settings: Record<string, string>, lang: LangCode) {
+  return JSON.stringify([settings.ui_lang, settings.online_explain_engine, settings.online_model_chatgpt_explain,
+    settings.online_model_chatgpt, settings.llm_model, settings[`level_${lang}`]]);
+}
+
 function sentenceTutorKey(lang: LangCode, sentence: string) {
-  const settings = useApp.getState().settings;
-  return JSON.stringify([lang, sentence.trim(), settings.online_explain_engine,
-    settings.online_model_chatgpt_explain, settings.online_model_chatgpt, settings.llm_model, settings.ui_lang]);
+  return JSON.stringify([lang, sentence.trim(), tutorSettingsKey(useApp.getState().settings, lang)]);
+}
+
+function remember<T>(cache: Map<string, T>, key: string, value: T) {
+  cache.delete(key);
+  cache.set(key, value);
+  if (cache.size > 768) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  return value;
 }
 
 export function cachedSentenceTutor(lang: LangCode, sentence: string): SentenceTutor | null {
   return sentenceCache.get(sentenceTutorKey(lang, sentence)) ?? null;
 }
 
-export async function requestSentenceTutor(lang: LangCode, sentence: string): Promise<SentenceTutor> {
+const sentencePeeks = new Map<string, Promise<SentenceTutor | null>>();
+
+export function readCachedSentenceTutor(lang: LangCode, sentence: string) {
   const key = sentenceTutorKey(lang, sentence);
   const hit = sentenceCache.get(key);
-  if (hit) return hit;
+  if (hit) return Promise.resolve(hit);
+  const current = sentencePeeks.get(key);
+  if (current) return current;
+  const request = api().tutorSentence(lang, sentence, true).then((row) =>
+    sentenceCache.get(key) ?? (row && remember(sentenceCache, key, row)),
+  ).finally(() => sentencePeeks.delete(key));
+  sentencePeeks.set(key, request);
+  return request;
+}
+
+export function requestSentenceTutor(lang: LangCode, sentence: string): Promise<SentenceTutor> {
+  const key = sentenceTutorKey(lang, sentence);
+  const hit = sentenceCache.get(key);
+  if (hit) return Promise.resolve(hit);
   const current = pendingSentence.get(key);
   if (current) return current;
-  const request = api()
-    .tutorSentence(lang, sentence)
-    .then((res) => {
-      if (!res) throw new Error(t("L’analyse de la phrase est incomplète. Réessayez.", "The sentence breakdown was incomplete. Try again."));
-      sentenceCache.set(key, res);
-      return res;
-    })
-    .finally(() => pendingSentence.delete(key));
+  const request = api().tutorSentence(lang, sentence).then((res) => {
+    if (!res) throw new Error(t("L’analyse de la phrase est incomplète.", "The sentence breakdown is incomplete."));
+    return remember(sentenceCache, key, res);
+  }).finally(() => pendingSentence.delete(key));
   pendingSentence.set(key, request);
   return request;
 }
 
 function explanationKey(lang: LangCode, selection: string, sentence: string) {
-  const settings = useApp.getState().settings;
-  return JSON.stringify([lang, pageWordKey(selection, sentence), settings.online_explain_engine,
-    settings.online_model_chatgpt_explain, settings.online_model_chatgpt, settings.llm_model, settings.ui_lang]);
+  return JSON.stringify([lang, pageWordKey(selection, sentence), tutorSettingsKey(useApp.getState().settings, lang)]);
 }
 
 export function cachedExplanationMemory(lang: LangCode, selection: string, sentence: string): Explanation | null {
   return explanationCache.get(explanationKey(lang, selection, sentence)) ?? null;
 }
 
-export function requestExplanation(lang: LangCode, selection: string, sentence: string) {
+const explanationPeeks = new Map<string, Promise<Explanation | null>>();
+
+export function readCachedExplanation(lang: LangCode, selection: string, sentence: string) {
   const key = explanationKey(lang, selection, sentence);
   const hit = explanationCache.get(key);
   if (hit) return Promise.resolve(hit);
+  const current = explanationPeeks.get(key);
+  if (current) return current;
+  const request = api().cachedExplanation(lang, selection, sentence).then((row) =>
+    explanationCache.get(key) ?? (row && remember(explanationCache, key, row)),
+  ).finally(() => explanationPeeks.delete(key));
+  explanationPeeks.set(key, request);
+  return request;
+}
+
+export function requestExplanation(lang: LangCode, selection: string, sentence: string) {
+  const key = explanationKey(lang, selection, sentence);
+  const hit = explanationCache.get(key);
+  if (hit?.expanded) return Promise.resolve(hit);
   const current = pending.get(key);
   if (current) return current;
-  const request = api()
-    .explainSelection(lang, selection, sentence)
-    .then((res) => {
-      explanationCache.set(key, res);
-      return res;
-    })
+  const request = api().explainSelection(lang, selection, sentence)
+    .then((res) => remember(explanationCache, key, res))
     .finally(() => pending.delete(key));
   pending.set(key, request);
   return request;
@@ -93,24 +126,29 @@ export function requestExplanation(lang: LangCode, selection: string, sentence: 
 
 export async function requestExplanationBatch(lang: LangCode, targets: { selection: string; sentence: string; requireReading?: boolean }[]) {
   const keys = targets.map(({ selection, sentence }) => explanationKey(lang, selection, sentence));
-  const existing = keys.map((key) => pending.get(key));
-  const missing = targets.flatMap((target, index) => existing[index] ? [] : [{ target, index }]);
-  const batch = missing.length ? api().explainPageBatch(lang, missing.map(({ target }) => target)) : null;
-  missing.forEach(({ index }, slot) => {
-    if (!batch) return;
-    const key = keys[index];
-    const answer = batch.then((rows) => rows[slot] ?? null);
-    const promise = answer.then((row) => {
-      if (!row) throw new Error(t("Cette explication est incomplète. Réessayez.", "This explanation was incomplete. Try again."));
-      explanationCache.set(key, row);
-      return row;
-    }).finally(() => pending.delete(key));
-    pending.set(key, promise);
-    void promise.catch(() => {});
+  const missing = new Map<string, (typeof targets)[number]>();
+  const slots = keys.map((key, index) => {
+    const hit = explanationCache.get(key);
+    if (hit && (!targets[index].requireReading || hit.reading)) return Promise.resolve(hit);
+    return pending.get(key);
   });
-  const rows = await batch;
-  const byIndex = new Map(missing.map(({ index }, slot) => [index, rows?.[slot] ?? null]));
-  return Promise.all(existing.map((promise, index) => promise ? promise.catch(() => null) : byIndex.get(index) ?? null));
+  targets.forEach((target, index) => {
+    if (!slots[index]) missing.set(keys[index], target);
+  });
+  const batch = missing.size ? api().explainPageBatch(lang, [...missing.values()]) : null;
+  if (batch) {
+    [...missing.keys()].forEach((key, slot) => {
+      const promise = batch.then((rows) => {
+        const row = rows[slot];
+        if (!row) throw new Error(t("Cette explication est incomplète. Réessayez.", "This explanation was incomplete. Try again."));
+        return remember(explanationCache, key, row);
+      }).finally(() => pending.delete(key));
+      pending.set(key, promise);
+    });
+  }
+  const answers = Promise.all(keys.map((key, index) => (slots[index] ?? pending.get(key))?.catch(() => null) ?? null));
+  if (batch) await batch;
+  return answers;
 }
 
 export function translationSettingsKey(settings: Record<string, string>) {
@@ -207,7 +245,7 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
     setProgress({ done, total: targets.size, running: true });
     try {
       const entries = [...targets];
-      const size = loadBatch ? (translation ? 300 : useApp.getState().settings.online_explain_engine === "chatgpt" ? 12 : 6) : 1;
+      const size = loadBatch ? (translation ? 300 : useApp.getState().settings.online_explain_engine === "chatgpt" ? 6 : 3) : 1;
       for (let i = 0; i < entries.length; i += size) {
         if (batch.signal.aborted) break;
         const group = entries.slice(i, i + size);

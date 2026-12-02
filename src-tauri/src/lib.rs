@@ -283,6 +283,8 @@ pub fn run() {
             commands::book_create,
             commands::book_group,
             commands::term_set,
+            commands::tutor_terms,
+            commands::save_tutor_expression,
             commands::terms_mark_known,
             commands::terms_list,
             commands::stats,

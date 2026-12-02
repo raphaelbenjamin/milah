@@ -31,7 +31,7 @@ import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, selectionContext, translationPreloadCount, tutorPreloadCount, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
+import { pageWordKey, selectionContext, translationPreloadCount, tutorPreloadCount, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
@@ -392,8 +392,7 @@ export function Reader() {
     ready: !paged || fittedOk, blocked: tutorRunningRef.current,
   });
   const tutor = useTutorLookahead({
-    scope: JSON.stringify([lessonId, lang, settings.ui_lang, tutorEngine,
-      tutorEngine === "chatgpt" ? tutorModel : settings.llm_model]),
+    scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang)]),
     lessonId, auto: tutorAuto,
     defaultCount: Number(tutorCount) || 0,
     lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
@@ -880,7 +879,8 @@ export function Reader() {
 
   const selectChunkInSentence = useCallback((chunkText: string) => {
     if (!lesson || !range || !tokens.length) return;
-    const needle = chunkText.trim().replace(/\s+/g, " ").toLowerCase();
+    const normalizeChunk = (text: string) => text.trim().replace(/^\p{P}+|\p{P}+$/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
+    const needle = normalizeChunk(chunkText);
     if (!needle) return;
     const [sa, sb] = sentenceBounds(tokens, range.a);
     const wordIdxs: number[] = [];
@@ -889,7 +889,7 @@ export function Reader() {
       const a = wordIdxs[startIdx];
       for (let endIdx = startIdx; endIdx < wordIdxs.length; endIdx++) {
         const b = wordIdxs[endIdx];
-        const span = lesson.text.slice(tokens[a].s, tokens[b].e).replace(/\s+/g, " ").trim().toLowerCase();
+        const span = normalizeChunk(lesson.text.slice(tokens[a].s, tokens[b].e));
         if (span === needle) {
           select(a, b);
           return;
@@ -1375,7 +1375,9 @@ export function Reader() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.defaultPrevented || t.closest('input, textarea, select, [contenteditable], [data-page-ai], [aria-modal="true"]') || e.metaKey || e.ctrlKey) return;
-      if ((e.key === " " || e.key === "Enter") && t.closest(".player-page-controls button, .leaf-arrow")) return;
+      if (e.key !== "Escape" && t.closest(".word-related-entry")) return;
+      if ((e.key === " " || e.key === "Enter") &&
+          t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button")) return;
       if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || pageQuiz || complete || lookOpen || adding) return;
       if (e.key.toLowerCase() === "r" && !e.altKey && !e.shiftKey && lesson?.media_path) {
         e.preventDefault();
@@ -1979,9 +1981,31 @@ export function Reader() {
     }
   };
   const openPageQuiz = lang === "zh" ? () => { playerRef.current?.pause(); setPageQuiz(true); } : undefined;
+  const exploreWord = (word: string, context?: string) => {
+    const chat = useChat.getState();
+    const question = context
+      ? t(`Comment « ${word} » est-il utilisé dans la phrase « ${context} » ?`, `How is “${word}” used in the sentence “${context}”?`)
+      : t(`Comment utilise-t-on « ${word} » ?`, `How is “${word}” used?`);
+    setAside("chat");
+    void chat.forLesson({ id: lesson.id, title: lesson.title, lang }).then(() => {
+      if (useApp.getState().lessonId !== lesson.id) return;
+      const { draft, setDraft, focus } = useChat.getState();
+      setDraft(draft.trim() ? `${draft.trimEnd()}
+
+${question}` : question);
+      focus();
+    });
+  };
   const wordPanel = (
     <WordPanel
       lang={lang}
+      compact={floating}
+      onDock={floating ? togglePanel : undefined}
+      terms={terms}
+      onSavedExpression={(term) => {
+        if (useApp.getState().lessonId === lesson.id) setTerms((previous) => ({ ...previous, [term.term]: previous[term.term] ?? term }));
+      }}
+      onExplore={exploreWord}
       sel={selection}
       term={selection ? terms[selection.key] : undefined}
       preparedExplanation={selectedWord ? tutor.answers[selectedWord] : undefined}
@@ -1999,7 +2023,10 @@ export function Reader() {
       sentenceTutorOpen={sentenceTutorOpen}
       onToggleSentenceTutor={setSentenceTutorOpen}
       onSelectChunkText={selectChunkInSentence}
-      onStatus={(k, s) => setStatus(k, s)}
+      onStatus={(key, status, definition, context) => {
+        const fill = status > 0 && definition && !termsRef.current[key]?.translation;
+        setStatus(key, status, fill ? { translation: definition, context } : undefined);
+      }}
       onTranslation={onTranslation}
       onSelectPhrase={(a, b) => select(a, b)}
       onClose={() => setRange(null)}

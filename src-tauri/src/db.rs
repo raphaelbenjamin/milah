@@ -1130,6 +1130,11 @@ fn row_term(r: &rusqlite::Row) -> rusqlite::Result<Term> {
     })
 }
 
+pub fn term_exact(c: &Connection, lang: &str, term: &str) -> rusqlite::Result<Option<Term>> {
+    c.prepare_cached("SELECT term,status,translation,note,lemma,context,updated_at FROM terms WHERE lang=?1 AND term=?2")?
+        .query_row(params![lang, term], row_term).optional()
+}
+
 /// Tous les termes d'une langue utiles à l'affichage d'une leçon.
 pub fn terms_for_keys(c: &Connection, lang: &str, keys: &[String]) -> Result<HashMap<String, Term>> {
     let wanted: std::collections::HashSet<&str> = keys.iter().map(|s| s.as_str()).collect();

@@ -181,6 +181,21 @@ export interface ExplanationLine {
   translation: string;
 }
 
+export interface TutorForm extends ExplanationLine {
+  label: string;
+}
+
+export interface TutorRelative extends ExplanationLine {
+  relation: "inflection" | "family" | "semantic";
+  lookup?: string;
+}
+
+export interface TutorVocabulary {
+  chunks: ExplanationLine[];
+  forms: TutorForm[];
+  relatives: TutorRelative[];
+}
+
 export interface Explanation {
   meaning: string;
   form?: string;
@@ -189,6 +204,12 @@ export interface Explanation {
   reading?: string;
   parts: ExplanationLine[];
   examples: ExplanationLine[];
+  lemma?: string;
+  grammar?: string;
+  sentence_translation?: string;
+  insight?: string;
+  vocabulary?: TutorVocabulary;
+  expanded?: boolean;
 }
 
 export interface SentenceChunk {

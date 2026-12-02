@@ -134,6 +134,12 @@ When rules conflict, resolve in strict order:
 
 ---
 
+### Word inspector
+
+The approved vocabulary hierarchy starts with the selected surface form, concise grammar and lemma, contextual meaning, the original sentence and its available translation, and the learning selector. Give the sentence and its usage note one quiet reading surface. In the docked inspector, follow with reusable expressions and their pronunciation and save actions. Reveal forms, lexical relatives and language insights on demand. A related word opens within the same inspector and keeps the Reader selection and page anchored. Use status colors only for actual vocabulary state.
+
+The floating lookup uses the same primary information with a compact disclosure level and an action to open the docked inspector. Keep the existing Word, Timeline and Chat glass navigation. Sentence breakdown stays anchored to the source sentence and appears on demand. Exploring with AI prepares an editable question in Reader Chat.
+
 ## 7. Calibrated Taste Log (Living Section — Updated in Phase 9 via `learn-taste`)
 
 Baseline taste rules live in [`docs/design-rules.md`](docs/design-rules.md). Append durable Phase 4–9 user visual refinements here during implementation:

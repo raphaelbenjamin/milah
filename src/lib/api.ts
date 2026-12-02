@@ -120,6 +120,8 @@ export interface Api {
   bookCreate(book: NewBook, cover: Uint8Array | null): Promise<CreatedBook>;
   bookGroup(lang: LangCode, name: string, lessons: number[]): Promise<number>;
   termSet(update: TermUpdate): Promise<void>;
+  tutorTerms(lang: LangCode, expressions: string[]): Promise<Record<string, Term>>;
+  saveTutorExpression(lang: LangCode, expression: string, translation: string): Promise<Term>;
   termsMarkKnown(lang: LangCode, keys: string[], wordsRead: number): Promise<number>;
   trainingGenerate(lang: LangCode, task: "difficulty" | "definition" | "example" | "review" | "frequency", words: { term: string; context: string }[]): Promise<{ index: number; value: string; literal: string; note: string; highlight: string; frequency?: number }[]>;
   termsList(query: TermQuery): Promise<{ items: Term[]; total: number }>;
@@ -290,6 +292,8 @@ async function createTauriApi(): Promise<Api> {
     bookCreate: (book, cover) => invoke("book_create", { book, cover: cover ? Array.from(cover) : null }),
     bookGroup: (lang, name, lessons) => invoke("book_group", { lang, name, lessons }),
     termSet: (update) => invoke("term_set", { update }),
+    tutorTerms: (lang, expressions) => invoke("tutor_terms", { lang, expressions }),
+    saveTutorExpression: (lang, expression, translation) => invoke("save_tutor_expression", { lang, expression, translation }),
     termsMarkKnown: (lang, keys, wordsRead) => invoke("terms_mark_known", { lang, keys, wordsRead }),
     trainingGenerate: (lang, task, words) => invoke("training_generate", { lang, task, words }),
     termsList: (query) => invoke("terms_list", { query }),

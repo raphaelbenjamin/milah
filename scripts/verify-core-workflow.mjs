@@ -269,7 +269,7 @@ async function main() {
 
     // Step 7: Save word status (click "Learning" / status 1) -> verify Vocabulary persists across full app reload
     const savedStatus = await client.eval(`(() => {
-      const btns = [...document.querySelectorAll('.wp-float .status-levels button')];
+      const btns = [...document.querySelectorAll('.wp-float [role=radiogroup] [role=radio]')];
       const btn = btns.find((b) => /learning|apprentissage/i.test(b.textContent ?? "")) ?? btns[1] ?? btns[0];
       if (!btn) return false;
       btn.click();

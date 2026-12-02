@@ -1,6 +1,14 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical `Mila.app` delivered (`bf63f84`) — In-text AI Tutor Harness & Sentence Tutor (legacy Chunk Mode removed)
+## Current handoff · Word inspector milestone in development
+
+- Baseline verified on `codex/mila-reading-room` at receipt commit `a7cfcfb` and packaged source `bf63f84`. `npm run session` matched canonical SHA-256 `5907f8240b920eded7afb69db7bced000414d725f254dd038500d9bfa0422a8c`. Existing screenshot changes and the Library experiment at `ccf3a7f` are inherited.
+- Native baseline used the canonical executable with disposable German lesson data and seeded SQLite Tutor entries. The cached note appeared in the docked inspector and floating card. The inherited layout separates status from the word and groups grammar, usage and examples into one block. The redesign keeps the existing glass navigation, pronunciation, semantic colors and Reader anchor, and brings meaning, grammar, sentence and status together. [Baseline native capture](docs/mila/screenshots/word-inspector/before-native-dark.png).
+
+- Implementation adds the contextual header and sentence surface, reusable chunks, adaptive forms, classified related words, insights, and an editable Reader Chat draft. The native Tutor uses `tutor-v5` contextual and lemma/sense lexical cache entries through the original commands. Existing `tutor-v4` and earlier notes remain readable. Expression saves use the Reader's vocabulary keys and preserve existing terms.
+- Intermediate checks: `npm run build` passed, JS dictionary/chunk/translation caches passed `11/11`, Rust `156 passed; 0 failed; 38 ignored`, core Chromium workflow printed `ALL E2E CORE WORKFLOW CHECKS PASSED`, and the Impeccable scan returned `[]`. Focused interaction and native package verification are in progress.
+
+## Historical handoff · Canonical `Mila.app` delivered (`bf63f84`) — In-text AI Tutor Harness & Sentence Tutor (legacy Chunk Mode removed)
 
 - **Branch & revision:** `codex/mila-reading-room`, packaged source commit `bf63f8416f422f7a2066a8ebc9666d3070c7caed`. Preserved Codex's unapproved Library experiment untouched on `codex/library-reconstruction-paused` (`ccf3a7f`).
 - **Canonical production bundle (UPDATED & VERIFIED):** `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`110.16 MiB`, `com.raphaelbenjamin.mila`, executable SHA-256 `5907f8240b920eded7afb69db7bced000414d725f254dd038500d9bfa0422a8c`, `codesign --verify --deep --strict` passed, icon SHA-256 matched, zero `"Dev preview"` / `/__dev/sample-db.json` leakage, recorded in `docs/mila/verified-builds.json`).

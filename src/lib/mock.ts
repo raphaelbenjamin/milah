@@ -708,6 +708,23 @@ export function createMockApi(): Api {
       }
       commit();
     },
+    async tutorTerms(lang, expressions) {
+      return Object.fromEntries(expressions.flatMap((expression) => {
+        const key = tokenize(expression, lang).filter((token) => token.w).map((token) => token.k).join(" ");
+        const term = db.terms[`${lang}|${key}`];
+        return term ? [[expression, term]] : [];
+      }));
+    },
+    async saveTutorExpression(lang, expression, translation) {
+      const words = tokenize(expression, lang).filter((token) => token.w);
+      if (!words.length || words.length > (lang === "zh" || lang === "ja" ? 24 : 8) || Array.from(expression).length > 160 || !translation.trim() || Array.from(translation).length > 360) {
+        throw new Error(t("Expression invalide.", "Invalid expression."));
+      }
+      const term = words.map((token) => token.k).join(" ");
+      const key = `${lang}|${term}`;
+      if (!db.terms[key]) await mock.termSet({ lang, term, status: 1, translation, context: expression });
+      return db.terms[key];
+    },
     async termsMarkKnown(lang, keys, wordsRead) {
       let added = 0;
       for (const raw of new Set(keys)) {
