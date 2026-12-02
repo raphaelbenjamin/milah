@@ -1,6 +1,12 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical sunrise icon with native silhouette
+## Current handoff · Page view fits the last line
+
+- Source `179ef26` on `codex/mila-reading-room` checks the composed paragraph height at each selected page break and stops the reading highlight from extending the paged scroller. The attached native evidence showed a final line below the fold. Continuous Scroll view still uses its existing layout.
+- A disposable headless Chromium layout probe used the Reader styles and synthetic Italian prose across 108 width, height, font size and line spacing combinations. Cases with overflow went from 61 to 0 and page ranges covered the source tokens in order. `./node_modules/.bin/tsc -b`, `node --test scripts/reader-chunks.test.mjs` (5 passed) and `git diff --check` passed. Native verification awaits user review.
+- Canonical Mila.app remains at `4eb80c6`. The pagination fix is ready for the next requested build. Existing screenshot changes and local agent files remain outside this milestone.
+
+## Historical handoff · Canonical sunrise icon with native silhouette
 
 - Packaged source `4eb80c6dbeef303514a071ae6357f2bcbccab80e` on `codex/mila-reading-room` fits the user's existing sunrise artwork to the opaque 824 × 824 macOS rounded tile on a transparent 1024 × 1024 canvas. The macOS Quick Look icon renderer reproduced the gray plate on the earlier bundle and showed a single sunrise tile for the rebuilt bundle. Mila was not launched.
 - `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once, including TypeScript and Vite. Release compilation finished in `2m 10s`. Strict deep signature verification and embedded frontend asset checks passed. The bundled `icon.icns` matches the source export byte for byte. Finder itself awaits user review.
