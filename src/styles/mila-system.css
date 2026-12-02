@@ -1194,43 +1194,77 @@
 }
 
 /* ==========================================================================
-   5. Reader Calm Typography, Lavender + Warm Gold Palette & Liquid Glass
+   5. Reader Calm Typography, Semantic Learning Palette & Liquid Glass
    ========================================================================== */
 
-/* Approved Palette: Lavender (New) · Warm Gold (Learning) · Rich Violet (AI Translation) */
-.app.immersive .reader {
-  --mila-tr-color: #6d28d9;
-  --w-new: rgba(139, 92, 246, 0.11);
-  --w-new-line: rgba(124, 58, 237, 0.58);
-  --w-l1: rgba(217, 119, 6, 0.16);
-  --w-l2: rgba(217, 119, 6, 0.14);
-  --w-l3: rgba(217, 119, 6, 0.12);
-  --w-ln1: rgba(217, 119, 6, 0.74);
-  --w-ln2: rgba(217, 119, 6, 0.66);
-  --w-ln3: rgba(217, 119, 6, 0.58);
+/* Centralized Semantic Learning Palette (cool blue New · warm gold Learning · violet AI · green Known) */
+.app.immersive .reader,
+.app.immersive .reader.paper-light {
+  --mila-word-new: #536ac8;
+  --mila-word-learning: #a66d10;
+  --mila-word-translation: #7457bf;
+  --mila-word-known: #287d48;
+  --ok: var(--mila-word-known);
+  --mila-tr-color: var(--mila-word-translation);
+  --w-new: color-mix(in srgb, var(--mila-word-new) 13%, transparent);
+  --w-new-line: var(--mila-word-new);
+  --w-l1: color-mix(in srgb, var(--mila-word-learning) 18%, transparent);
+  --w-l2: color-mix(in srgb, var(--mila-word-learning) 14%, transparent);
+  --w-l3: color-mix(in srgb, var(--mila-word-learning) 11%, transparent);
+  --w-ln1: var(--mila-word-learning);
+  --w-ln2: color-mix(in srgb, var(--mila-word-learning) 88%, transparent);
+  --w-ln3: color-mix(in srgb, var(--mila-word-learning) 78%, transparent);
 }
 
-:root[data-theme="dark"] .app.immersive .reader,
+:root[data-theme="dark"] .app.immersive .reader:not(.paper-light),
 .app.immersive .reader.paper-dark {
-  --mila-tr-color: #b794f4;
-  --w-new: rgba(167, 139, 250, 0.13);
-  --w-new-line: rgba(183, 148, 244, 0.72);
-  --w-l1: rgba(245, 176, 65, 0.18);
-  --w-l2: rgba(245, 176, 65, 0.15);
-  --w-l3: rgba(245, 176, 65, 0.13);
-  --w-ln1: rgba(245, 176, 65, 0.82);
-  --w-ln2: rgba(245, 176, 65, 0.74);
-  --w-ln3: rgba(245, 176, 65, 0.66);
+  --mila-word-new: #8fa8ff;
+  --mila-word-learning: #e2a23a;
+  --mila-word-translation: #b9a7ff;
+  --mila-word-known: #63b67a;
+  --ok: var(--mila-word-known);
+  --mila-tr-color: var(--mila-word-translation);
+  --w-new: color-mix(in srgb, var(--mila-word-new) 15%, transparent);
+  --w-new-line: var(--mila-word-new);
+  --w-l1: color-mix(in srgb, var(--mila-word-learning) 20%, transparent);
+  --w-l2: color-mix(in srgb, var(--mila-word-learning) 16%, transparent);
+  --w-l3: color-mix(in srgb, var(--mila-word-learning) 13%, transparent);
+  --w-ln1: var(--mila-word-learning);
+  --w-ln2: color-mix(in srgb, var(--mila-word-learning) 90%, transparent);
+  --w-ln3: color-mix(in srgb, var(--mila-word-learning) 82%, transparent);
+}
+
+.app.immersive .reader .w {
+  --mila-ul: clamp(1.5px, 0.095em, 2.15px);
 }
 
 .app.immersive .reader .w.s0,
 .app.immersive .reader .w.s1,
 .app.immersive .reader .w.s2,
 .app.immersive .reader .w.s3 {
-  text-underline-offset: 0.22em;
-  text-decoration-thickness: 1.5px;
   border-radius: 4px;
   transition: background-color 110ms var(--mila-ease), box-shadow 110ms var(--mila-ease);
+}
+
+/* Distinct 1.5–2px rounded-end underlines adapting to Reader font size (zero muddiness) */
+.app.immersive .reader .mark-line .w.s0 {
+  box-shadow: inset 0 calc(-1 * var(--mila-ul)) 0 var(--w-new-line);
+}
+.app.immersive .reader .mark-line .w.s1 {
+  box-shadow: inset 0 calc(-1 * var(--mila-ul)) 0 var(--w-ln1);
+}
+.app.immersive .reader .mark-line .w.s2 {
+  box-shadow: inset 0 calc(-1 * var(--mila-ul)) 0 var(--w-ln2);
+}
+.app.immersive .reader .mark-line .w.s3 {
+  box-shadow: inset 0 calc(-1 * var(--mila-ul)) 0 var(--w-ln3);
+}
+
+/* Known & ignored words strictly never carry underlines in Reader */
+.app.immersive .reader .w.s4,
+.app.immersive .reader .w.s5 {
+  box-shadow: none !important;
+  text-decoration: none !important;
 }
 
 .app.immersive .reader .w:hover {
@@ -1238,8 +1272,8 @@
 }
 
 .app.immersive .reader .w.sel {
-  background: color-mix(in srgb, var(--mila-tr-color) 20%, transparent);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mila-tr-color) 55%, transparent);
+  background: color-mix(in srgb, var(--mila-word-translation) 20%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mila-word-translation) 58%, transparent);
   border-radius: 5px;
 }
 
@@ -1354,42 +1388,182 @@
   letter-spacing: -0.03em;
 }
 
-/* Liquid Glass Reader Sidebar & Margin Floating Word Card */
+/* ==========================================================================
+   5b. Unified Reader Inspector Shell (Word · Timeline · Chat)
+       Calm opaque reading-friendly canvas + Liquid Glass functional controls
+   ========================================================================== */
+
 .app.immersive .reader .word-panel {
-  background: var(--mila-glass);
-  backdrop-filter: blur(30px) saturate(175%);
-  -webkit-backdrop-filter: blur(30px) saturate(175%);
+  background: var(--mila-canvas);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-inline-start: 1px solid var(--mila-hairline);
 }
 
-.app.immersive .aside-tabs {
-  background: var(--mila-surface-subtle);
-  border: 1px solid var(--mila-hairline);
+.app.immersive .reader .wp-dock {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.app.immersive .reader .wp-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+  padding: 10px 16px 6px;
+  border-bottom: 0;
+  flex: none;
+}
+
+/* Shared Liquid Glass Segmented Inspector Navigation (mirrors ImmersiveDock) */
+.app.immersive .mila-aside-glass {
+  width: 100%;
   border-radius: var(--mila-radius-pill);
   padding: 3px;
+  box-shadow: var(--mila-card-shadow);
+}
+
+.app.immersive .aside-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  width: 100%;
+  gap: 2px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mila-radius-pill);
 }
 
 .app.immersive .aside-tabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
   border-radius: var(--mila-radius-pill);
+  background: transparent;
+  font-family: var(--mila-font);
+  font-size: 12.5px;
+  font-weight: 520;
+  color: var(--mila-ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  z-index: 1;
+  transition: color 120ms var(--mila-ease);
+}
+
+.app.immersive .aside-tabs button:hover:not(.on) {
+  color: var(--mila-ink);
+}
+
+.app.immersive .aside-tabs button.on {
+  color: var(--mila-ink);
+}
+
+.app.immersive .aside-tabs button:focus-visible {
+  outline: 2px solid var(--mila-accent);
+  outline-offset: 1px;
 }
 
 .app.immersive .aside-tab-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   border-radius: var(--mila-radius-pill);
   background: var(--mila-surface);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.14),
+    0 0 0 0.5px var(--mila-hairline);
 }
 
-.app.immersive .wp-float {
+.app.immersive .reader .aside-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app.immersive .reader .aside-body[hidden] {
+  display: none !important;
+}
+
+/* Shared Inspector Sub-Header (identical 16px inset & rhythm across Timeline and Chat) */
+.mila-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 8px 16px 6px;
+  flex: none;
+}
+
+.mila-inspector-head__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mila-inspector-head__title {
+  font-family: var(--mila-font);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--mila-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mila-inspector-page-pill {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--mila-ink-tertiary);
+  padding: 2px 7px;
+  border-radius: var(--mila-radius-pill);
+  background: var(--mila-surface-subtle);
+  flex: none;
+}
+
+.mila-inspector-head__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+/* Floating Word & Chat/Timeline Popovers (Liquid Glass on floating overlays) */
+.app.immersive .wp-float,
+.app.immersive .chat-float {
   border-radius: 18px;
   background: rgba(252, 252, 250, 0.92);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
   border: 1px solid var(--mila-hairline-strong);
   box-shadow: var(--mila-glass-shadow);
 }
 
-:root[data-theme="dark"] .app.immersive .wp-float {
+:root[data-theme="dark"] .app.immersive .wp-float,
+:root[data-theme="dark"] .app.immersive .chat-float {
   background: rgba(28, 29, 28, 0.92);
+}
+
+.app.immersive .wp-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.app.immersive .wp-scroll {
+  padding: 12px 16px 14px;
 }
 
 .app.immersive .wp-float .wp-scroll.wp-lookup {
@@ -1399,24 +1573,57 @@
 
 .app.immersive .wp-lookup .wp-word h2 {
   font-family: var(--mila-font);
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 21px;
+  font-weight: 640;
+  letter-spacing: -0.022em;
+  color: var(--mila-ink);
 }
 
-/* Prominent, unmistakable rich-violet AI translation (same color as inline translations!) */
+/* Prominent contextual AI translation in centralized violet token */
 .app.immersive .wp-lookup .wp-ai {
   font-family: var(--mila-font);
   font-size: 20px;
   font-weight: 580;
   line-height: 1.38;
   letter-spacing: -0.015em;
-  color: var(--mila-tr-color);
+  color: var(--mila-word-translation);
+}
+
+.app.immersive .wp-lookup .wp-block {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.app.immersive .wp-lookup .lookup-details {
+  border-top: 1px solid var(--mila-hairline);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+
+.app.immersive .wp-lookup .lookup-details > summary {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--mila-ink-secondary);
+  cursor: pointer;
+}
+
+.app.immersive .wp-foot {
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--mila-hairline);
+  background: transparent;
 }
 
 .app.immersive .wp-float .wp-foot {
   padding: 10px 14px 12px;
-  border-top: 1px solid var(--mila-hairline);
+}
+
+.app.immersive .wp-source .dot.ok {
+  background: var(--mila-word-known);
+}
+
+.app.immersive .wp-source .dot.online {
+  background: var(--mila-word-new);
 }
 
 /* Minimalist 3-State Word Status Pill (New · Learning · Known) */
@@ -1434,21 +1641,30 @@
   height: 30px;
   font-size: 12.5px;
   font-weight: 520;
+  color: var(--mila-ink-secondary);
+}
+
+.app.immersive .mila-status-3 .status-levels button.on {
+  color: var(--mila-ink);
 }
 
 .app.immersive .mila-status-3 .st-pill {
   border-radius: var(--mila-radius-pill);
+  background: var(--mila-surface);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 0 0 0.5px var(--mila-hairline);
 }
 
-/* Readable, non-clipping inline translations in matching rich violet */
+/* Readable, non-clipping inline translations in centralized violet */
 .app.immersive .reader-inline-translation {
   top: calc(100% + 0.16em);
   display: block !important;
   overflow: visible !important;
   -webkit-line-clamp: unset !important;
-  font: 540 max(12.5px, 0.76em) / 1.38 var(--mila-font) !important;
+  font: 540 max(13px, 0.76em) / 1.38 var(--mila-font) !important;
   padding-bottom: 3px;
-  color: var(--mila-tr-color) !important;
+  color: var(--mila-word-translation) !important;
   max-width: 14em;
   white-space: nowrap;
 }
@@ -1457,7 +1673,7 @@
 .app.immersive .reader[data-lantern-style="underline"] .lantern {
   background: transparent !important;
   box-shadow: none !important;
-  border-bottom: 2.5px solid var(--mila-tr-color);
+  border-bottom: 2.5px solid var(--mila-word-translation);
   border-radius: 0 !important;
 }
 
@@ -1613,35 +1829,35 @@
   color: var(--mila-ink-secondary);
 }
 
-/* Mila-Native Reader Inspector Empty State */
+/* Mila-Native Reader Inspector Empty State, Timeline & Embedded Chat */
+.mila-word-empty-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .mila-inspector-empty {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  padding: 18px 0 12px;
+  gap: 6px;
+  padding: 12px 0;
 }
 
-.mila-inspector-empty__icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink-secondary);
-  margin-bottom: 4px;
+.mila-inspector-empty--compact {
+  padding: 16px 0 8px;
 }
 
 .mila-inspector-empty h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   color: var(--mila-ink);
 }
 
-.mila-inspector-empty p {
+.mila-inspector-empty__hint {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
@@ -1651,73 +1867,395 @@
 .mila-inspector-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
 }
 
-.mila-legend-chip {
+.mila-legend-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: var(--mila-surface-subtle);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--mila-ink-secondary);
 }
 
-.mila-legend-chip i {
+.mila-legend-item i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   display: inline-block;
+  flex: none;
 }
 
 .mila-inspector-tools {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  margin-top: auto;
-  padding-top: 14px;
+  align-items: stretch;
+  gap: 2px;
+  padding: 10px 12px 14px;
   border-top: 1px solid var(--mila-hairline);
+  flex: none;
 }
 
-.mila-timeline-hint {
-  margin: 10px 0 0;
+.mila-inspector-tools .mila-btn {
+  justify-content: flex-start;
+  width: 100%;
+  height: 30px;
+}
+
+/* Reconstructed Timeline Tab */
+.app.immersive .reader-timeline {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+}
+
+.mila-timeline-controls {
+  padding: 4px 16px 12px;
+  flex: none;
+}
+
+.mila-timeline-glass {
+  width: 100%;
+  border-radius: var(--mila-radius-pill);
+  padding: 3px;
+  box-shadow: var(--mila-card-shadow);
+}
+
+.mila-timeline-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+}
+
+.mila-timeline-seg button {
+  height: 27px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--mila-radius-pill);
+  background: transparent;
+  font-family: var(--mila-font);
+  font-size: 12.5px;
+  font-weight: 520;
+  color: var(--mila-ink-secondary);
+  cursor: pointer;
+  transition: background-color 120ms var(--mila-ease), color 120ms var(--mila-ease);
+}
+
+.mila-timeline-seg button:hover:not([aria-checked="true"]) {
+  color: var(--mila-ink);
+}
+
+.mila-timeline-seg button[aria-checked="true"] {
+  background: var(--mila-surface);
+  color: var(--mila-ink);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 0 0 0.5px var(--mila-hairline);
+}
+
+.mila-timeline-seg button:focus-visible {
+  outline: 2px solid var(--mila-accent);
+  outline-offset: 1px;
+}
+
+.mila-timeline-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px 20px;
+}
+
+.mila-timeline-loading {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  font-size: 12.5px;
+}
+
+.mila-timeline-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 8px;
   font-size: 13px;
   color: var(--mila-ink-secondary);
 }
 
-/* Decluttered Reader Chat Panel (glass prompt chips, clean single-border composer) */
-.app.immersive .reader-chat .chat-prompts {
-  gap: 6px;
+.mila-timeline-error p {
+  margin: 0;
 }
 
-.app.immersive .reader-chat .chat-prompt {
+.mila-timeline-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.mila-timeline-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 9px 10px;
   border-radius: 10px;
-  border: 1px solid var(--mila-hairline);
-  background: var(--mila-surface-subtle);
-  padding: 9px 12px;
+  border-inline-start: 2px solid transparent;
   font-size: 13px;
-  transition: background-color 120ms var(--mila-ease);
+  line-height: 1.5;
+  color: var(--mila-ink-secondary);
+  transition: background-color 120ms var(--mila-ease), color 120ms var(--mila-ease);
 }
 
-.app.immersive .reader-chat .chat-prompt:hover {
+.mila-timeline-list li.on {
+  background: var(--mila-surface);
+  border-inline-start-color: var(--mila-accent);
+  color: var(--mila-ink);
+  box-shadow: var(--mila-card-shadow);
+}
+
+.mila-timeline-list .timeline-page {
+  min-width: 28px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--mila-surface-subtle);
+  font-size: 11px;
+  font-weight: 560;
+  text-align: center;
+  color: var(--mila-ink-tertiary);
+  margin-top: 2px;
+}
+
+.mila-timeline-list li.on .timeline-page {
+  background: var(--mila-accent-soft);
+  color: var(--mila-accent);
+}
+
+/* Reconstructed Embedded Reader Chat Tab (Native Assistant Aesthetics) */
+.app.immersive .reader-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.app.immersive .reader-chat-head {
+  border-bottom: 0;
+  background: transparent;
+}
+
+.app.immersive .reader-chat .chat.compact .chat-inner {
+  padding: 6px 16px 14px;
+  gap: 14px;
+}
+
+.app.immersive .reader-chat .chat-welcome {
+  padding: 14px 0 6px;
+  gap: 4px;
+}
+
+.app.immersive .reader-chat .chat-welcome h2 {
+  font-family: var(--mila-font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--mila-ink);
+}
+
+.app.immersive .reader-chat .chat-welcome-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--mila-ink-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app.immersive .reader-chat .chat-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.app.immersive .reader-chat .chat-suggest button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--mila-surface-subtle);
+  font-family: var(--mila-font);
+  font-size: 13px;
+  font-weight: 460;
+  line-height: 1.38;
+  color: var(--mila-ink);
+  cursor: pointer;
+  transition: background-color 120ms var(--mila-ease), transform 110ms var(--mila-ease);
+}
+
+.app.immersive .reader-chat .chat-suggest button:hover:not(:disabled) {
   background: var(--mila-surface-hover);
 }
 
-.app.immersive .reader-chat .composer {
-  border-radius: 14px;
-  border: 1px solid var(--mila-hairline-strong);
-  background: var(--mila-surface-subtle);
-  box-shadow: none;
+.app.immersive .reader-chat .chat-suggest button:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
-.app.immersive .reader-chat .composer-prompts {
+.app.immersive .reader-chat .chat-suggest button .chat-suggest-arrow {
+  color: var(--mila-ink-tertiary);
+  opacity: 0.55;
+  flex: none;
+  transition: opacity 120ms var(--mila-ease), transform 120ms var(--mila-ease);
+}
+
+.app.immersive .reader-chat .chat-suggest button:hover .chat-suggest-arrow {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+.app.immersive .reader-chat .chat-private {
+  margin-top: 12px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--mila-ink-tertiary);
+  gap: 7px;
+}
+
+.app.immersive .chat-private .dot.ok {
+  background: var(--mila-word-known);
+}
+
+.app.immersive .chat-private .dot.online {
+  background: var(--mila-word-new);
+}
+
+/* Liquid Glass Chat Composer (Cohesive Floating Control Surface) */
+.app.immersive .reader-chat .composer-wrap {
+  padding: 6px 12px 12px;
+}
+
+.app.immersive .reader-chat .composer {
+  gap: 6px;
+  padding: 9px 10px 8px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--mila-hairline-strong);
+  background: var(--mila-glass-strong);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.12),
+    inset 0 0.5px 0 var(--mila-glass-border);
+  transition: border-color 140ms var(--mila-ease), box-shadow 140ms var(--mila-ease);
+}
+
+.app.immersive .reader-chat .composer:focus-within {
+  border-color: color-mix(in srgb, var(--mila-accent) 60%, var(--mila-hairline-strong));
+  box-shadow:
+    0 0 0 3px var(--mila-accent-soft),
+    0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.app.immersive .reader-chat .composer-context {
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.app.immersive .reader-chat .lesson-chip {
+  max-width: 175px;
+  height: 24px;
+  padding: 0 7px 0 8px;
+  border-radius: var(--mila-radius-pill);
+  background: var(--mila-surface-subtle);
+  border: 1px solid var(--mila-hairline);
+  font-size: 11.5px;
+  color: var(--mila-ink);
+}
+
+.app.immersive .reader-chat .composer .ctx-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--mila-radius-pill);
+  border: 1px solid var(--mila-hairline);
   border-style: solid;
-  border-color: var(--mila-hairline);
+  background: var(--mila-surface-subtle);
+  font-family: var(--mila-font);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+}
+
+.app.immersive .reader-chat .composer .ctx-btn:hover:not(:disabled) {
+  background: var(--mila-surface-hover);
+  color: var(--mila-ink);
+}
+
+.app.immersive .reader-chat .composer-input {
+  min-height: 24px;
+  padding: 2px 2px;
+  font-family: var(--mila-font);
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--mila-ink);
+  overflow-x: hidden;
+}
+
+.app.immersive .reader-chat .composer-input::placeholder {
+  color: var(--mila-ink-tertiary);
+}
+
+.app.immersive .reader-chat .composer-tools {
+  padding-top: 2px;
+}
+
+.app.immersive .reader-chat .think-toggle {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--mila-radius-pill);
+  border: 1px solid var(--mila-hairline);
+  background: var(--mila-surface-subtle);
+  font-family: var(--mila-font);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+}
+
+.app.immersive .reader-chat .think-toggle.on {
+  background: var(--mila-accent-soft);
+  border-color: color-mix(in srgb, var(--mila-accent) 45%, transparent);
+  color: var(--mila-accent);
+}
+
+.app.immersive .reader-chat .composer .send {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--mila-ink);
+  color: var(--mila-canvas);
+  transition: opacity 120ms var(--mila-ease), transform 110ms var(--mila-ease);
+}
+
+.app.immersive .reader-chat .composer .send:disabled {
+  background: var(--mila-surface-hover);
+  color: var(--mila-ink-tertiary);
+  opacity: 0.7;
+}
+
+[data-reduce-transparency="1"] .app.immersive .reader-chat .composer,
+[data-reduce-transparency="1"] .app.immersive .chat-float {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--mila-surface) !important;
 }
 
 /* ==========================================================================

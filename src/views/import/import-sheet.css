@@ -2,6 +2,7 @@
 .sheet:has(.import-intake) .sheet-head h2 { font-size: 20px; font-weight: 620; letter-spacing: -.025em; }
 .sheet:has(.import-intake) .sheet-body { padding: 0 24px; }
 .sheet:has(.import-intake) .sheet-foot { padding: 14px 24px 20px; border-top: 0; }
+.sheet:has(.import-intake) .sheet-foot .btn.primary { border-radius: 999px; padding: 0 18px; height: 34px; }
 .import-intake { display: grid; gap: 10px; color: var(--mila-ink-secondary); }
 .import-well {
   display: grid; justify-items: center; align-content: center; gap: 8px;
@@ -28,9 +29,9 @@
 .import-paste:focus { outline: none; border-color: var(--mila-accent); box-shadow: 0 0 0 3px var(--mila-accent-soft); }
 .import-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-end: auto; }
 .import-sources button,.import-back {
-  display: inline-flex; align-items: center; gap: 6px; height: 30px;
-  font: 500 12.5px/1 var(--mila-font); color: var(--mila-ink); padding: 0 11px;
-  border: 1px solid var(--mila-hairline); border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 6px; height: 32px;
+  font: 500 12.5px/1 var(--mila-font); color: var(--mila-ink); padding: 0 13px;
+  border: 1px solid var(--mila-hairline); border-radius: 999px;
   background: var(--mila-surface-subtle); cursor: pointer;
   transition: background-color 130ms var(--mila-ease), border-color 130ms var(--mila-ease), transform 110ms var(--mila-ease);
 }

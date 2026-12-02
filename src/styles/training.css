@@ -183,9 +183,9 @@
 }
 
 .training-check[aria-pressed="true"] {
-  background: var(--mila-accent);
-  border-color: var(--mila-accent);
-  color: var(--mila-accent-ink);
+  background: var(--mila-word-known);
+  border-color: var(--mila-word-known);
+  color: #ffffff;
 }
 
 .training-row > .training-audio-status {

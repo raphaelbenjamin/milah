@@ -47,9 +47,9 @@ const SENSE_MAX_WORDS = 5;
 const dictLookable = (lang: LangCode, sel: Selection) => !sel.isPhrase || sel.words <= (lang === "ja" ? 10 : lang === "zh" ? 6 : 4);
 
 const statusOpts = (): { s: number; label: string; sw: string }[] => [
-  { s: 0, label: t("Nouveau", "New"), sw: "var(--w-new-line)" },
-  { s: 1, label: t("À l'étude", "Learning"), sw: "var(--w-ln1)" },
-  { s: 4, label: t("Connu", "Known"), sw: "var(--ok)" },
+  { s: 0, label: t("Nouveau", "New"), sw: "var(--mila-word-new)" },
+  { s: 1, label: t("À l'étude", "Learning"), sw: "var(--mila-word-learning)" },
+  { s: 4, label: t("Connu", "Known"), sw: "var(--mila-word-known)" },
 ];
 
 interface Props {
@@ -318,57 +318,54 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
   if (!sel) {
     return (
       <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
-        <div className="wp-scroll">
+        <div className="wp-scroll mila-word-empty-scroll">
           <div className="mila-inspector-empty">
-            <div className="mila-inspector-empty__icon" aria-hidden="true">
-              <Icon name="book" size={18} />
-            </div>
             <h3>{t("Sélectionnez un mot", "Select a word")}</h3>
-            <p>
+            <p className="mila-inspector-empty__hint">
               {t(
-                "Cliquez sur un mot pour sa traduction, ou glissez sur une expression.",
-                "Click any word to translate, or drag across a phrase.",
+                "Cliquez sur un mot pour le traduire, ou glissez sur une expression.",
+                "Click a word to translate, or drag across a phrase.",
               )}
             </p>
             <div className="mila-inspector-legend" aria-label={t("Statuts des mots", "Word statuses")}>
-              <span className="mila-legend-chip">
-                <i style={{ background: "var(--w-new-line)" }} />
+              <span className="mila-legend-item">
+                <i style={{ background: "var(--mila-word-new)" }} />
                 {t("Nouveau", "New")}
               </span>
-              <span className="mila-legend-chip">
-                <i style={{ background: "var(--w-ln1)" }} />
+              <span className="mila-legend-item">
+                <i style={{ background: "var(--mila-word-learning)" }} />
                 {t("À l'étude", "Learning")}
               </span>
-              <span className="mila-legend-chip">
-                <i style={{ background: "var(--ok)" }} />
+              <span className="mila-legend-item">
+                <i style={{ background: "var(--mila-word-known)" }} />
                 {t("Connu", "Known")}
               </span>
             </div>
           </div>
-
-          {(onCopyPage || onPreloadWhole) && (
-            <div className="mila-inspector-tools">
-              {onCopyPage && (
-                <MilaButton variant="quiet" size="sm" icon="copy" onClick={onCopyPage}>
-                  {t("Copier la page", "Copy page text")}
-                </MilaButton>
-              )}
-              {onPreloadWhole && (
-                <MilaButton
-                  variant="quiet"
-                  size="sm"
-                  icon={wholePreloadActive ? "stop" : "layers"}
-                  disabled={wholePreloadDisabled}
-                  onClick={onPreloadWhole}
-                >
-                  {wholePreloadActive
-                    ? t("Arrêter le préchargement", "Stop preloading")
-                    : t("Précharger toute la leçon", "Preload whole lesson")}
-                </MilaButton>
-              )}
-            </div>
-          )}
         </div>
+
+        {(onCopyPage || onPreloadWhole) && (
+          <div className="mila-inspector-tools">
+            {onCopyPage && (
+              <MilaButton variant="quiet" size="sm" icon="copy" onClick={onCopyPage}>
+                {t("Copier la page", "Copy page text")}
+              </MilaButton>
+            )}
+            {onPreloadWhole && (
+              <MilaButton
+                variant="quiet"
+                size="sm"
+                icon={wholePreloadActive ? "stop" : "layers"}
+                disabled={wholePreloadDisabled}
+                onClick={onPreloadWhole}
+              >
+                {wholePreloadActive
+                  ? t("Arrêter le préchargement", "Stop preloading")
+                  : t("Précharger toute la leçon", "Preload whole lesson")}
+              </MilaButton>
+            )}
+          </div>
+        )}
       </div>
     );
   }

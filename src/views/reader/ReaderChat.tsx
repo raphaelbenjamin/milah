@@ -1,6 +1,8 @@
-import { motion } from "motion/react";
+import { Glass } from "open-glass-ui";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect } from "react";
 import { Icon } from "../../components/Icon";
+import { MilaIconButton } from "../../components/mila";
 import { useChat, type LessonRef } from "../../lib/chat";
 import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
@@ -9,38 +11,81 @@ import { ChatThread } from "../chat/ChatThread";
 
 export type AsideTab = "word" | "timeline" | "chat";
 
-/** Onglets du panneau de droite du lecteur : le mot touché, ou le chat sur la leçon. */
+/** Shared Liquid Glass segmented navigation for the Reader inspector (Word · Timeline · Chat). */
 export function AsideTabs({ value, onChange }: { value: AsideTab; onChange(v: AsideTab): void }) {
-  // une réponse s'écrit pendant qu'on regarde un mot : la lueur le signale
   const busy = useChat((s) => !!s.pending);
-  const tabs: { v: AsideTab; label: string }[] = [
-    { v: "word", label: t("Mot", "Word") },
-    { v: "timeline", label: t("Chronologie", "Timeline") },
-    { v: "chat", label: "Chat" },
+  const reduceMotion = useReducedMotion();
+  const tabs: { v: AsideTab; label: string; icon: "text" | "clock" | "chat" }[] = [
+    { v: "word", label: t("Mot", "Word"), icon: "text" },
+    { v: "timeline", label: t("Chronologie", "Timeline"), icon: "clock" },
+    { v: "chat", label: "Chat", icon: "chat" },
   ];
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const index = tabs.findIndex((item) => item.v === value);
+    const next = {
+      ArrowLeft: index - 1,
+      ArrowRight: index + 1,
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = (next + tabs.length) % tabs.length;
+    onChange(tabs[target].v);
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    buttons[target]?.focus();
+  };
+
   return (
-    <div className="aside-tabs no-drag" role="tablist" aria-label={t("Panneau", "Panel")}>
-      {tabs.map((tab) => (
-        <button
-          key={tab.v}
-          role="tab"
-          aria-selected={value === tab.v}
-          className={value === tab.v ? "on" : ""}
-          onClick={() => onChange(tab.v)}
-          data-tour={tab.v === "chat" ? "chat-tab" : undefined}
-        >
-          {value === tab.v && <motion.span layoutId="aside-tab" className="aside-tab-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-          <Icon name={tab.v === "word" ? "text" : tab.v === "timeline" ? "clock" : "chat"} size={14} />
-          {tab.label}
-          {tab.v === "chat" && busy && value !== "chat" && <span className="tab-live" />}
-        </button>
-      ))}
-    </div>
+    <Glass material="frosted" className="mila-aside-glass no-drag">
+      <div
+        className="aside-tabs"
+        role="tablist"
+        aria-label={t("Panneau", "Inspector")}
+        onKeyDown={onKeyDown}
+      >
+        {tabs.map((tab) => {
+          const active = value === tab.v;
+          return (
+            <button
+              key={tab.v}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              className={active ? "on" : ""}
+              onClick={() => onChange(tab.v)}
+              data-tour={tab.v === "chat" ? "chat-tab" : undefined}
+            >
+              {active && (
+                <motion.span
+                  layoutId={reduceMotion ? undefined : "aside-tab"}
+                  className="aside-tab-pill"
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                />
+              )}
+              <Icon name={tab.icon} size={13} />
+              <span>{tab.label}</span>
+              {tab.v === "chat" && busy && !active && <span className="tab-live" />}
+            </button>
+          );
+        })}
+      </div>
+    </Glass>
   );
 }
 
-/** Le chat dans le lecteur : la conversation de la leçon ouverte (`onClose` : panneau flottant, à refermer). */
-export function ReaderChat({ lesson, onClose, onPageQuiz }: { lesson: LessonRef & { lang: LangCode }; onClose?(): void; onPageQuiz?(): void }) {
+/** Reader-embedded AI assistant panel sharing the unified inspector rhythm. */
+export function ReaderChat({
+  lesson,
+  onClose,
+  onPageQuiz,
+}: {
+  lesson: LessonRef & { lang: LangCode };
+  onClose?(): void;
+  onPageQuiz?(): void;
+}) {
   const forLesson = useChat((s) => s.forLesson);
   const thread = useChat((s) => s.thread);
   const fresh = useChat((s) => s.fresh);
@@ -53,27 +98,48 @@ export function ReaderChat({ lesson, onClose, onPageQuiz }: { lesson: LessonRef 
 
   return (
     <div className="reader-chat">
-      <div className="reader-chat-head">
-        <span className="reader-chat-title" title={thread?.chat.title || undefined}>
+      <div className="mila-inspector-head reader-chat-head">
+        <span className="mila-inspector-head__title reader-chat-title" title={thread?.chat.title || undefined}>
           {thread?.chat.title || t("Nouvelle conversation", "New conversation")}
         </span>
-        {onPageQuiz && <button className="icon-btn" onClick={onPageQuiz} aria-label={t("Quiz chinois de la page", "Chinese page quiz")}
-          title={t("Quiz chinois de la page", "Chinese page quiz")}><Icon name="bulb" size={15} /></button>}
-        <button className="icon-btn" onClick={() => fresh(lesson)} aria-label={t("Nouvelle conversation sur cette leçon", "New conversation about this lesson")}
-          title={t("Nouvelle conversation sur cette leçon", "New conversation about this lesson")}
-        >
-          <Icon name="edit" size={15} />
-        </button>
-        <button className="icon-btn" onClick={() => go("chat")} aria-label={t("Ouvrir dans la vue Chat", "Open in the Chat view")}
-          title={t("Ouvrir dans la vue Chat (historique des conversations)", "Open in the Chat view (conversation history)")}
-        >
-          <Icon name="expand" size={15} />
-        </button>
-        {onClose && (
-          <button className="icon-btn" onClick={onClose} aria-label={t("Fermer le chat", "Close the chat")} title={t("Fermer le chat (Échap)", "Close the chat (Esc)")}>
-            <Icon name="close" size={14} />
-          </button>
-        )}
+        <div className="mila-inspector-head__actions">
+          {onPageQuiz && (
+            <MilaIconButton
+              size="sm"
+              onClick={onPageQuiz}
+              aria-label={t("Quiz chinois de la page", "Chinese page quiz")}
+              title={t("Quiz chinois de la page", "Chinese page quiz")}
+            >
+              <Icon name="bulb" size={14} />
+            </MilaIconButton>
+          )}
+          <MilaIconButton
+            size="sm"
+            onClick={() => fresh(lesson)}
+            aria-label={t("Nouvelle conversation sur cette leçon", "New conversation about this lesson")}
+            title={t("Nouvelle conversation", "New conversation")}
+          >
+            <Icon name="edit" size={14} />
+          </MilaIconButton>
+          <MilaIconButton
+            size="sm"
+            onClick={() => go("chat")}
+            aria-label={t("Ouvrir dans la vue Chat", "Open in Chat view")}
+            title={t("Ouvrir dans la vue Chat", "Open in Chat view")}
+          >
+            <Icon name="expand" size={14} />
+          </MilaIconButton>
+          {onClose && (
+            <MilaIconButton
+              size="sm"
+              onClick={onClose}
+              aria-label={t("Fermer le chat", "Close chat")}
+              title={t("Fermer (Échap)", "Close (Esc)")}
+            >
+              <Icon name="close" size={14} />
+            </MilaIconButton>
+          )}
+        </div>
       </div>
       <ChatThread compact lessonNow={lesson} />
     </div>

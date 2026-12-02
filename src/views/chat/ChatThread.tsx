@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { Markdown, frenchSpaces, plainText } from "../../components/Markdown";
@@ -50,7 +50,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
       <div className="chat-scroll" ref={scrollRef} onScroll={onScroll}>
         <div className="chat-inner">
           {empty ? (
-            <Welcome key={thread?.chat.id ?? "new"} lang={lang} lesson={lesson} />
+            <Welcome key={thread?.chat.id ?? "new"} lang={lang} lesson={lesson} compact={compact} />
           ) : (
             messages.map((m) => <Message key={m.id} m={m} lang={lang} />)
           )}
@@ -83,7 +83,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
 
 // ---------- messages ----------
 
-function Welcome({ lang, lesson }: { lang: LangCode; lesson: LessonRef | null }) {
+function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef | null; compact: boolean }) {
   const online = useOnline();
   const send = useChat((s) => s.send);
   const busy = useChat((s) => !!s.pending);
@@ -96,12 +96,17 @@ function Welcome({ lang, lesson }: { lang: LangCode; lesson: LessonRef | null })
   };
   return (
     <section className="chat-welcome">
-      <h2>{t("Suggestions", "Suggested prompts")}</h2>
-      {lesson && <p>{t(`À propos de « ${lesson.title} »`, `About “${lesson.title}”`)}</p>}
+      <h2>
+        {compact && lesson
+          ? t("À propos de cette leçon", "Ask about this lesson")
+          : t("Suggestions", "Suggested prompts")}
+      </h2>
+      {lesson && <p className="chat-welcome-sub">{lesson.title}</p>}
       <div className="chat-suggest">
         {items.map((q) => (
           <button key={q.text} className={q.draft ? "draft" : undefined} disabled={busy} onClick={() => use(q)}>
-            {frenchSpaces(q.label ?? q.text)}
+            <span>{frenchSpaces(q.label ?? q.text)}</span>
+            <Icon name="right" size={13} className="chat-suggest-arrow" />
           </button>
         ))}
       </div>
@@ -213,16 +218,27 @@ function Message({ m, lang }: { m: ChatMessage; lang: LangCode }) {
 
 /** Question qui vient d'être posée, et la réponse qui s'écrit. */
 function Live({ p, withLesson }: { p: Pending; withLesson: boolean }) {
+  const reduceMotion = useReducedMotion();
   return (
     <>
-      <motion.div className="msg user" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 420, damping: 34 }}>
+      <motion.div
+        className="msg user"
+        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+      >
         <div className="bubble" dir="auto">
           {frenchSpaces(p.question)}
         </div>
       </motion.div>
       <div className="msg ai live">
         {p.phase === "read" && (
-          <motion.div className="chat-reading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}>
+          <motion.div
+            className="chat-reading"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.12 }}
+          >
             <span className="ember" />
             <span className="shimmer">{withLesson ? t("Mila relit la leçon…", "Mila is rereading the lesson…") : t("Mila prépare sa réponse…", "Mila is preparing an answer…")}</span>
           </motion.div>
@@ -397,10 +413,12 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
     void send(draft);
   };
 
-  const placeholder = lesson
-    ? t("Un mot, une phrase, la grammaire de la leçon…", "A word, a sentence, the grammar of the lesson…")
-    : compact
-      ? t("Posez votre question…", "Ask your question…")
+  const placeholder = compact
+    ? lesson
+      ? t("Question sur cette leçon…", "Ask about this lesson…")
+      : t("Posez votre question…", "Ask a question…")
+    : lesson
+      ? t("Un mot, une phrase, la grammaire de la leçon…", "A word, a sentence, the grammar of the lesson…")
       : t(`Posez une question, ou écrivez ${inLang(lang)}…`, `Ask a question, or write ${inLang(lang)}…`);
 
   return (

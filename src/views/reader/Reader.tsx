@@ -172,6 +172,11 @@ export function Reader() {
   const [upNext, setUpNext] = useState<LessonSummary | null>(null);
   // panneau de droite : le mot touché, ou le chat sur la leçon
   const [aside, setAside] = useState<AsideTab>("word");
+  const [visitedTabs, setVisitedTabs] = useState<{ timeline: boolean; chat: boolean }>({ timeline: false, chat: false });
+  useEffect(() => {
+    if (aside === "timeline" && !visitedTabs.timeline) setVisitedTabs((v) => ({ ...v, timeline: true }));
+    else if (aside === "chat" && !visitedTabs.chat) setVisitedTabs((v) => ({ ...v, chat: true }));
+  }, [aside, visitedTabs.timeline, visitedTabs.chat]);
   const [timelineChoice, setTimelineChoice] = useState<{ id: number; length: TimelineLength }>();
   // menu « Aa » : police, taille, couleur de la page, mise en page
   const [lookOpen, setLookOpen] = useState(false);
@@ -2273,10 +2278,10 @@ export function Reader() {
               className="chat-float"
               role="dialog"
               aria-label={aside === "timeline" ? t("Chronologie", "Timeline") : t("Chat sur la leçon", "Chat about the lesson")}
-              initial={{ opacity: 0, x: 18, scale: 0.98 }}
+              initial={{ opacity: 0, x: 10, scale: 0.99 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 14, scale: 0.98, transition: { duration: 0.16 } }}
-              transition={{ type: "spring", stiffness: 420, damping: 36 }}
+              exit={{ opacity: 0, x: 8, scale: 0.99 }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
               onKeyDown={(e) => {
                 if (e.key === "Escape" && !e.defaultPrevented) setAside("word");
               }}
@@ -2421,27 +2426,26 @@ export function Reader() {
         {!floating && (
           <motion.div
             className="wp-dock"
-            // revenu de l'état flottant : le contenu paraît quand le panneau a fini de s'ouvrir
             initial={dockFade.current ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.3, duration: 0.25 }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="wp-top drag" data-tauri-drag-region>
               <AsideTabs value={aside} onChange={setAside} />
             </div>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={aside}
-                className="aside-body"
-                initial={{ opacity: 0, x: aside === "chat" ? 12 : -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: aside === "chat" ? -12 : 12 }}
-                transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-              >
-                {aside === "word" ? wordPanel : aside === "timeline" ? timelinePanel()
-                  : <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onPageQuiz={openPageQuiz} />}
-              </motion.div>
-            </AnimatePresence>
+            <div className="aside-body" hidden={aside !== "word"}>
+              {wordPanel}
+            </div>
+            {(visitedTabs.timeline || aside === "timeline") && (
+              <div className="aside-body" hidden={aside !== "timeline"}>
+                {timelinePanel()}
+              </div>
+            )}
+            {(visitedTabs.chat || aside === "chat") && (
+              <div className="aside-body" hidden={aside !== "chat"}>
+                <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onPageQuiz={openPageQuiz} />
+              </div>
+            )}
           </motion.div>
         )}
       </aside>
