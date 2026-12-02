@@ -13,5 +13,10 @@
     "revision": "46c65988cff364fa354aa62df037e2360595fefb",
     "sha256": "add54d8b8c9f0580276696274cadfe4a6578387acabb2955840ec9a1be8481a0",
     "evidence": "Canonical Mila.app (110.07 MiB) with Progress & Settings moved to top-right utility bar across non-Reader views, streamlined bottom dock (Profile removed from overflow), text-only Reader page controls moved to top bar (zero bottom pill), dedicated non-overlapping bottom flex playback lane for audio/video lessons (45px prose clearance verified), and remaining user-facing Umbra/Lumen strings replaced with Mila. Verified codesign, 155/155 Rust tests, 11/11 JS tests, core E2E workflow, and visual overlap assertions."
+  },
+  {
+    "revision": "bf63f8416f422f7a2066a8ebc9666d3070c7caed",
+    "sha256": "5907f8240b920eded7afb69db7bced000414d725f254dd038500d9bfa0422a8c",
+    "evidence": "Canonical Mila.app (110.16 MiB) replacing legacy Chunk Mode with an in-text AI Tutor Harness: preloaded Word Tutor Snippets (form pill, 1-line usage note, related chips, parts, examples) directly below the AI translation for all languages (ChatGPT flagship or local AI, on-demand via AI tools + optional Auto-preload on open toggle), on-demand Sentence Tutor with in-place sentence spotlight and clickable meaning-chunks, and fixed WordFloat top-edge margin anchoring + instant in-memory Tutor cache. Verified codesign, 155/155 Rust tests, 11/11 JS tests, core E2E workflow, and browser visuals across Dark/Light 1440x900, 1280x800, 980x640."
   }
 ]
