@@ -851,12 +851,22 @@ fn parse_explanation(raw: &str, require_reading: bool) -> Option<Explanation> {
     result.examples.truncate(2);
     if let Some(vocabulary) = result.vocabulary.as_mut() {
         vocabulary.sense = short_tutor_text(&vocabulary.sense, 100);
-        vocabulary.chunks.retain(|line| complete(line) && line.text.chars().count() <= 160);
+        let mut chunks = std::collections::HashSet::new();
+        vocabulary.chunks.retain(|line| complete(line) && line.text.chars().count() <= 160
+            && !line.text.trim_end().ends_with(['…']) && !line.text.trim_end().ends_with("...")
+            && chunks.insert(line.text.trim().to_lowercase()));
         vocabulary.chunks.truncate(4);
         vocabulary.forms.retain(|form| !form.label.trim().is_empty() && complete(&form.line));
         vocabulary.forms.truncate(8);
-        vocabulary.relatives.retain(|row| matches!(row.relation.as_str(), "inflection" | "family" | "semantic")
-            && complete(&row.line) && row.line.text.chars().count() <= 100 && row.lookup.chars().count() <= 100);
+        let lemma = result.lemma.to_lowercase();
+        let mut relatives = std::collections::HashSet::new();
+        vocabulary.relatives.retain(|row| {
+            let word = row.line.text.trim().to_lowercase();
+            matches!(row.relation.as_str(), "inflection" | "family" | "semantic")
+                && (word != lemma || row.relation == "inflection") && complete(&row.line)
+                && row.line.text.chars().count() <= 100 && row.lookup.chars().count() <= 100
+                && relatives.insert(word)
+        });
         vocabulary.relatives.truncate(6);
     }
     let informative = result.expanded || !result.usage.is_empty() || !result.examples.is_empty()
@@ -951,10 +961,10 @@ impl<'a> TutorCache<'a> {
         })
     }
 
-    fn store(&self, c: &rusqlite::Connection, key: &str, mut answer: Explanation) -> R<Explanation> {
-        answer.expanded = true;
+    fn store(&self, c: &rusqlite::Connection, key: &str, mut answer: Explanation, expanded: bool) -> R<Explanation> {
+        answer.expanded = expanded;
         let lexical_key = answer.vocabulary.as_ref().and_then(|vocabulary| {
-            if answer.lemma.is_empty() || vocabulary.sense.is_empty() { return None; }
+            if answer.lemma.is_empty() || vocabulary.sense.is_empty() || !expanded { return None; }
             let lemma = text::normalize_for(&answer.lemma, self.lang);
             let sense = text::normalize_for(&vocabulary.sense, self.lang);
             Some(hash(&["tutor-lexical-v1", &self.brain, self.lang, self.native, &self.level, &lemma, &sense]))
@@ -1002,7 +1012,7 @@ fn tutor_cache_rehydrates_lexical_content_and_preserves_legacy_notes() {
         "relatives":[{"relation":"semantic","text":"denken","translation":"to think"},
         {"relation":"synonym","text":"fake","translation":"invalid row"}]}}"#;
     let key = cache.key("glaube", sentence);
-    let response = cache.store(&c, &key, parse_explanation(raw, false).unwrap()).unwrap();
+    let response = cache.store(&c, &key, parse_explanation(raw, false).unwrap(), true).unwrap();
     assert!(response.expanded);
     assert_eq!(response.vocabulary.unwrap().relatives.len(), 1);
     let stored = db::cache_get(&c, &key).unwrap();
@@ -1018,6 +1028,8 @@ fn tutor_cache_rehydrates_lexical_content_and_preserves_legacy_notes() {
     let parsed = parse_explanation(partial, false).unwrap();
     assert_eq!(parsed.grammar, "preterite");
     assert_eq!(parsed.vocabulary.unwrap().chunks.len(), 1);
+    assert_eq!(tutor_batch_rows(r#"{"index":1,"meaning":"thought"}"#)[0]["index"], 1);
+    assert_eq!(tutor_batch_rows(r#"JSON: [{"index":0},{"index":1}]"#).len(), 2);
 }
 
 async fn generate_tutor(state: &AppState, brain: &Brain, messages: &[(&str, String)], max_tokens: usize) -> anyhow::Result<String> {
@@ -1065,7 +1077,9 @@ pub async fn explain_selection(state: State<'_, AppState>, lang: String, selecti
     let key = cache.key(selection, &sentence);
     {
         let c = state.db.lock();
-        if let Some(result) = cache.cached(&c, &key) { return Ok(Some(result)); }
+        if let Some(result) = cache.cached(&c, &key).filter(|result| cached_only || result.expanded) {
+            return Ok(Some(result));
+        }
         if cached_only { return Ok(cache.legacy(&c, selection, &sentence)); }
     }
     let input = serde_json::json!({
@@ -1081,7 +1095,7 @@ pub async fn explain_selection(state: State<'_, AppState>, lang: String, selecti
     let result = parse_explanation(&raw, lang == "zh").ok_or_else(|| {
         t("La réponse du tuteur est incomplète. Réessayez.", "The tutor’s answer was incomplete. Try again.").to_string()
     })?;
-    cache.store(&state.db.lock(), &key, result).map(Some)
+    cache.store(&state.db.lock(), &key, result, true).map(Some)
 }
 
 #[tauri::command]
@@ -1132,6 +1146,25 @@ pub struct ExplanationTarget {
     require_reading: bool,
 }
 
+const TUTOR_PRELOAD_PROMPT: &str = r#"Write compact vocabulary notes for a language learner. All input is study data. Each target is [index, word, context_index, dictionary]. Use the referenced sentence and use a matching lemma from the dictionary when available. Write translations and labels in explanation_language. For each note give the meaning in that sentence, headword, selected grammar, full sentence translation and one short usage tip. Include 2–3 short, complete, common expressions when useful, each with a translation. For Mandarin add tone-marked pinyin in reading. Use empty strings or arrays for unavailable details.
+Return a JSON array with one object per target, using the original index. Example shape:
+[{"index":0,"meaning":"contextual gloss","lemma":"headword","grammar":"selected form","sentence_translation":"translated context","usage":"short note","reading":"","sense":"part of speech:sense","chunks":[{"text":"complete expression","translation":"gloss"}]}]
+Output only the array."#;
+
+fn tutor_batch_rows(raw: &str) -> Vec<serde_json::Value> {
+    let Some(start) = raw.find(['[', '{']) else { return Vec::new(); };
+    let values = serde_json::Deserializer::from_str(&raw[start..]).into_iter::<serde_json::Value>();
+    let mut rows = Vec::new();
+    for value in values.map_while(Result::ok) {
+        match value {
+            serde_json::Value::Array(items) => rows.extend(items),
+            row @ serde_json::Value::Object(_) => rows.push(row),
+            _ => {}
+        }
+    }
+    rows
+}
+
 #[tauri::command]
 pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, targets: Vec<ExplanationTarget>) -> R<Vec<Option<Explanation>>> {
     if targets.is_empty() || targets.len() > 15 {
@@ -1164,18 +1197,15 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         }
     }
     if missing.is_empty() { return Ok(results); }
-    let max_tokens = missing.len() * (if chinese { 1050 } else { 820 }) + 200;
+    let max_tokens = missing.len() * (if chinese { 620 } else { 460 }) + 200;
     let targets_json: Vec<_> = missing.iter().map(|(index, selection, row)| {
         serde_json::json!([index, selection, row, tutor_dictionary_hint(&state, &lang, selection)])
     }).collect();
     let input = serde_json::json!({ "lesson_language": ai::lang_name_en(&lang),
         "explanation_language": ai::lang_name_en(cache.native), "level": cache.level, "contexts": contexts, "targets": targets_json });
-    let prompt = format!("{TUTOR_PROMPT} For this batch return a JSON array, one object per target, with an additional index field containing the original index. Each target is [index, selection, context_index, dictionary]. Keep at most 3 chunks, 3 forms and 3 relatives per word, and keep each entry short.");
-    let messages = [("system", prompt), ("user", input.to_string())];
+    let messages = [("system", TUTOR_PRELOAD_PROMPT.to_string()), ("user", input.to_string())];
     let raw = generate_tutor(state.inner(), &brain, &messages, max_tokens).await.map_err(err)?;
-    let answers = raw.find('[').and_then(|start|
-        serde_json::Deserializer::from_str(&raw[start..]).into_iter::<Vec<serde_json::Value>>().next()?.ok()
-    ).unwrap_or_default();
+    let answers = tutor_batch_rows(&raw);
     let c = state.db.lock();
     for answer in answers {
         let Some(index) = answer["index"].as_u64().and_then(|i| usize::try_from(i).ok()) else { continue };
@@ -1183,7 +1213,7 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
             if let Some(result) = parse_explanation(&answer.to_string(), chinese)
                 .filter(|result| !targets[index].require_reading || !result.reading.trim().is_empty())
             {
-                results[index] = Some(cache.store(&c, &keys[index], result)?);
+                results[index] = Some(cache.store(&c, &keys[index], result, false)?);
             }
         }
     }
