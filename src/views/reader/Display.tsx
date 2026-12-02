@@ -3,7 +3,20 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Segmented, Switch } from "../../components/ui";
 import { t } from "../../lib/i18n";
-import { ANNOTATION_LINE_HEIGHT, glyphSample, PAPERS, panelOptions, readerProfile, readFonts, SIZE_MAX, SIZE_MIN, type ReaderLayout } from "../../lib/reading";
+import {
+  CURATED_READ_FONTS,
+  glyphSample,
+  PAPERS,
+  panelOptions,
+  READER_SIZE_PRESETS,
+  READER_SPACING_PRESETS,
+  readerProfile,
+  readFonts,
+  SIZE_MAX,
+  SIZE_MIN,
+  type ReaderLayout,
+} from "../../lib/reading";
+import { MilaSegmented } from "../../components/mila";
 import { useApp } from "../../lib/store";
 import { ChineseStudyOptions } from "./ChineseStudy";
 
@@ -191,12 +204,7 @@ export function SizeControl({ value, onChange }: { value: number; onChange(v: nu
 }
 
 export function lineHeightOptions() {
-  return [
-    { value: "1.55", label: t("Serré", "Tight") },
-    { value: "1.75", label: "Normal" },
-    { value: "1.95", label: t("Aéré", "Airy") },
-    { value: String(ANNOTATION_LINE_HEIGHT), label: t("Annotations", "Annotations") },
-  ];
+  return READER_SPACING_PRESETS.map((p) => ({ value: p.value, label: p.label() }));
 }
 
 export function widthOptions() {
@@ -270,47 +278,100 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
         ))}
       </div>
       <section hidden={tab !== "appearance"} className="reader-preference-section">
-        <label className="look-row">
-          <span>{t("Police", "Font")}</span>
-          <select className="input" value={profile.font.id} onChange={(event) => set("read_font")(event.target.value)}>
-            {readFonts().map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </label>
-        <label className="reader-size-row">
-          <span>{t("Taille du texte", "Text size")} <output>{profile.size} px</output></span>
-          <input type="range" className="range" min={SIZE_MIN} max={SIZE_MAX} value={profile.size}
-            onChange={(event) => set(profile.sizeKey)(event.target.value)} />
-        </label>
-        <label className="look-row">
-          <span>{t("Couleur de la page", "Page color")}</span>
-          <select className="input" value={profile.paper.id} onChange={(event) => set("read_paper")(event.target.value)}>
-            {PAPERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </label>
+        <div className="mila-look-block">
+          <span className="mila-look-label">{t("Police", "Font")}</span>
+          <div className="mila-font-grid" role="radiogroup" aria-label={t("Police", "Font")}>
+            {CURATED_READ_FONTS().map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                role="radio"
+                aria-checked={profile.font.id === f.id}
+                className={`mila-font-card ${profile.font.id === f.id ? "on" : ""}`}
+                onClick={() => set("read_font")(f.id)}
+              >
+                <span className="mila-font-card__sample" style={{ fontFamily: f.stack }} lang={lang}>
+                  {glyphSample(lang)}
+                </span>
+                <span className="mila-font-card__name">{f.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mila-look-block">
+          <div className="mila-look-row-head">
+            <span className="mila-look-label">{t("Taille", "Size")}</span>
+            <span className="mila-look-value num">{profile.size} px</span>
+          </div>
+          <MilaSegmented<string>
+            label={t("Taille du texte", "Text size")}
+            value={
+              profile.size <= 17 ? "small" : profile.size <= 21 ? "medium" : "large"
+            }
+            onChange={(id) => {
+              const preset = READER_SIZE_PRESETS.find((p) => p.id === id);
+              if (preset) set(profile.sizeKey)(String(preset.size));
+            }}
+            options={READER_SIZE_PRESETS.map((p) => ({ value: p.id, label: p.label() }))}
+          />
+        </div>
+
+        <div className="mila-look-block">
+          <span className="mila-look-label">{t("Espacement", "Spacing")}</span>
+          <MilaSegmented<string>
+            label={t("Interligne", "Line spacing")}
+            value={
+              profile.lineHeight <= 1.65 ? "1.55" : profile.lineHeight <= 1.95 ? "1.8" : "2.1"
+            }
+            onChange={set("line_height")}
+            options={lineHeightOptions()}
+          />
+        </div>
+
+        <div className="mila-look-block">
+          <span className="mila-look-label">{t("Largeur", "Width")}</span>
+          <MilaSegmented<string>
+            label={t("Largeur", "Width")}
+            value={profile.width}
+            onChange={set("read_width")}
+            options={widthOptions()}
+          />
+        </div>
+
+        <div className="mila-look-block">
+          <span className="mila-look-label">{t("Thème", "Theme")}</span>
+          <PaperPicker value={profile.paper.id} onChange={set("read_paper")} id="pop-paper" font={profile.font.stack} />
+        </div>
+
         <div className="look-row">
           <span>{t("Mise en page", "Layout")}</span>
-          <Segmented id="pop-reader-layout" label={t("Mise en page", "Layout")} value={profile.layout}
-            onChange={set("reader_layout")} options={[
+          <MilaSegmented<ReaderLayout>
+            label={t("Mise en page", "Layout")}
+            value={profile.layout}
+            onChange={set("reader_layout")}
+            options={[
               { value: "scroll", label: t("Défilement", "Scroll") },
               { value: "pages", label: t("Pages", "Pages") },
-            ]} />
+            ]}
+          />
         </div>
-        <details className="reader-preference-details">
-          <summary>{t("Espacement", "Spacing")}</summary>
-          <div className="look-row">
-            <span>{t("Interligne", "Line spacing")}</span>
-            <Segmented id="pop-lh" value={String(profile.lineHeight)} onChange={set("line_height")}
-              options={lineHeightOptions()} />
-          </div>
-          <div className="look-row">
-            <span>{t("Largeur", "Width")}</span>
-            <Segmented id="pop-w" value={profile.width} onChange={set("read_width")} options={widthOptions()} />
-          </div>
-        </details>
       </section>
       <section hidden={tab !== "playback"} className="reader-preference-section">
         {toggle("reader_read_aloud", t("Lire les leçons sans audio", "Read text-only lessons aloud"))}
         {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true)}
+        <div className="look-row">
+          <span>{t("Style de la lanterne", "Lantern style")}</span>
+          <MilaSegmented<string>
+            label={t("Style de la lanterne", "Lantern style")}
+            value={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
+            onChange={set("reader_lantern_style")}
+            options={[
+              { value: "highlight", label: t("Surligné", "Highlight") },
+              { value: "underline", label: t("Souligné", "Underline") },
+            ]}
+          />
+        </div>
         {toggle("reader_highlight_word", t("Surligner le mot lu", "Highlight current word"), true)}
         {toggle("reader_highlight_paragraph", t("Surligner le paragraphe lu", "Highlight current paragraph"))}
         <div ref={onPlaybackHost} className="reader-playback-settings" />

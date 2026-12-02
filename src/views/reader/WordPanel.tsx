@@ -319,17 +319,6 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
     return (
       <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
         <div className="wp-scroll">
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 6 }}>
-            <h2 className="display" style={{ fontSize: 28 }}>
-              {t("Touchez un mot", "Tap a word")}
-            </h2>
-            <p className="muted" style={{ lineHeight: 1.55 }}>
-              {t(
-                "Sa traduction dans cette phrase précise s'affiche ici, calculée sur votre Mac. Glissez sur plusieurs mots pour traduire tout un passage ou créer une expression.",
-                "Its translation in this exact sentence appears here, computed on your Mac. Drag across several words to translate a whole passage or create a phrase.",
-              )}
-            </p>
-          </motion.div>
           {/* première visite : le petit guide se propose, une seule fois */}
           <AnimatePresence>
             {!guideSeen && (
@@ -354,71 +343,56 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
               </motion.div>
             )}
           </AnimatePresence>
-          <div className="wp-block" style={{ marginTop: "auto" }}>
-            <span className="eyebrow">{t("Légende", "Legend")}</span>
-            <div className="wp-legend">
-              <div>
-                <span className="sw" style={{ background: "var(--w-new)" }} />
+          <div className="mila-inspector-empty">
+            <div className="mila-inspector-empty__icon" aria-hidden="true">
+              <Icon name="book" size={18} />
+            </div>
+            <h3>{t("Sélectionnez un mot", "Select a word")}</h3>
+            <p>
+              {t(
+                "Cliquez sur un mot pour sa traduction instantanée, ou glissez sur une expression.",
+                "Click any word for instant translation, or drag across a phrase.",
+              )}
+            </p>
+            <div className="mila-inspector-legend" aria-label={t("Statuts des mots", "Word statuses")}>
+              <span className="mila-legend-chip">
+                <i style={{ background: "var(--w-new-line)" }} />
                 {t("Nouveau", "New")}
-              </div>
-              <div>
-                <span className="sw" style={{ background: "linear-gradient(90deg, var(--w-l1), var(--w-l3))" }} />
-                {t("En apprentissage (1 à 3)", "Learning (1 to 3)")}
-              </div>
-              <div>
-                <span className="sw" style={{ boxShadow: "inset 0 0 0 1px var(--border-strong)" }} />
+              </span>
+              <span className="mila-legend-chip">
+                <i style={{ background: "var(--w-ln1)" }} />
+                {t("À l'étude", "Learning")}
+              </span>
+              <span className="mila-legend-chip">
+                <i style={{ background: "var(--ok)" }} />
                 {t("Connu", "Known")}
-              </div>
+              </span>
             </div>
           </div>
-          <div className="wp-block">
-            <span className="eyebrow">{t("Raccourcis", "Shortcuts")}</span>
+
+          <details className="mila-inspector-shortcuts">
+            <summary>{t("Raccourcis clavier", "Keyboard shortcuts")}</summary>
             <div className="shortcuts">
               <span><span className="kbd">A</span> <span className="kbd">D</span></span>
-              <span>{t("Mot nouveau ou en apprentissage précédent ou suivant", "Previous or next New or Learning word")}</span>
+              <span>{t("Mot nouveau ou à l'étude", "Previous / next study word")}</span>
               <span><span className="kbd">S</span></span>
-              <span>{t("Consulter et apprendre le mot", "Look up and learn the word")}</span>
-              <span><span className="kbd">W</span></span>
-              <span>{t("Marquer comme connu", "Mark as Known")}</span>
-              <span>
-                <span className="kbd">←</span>
-                <span className="kbd">→</span>
-              </span>
-              <span>{t("Mot précédent, suivant", "Previous, next word")}</span>
-              <span>
-                <span className="kbd">{t("Maj", "Shift")}</span>
-                <span className="kbd">←</span>
-                <span className="kbd">→</span>
-              </span>
-              <span>{t("Étendre la sélection", "Extend the selection")}</span>
-              <span>
-                <span className="kbd">1</span>
-                <span className="kbd">2</span>
-                <span className="kbd">3</span>
-                <span className="kbd">K</span>
-              </span>
-              <span>{t("Statut du mot (K : connu)", "Word status (K: known)")}</span>
-              <span>
-                <span className="kbd">X</span>
-              </span>
-              <span>{t("Ignorer (nom propre…)", "Ignore (proper name…)")}</span>
-              <span>
-                <span className="kbd">{t("Espace", "Space")}</span>
-              </span>
-              <span>{t("Lecture, pause", "Play, pause")}</span>
-              <span>
-                <span className="kbd">↵</span>
-              </span>
-              <span>{t("Terminer la page", "Finish the page")}</span>
-              <span>
-                <span className="kbd">C</span>
-              </span>
-              <span>{t("Discuter de la leçon", "Chat about the lesson")}</span>
+              <span>{t("Consulter le mot", "Look up word")}</span>
+              <span><span className="kbd">1</span>–<span className="kbd">3</span> <span className="kbd">K</span></span>
+              <span>{t("Statut (K : connu)", "Set status (K: known)")}</span>
+              <span><span className="kbd">←</span> <span className="kbd">→</span></span>
+              <span>{t("Mot précédent / suivant", "Previous / next word")}</span>
+              <span><span className="kbd">{t("Espace", "Space")}</span></span>
+              <span>{t("Lecture / pause", "Play / pause")}</span>
+              <span><span className="kbd">↵</span></span>
+              <span>{t("Terminer la page", "Finish page")}</span>
+              <span><span className="kbd">C</span></span>
+              <span>{t("Discuter de la leçon", "Chat about lesson")}</span>
             </div>
-          </div>
+          </details>
+
           {guideSeen && (
-            <button className="guide-link" onClick={() => openGuide()}>
-              <Icon name="bulb" size={14} /> {t("Comment marche Mila ?", "How does Mila work?")}
+            <button type="button" className="mila-inspector-guide" onClick={() => openGuide()}>
+              <Icon name="bulb" size={13} /> {t("Guide Mila", "Mila guide")}
             </button>
           )}
         </div>

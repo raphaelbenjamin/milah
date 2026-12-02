@@ -762,6 +762,57 @@
   margin-inline-start: 2px;
 }
 
+/* Library Top Liquid Glass Bar (same open-glass-ui Dock framework as bottom dock) */
+.mila-lib-dock-wrap {
+  display: flex;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.mila-lib-dock {
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--mila-font);
+  box-shadow: var(--glass-shadow);
+}
+
+.mila-lib-dock__group,
+.mila-lib-dock__views {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.mila-lib-dock button[aria-pressed="true"],
+.mila-lib-dock button[aria-checked="true"] {
+  background: var(--mila-selected-pill);
+  color: var(--mila-ink);
+  box-shadow: none;
+}
+
+.mila-resume-glass {
+  border-radius: 16px;
+  padding: 0;
+  box-shadow: var(--glass-shadow);
+}
+
+.mila-resume-glass .mila-resume-pill {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 16px;
+  padding: 7px 14px 7px 8px;
+}
+
+.mila-resume-glass .mila-resume-pill:hover {
+  transform: none;
+  box-shadow: none;
+  background: var(--mila-surface-subtle);
+}
+
 /* Library Filter & Control Toolbar — Calm, Borderless Pills */
 .mila-toolbar {
   display: flex;
@@ -1153,10 +1204,22 @@
 
 /* Reader Top Bar — Calm, minimal, unified Liquid Glass capsules */
 .app.immersive .reader-top {
+  position: relative;
+  z-index: 48;
   height: 48px;
   padding-inline: 88px 20px;
   border-bottom: 0;
   background: transparent;
+}
+
+.app.immersive .look-pop.reader-preferences {
+  z-index: 60;
+  background: var(--mila-glass-strong);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--mila-hairline-strong);
+  border-radius: 16px;
+  box-shadow: var(--mila-glass-shadow);
 }
 
 .app.immersive .reader .folio-tools {
@@ -1215,6 +1278,272 @@
 .app.immersive .wp-float .wp-foot {
   padding: 8px 12px 10px;
   border-top: 1px solid var(--mila-hairline);
+}
+
+/* Readable, non-clipping inline translations */
+.app.immersive .reader-inline-translation {
+  top: calc(100% + 0.16em);
+  font: 520 max(12.5px, 0.74em) / 1.32 var(--mila-font);
+  padding-bottom: 2px;
+  color: var(--mila-accent);
+  max-width: 13em;
+}
+
+/* Lantern timing style: Highlight (default) vs Underline */
+.app.immersive .reader[data-lantern-style="underline"] .lantern {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-bottom: 2.5px solid var(--mila-accent);
+  border-radius: 0 !important;
+}
+
+/* Auto-Hiding Bottom Liquid Glass Reader Playback Pill */
+.app.immersive .reader {
+  padding-bottom: 18px;
+}
+
+.mila-reader-pill-zone {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: calc(100vw - 32px);
+  padding-top: 14px;
+  pointer-events: auto;
+}
+
+.mila-reader-pill-handle {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mila-hairline-strong);
+  opacity: 0.65;
+  transition: opacity 180ms var(--mila-ease), transform 180ms var(--mila-ease);
+  margin-bottom: -4px;
+}
+
+.mila-reader-pill-zone.revealed .mila-reader-pill-handle {
+  opacity: 0;
+  transform: scaleX(0.6);
+}
+
+.app.immersive .reader .mila-reader-pill-zone .mila-reader-pill {
+  box-shadow: var(--glass-shadow);
+  opacity: 0;
+  transform: translateY(22px) scale(0.97);
+  pointer-events: none;
+  transition:
+    opacity 200ms var(--mila-ease),
+    transform 220ms var(--mila-ease);
+}
+
+.app.immersive .reader .mila-reader-pill-zone.revealed .mila-reader-pill,
+.app.immersive .reader .mila-reader-pill-zone:hover .mila-reader-pill,
+.app.immersive .reader .mila-reader-pill-zone:focus-within .mila-reader-pill {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.app.immersive .reader .player.mila-reader-pill-inner {
+  container-type: normal;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  height: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 2px 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  flex-wrap: nowrap;
+}
+
+.mila-reader-pill .timeline {
+  width: clamp(140px, 24vw, 280px);
+  flex: none;
+}
+
+.mila-pill-skip {
+  width: 28px;
+  height: 28px;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-pill-skip:hover {
+  color: var(--mila-ink);
+}
+
+/* Apple Books-style 3-Font & 3-Option Display Menu */
+.mila-look-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mila-look-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mila-look-label {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-look-value {
+  font-size: 12px;
+  color: var(--mila-ink-tertiary);
+}
+
+.mila-font-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mila-font-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--mila-hairline);
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink);
+  cursor: pointer;
+  transition: background-color 130ms var(--mila-ease), border-color 130ms var(--mila-ease);
+}
+
+.mila-font-card:hover {
+  background: var(--mila-surface-hover);
+}
+
+.mila-font-card.on {
+  background: var(--mila-surface);
+  border-color: var(--mila-accent);
+  box-shadow: 0 0 0 1px var(--mila-accent);
+}
+
+.mila-font-card__sample {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.mila-font-card__name {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+}
+
+/* Mila-Native Reader Inspector Empty State */
+.mila-inspector-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px 0 12px;
+}
+
+.mila-inspector-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--mila-surface-subtle);
+  color: var(--mila-ink-secondary);
+  margin-bottom: 4px;
+}
+
+.mila-inspector-empty h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--mila-ink);
+}
+
+.mila-inspector-empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-inspector-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mila-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--mila-surface-subtle);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--mila-ink-secondary);
+}
+
+.mila-legend-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.mila-inspector-shortcuts {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--mila-hairline);
+}
+
+.mila-inspector-shortcuts > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--mila-ink-secondary);
+  padding: 4px 0;
+}
+
+.mila-inspector-shortcuts[open] > summary {
+  margin-bottom: 10px;
+  color: var(--mila-ink);
+}
+
+.mila-inspector-guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--mila-ink-tertiary);
+  cursor: pointer;
+}
+
+.mila-inspector-guide:hover {
+  color: var(--mila-ink);
 }
 
 /* ==========================================================================

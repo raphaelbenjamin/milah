@@ -2062,8 +2062,12 @@ export function Reader() {
   };
 
   return (
-    <div ref={rootRef} className={`reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
-      style={{ ...look.style, "--chunk-size": `${chunkSize}px` } as React.CSSProperties}>
+    <div
+      ref={rootRef}
+      data-lantern-style={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
+      className={`reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
+      style={{ ...look.style, "--chunk-size": `${chunkSize}px` } as React.CSSProperties}
+    >
       <div className="reader-progress-hairline" aria-hidden="true">
         <i style={{ width: `${pages.length > 0 ? Math.min(100, Math.round(((page + 1) / pages.length) * 100)) : 0}%` }} />
       </div>

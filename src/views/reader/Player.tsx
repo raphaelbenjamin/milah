@@ -1,5 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Dock } from "open-glass-ui";
+import { RotateCcw, RotateCw } from "lucide-react";
 import { phraseTiming } from "./phrase";
 import { Icon } from "../../components/Icon";
 import { api, errorText, isNoModel, isTauri } from "../../lib/api";
@@ -822,33 +824,120 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     />
   ) : null;
 
+  const [pillRevealed, setPillRevealed] = useState(true);
+  const pillHoverRef = useRef(false);
+  const pillTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const scheduleHide = (ms = 2200) => {
+      if (pillTimerRef.current) window.clearTimeout(pillTimerRef.current);
+      pillTimerRef.current = window.setTimeout(() => {
+        if (!pillHoverRef.current) setPillRevealed(false);
+      }, ms);
+    };
+    scheduleHide(2400);
+    const onMove = (e: MouseEvent) => {
+      if (window.innerHeight - e.clientY <= 96) {
+        setPillRevealed(true);
+        scheduleHide(2600);
+      }
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      if (pillTimerRef.current) window.clearTimeout(pillTimerRef.current);
+    };
+  }, [lesson.id]);
+
   return (
     <>
       {hasMedia && !single && <audio ref={audioRef} src={api().mediaUrl(lesson.media_path!)} preload="auto" {...masterEvents} />}
       {video && videoHost ? createPortal(video, videoHost) : video && <div style={{ display: "none" }}>{video}</div>}
-      <div className={`player${hasMedia || canSpeak ? "" : " reader-page-only"}`} data-tour="player">
-        {(hasMedia || canSpeak) && <>
-          <button className={`play-btn ${playing ? "playing" : ""}`} onClick={toggle} aria-label={playing ? t("Pause", "Pause") : t("Lecture", "Play")}>
-            <Icon name={playing ? "pause" : "play"} size={18} />
-          </button>
-          {hasMedia && <span className="time">{formatDuration(time)}</span>}
-          <div className="timeline" onClick={onTimeline} role="slider" aria-label={t("Position", "Position")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-            <div className="track" ref={trackRef}>
-              <div className="fill" style={hasMedia ? undefined : { width: `${ttsPos * 100}%` }} />
-              <div className="knob" style={hasMedia ? undefined : { left: `${ttsPos * 100}%` }} />
-            </div>
+      <div
+        className={`mila-reader-pill-zone ${pillRevealed ? "revealed" : ""}`}
+        data-tour="player"
+        onMouseEnter={() => {
+          pillHoverRef.current = true;
+          setPillRevealed(true);
+        }}
+        onMouseLeave={() => {
+          pillHoverRef.current = false;
+          if (pillTimerRef.current) window.clearTimeout(pillTimerRef.current);
+          pillTimerRef.current = window.setTimeout(() => {
+            if (!pillHoverRef.current) setPillRevealed(false);
+          }, 1200);
+        }}
+        onFocus={() => setPillRevealed(true)}
+      >
+        <div className="mila-reader-pill-handle" aria-hidden="true" />
+        <Dock
+          label={t("Contrôles de lecture", "Playback controls")}
+          material="frosted"
+          className={`mila-reader-pill ${!(hasMedia || canSpeak) ? "reader-page-only" : ""}`}
+        >
+          <div className="player mila-reader-pill-inner">
+          {(hasMedia || canSpeak) && (
+            <>
+              {hasMedia && (
+                <button
+                  type="button"
+                  className="icon-btn mila-pill-skip"
+                  onClick={() => skip(-15)}
+                  aria-label={t("Reculer de 15 secondes", "Back 15 seconds")}
+                  title="−15s"
+                >
+                  <RotateCcw size={15} strokeWidth={1.6} />
+                </button>
+              )}
+              <button
+                type="button"
+                className={`play-btn ${playing ? "playing" : ""}`}
+                onClick={toggle}
+                aria-label={playing ? t("Pause", "Pause") : t("Lecture", "Play")}
+              >
+                <Icon name={playing ? "pause" : "play"} size={17} />
+              </button>
+              {hasMedia && (
+                <button
+                  type="button"
+                  className="icon-btn mila-pill-skip"
+                  onClick={() => skip(15)}
+                  aria-label={t("Avancer de 15 secondes", "Forward 15 seconds")}
+                  title="+15s"
+                >
+                  <RotateCw size={15} strokeWidth={1.6} />
+                </button>
+              )}
+              {hasMedia && <span className="time num">{formatDuration(time)}</span>}
+              <div
+                className="timeline"
+                onClick={onTimeline}
+                role="slider"
+                aria-label={t("Position", "Position")}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress * 100)}
+              >
+                <div className="track" ref={trackRef}>
+                  <div className="fill" style={hasMedia ? undefined : { width: `${ttsPos * 100}%` }} />
+                  <div className="knob" style={hasMedia ? undefined : { left: `${ttsPos * 100}%` }} />
+                </div>
+              </div>
+              {hasMedia && <span className="time player-total num">{formatDuration(duration)}</span>}
+              <button
+                type="button"
+                className="btn sm soft num media-rate-cycle"
+                onClick={() => setSetting(rateKey, rates[(rates.indexOf(String(rate)) + 1) % rates.length])}
+                aria-label={t(`Vitesse de lecture, ${rate}×`, `Playback speed, ${rate}×`)}
+                title={t("Changer la vitesse de lecture", "Change playback speed")}
+              >
+                {t(String(rate).replace(".", ","), String(rate))}×
+              </button>
+            </>
+          )}
+          {pageControls}
           </div>
-          {hasMedia && <span className="time player-total">{formatDuration(duration)}</span>}
-          <button
-            className="btn sm soft num media-rate-cycle"
-            onClick={() => setSetting(rateKey, rates[(rates.indexOf(String(rate)) + 1) % rates.length])}
-            aria-label={t(`Vitesse de lecture, ${rate}×`, `Playback speed, ${rate}×`)}
-            title={t("Changer la vitesse de lecture", "Change playback speed")}
-          >
-            {t(String(rate).replace(".", ","), String(rate))}×
-          </button>
-        </>}
-        {pageControls}
+        </Dock>
       </div>
       {settingsHost && createPortal(<>
         {hasMedia && !!timing?.raw.length && (

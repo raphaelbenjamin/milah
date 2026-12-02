@@ -191,3 +191,16 @@ Reconstructed the Library gallery to eliminate title/metadata overlap, jagged as
   - `node scripts/verify-library-visuals.mjs after`: **0 geometry defects** across all 5 scenarios (`1440×900` Dark/Light, `1280×800` Dark, `980×640` Dark, Empty Dark).
   - Canonical `Mila.app` rebuilt: `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`109.68 MiB`, `com.raphaelbenjamin.mila`, `codesign --verify --deep --strict` passed).
 - **Next Actionable Task:** Await user visual review of the reconstructed Library in `Mila.app`, then proceed one screen at a time to **Reader** (Mila-native inspector, readable/non-clipping inline translations, word status system) and **Training** (dominant primary action, consolidated maintenance menus, clean vocabulary rows).
+
+## Library Liquid Glass Bar & Reader Reconstruction (Antigravity)
+
+- **Library Top Bar & Continue Reading (`src/views/Library.tsx`, `src/styles/mila-system.css`):** Rebuilt the Library filter/sort/view/select bar using the exact same `open-glass-ui` `<Dock material="frosted">` framework and `<Glass material="frosted">` continue-reading card as the bottom dock. Verified `0` geometry defects across all 5 Library scenarios.
+- **Minimalist Reader & Auto-Hiding Bottom Liquid Glass Pill (`src/components/ImmersiveDock.tsx`, `src/views/reader/Player.tsx`, `src/views/reader/Reader.tsx`):**
+  - Hid the global bottom nav dock in Reader so the Reader owns the bottom edge exclusively for its auto-hiding frosted Liquid Glass playback pill (`−15s`, Play/Pause, `+15s`, timeline scrubber, speed cycle `1×`, page controls) that disappears while reading and reappears when moving the pointer to the bottom edge.
+  - Fixed legacy `.player { container-type: inline-size }` collapsing `<Dock>` width to `0px` and raised `.reader-top` / `.look-pop.reader-preferences` z-index so the frosted `Aa` popover floats cleanly above prose.
+- **Apple Books 3-Option Reader Customization (`src/main.tsx`, `src/lib/reading.ts`, `src/views/reader/Display.tsx`):**
+  - Bundled `Inter Variable` alongside `Literata` and `Newsreader` (3 curated fonts), 3 sizes (`Small 16px`, `Medium 19px`, `Large 23px`), 3 spacings (`Compact 1.55`, `Comfortable 1.8`, `Airy 2.1`), 3 column widths (`Narrow`, `Normal`, `Wide`), 6 paper themes (`Auto`, `Paper`, `Sepia`, `Dusk`, `Night`, `Ink`), and Lantern timing style (`Highlight` vs. `Underline`).
+- **Mila-Native Inspector & Readable Inline Translations (`src/views/reader/WordPanel.tsx`, `src/styles/mila-system.css`):**
+  - Replaced Lumen's old `Tap a word` + `LEGEND` + giant `SHORTCUTS` sidebar with a calm Mila-native inspector (`Select a word`, compact horizontal 3-pill legend, collapsible `Keyboard shortcuts` disclosure).
+  - Fixed `.reader-inline-translation` `line-height: 1` descender clipping (`max(12.5px, 0.74em) / 1.32` with `2px` bottom padding).
+- **Next Actionable Task:** After user review of Library + Reader in `Mila.app`, reconstruct **Training** (dominant primary action, consolidated maintenance menus, clean vocabulary rows).

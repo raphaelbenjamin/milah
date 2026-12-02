@@ -20,14 +20,14 @@ export interface ReadFont {
   mac?: boolean;
 }
 
-/** Polices de lecture : celles livrées avec Lumen et celles de macOS. */
+/** Polices de lecture principales (3 choix éditoriaux : Inter, Literata, Newsreader) + secours. */
 export const READ_FONTS: ReadFont[] = [
-  { id: "pingfang", label: "PingFang SC", stack: "var(--font-chinese)", kind: "sans" },
+  { id: "inter", label: "Inter", stack: '"Inter Variable", -apple-system, system-ui, sans-serif', kind: "sans" },
+  { id: "literata", label: "Literata", stack: '"Literata Variable", Georgia, serif', kind: "serif" },
   { id: "newsreader", label: "Newsreader", stack: '"Newsreader Variable", "Literata Variable", Georgia, serif', kind: "serif" },
+  { id: "pingfang", label: "PingFang SC", stack: "var(--font-chinese)", kind: "sans" },
   { id: "newyork", label: "New York", stack: 'ui-serif, "New York", Georgia, serif', kind: "serif", mac: true },
-  { id: "inter", label: "Inter", stack: '"Inter Variable", var(--font-ui)', kind: "sans" },
   { id: "palatino", label: "Palatino", stack: 'Palatino, "Palatino Linotype", "Book Antiqua", serif', kind: "serif" },
-  { id: "geist", label: "Geist", stack: '"Geist Variable", -apple-system, system-ui, sans-serif', kind: "sans" },
   {
     id: "system",
     get label() {
@@ -36,16 +36,24 @@ export const READ_FONTS: ReadFont[] = [
     stack: '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif',
     kind: "sans",
   },
-  {
-    id: "rounded",
-    get label() {
-      return t("Arrondie", "Rounded");
-    },
-    stack: 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif',
-    kind: "sans",
-    mac: true,
-  },
 ];
+
+/** Les 3 polices proposées dans le menu « Aa » du lecteur. */
+export const CURATED_READ_FONTS = (): ReadFont[] => READ_FONTS.slice(0, 3);
+
+/** Les 3 tailles de texte (Petit, Moyen, Grand). */
+export const READER_SIZE_PRESETS = [
+  { id: "small", size: 16, label: () => t("Petit", "Small") },
+  { id: "medium", size: 19, label: () => t("Moyen", "Medium") },
+  { id: "large", size: 23, label: () => t("Grand", "Large") },
+] as const;
+
+/** Les 3 interlignes (Compact, Confort, Aéré). */
+export const READER_SPACING_PRESETS = [
+  { value: "1.55", label: () => t("Compact", "Compact") },
+  { value: "1.8", label: () => t("Confort", "Comfortable") },
+  { value: "2.1", label: () => t("Aéré", "Airy") },
+] as const;
 
 /** Polices proposées sur ce système (une police du Mac choisie avant reste lisible : `readFont`). */
 export const readFonts = (): ReadFont[] => (isWindows ? READ_FONTS.filter((f) => !f.mac) : READ_FONTS);
@@ -105,7 +113,7 @@ export const PAPERS: Paper[] = [
 ];
 
 /** Largeur de la colonne de texte (sans les marges). */
-export const WIDTHS: Record<string, number> = { narrow: 540, normal: 624, wide: 820 };
+export const WIDTHS: Record<string, number> = { narrow: 560, normal: 640, wide: 760 };
 
 /** Panneau du mot : à droite du texte, flottant au-dessus du mot touché, ou selon la place. */
 export type PanelMode = "auto" | "side" | "float";
@@ -138,8 +146,9 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   reader_layout: "pages",
   reader_highlight_word: "1",
   reader_highlight_paragraph: "0",
-  read_font: "newsreader",
-  font_size: "21",
+  reader_lantern_style: "highlight",
+  read_font: "inter",
+  font_size: "16",
   line_height: "1.8",
   reader_inline_translations: "0",
   read_width: "normal",

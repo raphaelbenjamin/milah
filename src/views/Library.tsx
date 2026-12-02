@@ -1,4 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
+import { Button, Dock, Glass, IconButton, Menu as GlassMenu, MenuItem as GlassMenuItem } from "open-glass-ui";
+import { ArrowDown, ArrowUp, Check, ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AddToPlaylist } from "../components/AddToPlaylist";
 import { BookCover, Cover } from "../components/Cover";
@@ -6,12 +8,9 @@ import {
   MilaButton,
   MilaDragBar,
   MilaEmptyState,
-  MilaFilterPills,
   MilaIconButton,
   MilaPageHeader,
   MilaSearchField,
-  MilaSegmented,
-  MilaSelect,
   ScrollTop,
   Sheet,
 } from "../components/mila";
@@ -408,74 +407,122 @@ export function Library() {
             meta={`${langInfo(lang).name} · ${count(entries.length, "titre", "titres", "title", "titles")} · ${count(known, "mot connu", "mots connus", "known word", "known words")}`}
           >
             {resume ? (
-              <button
-                type="button"
-                className="mila-resume-pill"
-                onClick={() => openLesson(resume.id, resumeBook ? { playlist: resumeBook.p.id } : undefined)}
-              >
-                <span className="mila-resume-pill__thumb">
-                  {resumeBook ? (
-                    <BookCover lesson={resumeBook.ls[0]} title={resumeBook.p.name} bare editorial />
-                  ) : (
-                    <Cover lesson={resume} bare editorial />
-                  )}
-                </span>
-                <span className="mila-resume-pill__copy">
-                  <span className="mila-resume-pill__eyebrow">
-                    {t("Reprendre", "Continue reading")} ·{" "}
-                    {resume.position > 1 && resume.has_media
-                      ? formatDuration(resume.position)
-                      : t(`Page ${resumePage}`, `Page ${resumePage}`)}
+              <Glass material="frosted" className="mila-resume-glass">
+                <button
+                  type="button"
+                  className="mila-resume-pill"
+                  onClick={() => openLesson(resume.id, resumeBook ? { playlist: resumeBook.p.id } : undefined)}
+                >
+                  <span className="mila-resume-pill__thumb">
+                    {resumeBook ? (
+                      <BookCover lesson={resumeBook.ls[0]} title={resumeBook.p.name} bare editorial />
+                    ) : (
+                      <Cover lesson={resume} bare editorial />
+                    )}
                   </span>
-                  <span className="mila-resume-pill__title" dir="auto">
-                    {resumeBook?.p.name || resume.title}
+                  <span className="mila-resume-pill__copy">
+                    <span className="mila-resume-pill__eyebrow">
+                      {t("Reprendre", "Continue reading")} ·{" "}
+                      {resume.position > 1 && resume.has_media
+                        ? formatDuration(resume.position)
+                        : t(`Page ${resumePage}`, `Page ${resumePage}`)}
+                    </span>
+                    <span className="mila-resume-pill__title" dir="auto">
+                      {resumeBook?.p.name || resume.title}
+                    </span>
                   </span>
-                </span>
-                <Icon name="right" size={14} className="mila-resume-pill__chevron" />
-              </button>
+                  <Icon name="right" size={14} className="mila-resume-pill__chevron" />
+                </button>
+              </Glass>
             ) : null}
           </MilaPageHeader>
 
           {lessons && lessons.length > 0 ? (
-            <div className="mila-toolbar">
-              <MilaFilterPills<Filter>
-                label={t("Filtrer", "Filter")}
-                value={filter}
-                options={filterOptions}
-                onChange={setFilter}
-              />
-              <div className="mila-toolbar__group">
-                <MilaSelect
-                  label={t("Trier par", "Sort by")}
-                  value={sort.key}
-                  options={sortOptions}
-                  onChange={onSort}
-                  align="right"
-                />
-                <MilaIconButton
-                  size="sm"
-                  aria-label={t("Inverser le tri", "Reverse sort order")}
-                  title={t("Inverser le tri", "Reverse sort order")}
-                  onClick={() => onSort(sort.key)}
-                >
-                  <span style={{ fontSize: 12, lineHeight: 1 }}>{sort.desc ? "↓" : "↑"}</span>
-                </MilaIconButton>
-                <MilaSegmented
-                  label={t("Présentation", "View")}
-                  value={view}
-                  options={galleryModes}
-                  onChange={(mode) => void setSetting("library_view", mode)}
-                  iconsOnly
-                />
-                <MilaButton
-                  variant="quiet"
-                  size="sm"
-                  aria-pressed={selecting}
-                  onClick={() => (selecting ? stopSelect() : startSelect())}
-                >
-                  {selecting ? t("Terminé", "Done") : t("Sélectionner", "Select")}
-                </MilaButton>
-              </div>
+            <div className="mila-lib-dock-wrap">
+              <Dock label={t("Filtres et affichage", "Library controls")} material="frosted" className="mila-lib-dock">
+                <div className="mila-lib-dock__group" role="group" aria-label={t("Filtrer", "Filter")}>
+                  {filterOptions.map((opt) => (
+                    <Button
+                      key={opt.value}
+                      variant="quiet"
+                      size="small"
+                      aria-pressed={filter === opt.value}
+                      onClick={() => setFilter(opt.value)}
+                    >
+                      {opt.label}
+                    </Button>
+                  ))}
+                </div>
+
+                <div className="immersive-dock-sep" aria-hidden="true" />
+
+                <div className="mila-lib-dock__group">
+                  <GlassMenu
+                    label={t("Trier par", "Sort by")}
+                    placement="end"
+                    trigger={
+                      <Button
+                        variant="quiet"
+                        size="small"
+                        trailingIcon={<ChevronDown size={13} strokeWidth={1.6} />}
+                        aria-label={t("Trier par", "Sort by")}
+                      >
+                        {sortOptions.find((o) => o.value === sort.key)?.label ?? t("Date de lecture", "Last opened")}
+                      </Button>
+                    }
+                  >
+                    {sortOptions.map((opt) => (
+                      <GlassMenuItem key={opt.value} onClick={() => onSort(opt.value)}>
+                        <span className="immersive-menu-row">
+                          <span>{opt.label}</span>
+                          {opt.value === sort.key ? <Check size={13} strokeWidth={1.8} /> : null}
+                        </span>
+                      </GlassMenuItem>
+                    ))}
+                  </GlassMenu>
+
+                  <IconButton
+                    variant="quiet"
+                    size="small"
+                    aria-label={t("Inverser le tri", "Reverse sort order")}
+                    title={t("Inverser le tri", "Reverse sort order")}
+                    onClick={() => onSort(sort.key)}
+                  >
+                    {sort.desc ? <ArrowDown size={13} strokeWidth={1.6} /> : <ArrowUp size={13} strokeWidth={1.6} />}
+                  </IconButton>
+
+                  <div className="immersive-dock-sep" aria-hidden="true" />
+
+                  <div className="mila-lib-dock__views" role="radiogroup" aria-label={t("Présentation", "View")}>
+                    {galleryModes.map((m) => (
+                      <IconButton
+                        key={m.value}
+                        variant="quiet"
+                        size="small"
+                        role="radio"
+                        aria-checked={view === m.value}
+                        aria-pressed={view === m.value}
+                        aria-label={m.title}
+                        title={m.title}
+                        onClick={() => void setSetting("library_view", m.value)}
+                      >
+                        {m.label}
+                      </IconButton>
+                    ))}
+                  </div>
+
+                  <div className="immersive-dock-sep" aria-hidden="true" />
+
+                  <Button
+                    variant={selecting ? "secondary" : "quiet"}
+                    size="small"
+                    aria-pressed={selecting}
+                    onClick={() => (selecting ? stopSelect() : startSelect())}
+                  >
+                    {selecting ? t("Terminé", "Done") : t("Sélectionner", "Select")}
+                  </Button>
+                </div>
+              </Dock>
             </div>
           ) : null}
 

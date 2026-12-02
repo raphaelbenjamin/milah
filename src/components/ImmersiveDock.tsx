@@ -73,6 +73,8 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
     void setSetting("theme", appearance === "dark" ? "light" : "dark");
   };
 
+  if (view === "reader") return null;
+
   return (
     <div className="immersive-dock-wrap no-drag" role="region" aria-label={t("Navigation principale", "Main navigation")}>
       <Dock label={t("Navigation", "Navigation")} material="frosted" className="immersive-dock">
