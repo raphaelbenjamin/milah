@@ -1,4 +1,4 @@
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Settings, TrendingUp, X } from "lucide-react";
 import {
   useState,
   type ButtonHTMLAttributes,
@@ -8,6 +8,7 @@ import {
 import { Icon, type IconName } from "../Icon";
 import { Menu } from "../ui";
 import { t } from "../../lib/i18n";
+import { formatNumber, useApp } from "../../lib/store";
 
 export { Menu, Segmented, Sheet, Switch, Toasts, ScrollTop } from "../ui";
 
@@ -16,13 +17,19 @@ export { Menu, Segmented, Sheet, Switch, Toasts, ScrollTop } from "../ui";
 export function MilaDragBar({
   title,
   leading,
+  hideUtils = false,
   children,
 }: {
   /** Subtle chrome title; omit when the view already displays a prominent PageHeader */
   title?: string;
   leading?: ReactNode;
+  hideUtils?: boolean;
   children?: ReactNode;
 }) {
+  const view = useApp((s) => s.view);
+  const go = useApp((s) => s.go);
+  const streak = useApp((s) => s.streak);
+
   return (
     <header className="mila-drag-bar drag" data-tauri-drag-region>
       <div className="mila-drag-bar__leading" data-tauri-drag-region>
@@ -33,7 +40,36 @@ export function MilaDragBar({
           </span>
         ) : null}
       </div>
-      <div className="mila-drag-bar__actions no-drag">{children}</div>
+      <div className="mila-drag-bar__actions no-drag">
+        {!hideUtils ? (
+          <div className="mila-top-utils" role="group" aria-label={t("Utilitaires", "Utilities")}>
+            <button
+              type="button"
+              className={`mila-icon-btn mila-top-util-btn ${streak && streak.current > 0 ? "has-badge" : ""}`}
+              aria-current={view === "progress" ? "page" : undefined}
+              aria-label={t("Progrès", "Progress")}
+              title={t("Progrès", "Progress")}
+              onClick={() => go("progress")}
+            >
+              <TrendingUp size={15} strokeWidth={1.6} />
+              {streak && streak.current > 0 ? (
+                <span className="mila-top-util-badge num">{formatNumber(streak.current)}</span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              className="mila-icon-btn mila-top-util-btn"
+              aria-current={view === "settings" ? "page" : undefined}
+              aria-label={t("Réglages", "Settings")}
+              title={t("Réglages", "Settings")}
+              onClick={() => go("settings")}
+            >
+              <Settings size={15} strokeWidth={1.6} />
+            </button>
+          </div>
+        ) : null}
+        {children}
+      </div>
     </header>
   );
 }

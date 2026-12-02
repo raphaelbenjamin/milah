@@ -29,6 +29,7 @@ import { AsideTabs, ReaderChat, type AsideTab } from "./ReaderChat";
 import { VideoStage } from "./VideoStage";
 import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
+import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
 import { pageWordKey, requestExplanation, requestExplanationBatch, selectionContext, translationPreloadCount, type TranslationPreloadEngine, usePagePreload, useTranslationLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
@@ -2015,6 +2016,25 @@ export function Reader() {
     },
   } as const;
 
+  const hasBottomPlayer = !!lesson.media_path || (settings.reader_read_aloud === "1" && ttsAvailable());
+
+  const topPageControls = !hasBottomPlayer && !cinema ? (
+    <div className="mila-top-page-pill no-drag" role="group" aria-label={t("Pages de la leçon", "Lesson pages")}>
+      {paged && <span className="num player-page-number">{page + 1} / {pages.length}</span>}
+      <button
+        type="button"
+        className="icon-btn page-finish"
+        onClick={finishPage}
+        disabled={illum}
+        aria-label={finishLabel}
+        title={paged ? `${finishLabel} · ${hint}` : finishLabel}
+        data-tour="finish"
+      >
+        <Icon name="read" size={16} />
+      </button>
+    </div>
+  ) : null;
+
   const pageControls = (
     <div className="player-page-controls" role="group" aria-label={t("Pages de la leçon", "Lesson pages")}>
       {paged && pages.length > 1 && (pages.length <= MAX_DOTS ? (
@@ -2112,6 +2132,7 @@ export function Reader() {
               </motion.span>
             )}
           </AnimatePresence>
+          {topPageControls}
           <div className="folio-tools no-drag">
           <div className="look-anchor no-drag">
               <button
@@ -2253,7 +2274,8 @@ export function Reader() {
           onPage={onPlayerPage}
           onCursor={setCursor}
           settingsHost={playbackHost}
-          pageControls={cinema ? undefined : pageControls}
+          pageControls={cinema || !hasBottomPlayer ? undefined : pageControls}
+          followPill={hasBottomPlayer ? <AnimatePresence>{showBackToCurrent && followPill}</AnimatePresence> : undefined}
           videoHost={videoHost}
           videoOff={isVideo && !videoShown && !cinema}
           onState={onPlayback}
@@ -2291,9 +2313,11 @@ export function Reader() {
           )}
         </AnimatePresence>
 
-        <div className="follow-slot">
-          <AnimatePresence>{showBackToCurrent && followPill}</AnimatePresence>
-        </div>
+        {!hasBottomPlayer && (
+          <div className="follow-slot">
+            <AnimatePresence>{showBackToCurrent && followPill}</AnimatePresence>
+          </div>
+        )}
 
         <AnimatePresence>
           {upNext && pl && (

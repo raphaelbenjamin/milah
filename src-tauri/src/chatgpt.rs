@@ -502,7 +502,7 @@ async fn sign_in_with(v: &Vault, open: impl FnOnce(&str) -> Result<()>, back: im
     let cb = wait_callback(listener, &attempt.state, cancel, limit, back).await?;
     let client_id = if attempt.client_id == "dynamic_agent_client" {
         if cb.client_id.is_empty() {
-            return Err(anyhow!(t("ChatGPT n'a pas terminé l'enregistrement d’Umbra. Réessayez.", "ChatGPT didn't finish registering Umbra. Try again.")));
+            return Err(anyhow!(t("ChatGPT n'a pas terminé l'enregistrement de Mila. Réessayez.", "ChatGPT didn't finish registering Mila. Try again.")));
         }
         cb.client_id.clone()
     } else {
@@ -575,7 +575,7 @@ pub async fn sign_out() -> Result<Status> {
 const DEAD_REFRESH: [&str; 6] = ["invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"];
 
 fn reconnect() -> anyhow::Error {
-    anyhow!(t("La connexion d’Umbra à ChatGPT a expiré. Reconnectez-vous dans Réglages › IA.", "Umbra's connection to ChatGPT has expired. Sign in again in Settings › AI."))
+    anyhow!(t("La connexion de Mila à ChatGPT a expiré. Reconnectez-vous dans Réglages › IA.", "Mila's connection to ChatGPT has expired. Sign in again in Settings › AI."))
 }
 
 /// Jeton d'accès valable (renouvelé s'il expire dans moins de deux minutes).
@@ -733,8 +733,8 @@ const USAGE_LIMIT: &str = "subscription_sharing_usage_limit_exceeded";
 fn limit_error(minutes: u64) -> anyhow::Error {
     let here = crate::i18n::this_device();
     anyhow::Error::new(Unreachable(tr!(
-        "La limite d'utilisation de votre forfait ChatGPT est atteinte pour Umbra. Umbra traduit avec l'IA de {here} pendant {minutes} min ; vous pouvez relever la limite dans ChatGPT, Réglages › Utilisation.",
-        "Your ChatGPT plan's usage limit for Umbra has been reached. Umbra translates with {here}'s AI for {minutes} min; you can raise the limit in ChatGPT, Settings › Usage."
+        "La limite d'utilisation de votre forfait ChatGPT est atteinte pour Mila. Mila traduit avec l'IA de {here} pendant {minutes} min ; vous pouvez relever la limite dans ChatGPT, Réglages › Utilisation.",
+        "Your ChatGPT plan's usage limit for Mila has been reached. Mila translates with {here}'s AI for {minutes} min; you can raise the limit in ChatGPT, Settings › Usage."
     )))
 }
 

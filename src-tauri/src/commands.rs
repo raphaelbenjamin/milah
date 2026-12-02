@@ -1384,7 +1384,7 @@ pub async fn chat_send(
     {
         let mut dl = state.downloads.lock();
         if dl.contains_key(&key) {
-            return Err(t("Umbra répond déjà dans cette conversation.", "Umbra is already answering in this conversation.").into());
+            return Err(t("Mila répond déjà dans cette conversation.", "Mila is already answering in this conversation.").into());
         }
         dl.insert(key.clone(), cancel.clone());
     }
@@ -3076,8 +3076,8 @@ pub async fn import_song(state: State<'_, AppState>, lang: String, song: SongIte
         }
     };
     let words = found.as_ref().ok_or(t(
-        "Umbra n'a pas trouvé les paroles de cette chanson. Vous pouvez l'importer comme une vidéo : elle sera transcrite.",
-        "Umbra couldn't find the lyrics of this song. You can import it as a video: it will be transcribed.",
+        "Mila n'a pas trouvé les paroles de cette chanson. Vous pouvez l'importer comme une vidéo : elle sera transcrite.",
+        "Mila couldn't find the lyrics of this song. You can import it as a video: it will be transcribed.",
     ))?;
     let (text, lrc) = lyrics::layout(words, &lang, song.duration);
     if crate::text::word_keys(&text, &lang).len() < 8 {

@@ -12,18 +12,15 @@ import {
   Moon,
   MoreHorizontal,
   Plus,
-  Settings,
   Sparkles,
   Sun,
-  TrendingUp,
-  User,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useChat } from "../lib/chat";
 import { useDiscoverNews } from "../lib/discover";
 import { t } from "../lib/i18n";
 import { LANGS, langInfo } from "../lib/langs";
-import { formatNumber, useApp, type View } from "../lib/store";
+import { useApp, type View } from "../lib/store";
 import type { LangCode } from "../lib/types";
 
 const PRIMARY_ITEMS: { view: View; label: () => string; icon: typeof Library }[] = [
@@ -31,7 +28,6 @@ const PRIMARY_ITEMS: { view: View; label: () => string; icon: typeof Library }[]
   { view: "reader", label: () => t("Lecture", "Reader"), icon: BookOpen },
   { view: "vocab", label: () => t("Vocabulaire", "Vocabulary"), icon: BookMarked },
   { view: "training", label: () => t("Entraînement", "Training"), icon: Layers },
-  { view: "progress", label: () => t("Progrès", "Progress"), icon: TrendingUp },
 ];
 
 export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) {
@@ -42,7 +38,6 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
   const openPlaylist = useApp((s) => s.openPlaylist);
   const openImport = useApp((s) => s.openImport);
   const openSettings = useApp((s) => s.openSettings);
-  const streak = useApp((s) => s.streak);
   const setSetting = useApp((s) => s.setSetting);
   const refreshKnown = useApp((s) => s.refreshKnown);
   const lang = useApp((s) => s.lang)();
@@ -96,9 +91,6 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
               onClick={() => (item.view === "reader" && lessonId ? openLesson(lessonId) : go(item.view))}
             >
               {active ? label : null}
-              {item.view === "progress" && streak && streak.current > 0 && !narrowDock ? (
-                <span className="immersive-dock-badge num">{formatNumber(streak.current)}</span>
-              ) : null}
             </Button>
           );
         })}
@@ -108,10 +100,10 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
           placement="end"
           trigger={
             <IconButton
-              variant={view === "playlists" || view === "discover" || view === "chat" || view === "settings" ? "secondary" : "quiet"}
+              variant={view === "playlists" || view === "discover" || view === "chat" ? "secondary" : "quiet"}
               size="small"
               aria-label={t("Plus", "More")}
-              title={t("Playlists, Découvrir, Chat, Réglages", "Playlists, Discover, Chat, Settings")}
+              title={t("Playlists, Découvrir, Chat", "Playlists, Discover, Chat")}
             >
               <MoreHorizontal size={15} strokeWidth={1.5} />
             </IconButton>
@@ -142,23 +134,6 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
                 <span>Chat</span>
               </span>
               {chatBusy ? <span className="nav-live" /> : view === "chat" ? <Check size={13} strokeWidth={1.75} /> : null}
-            </span>
-          </MenuItem>
-          <MenuItem onClick={() => go("settings")}>
-            <span className="immersive-menu-row">
-              <span className="immersive-menu-left">
-                <Settings size={14} strokeWidth={1.5} />
-                <span>{t("Réglages", "Settings")}</span>
-              </span>
-              {view === "settings" && <Check size={13} strokeWidth={1.75} />}
-            </span>
-          </MenuItem>
-          <MenuItem onClick={() => openSettings("profile")}>
-            <span className="immersive-menu-row">
-              <span className="immersive-menu-left">
-                <User size={14} strokeWidth={1.5} />
-                <span>{t("Profil", "Profile")}</span>
-              </span>
             </span>
           </MenuItem>
         </Menu>

@@ -155,9 +155,9 @@ pub fn config_from(get: impl Fn(&str) -> Option<String>, role: Role) -> Option<R
     if p.dialect == Dialect::ChatGpt && !crate::chatgpt::signed_in() {
         let st = crate::chatgpt::status();
         return Some(Err(if st.signed_in && !st.plan {
-            t("Votre compte ChatGPT n'a pas accordé l'usage de son forfait à Umbra. Reconnectez-vous dans Réglages › IA (abonnement Plus ou Pro).", "Your ChatGPT account didn't let Umbra use its plan. Sign in again in Settings › AI (Plus or Pro subscription).").into()
+            t("Votre compte ChatGPT n'a pas accordé l'usage de son forfait à Mila. Reconnectez-vous dans Réglages › IA (abonnement Plus ou Pro).", "Your ChatGPT account didn't let Mila use its plan. Sign in again in Settings › AI (Plus or Pro subscription).").into()
         } else if st.signed_in {
-            t("La connexion d’Umbra à ChatGPT a expiré. Reconnectez-vous dans Réglages › IA.", "Umbra's connection to ChatGPT has expired. Sign in again in Settings › AI.").into()
+            t("La connexion de Mila à ChatGPT a expiré. Reconnectez-vous dans Réglages › IA.", "Mila's connection to ChatGPT has expired. Sign in again in Settings › AI.").into()
         } else {
             t("Connectez-vous à ChatGPT dans Réglages › IA.", "Sign in to ChatGPT in Settings › AI.").into()
         }));

@@ -46,6 +46,7 @@ interface Props {
   onCursor(i: number): void;
   settingsHost: HTMLDivElement | null;
   pageControls?: ReactNode;
+  followPill?: ReactNode;
   /** emplacement (dans la scène vidéo) où afficher l'image */
   videoHost?: HTMLElement | null;
   /** vidéo fermée par l'apprenant : une image à part (son séparé) s'arrête, le son continue */
@@ -175,7 +176,7 @@ export function lastLE(n: number, get: (i: number) => number, x: number): number
   return ans;
 }
 
-export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, settingsHost, pageControls, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
+export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, settingsHost, pageControls, followPill, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const hasMedia = !!lesson.media_path;
@@ -824,60 +825,20 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     />
   ) : null;
 
-  const [pillRevealed, setPillRevealed] = useState(true);
-  const pillHoverRef = useRef(false);
-  const pillTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    const scheduleHide = (ms = 2200) => {
-      if (pillTimerRef.current) window.clearTimeout(pillTimerRef.current);
-      pillTimerRef.current = window.setTimeout(() => {
-        if (!pillHoverRef.current) setPillRevealed(false);
-      }, ms);
-    };
-    scheduleHide(2400);
-    const onMove = (e: MouseEvent) => {
-      if (window.innerHeight - e.clientY <= 96) {
-        setPillRevealed(true);
-        scheduleHide(2600);
-      }
-    };
-    window.addEventListener("mousemove", onMove, { passive: true });
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      if (pillTimerRef.current) window.clearTimeout(pillTimerRef.current);
-    };
-  }, [lesson.id]);
+  const showBottomLane = hasMedia || canSpeak;
 
   return (
     <>
       {hasMedia && !single && <audio ref={audioRef} src={api().mediaUrl(lesson.media_path!)} preload="auto" {...masterEvents} />}
       {video && videoHost ? createPortal(video, videoHost) : video && <div style={{ display: "none" }}>{video}</div>}
-      <div
-        className={`mila-reader-pill-zone ${pillRevealed ? "revealed" : ""}`}
-        data-tour="player"
-        onMouseEnter={() => {
-          pillHoverRef.current = true;
-          setPillRevealed(true);
-        }}
-        onMouseLeave={() => {
-          pillHoverRef.current = false;
-          if (pillTimerRef.current) window.clearTimeout(pillTimerRef.current);
-          pillTimerRef.current = window.setTimeout(() => {
-            if (!pillHoverRef.current) setPillRevealed(false);
-          }, 1200);
-        }}
-        onFocus={() => setPillRevealed(true)}
-      >
-        <div className="mila-reader-pill-handle" aria-hidden="true" />
-        <Dock
-          label={t("Contrôles de lecture", "Playback controls")}
-          material="frosted"
-          className={`mila-reader-pill ${!(hasMedia || canSpeak) ? "reader-page-only" : ""}`}
-        >
-          <div className="player mila-reader-pill-inner">
-          {(hasMedia || canSpeak) && (
-            <>
+      {showBottomLane && (
+        <div className="mila-reader-pill-lane" data-tour="player">
+          <Dock
+            label={t("Contrôles de lecture", "Playback controls")}
+            material="frosted"
+            className="mila-reader-pill"
+          >
+            <div className="player mila-reader-pill-inner">
               {hasMedia && (
                 <button
                   type="button"
@@ -933,12 +894,12 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
               >
                 {t(String(rate).replace(".", ","), String(rate))}×
               </button>
-            </>
-          )}
-          {pageControls}
-          </div>
-        </Dock>
-      </div>
+              {pageControls}
+            </div>
+          </Dock>
+          {followPill}
+        </div>
+      )}
       {settingsHost && createPortal(<>
         {hasMedia && !!timing?.raw.length && (
           <details className="reader-timing">
