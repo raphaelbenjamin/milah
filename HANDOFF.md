@@ -1,6 +1,19 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical `Mila.app` delivered (`fb4153e`) — Import, semantic colors, Reader inspector & perf
+## Current handoff · Canonical `Mila.app` delivered (`46c6598`) — Top-right utilities, non-overlapping Reader controls & Mila branding
+
+- **Branch & revision:** `codex/mila-reading-room`, packaged source commit `46c65988cff364fa354aa62df037e2360595fefb`. Preserved Codex's unapproved Library experiment untouched on `codex/library-reconstruction-paused` (`ccf3a7f`).
+- **Canonical production bundle (UPDATED & VERIFIED):** `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`110.07 MiB`, `com.raphaelbenjamin.mila`, executable SHA-256 `add54d8b8c9f0580276696274cadfe4a6578387acabb2955840ec9a1be8481a0`, `codesign --verify --deep --strict` passed, recorded in `docs/mila/verified-builds.json`).
+- **Completed in this pass (`46c6598`):**
+  1. **Top-right `Progress` & `Settings` utilities + streamlined dock (`src/components/mila/index.tsx`, `src/components/ImmersiveDock.tsx`, `src/styles/mila-system.css`):** Placed `Progress` (with compact streak badge) and `Settings` in the top-right drag bar across all non-Reader views (immediately to the left of `Search library` / `Search vocabulary`), and removed `Progress`, `Settings`, and `Profile` from the bottom dock (`Library`, `Reader`, `Vocabulary`, `Training`, `⋯` [Playlists, Discover, Chat], Language, Appearance, `+ Import`).
+  2. **Zero-obstruction Reader page controls & media playback lane (`src/views/reader/{Reader,Player}.tsx`, `src/styles/mila-system.css`):**
+     - Text-only books & articles (`!hasBottomPlayer`): moved compact page progress (`1 / N` + `✓` Mark page known) into a frosted `.mila-top-page-pill` in `.reader-top` and removed the bottom pill completely.
+     - Audio & video lessons (`hasBottomPlayer`): replaced the floating hover-triggered overlay with a dedicated `flex: none` non-overlapping `.mila-reader-pill-lane` below `.reader-leaves` / `.reader-scroll` (pagination stops cleanly `45px` above the playback pill, with `• Back to current` tucked inline beside the pill).
+  3. **User-facing Umbra/Lumen → Mila cleanup (`src-tauri/src/{chatgpt,online,ai,commands,link,media,search,ytnative}.rs`, `src/changelog.json`):** Replaced remaining user-facing error, ChatGPT usage-limit, system-prompt, and What's New strings with `Mila` (while preserving GPL-3.0 upstream credit in About, `Import from Lumen` in Backup, and internal DB/event names).
+- **Verbatim checks:** `npm run build` (`518ms`), `npm run test:reader-dictionary` (`2/2`), `scripts/reader-chunks.test.mjs` + `scripts/translation-cache.test.mjs` (`9/9`), `cargo test --lib --offline --locked` (`155 passed; 0 failed; 38 ignored`), `scripts/verify-core-workflow.mjs` (`ALL E2E CORE WORKFLOW CHECKS PASSED`), and geometric overlap checks (`docs/mila/screenshots/polish-review/`).
+- **Next actionable task:** Reconstruct **Settings** with cohesive Liquid Glass & macOS-native grouped panes (next requested priority), then continue **Vocabulary**, **Playlists**, **Progress**, **Discover**, and standalone **Chat**.
+
+## Historical handoff · Canonical `Mila.app` delivered (`fb4153e`) — Import, semantic colors, Reader inspector & perf
 
 - **Branch & revision:** `codex/mila-reading-room`, packaged source commit `fb4153ed6e39cff08ad56daec43cae3d3e1d1ea2` (removing the side-tab accent stripe on active Timeline rows flagged by the Impeccable hook). Preserved Codex's unapproved Library experiment untouched on `codex/library-reconstruction-paused` (`ccf3a7f`). Pre-existing `docs/mila/screenshots/latest/` diffs, `docs/mila/screenshots/reading-room/`, `docs/mila/screenshots/import-review/`, and local agent files (`.agent/`, `.agents/`, `skills-lock.json`) remain unstaged/untracked.
 - **Canonical production bundle (UPDATED & VERIFIED):** `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`110.07 MiB`, `com.raphaelbenjamin.mila`, executable SHA-256 `4b5f421fe6954ed473c56d06678d4d0a61f56d5409c7ff25741e0d4d4a158ec8`, recorded in `docs/mila/verified-builds.json`).
