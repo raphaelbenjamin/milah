@@ -98,32 +98,42 @@ export function PagePreloadMenu({ translations, chunks, explanations, eligible, 
         {(running || chunks.progress?.running) && <span className="page-ai-busy" aria-hidden="true" />}
       </button>
       {open && (
-        <div className="look-pop page-ai-pop" role="group" aria-label={label}>
-          <div className="page-ai-heading" aria-hidden="true"><span>{t("Outils IA", "AI tools")}</span><span>{countLabel}</span></div>
+        <div className="look-pop page-ai-pop mila-ai-pop" role="group" aria-label={label}>
+          <div className="page-ai-heading" aria-hidden="true">
+            <span>{t("Outils IA", "AI tools")}</span>
+            <span>{countLabel}</span>
+          </div>
           <div className="page-ai-row">
-            <span className="page-ai-label"><Icon name="sparkle" size={15} /> {t("Simplifier le texte", "Simplify text")}</span>
+            <span className="page-ai-label"><Icon name="sparkle" size={14} /> {t("Simplifier", "Simplify text")}</span>
+            <span />
             <button type="button" className="btn sm soft" disabled={!hasText} onClick={() => runAction(simplify)} aria-label={t("Ouvrir la simplification", "Open text simplification")}>{t("Ouvrir", "Open")}</button>
           </div>
-          <PageJobRow icon="chunks" label={t("Découpage en expressions", "Chunk breakdown")} job={chunks} countLabel={countLabel} disabled={!hasText} />
-          <div className="page-ai-preload-provider">
-            <label>
-              {t("Modèle de préchargement", "Preload with")}
-              <select className="select" value={translationEngine} disabled={translations.enabled || running}
-                onChange={(event) => onTranslationEngine(event.target.value === "chatgpt" ? "chatgpt" : "local")}>
+          <PageJobRow icon="chunks" label={t("Expressions", "Chunks")} job={chunks} countLabel={countLabel} disabled={!hasText} />
+          <div className="mila-ai-preload-row">
+            <PageJobRow key={translationEngine} icon="layers" label={t("Traductions", "Translations")}
+              job={translations} countLabel={countLabel} disabled={!hasText || running} />
+            <div className="mila-ai-engine-row">
+              <select
+                className="mila-ai-engine-select"
+                aria-label={t("Moteur de traduction", "Translation engine")}
+                value={translationEngine}
+                disabled={translations.enabled || running}
+                onChange={(event) => onTranslationEngine(event.target.value === "chatgpt" ? "chatgpt" : "local")}
+              >
                 <option value="local">{t("IA locale", "Local AI")}</option>
                 <option value="chatgpt">ChatGPT</option>
               </select>
-            </label>
-            {translationEngine === "chatgpt" && <button type="button" className="btn sm ghost"
-              onClick={() => runAction(onTranslationSettings)}>
-              {translationModel || t("Choisir le modèle", "Choose model")}
-            </button>}
+              {translationEngine === "chatgpt" && (
+                <button type="button" className="mila-ai-model-btn" onClick={() => runAction(onTranslationSettings)}>
+                  {translationModel || t("Modèle…", "Model…")}
+                </button>
+              )}
+            </div>
           </div>
-          <PageJobRow key={translationEngine} icon="layers" label={t("Précharger les traductions", "Preload translations")}
-            job={translations} countLabel={countLabel} disabled={!hasText || running} />
           {explanations && (
             <div className="page-ai-row">
-              <span className="page-ai-label"><Icon name="bulb" size={15} /> {t("Précharger les explications", "Preload explanations")}</span>
+              <span className="page-ai-label"><Icon name="bulb" size={14} /> {t("Explications", "Explanations")}</span>
+              <span />
               <button type="button" className="btn sm soft"
                 disabled={explanations.progress?.stopping || (!explanations.progress?.running && (!eligible || running))}
                 onClick={explanations.progress?.running ? explanations.stop : explanations.start}
@@ -133,9 +143,6 @@ export function PagePreloadMenu({ translations, chunks, explanations, eligible, 
               <JobStatus progress={explanations.progress} />
             </div>
           )}
-          <p className="page-ai-hint">{paged
-            ? t("0 = page actuelle. Le découpage active le mode Expressions.", "0 = current page. Chunk breakdown turns on Chunk Mode.")
-            : t("0 = passage actuel. Les passages suivants sont préparés à la suite dans le texte.", "0 = current section. Sections ahead are passages farther down the same scroll.")}</p>
         </div>
       )}
     </div>

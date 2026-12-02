@@ -1,7 +1,7 @@
 import { MilaButton, MilaIconButton } from "../../components/mila";
 import { ExplanationParts, ReaderExplain } from "./ReaderExplain";
 import { displayText } from "../../lib/tokenize";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { api, errorText, isNoModel } from "../../lib/api";
@@ -9,7 +9,7 @@ import { useOnline } from "../../lib/online";
 import { t } from "../../lib/i18n";
 import { preparePronunciation, pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
-import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Status, Term, WordAnswer } from "../../lib/types";
+import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Term, WordAnswer } from "../../lib/types";
 import { pendingTranslation, requestWordPreload } from "./pagePreload";
 import { loadReaderDictionary } from "./dictionaryLookup";
 import {
@@ -46,10 +46,9 @@ const SENSE_MAX_WORDS = 5;
  *  « học sinh ») ; en japonais, découpé caractère par caractère, un mot entier. */
 const dictLookable = (lang: LangCode, sel: Selection) => !sel.isPhrase || sel.words <= (lang === "ja" ? 10 : lang === "zh" ? 6 : 4);
 
-const statusOpts = (): { s: Status; label: string; sw: string }[] => [
-  { s: 1, label: "1", sw: "var(--w-l1)" },
-  { s: 2, label: "2", sw: "var(--w-l2)" },
-  { s: 3, label: "3", sw: "var(--w-l3)" },
+const statusOpts = (): { s: number; label: string; sw: string }[] => [
+  { s: 0, label: t("Nouveau", "New"), sw: "var(--w-new-line)" },
+  { s: 1, label: t("À l'étude", "Learning"), sw: "var(--w-ln1)" },
   { s: 4, label: t("Connu", "Known"), sw: "var(--ok)" },
 ];
 
@@ -61,6 +60,10 @@ interface Props {
   batchLookup?: boolean;
   passageChunk?: PassageChunk;
   onSaveClip?: (definition: string) => void;
+  onCopyPage?: () => void;
+  onPreloadWhole?: () => void;
+  wholePreloadActive?: boolean;
+  wholePreloadDisabled?: boolean;
   lang: LangCode;
   sel: Selection | null;
   term: Term | undefined;
@@ -139,11 +142,8 @@ function DictionaryDefinitions({ dict, lang, surface, onGloss }: {
   );
 }
 
-export function WordPanel({ lang, sel, term, preparedExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
+export function WordPanel({ lang, sel, term, preparedExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
   const settings = useApp((s) => s.settings);
-  const setSetting = useApp((s) => s.setSetting);
-  const openGuide = useApp((s) => s.openGuide);
-  const guideSeen = settings.guide_seen === "1";
   const openSettings = useApp((s) => s.openSettings);
   const llmReady = useApp((s) => s.models.some((m) => m.kind === "llm" && m.installed));
   const llmDownloading = useApp((s) => s.models.some((m) => m.kind === "llm" && !!s.downloads[m.id] && !s.downloads[m.id].error));
@@ -319,30 +319,6 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
     return (
       <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
         <div className="wp-scroll">
-          {/* première visite : le petit guide se propose, une seule fois */}
-          <AnimatePresence>
-            {!guideSeen && (
-              <motion.div
-                className="guide-invite"
-                initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                transition={{ type: "spring", stiffness: 300, damping: 26, delay: 0.5 }}
-              >
-                <div className="update-head">
-                  <span className="update-dot" />
-                  <strong>{t("Nouveau dans Mila ?", "New to Mila?")}</strong>
-                </div>
-                <button className="icon-btn close" onClick={() => void setSetting("guide_seen", "1")} aria-label={t("Plus tard", "Later")}>
-                  <Icon name="close" size={12} />
-                </button>
-                <p>{t("Le principe, la lanterne et les modèles d'IA en quatre images, le temps d'un café.", "The idea, the lantern and the AI models in four pictures, over a coffee.")}</p>
-                <button className="btn sm primary" onClick={() => openGuide()}>
-                  <Icon name="bulb" size={14} /> {t("Ouvrir le petit guide", "Open the short guide")}
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
           <div className="mila-inspector-empty">
             <div className="mila-inspector-empty__icon" aria-hidden="true">
               <Icon name="book" size={18} />
@@ -350,8 +326,8 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
             <h3>{t("Sélectionnez un mot", "Select a word")}</h3>
             <p>
               {t(
-                "Cliquez sur un mot pour sa traduction instantanée, ou glissez sur une expression.",
-                "Click any word for instant translation, or drag across a phrase.",
+                "Cliquez sur un mot pour sa traduction, ou glissez sur une expression.",
+                "Click any word to translate, or drag across a phrase.",
               )}
             </p>
             <div className="mila-inspector-legend" aria-label={t("Statuts des mots", "Word statuses")}>
@@ -370,30 +346,27 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
             </div>
           </div>
 
-          <details className="mila-inspector-shortcuts">
-            <summary>{t("Raccourcis clavier", "Keyboard shortcuts")}</summary>
-            <div className="shortcuts">
-              <span><span className="kbd">A</span> <span className="kbd">D</span></span>
-              <span>{t("Mot nouveau ou à l'étude", "Previous / next study word")}</span>
-              <span><span className="kbd">S</span></span>
-              <span>{t("Consulter le mot", "Look up word")}</span>
-              <span><span className="kbd">1</span>–<span className="kbd">3</span> <span className="kbd">K</span></span>
-              <span>{t("Statut (K : connu)", "Set status (K: known)")}</span>
-              <span><span className="kbd">←</span> <span className="kbd">→</span></span>
-              <span>{t("Mot précédent / suivant", "Previous / next word")}</span>
-              <span><span className="kbd">{t("Espace", "Space")}</span></span>
-              <span>{t("Lecture / pause", "Play / pause")}</span>
-              <span><span className="kbd">↵</span></span>
-              <span>{t("Terminer la page", "Finish page")}</span>
-              <span><span className="kbd">C</span></span>
-              <span>{t("Discuter de la leçon", "Chat about lesson")}</span>
+          {(onCopyPage || onPreloadWhole) && (
+            <div className="mila-inspector-tools">
+              {onCopyPage && (
+                <MilaButton variant="quiet" size="sm" icon="copy" onClick={onCopyPage}>
+                  {t("Copier la page", "Copy page text")}
+                </MilaButton>
+              )}
+              {onPreloadWhole && (
+                <MilaButton
+                  variant="quiet"
+                  size="sm"
+                  icon={wholePreloadActive ? "stop" : "layers"}
+                  disabled={wholePreloadDisabled}
+                  onClick={onPreloadWhole}
+                >
+                  {wholePreloadActive
+                    ? t("Arrêter le préchargement", "Stop preloading")
+                    : t("Précharger toute la leçon", "Preload whole lesson")}
+                </MilaButton>
+              )}
             </div>
-          </details>
-
-          {guideSeen && (
-            <button type="button" className="mila-inspector-guide" onClick={() => openGuide()}>
-              <Icon name="bulb" size={13} /> {t("Guide Mila", "Mila guide")}
-            </button>
           )}
         </div>
       </div>
@@ -537,23 +510,18 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
               : t("Traduit sur votre Mac · aucune donnée envoyée", "Translated on your Mac · no data sent")}
         </div>
         {(!sel.isPhrase || term) && (
-          <div className="status-bar" data-tour="status">
+          <div className="status-bar mila-status-3" data-tour="status">
             <div className="status-levels" role="radiogroup" aria-label={t("Statut du mot", "Word status")}>
-              {statusOpts().map((o) => (
-                <button key={o.s} role="radio" aria-checked={status === o.s} className={status === o.s ? "on" : ""} onClick={() => onStatus(sel.key, o.s)}>
-                  {status === o.s && <motion.span layoutId="st-pill" className="st-pill" transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }} />}
-                  <span className="sw" style={{ background: o.sw }} />
-                  {o.label}
-                </button>
-              ))}
-            </div>
-            <div className="status-actions">
-              <button aria-label={t("Ignorer", "Ignore")} title={t("Ignorer", "Ignore")} aria-pressed={status === 5} onClick={() => onStatus(sel.key, 5)}>
-                <Icon name="ban" size={13} />
-              </button>
-              <button aria-label={t("Redevenir nouveau", "Make new again")} title={t("Redevenir nouveau", "Make new again")} disabled={status === 0} onClick={() => onStatus(sel.key, 0)}>
-                <Icon name="refresh" size={13} />
-              </button>
+              {statusOpts().map((o) => {
+                const active = o.s === 1 ? status >= 1 && status <= 3 : status === o.s;
+                return (
+                  <button key={o.s} role="radio" aria-checked={active} className={active ? "on" : ""} onClick={() => onStatus(sel.key, o.s)}>
+                    {active && <motion.span layoutId="st-pill" className="st-pill" transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }} />}
+                    <span className="sw" style={{ background: o.sw }} />
+                    {o.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

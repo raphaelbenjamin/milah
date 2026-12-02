@@ -179,23 +179,32 @@ try {
     await new Promise((r) => setTimeout(r, 900));
   }
 
-  // 1. Minimalist Ink Reader with bottom Liquid Glass playback pill revealed
+  // 1. Minimalist Ink Reader with margin-anchored WordFloat on clicked word (sidebar closed)
   await openReader();
+  await cdp.eval(`document.querySelector('[data-i="12"]')?.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true })); window.dispatchEvent(new PointerEvent('pointerup', { button: 0, bubbles: true }));`);
+  await new Promise((r) => setTimeout(r, 700));
   const shot1 = await cdp.send("Page.captureScreenshot", { format: "png" });
-  fs.writeFileSync(path.join(OUT_DIR, "reader-ink-pill.png"), Buffer.from(shot1.data, "base64"));
+  fs.writeFileSync(path.join(OUT_DIR, "reader-margin-float.png"), Buffer.from(shot1.data, "base64"));
 
-  // 2. Aa Display Popover open (3 fonts, 3 sizes, 3 spacings, 3 widths)
-  await cdp.eval(`document.querySelector('[data-reader-display]')?.click();`);
+  // 2. AI tools popover open (verify stronger frosted blur — no prose bleed-through)
+  await openReader();
+  await cdp.eval(`document.querySelector('[aria-label="AI tools"]')?.click();`);
   await new Promise((r) => setTimeout(r, 400));
   const shot2 = await cdp.send("Page.captureScreenshot", { format: "png" });
-  fs.writeFileSync(path.join(OUT_DIR, "reader-display-menu.png"), Buffer.from(shot2.data, "base64"));
+  fs.writeFileSync(path.join(OUT_DIR, "reader-ai-tools.png"), Buffer.from(shot2.data, "base64"));
 
-  // 3. Docked Mila-native Inspector + Inline Translations enabled
+  // 3. Docked Liquid Glass Sidebar (Word tab) + centered bottom pill + Lavender/Gold/Violet colors
   await openReader({ word_panel: "side", reader_inline_translations: "1" });
   const shot3 = await cdp.send("Page.captureScreenshot", { format: "png" });
   fs.writeFileSync(path.join(OUT_DIR, "reader-docked-inspector.png"), Buffer.from(shot3.data, "base64"));
 
-  console.log("Captured 3 Reader verification screenshots in", OUT_DIR);
+  // 4. Docked Timeline tab (Liquid Glass segmented control)
+  await cdp.eval(`Array.from(document.querySelectorAll('.aside-tabs button')).find(b => b.textContent?.includes('Timeline'))?.click();`);
+  await new Promise((r) => setTimeout(r, 350));
+  const shot4 = await cdp.send("Page.captureScreenshot", { format: "png" });
+  fs.writeFileSync(path.join(OUT_DIR, "reader-timeline.png"), Buffer.from(shot4.data, "base64"));
+
+  console.log("Captured 4 Reader verification screenshots in", OUT_DIR);
 } finally {
   cdp?.close();
   chrome.kill("SIGKILL");

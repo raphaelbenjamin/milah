@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "motion/react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ReaderActions } from "../../presentation/WindowControls";
 import { Icon } from "../../components/Icon";
 import { Duration, Orb, Sheet } from "../../components/ui";
 import { api, errorText, isNoModel, type TermUpdate } from "../../lib/api";
@@ -388,10 +387,6 @@ export function Reader() {
     lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
     ready: !paged || chunkMode || fittedOk, blocked: !!explanations.progress?.running,
   });
-  const wholePreloadLabel = translations.wholeLesson
-    ? t("Arrêter le préchargement de la leçon", "Stop lesson translation preload")
-    : t("Précharger les traductions de toute la leçon", "Preload translations for the whole lesson");
-  const wholePreloadProgress = translations.wholeLesson ? translations.progress : null;
   const toggleInlineTranslation = useCallback((index: number) => {
     if (lesson?.id !== lessonId || !lesson) return;
     const token = tokens[index];
@@ -1952,6 +1947,10 @@ export function Reader() {
       shareWordRequest={inlineEnabled && selection?.words === 1}
       passageChunk={passageChunk}
       onSaveClip={lesson.media_path && lesson.timings && selection && selection.words <= EXPR_MAX_WORDS ? saveClip : undefined}
+      onCopyPage={pr.start < pr.end ? () => void copyPage() : undefined}
+      onPreloadWhole={tokens.length ? (translations.wholeLesson ? translations.stop : translations.startWholeLesson) : undefined}
+      wholePreloadActive={translations.wholeLesson}
+      wholePreloadDisabled={!tokens.length || translations.progress?.stopping || (!translations.wholeLesson && !!translations.progress?.running) || !!explanations.progress?.running}
       onStatus={(k, s) => setStatus(k, s)}
       onTranslation={onTranslation}
       onSelectPhrase={(a, b) => select(a, b)}
@@ -2138,38 +2137,30 @@ export function Reader() {
             explanations={lang === "zh" ? { progress: explanations.progress, stop: explanations.stop,
               start: () => void explanations.prepare(lang, lesson.text, tokens, pr.start, pr.end, terms) } : undefined}
           />
-          <ReaderActions label={t("Outils de lecture", "Reading tools")}>
-          <button type="button" className="icon-btn no-drag" onClick={() => void copyPage()}
-            disabled={pr.start >= pr.end} aria-label={t("Copier le texte de la page", "Copy page text")}
-            title={t("Copier le texte de la page", "Copy page text")}
-          >
-            <Icon name="copy" size={17} />
-          </button>
-          <button type="button" className={`icon-btn no-drag look-btn look-anchor${translations.wholeLesson ? " on" : ""}`}
-            disabled={!tokens.length || translations.progress?.stopping || (!translations.wholeLesson && !!translations.progress?.running) || !!explanations.progress?.running}
-            aria-label={wholePreloadLabel}
-            title={wholePreloadProgress?.running ? `${wholePreloadLabel} · ${wholePreloadProgress.done}/${wholePreloadProgress.total}` : wholePreloadLabel}
-            onKeyDown={(event) => { if (event.key === " ") event.stopPropagation(); }}
-            onClick={translations.wholeLesson ? translations.stop : translations.startWholeLesson}>
-            <Icon name={translations.wholeLesson ? "stop" : "layers"} size={17} />
-            {wholePreloadProgress?.running && <span className="page-ai-busy" aria-hidden="true" />}
-          </button>
           {floating && (
-            <button
-              className={`icon-btn no-drag chat-float-btn ${aside === "chat" ? "on" : ""}`}
-              onClick={() => setAside(aside === "chat" ? "word" : "chat")}
-              aria-expanded={aside === "chat"}
-              aria-label={t("Discuter de la leçon", "Chat about the lesson")}
-              title={t("Discuter de la leçon (C)", "Chat about the lesson (C)")}
-            >
-              <Icon name="chat" size={17} />
-              {chatBusy && aside !== "chat" && <span className="tab-live" />}
-            </button>
+            <>
+              <button
+                className={`icon-btn no-drag chat-float-btn ${aside === "chat" ? "on" : ""}`}
+                onClick={() => setAside(aside === "chat" ? "word" : "chat")}
+                aria-expanded={aside === "chat"}
+                aria-label={t("Discuter de la leçon", "Chat about the lesson")}
+                title={t("Discuter de la leçon (C)", "Chat about the lesson (C)")}
+              >
+                <Icon name="chat" size={16} />
+                {chatBusy && aside !== "chat" && <span className="tab-live" />}
+              </button>
+              <button
+                type="button"
+                className={`icon-btn no-drag${aside === "timeline" ? " on" : ""}`}
+                aria-label={t("Chronologie", "Timeline")}
+                title={t("Chronologie", "Timeline")}
+                aria-expanded={aside === "timeline"}
+                onClick={() => setAside(aside === "timeline" ? "word" : "timeline")}
+              >
+                <Icon name="clock" size={16} />
+              </button>
+            </>
           )}
-          {floating && <button type="button" className={`icon-btn no-drag${aside === "timeline" ? " on" : ""}`}
-            aria-label={t("Chronologie", "Timeline")} title={t("Chronologie", "Timeline")} aria-expanded={aside === "timeline"}
-            onClick={() => setAside(aside === "timeline" ? "word" : "timeline")}><Icon name="clock" size={17} /></button>}
-          </ReaderActions>
           {!cinema && (
             <button
               className="icon-btn no-drag panel-btn"

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
+import { MilaSegmented } from "../../components/mila";
 import { api, errorText } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import type { TimelineEvent, TimelineLength } from "../../lib/types";
@@ -60,11 +61,13 @@ export function TimelinePanel({ lessonId, source, pageStarts, page, length, onLe
         {onClose && <button className="icon-btn" type="button" onClick={onClose}
           aria-label={t("Fermer la chronologie", "Close timeline")}><Icon name="close" size={15} /></button>}
       </header>
-      <div className="timeline-lengths" role="group" aria-label={t("Longueur de la chronologie", "Timeline length")}>
-        {lengths.map(({ value, label }) => <button key={value} className="btn sm ghost" type="button"
-          aria-pressed={length === value} onClick={() => onLength(value)}>{label}</button>)}
-      </div>
-      {!length && <p>{t("Choisissez une longueur.", "Choose a timeline length.")}</p>}
+      <MilaSegmented<TimelineLength>
+        label={t("Longueur de la chronologie", "Timeline length")}
+        value={length ?? ("__none__" as TimelineLength)}
+        onChange={onLength}
+        options={lengths.map(({ value, label }) => ({ value, label }))}
+      />
+      {!length && <p className="mila-timeline-hint">{t("Choisissez une longueur.", "Choose a length to summarize this lesson.")}</p>}
       {length && !current && <p role="status">{t("Préparation de la chronologie…", "Building your timeline…")}</p>}
       {current?.error && <p role="status">{current.error}{" "}
         <button type="button" className="btn sm ghost" onClick={() => { setResult(undefined); retry((n) => n + 1); }}>

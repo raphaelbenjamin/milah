@@ -204,3 +204,13 @@ Reconstructed the Library gallery to eliminate title/metadata overlap, jagged as
   - Replaced Lumen's old `Tap a word` + `LEGEND` + giant `SHORTCUTS` sidebar with a calm Mila-native inspector (`Select a word`, compact horizontal 3-pill legend, collapsible `Keyboard shortcuts` disclosure).
   - Fixed `.reader-inline-translation` `line-height: 1` descender clipping (`max(12.5px, 0.74em) / 1.32` with `2px` bottom padding).
 - **Next Actionable Task:** After user review of Library + Reader in `Mila.app`, reconstruct **Training** (dominant primary action, consolidated maintenance menus, clean vocabulary rows).
+
+## Reader Polish Pass — Lavender + Warm Gold Palette & Liquid Glass Inspector (Antigravity)
+
+Applied all 7 targeted Reader fixes from user's real-app screenshots:
+- **Approved Color System (`src/styles/mila-system.css`):** Lavender (`New`), Warm Gold (`Learning`), and unified Rich Violet (`--mila-tr-color`: `#b794f4` dark / `#6d28d9` light) for BOTH inline translations (`overflow: visible`, `line-height: 1.38`, zero descender clipping) and prominent `20px / 580` Word Inspector AI translations.
+- **Simplified 3-State Word Status (`src/views/reader/WordPanel.tsx`):** Replaced `1 / 2 / 3 / Known` + `Ignore / Reset` micro-buttons with a clean 3-state pill (`New · Learning · Known`). Removed Keyboard shortcuts and Mila guide clutter; moved `Copy page text` and `Preload whole lesson` directly into the sidebar (removing the `...` top-bar popup).
+- **Centered Bottom Playback Pill (`src/styles/mila-system.css`):** Positioned `.mila-reader-pill-zone` inside `.reader-col` (`position: absolute; left: 50%`) so the bottom Liquid Glass playback pill stays dead-center under the reading prose whether the sidebar is open or closed.
+- **Margin-Anchored Floating Word Card (`src/views/reader/WordFloat.tsx`):** When the sidebar is closed, positions the lookup card in the immediate left or right margin beside the prose column so it never covers reading text (falling back cleanly on narrow viewports with `30px` clearance for inline translations).
+- **Liquid Glass Inspector, AI Tools, Timeline & Chat (`src/views/reader/{PagePreloadMenu,TimelinePanel,Reader}.tsx`, `src/styles/mila-system.css`):** Stronger frosted blur (`93%` opacity + `36px` blur, `z-index: 65`) on `AI tools` so prose never bleeds through, merged translation engine selection beside `Translations`, upgraded `Timeline` `Short | Medium | Long` to `MilaSegmented`, unified `.pl-strip` top-bar pill with Liquid Glass, and decluttered Reader Chat prompts & composer.
+- **Next Actionable Task:** Reconstruct **Training** next once user confirms Reader in `Mila.app`.
