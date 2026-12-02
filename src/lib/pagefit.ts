@@ -73,7 +73,10 @@ export function fitPages(box: HTMLElement, tokens: Token[], opts: FitOptions): P
     for (;;) {
       const stop = Math.min(n, start + chunk);
       end = fitOne(box, tokens, start, stop, height, opts.line, !!opts.chineseStudy);
-      if (end >= 0) break;
+      if (end >= 0) {
+        end = confirmPageEnd(box, tokens, start, end, stop, height, !!opts.chineseStudy);
+        break;
+      }
       chunk *= 2;
     }
     if (end <= start) end = start + 1;
@@ -87,11 +90,34 @@ export function fitPages(box: HTMLElement, tokens: Token[], opts: FitOptions): P
   box.innerHTML = "";
   if (!pages.length) pages.push({ start: 0, end: n, words: 0 });
   // une page sans aucun mot (blancs de fin) rejoint la précédente
-  if (pages.length > 1 && pages[pages.length - 1].words === 0) {
+  if (pages.length > 1 && tokens.slice(pages[pages.length - 1].start).every((token) => !token.t.trim())) {
     const last = pages.pop()!;
     pages[pages.length - 1].end = last.end;
   }
   return pages;
+}
+
+// Check the complete last line with the chosen page break in place. Inline
+// word rectangles can miss descenders, taller glyphs, or wrapping at the cut.
+function confirmPageEnd(
+  box: HTMLElement, tokens: Token[], start: number, end: number, composedEnd: number, height: number, chineseStudy: boolean,
+): number {
+  const fits = (candidate: number, alreadyComposed = false) => {
+    if (!alreadyComposed) box.innerHTML = compose(tokens, start, candidate, box.lang, chineseStudy);
+    const last = box.lastElementChild;
+    return !last || last.getBoundingClientRect().bottom - box.getBoundingClientRect().top <= height;
+  };
+  if (fits(end, end === composedEnd)) return end;
+
+  // Keep the first line reachable if the viewport is too short to fit even it.
+  let low = start;
+  let high = end;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (fits(middle)) low = middle;
+    else high = middle;
+  }
+  return tokens.slice(start, low).some((token) => token.t.trim()) ? low : end;
 }
 
 /**

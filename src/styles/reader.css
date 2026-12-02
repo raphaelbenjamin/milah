@@ -2313,6 +2313,10 @@ span.player-voice .icon-btn {
   z-index: 0;
   pointer-events: none;
 }
+.leaf-page .reader-lantern-track {
+  /* The glow must not extend the paged scroller past the end of the prose. */
+  inset-block-end: 0;
+}
 .lantern {
   position: absolute;
   left: var(--lantern-bleed);
