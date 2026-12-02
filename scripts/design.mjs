@@ -1,5 +1,5 @@
 // Rend les visuels de design/ et les installe dans l'app :
-//   design/icon.mjs (illustration icon-source.png) → icon.svg, icon-small.svg → design/icon-1024.png → src-tauri/icons/ (toutes les tailles)
+//   design/icon-1024.png (artwork Mila avec transparence) → src-tauri/icons/ et icônes iOS
 //   design/dmg-background.html → src-tauri/dmg/background.png (2x, 144 dpi : net sur un écran Retina)
 //   design/nsis-sidebar.html, nsis-header.html → src-tauri/nsis/*.bmp (images de l'installateur Windows)
 // Rendu par un Chromium sans fenêtre : celui de Playwright s'il est installé, sinon Google Chrome.
@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const design = join(root, "design");
 const icons = join(root, "src-tauri", "icons");
-const tmp = mkdtempSync(join(tmpdir(), "lumen-design-"));
+const tmp = mkdtempSync(join(tmpdir(), "mila-design-"));
 
 function chromium() {
   const pw = join(homedir(), "Library/Caches/ms-playwright");
@@ -115,31 +115,18 @@ if (process.argv[2] === "nsis") {
 
 // ---------- icône ----------
 console.log("› Icône");
-execFileSync(process.execPath, [join(design, "icon.mjs")]);
-const big = join(design, "icon-1024.png");
-const small = join(tmp, "icon-small-1024.png");
-await render(join(design, "icon.svg"), big, 1024, 1024);
-await render(join(design, "icon-small.svg"), small, 1024, 1024);
-
-// toutes les tailles par Tauri (PNG, ICO, ICNS) à part, puis seulement les fichiers que l'app utilise déjà
 const out = join(tmp, "icons");
-execFileSync("npx", ["tauri", "icon", big, "-o", out], { cwd: root, stdio: "ignore" });
-for (const f of readdirSync(icons)) {
-  const src = join(out, f);
-  if (existsSync(src) && statSync(src).isFile()) copyFileSync(src, join(icons, f));
-}
+execFileSync("npx", ["tauri", "icon", join(design, "icon-1024.png"), "-o", out], { cwd: root, stdio: "inherit" });
 
-// icns refait à la main : la version simplifiée pour 16 et 32 px, plus lisible que la réduction de la grande
-const set = join(tmp, "Lumen.iconset");
-mkdirSync(set);
-for (const s of [16, 32, 128, 256, 512]) {
-  for (const k of [1, 2]) {
-    const px = s * k;
-    sips("-z", px, px, px <= 32 ? small : big, "--out", join(set, `icon_${s}x${s}${k === 2 ? "@2x" : ""}.png`));
+// Keep the checked-in platform asset lists and Xcode catalog metadata.
+const iosIcons = join(root, "src-tauri", "gen", "apple", "Assets.xcassets", "AppIcon.appiconset");
+for (const [source, target] of [[out, icons], [join(out, "ios"), iosIcons]]) {
+  for (const name of readdirSync(target)) {
+    const generated = join(source, name);
+    if (name.endsWith(".json")) continue;
+    if (existsSync(generated) && statSync(generated).isFile()) copyFileSync(generated, join(target, name));
   }
 }
-execFileSync("iconutil", ["-c", "icns", set, "-o", join(icons, "icon.icns")]);
-sips("-z", 32, 32, small, "--out", join(icons, "32x32.png"));
 console.log("✓ src-tauri/icons/");
 
 // ---------- fond du DMG ----------
