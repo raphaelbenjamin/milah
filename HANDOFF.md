@@ -1,6 +1,14 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Source-only AI Settings clarification
+## Current handoff · Canonical build with AI controls grouped by feature
+
+- Packaged source `c24d0930a7edce458f712615699635c6e91f4fe2` on `codex/mila-reading-room` includes `1230048`. Settings groups each engine with its active model selector. The Word inspector Tutor model also powers page-ahead Tutor notes and sentence breakdown. Translation preload has its own row for batch word translations. Local features share a model. Instant translation and chat share the existing model for providers other than ChatGPT. ChatGPT model lists still come from the account catalog.
+- The ChatGPT account section contains authentication, status, and model refresh. The shared Settings background rule now preserves the dropdown indicator’s position and repeat settings. AI Settings keeps its platform dropdown indicator.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once, including TypeScript and Vite. The release step finished in `2m 34s`. Strict deep signature verification and the embedded production asset match passed. Native appearance is pending user verification.
+- Canonical path `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`. Executable SHA-256 `2d254abcf4ec45c890713c39123cbbc530010b64fec864acccecfd4491abc910`, modified `2026-12-02T22:01:40.242664+00:00`. Production assets `index-CWwhwf56.js and index-DSn1t6od.css`. [Build receipt](docs/mila/verified-builds.json)
+- Existing working-tree screenshot changes and local agent files remain outside this milestone.
+
+## Historical handoff · Source-only AI Settings clarification
 
 - The permanent operating protocol in [AGENTS.md](AGENTS.md) now defines desktop non-interference, focused checks, and builds only on request. The earlier native verification below is historical.
 - AI Settings exposes the existing Word inspector tutor model for contextual notes and enrichment, Tutor preloading, and sentence breakdown. Instant translation and translation preloading have separate routes. Chat and simplification share their route. Local features share the selected language model. Existing provider catalogs, keys, and defaults are preserved.

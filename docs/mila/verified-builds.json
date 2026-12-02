@@ -34,5 +34,16 @@
       "docs/mila/screenshots/word-inspector/native-docked-light.png",
       "docs/mila/screenshots/word-inspector/native-floating-light-980x640.png"
     ]
+  },
+  {
+    "revision": "c24d0930a7edce458f712615699635c6e91f4fe2",
+    "sha256": "2d254abcf4ec45c890713c39123cbbc530010b64fec864acccecfd4491abc910",
+    "executableModifiedAt": "2026-12-02T22:01:40.242664+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-CWwhwf56.js",
+      "index-DSn1t6od.css"
+    ],
+    "evidence": "Canonical AI Settings build. Engine and model controls appear together by feature. Provider routing and catalogs are unchanged. Strict deep signature verification and embedded production asset checks passed. Native visual verification is reserved for the user."
   }
 ]
