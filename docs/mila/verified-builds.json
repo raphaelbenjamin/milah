@@ -56,5 +56,17 @@
       "index-BzhCE1I0.css"
     ],
     "evidence": "Canonical compact vocabulary inspector. Contextual translation remains authoritative. Vocabulary preparation supports the current page, upcoming pages and the whole lesson. Two targeted Tutor parsing and cache tests passed with mocked data. The embedded production assets and strict signature check passed. Native evaluation is reserved for the user."
+  },
+  {
+    "revision": "c19641f613fc17fc6757a813c9109f45fde7c29c",
+    "sha256": "7134a36c0c4424576f24b21ff96ab1fbe9df7c098f349e816a1165f6015a356e",
+    "executableModifiedAt": "2026-12-02T23:10:25.165808+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-PG_E3-Uz.js",
+      "index-DC5rnO5q.css"
+    ],
+    "iconSha256": "b653a2932f37febba4e9553ba588dbddd900c1619f6520677f4a77f2bd6469ca",
+    "evidence": "Canonical Mila.app with the Glass Sunrise Horizon icon, replacement startup and loading artwork, and fast ChatGPT word learning hints. Strict deep signature, embedded frontend asset names, and bundled icon match verified. Native appearance was reserved for user review."
   }
 ]

@@ -1,6 +1,12 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Glass Sunrise Horizon icon in source
+## Current handoff · Canonical Glass Sunrise Horizon build
+
+- Packaged source `c19641f613fc17fc6757a813c9109f45fde7c29c` on `codex/mila-reading-room` includes the icon change `5d8b434` and fast Word learning hints `4eb0ee7`. The startup and shared loading artwork uses the sunrise PNG. The legacy moon artwork rules were removed.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once, including TypeScript and Vite. Release compilation finished in `2m 00s`. Strict deep signature verification and embedded frontend asset checks passed. The bundled `icon.icns` matches the source export byte for byte. Native appearance awaits user review.
+- Canonical path `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`. Executable SHA-256 `7134a36c0c4424576f24b21ff96ab1fbe9df7c098f349e816a1165f6015a356e`, modified `2026-12-02T23:10:25.165808+00:00`. Production assets `index-PG_E3-Uz.js and index-DC5rnO5q.css`. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Glass Sunrise Horizon icon in source
 
 - Replaced the app artwork with the user’s Glass Sunrise Horizon image. The 1024 × 1024 export isolates the glass tile on a transparent canvas with macOS-style padding. The existing Tauri pipeline generated the checked-in icon assets used by the bundle, About and onboarding.
 - Confirmed PNG dimensions and transparency with `sips` and extracted the macOS iconset with `iconutil`. The canonical bundle remains at `415cb50` pending a requested build.
