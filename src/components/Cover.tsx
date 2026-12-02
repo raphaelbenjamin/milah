@@ -205,8 +205,67 @@ function coverAspectClass(kind: string): string {
 }
 
 /**
+ * Restrained editorial placeholder artwork for coverless Library items.
+ * Replaces abstract procedural gradients with centered, meaningful media glyphs:
+ * waveform for audio, cinema frame for video, book spine/emblem for books,
+ * and typographic lines for articles/texts. Zero duplicate title overlays.
+ */
+export function EditorialPlaceholder({ kind }: { kind: string }) {
+  const k = (kind || "text").toLowerCase();
+  if (k === "audio" || k === "podcast" || k === "song") {
+    const bars = [14, 24, 38, 28, 48, 34, 54, 40, 26, 36, 18];
+    return (
+      <div className="mila-cover-placeholder mila-cover-placeholder--audio" aria-hidden="true">
+        <svg className="mila-cover-waveform" viewBox="0 0 110 64" fill="none">
+          {bars.map((h, i) => (
+            <rect
+              key={i}
+              x={4 + i * 10}
+              y={(64 - h) / 2}
+              width="4.5"
+              height={h}
+              rx="2.25"
+              fill="currentColor"
+              opacity={i % 2 === 0 ? 0.55 : 0.85}
+            />
+          ))}
+        </svg>
+      </div>
+    );
+  }
+  if (k === "video") {
+    return (
+      <div className="mila-cover-placeholder mila-cover-placeholder--video" aria-hidden="true">
+        <div className="mila-cover-video-frame">
+          <Icon name="play" size={22} stroke={1.6} />
+        </div>
+      </div>
+    );
+  }
+  if (k === "book" || k === "epub" || k === "pdf") {
+    return (
+      <div className="mila-cover-placeholder mila-cover-placeholder--book" aria-hidden="true">
+        <span className="mila-cover-spine" />
+        <Icon name="book" size={26} stroke={1.4} />
+      </div>
+    );
+  }
+  return (
+    <div className="mila-cover-placeholder mila-cover-placeholder--text" aria-hidden="true">
+      <svg className="mila-cover-lines" viewBox="0 0 84 64" fill="none">
+        <rect x="0" y="6" width="52" height="4" rx="2" fill="currentColor" opacity="0.65" />
+        <rect x="0" y="18" width="84" height="3" rx="1.5" fill="currentColor" opacity="0.32" />
+        <rect x="0" y="28" width="76" height="3" rx="1.5" fill="currentColor" opacity="0.32" />
+        <rect x="0" y="38" width="80" height="3" rx="1.5" fill="currentColor" opacity="0.32" />
+        <rect x="0" y="48" width="46" height="3" rx="1.5" fill="currentColor" opacity="0.24" />
+      </svg>
+    </div>
+  );
+}
+
+/**
  * Couverture d'une leçon : l'image choisie, sinon la miniature YouTube,
- * sinon un cadre sobre fidèle aux proportions authentiques.
+ * sinon un cadre sobre fidèle aux proportions authentiques (ou 3:4 éditorial).
  */
 export function Cover({
   lesson,
@@ -214,6 +273,7 @@ export function Cover({
   progress = 0,
   editable = false,
   bare = false,
+  editorial = false,
   duration = 0,
 }: {
   lesson: CoverLesson;
@@ -222,6 +282,8 @@ export function Cover({
   editable?: boolean;
   /** image seule, sans étiquette ni avancement (vignettes, mosaïques) */
   bare?: boolean;
+  /** cadre éditorial 3:4 uniforme sans dégradés abstraits (Bibliothèque) */
+  editorial?: boolean;
   /** durée du son ou de la vidéo, en secondes (0 : rien n'est affiché) */
   duration?: number;
 }) {
@@ -232,23 +294,24 @@ export function Cover({
   const custom = lesson.cover_path ? api().mediaUrl(lesson.cover_path) : null;
   const src = (custom !== failedCover ? custom : null) ?? (yt ? youtubeThumbs(yt)[stage] : undefined) ?? null;
   const k = KIND[lesson.kind] ?? KIND.text;
-  const ratioClass = big ? "" : coverAspectClass(lesson.kind);
+  const ratioClass = editorial ? "mila-cover-editorial" : big ? "" : coverAspectClass(lesson.kind);
+  const hasImg = !!src && shown === src;
 
   return (
     <div className={`cover-box ${big ? "big" : ""}`}>
       <div
-        className={`cover ${ratioClass}`}
+        className={`cover ${ratioClass} ${editorial && hasImg ? "has-artwork" : ""}`}
         style={
-          !src
+          !editorial && !src
             ? { background: `color-mix(in srgb, hsl(${lesson.hue || 215} 38% 52%) 12%, var(--bg-sunk))` }
             : undefined
         }
       >
-        {!src && <CoverArt seed={lesson.id + 19} hue={lesson.hue || 175} />}
+        {!hasImg && (editorial ? <EditorialPlaceholder kind={lesson.kind} /> : !src && <CoverArt seed={lesson.id + 19} hue={lesson.hue || 175} />)}
         {src && (
           <img
             key={src}
-            className={`cover-img ${shown === src ? "on" : ""}`}
+            className={`cover-img ${hasImg ? "on" : ""}`}
             src={src}
             alt=""
             draggable={false}
@@ -256,7 +319,7 @@ export function Cover({
               if (src !== custom && stage === 0 && e.currentTarget.naturalWidth < 200) setStage(1);
               else setShown(src);
             }}
-            onError={() => src === custom ? setFailedCover(src) : setStage((s) => s + 1)}
+            onError={() => (src === custom ? setFailedCover(src) : setStage((s) => s + 1))}
           />
         )}
         {!bare && (
@@ -278,7 +341,7 @@ export function Cover({
 }
 
 /**
- * Couverture d'un livre : proportions 2:3 authentiques sans titre superposé sur l'image.
+ * Couverture d'un livre : proportions 3:4 éditoriales (ou 2:3 ailleurs) sans titre superposé sur l'image.
  * `lesson` : le premier chapitre (couverture partagée par tous) ; `also` : les autres chapitres.
  */
 export function BookCover({
@@ -289,6 +352,7 @@ export function BookCover({
   editable = false,
   also,
   bare = false,
+  editorial = false,
 }: {
   lesson: CoverLesson;
   title: string;
@@ -298,6 +362,7 @@ export function BookCover({
   editable?: boolean;
   also?: number[];
   bare?: boolean;
+  editorial?: boolean;
 }) {
   const [shown, setShown] = useState<string | null>(null);
   const src = lesson.cover_path ? api().mediaUrl(lesson.cover_path) : null;
@@ -305,14 +370,14 @@ export function BookCover({
   return (
     <div className="cover-box">
       <div
-        className="cover book-cover cover-book"
+        className={`cover ${editorial ? "mila-cover-editorial" : "book-cover cover-book"} ${editorial && on ? "has-artwork" : ""}`}
         style={
-          !src
+          !editorial && !src
             ? { background: `color-mix(in srgb, hsl(${lesson.hue || 215} 38% 52%) 12%, var(--bg-sunk))` }
             : undefined
         }
       >
-        {!on && <CoverArt seed={lesson.id + 37} hue={lesson.hue || 165} />}
+        {!on && (editorial ? <EditorialPlaceholder kind="book" /> : <CoverArt seed={lesson.id + 37} hue={lesson.hue || 165} />)}
         {src && (
           <img
             key={src}

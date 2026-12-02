@@ -34,30 +34,15 @@
 .shelf-check { position:absolute; pointer-events:none; top:7px; left:7px; border:1px solid currentColor; border-radius:50%; width:18px; height:18px; background:var(--room-glass); display:grid; place-items:center }
 .shelf-art .cover-edit-wrap { z-index:2 }
 .shelf-art:focus-within .cover-edit,.shelf-art:hover .cover-edit { opacity:1 }
-.shelf-caption { display:flex; gap:4px; align-items:flex-start; margin-top:10px; height:37px }
-.shelf-caption .lesson-title { flex:1; font:550 14px/1.3 var(--room-font); color:inherit; letter-spacing:-.016em; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
-.shelf-caption .icon-btn { width:22px; height:22px; color:var(--room-muted) }
-.shelf-info { gap:8px; min-height:20px; font-size:11.5px }
-.shelf-info button { font:inherit; color:inherit; padding:0 }
-.shelf-info button:hover { text-decoration:underline }
-.shelf-progress { gap:4px }
-.shelf-progress progress { appearance:none; width:26px; height:3px; border:0; border-radius:3px; overflow:hidden }
-.shelf-progress progress::-webkit-progress-bar { background:var(--room-rule) }
-.shelf-progress progress::-webkit-progress-value { background:var(--room-muted) }
-.app.immersive .shelf-art .cover,.app.immersive .resume-thumb .cover { border-radius:5px; background:var(--room-fill); box-shadow:0 1px 3px #0002; border:0 }
-.app.immersive .cover.cover-book { aspect-ratio:2/3 }
-.shelf-art .cover-img,.resume-thumb .cover-img { object-fit:contain; }
 .app .immersive-dock { font-family:var(--room-font) }
 .immersive-dock button[aria-current=page] { background:var(--room-selected); color:var(--room-ink); box-shadow:none }
 @media(max-width:650px) {
   .collection-heading { align-items:flex-start; flex-direction:column; gap:14px; padding-bottom:16px }
   .resume-strip { max-width:100%; padding-inline:0 }
   .collection-tools-end { gap:0 }
-  .collection-gallery { grid-template-columns:repeat(auto-fill,minmax(122px,1fr)); }
   .mila-window-bar { padding-inline:16px }
 }
-.shelf-open,.resume-strip,.shelf-info button,.shelf-caption h3 button { appearance:none; border:0; background:transparent; color:inherit }
-.shelf-caption h3 button { font:inherit; padding:0; line-height:inherit; text-align:start; }
+.shelf-open,.resume-strip { appearance:none; border:0; background:transparent; color:inherit }
 .resume-strip:hover { background:var(--room-fill) }
 .shelf-open { width:100%; height:100%; }
 .shelf-open:focus-visible,.resume-strip:focus-visible { outline:2px solid AccentColor; outline-offset:3px }

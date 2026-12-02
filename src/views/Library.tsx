@@ -415,14 +415,14 @@ export function Library() {
               >
                 <span className="mila-resume-pill__thumb">
                   {resumeBook ? (
-                    <BookCover lesson={resumeBook.ls[0]} title={resumeBook.p.name} bare />
+                    <BookCover lesson={resumeBook.ls[0]} title={resumeBook.p.name} bare editorial />
                   ) : (
-                    <Cover lesson={resume} bare />
+                    <Cover lesson={resume} bare editorial />
                   )}
                 </span>
                 <span className="mila-resume-pill__copy">
                   <span className="mila-resume-pill__eyebrow">
-                    {t("Reprendre", "Continue")} ·{" "}
+                    {t("Reprendre", "Continue reading")} ·{" "}
                     {resume.position > 1 && resume.has_media
                       ? formatDuration(resume.position)
                       : t(`Page ${resumePage}`, `Page ${resumePage}`)}

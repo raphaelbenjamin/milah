@@ -176,3 +176,18 @@ Recovered Codex's useful work (`983f114` approved open-book icon across bundles,
   - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline --locked`: **155 passed; 0 failed; 38 ignored** (`2.21s`).
   - Canonical packaged bundle (`CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`): **`/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`109.68 MiB`)**, `codesign --verify --deep --strict` exited `0`, `CFBundleIdentifier=com.raphaelbenjamin.mila`.
 - **Next Actionable Task:** Continue reconstructing remaining secondary views (`Training`, `Playlists`, `Discover`, `ImportSheet`, `Settings` sub-panes) onto `src/components/mila/` primitives and prune redundant legacy CSS in `src/styles/views.css` as views are migrated.
+
+## Library Editorial 3:4 Reconstruction & Visual Verification (Antigravity)
+
+Reconstructed the Library gallery to eliminate title/metadata overlap, jagged aspect ratios, and garish procedural cover gradients, verified across `1440×900` (Light & Dark), `1280×800`, `980×640`, and Empty state via `scripts/verify-library-visuals.mjs`:
+
+- **Root Causes Fixed:**
+  - Removed fixed `height: 37px` (with visible overflow) from `src/presentation/collection.css` `.shelf-caption` and moved `-webkit-line-clamp: 2` directly onto `.mila-card-title` inside a fixed 2-line slot (`36.4px`, `overflow: hidden`) above a separate `.mila-card-meta` row. Automated geometry checks dropped from `31.3px` title-to-metadata overlaps to `0` across all viewports.
+  - Unified all Library artwork containers to `3:4` (`0.750` ratio) via `.mila-cover-editorial` in `src/components/Cover.tsx` and `src/presentation/ShelfItem.tsx`. Real book covers preserve full proportions via `object-fit: contain` inside a subtle matte frame; coverless audio/video/book/text items render centered waveform, cinema play-frame, book-spine, and typographic-line plates instead of Umbra's procedural gradients.
+  - Fixed miniature continue-reading thumbnail padding specificity so the `3:4` cover fills its `30×40px` slot cleanly.
+- **Verified Results:**
+  - `npm run build`: **PASSED** (`487ms`, `0` errors).
+  - `.agent/skills/impeccable/scripts/impeccable detect src/ --json`: **`[]` (0 findings)**.
+  - `node scripts/verify-library-visuals.mjs after`: **0 geometry defects** across all 5 scenarios (`1440×900` Dark/Light, `1280×800` Dark, `980×640` Dark, Empty Dark).
+  - Canonical `Mila.app` rebuilt: `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`109.68 MiB`, `com.raphaelbenjamin.mila`, `codesign --verify --deep --strict` passed).
+- **Next Actionable Task:** Await user visual review of the reconstructed Library in `Mila.app`, then proceed one screen at a time to **Reader** (Mila-native inspector, readable/non-clipping inline translations, word status system) and **Training** (dominant primary action, consolidated maintenance menus, clean vocabulary rows).
