@@ -68,3 +68,22 @@ The final local bundle is `src-tauri/target/release/bundle/macos/Mila.app`. `cod
 - [Finder icon](docs/mila/screenshots/migration/finder-icon.png) and [Dock icon](docs/mila/screenshots/migration/dock-icon.png)
 
 Native Chat returned a local reply to “Translate carnet.” The Import sheet rendered all five sources in WKWebView. The browser workflow verified creating a text lesson and reopening it at the saved page. The native text-entry automation did not create its fixture, so native creation remains open. The browser preview also captured 16 views on the final source revision. Source preview, the guided tour, completed backup restore, account and provider operations, and the remaining per-control checks are open.
+
+## Reconstruction sequence · 2 December 2026
+
+The fresh synthetic walkthrough starts with Library and follows the learning loop. The proposals below are the next design decisions to verify on each route. Implementation in this pass is confined to Library.
+
+| Order | Surface | Current friction and proposed composition |
+| --- | --- | --- |
+| 1 | Library | The full-width controls dominate a tiny resume thumbnail. Give the open chapter or listening position a readable title and a direct action. Keep recent titles within reach, then present the complete collection with type-specific artwork. Search and selection should give their space back to the results. |
+| 2 | Reader and lookup | Keep the paper, language-aware typography, approved learning colors and media transport. The current short lesson leaves its page controls far away, and the historical panel screenshot exercises a floating card. Test a long annotated lesson, pinned and floating lookup, and viewport edges together before changing the inspector. |
+| 3 | Training | Drill settings and per-level maintenance occupy the first screen. Lead with the next practice session, carry its scope into the drill, and disclose voice, examples and batch maintenance alongside the relevant vocabulary. |
+| 4 | Vocabulary | The table supports scanning, but examples and individual status actions compete in every row. Keep search and filters immediately available, put full context, audio and editing in the selected term detail. |
+| 5 | Playlists | A small play target, queue status and an overflow menu share a flat row. Lead with the current queue and its next lesson. Make reorder, repeat and series controls local to the opened playlist. |
+| 6 | Progress | Streak, daily goal, four counters and a chart compete for attention. Pair today's goal with the activity that contributed to it, then use one period control for historical detail. |
+| 7 | Discover | Search, sources, result filters and provider loading occupy several horizontal bands. Separate entering a query from refining its results and give provider failures local retry. |
+| 8 | Import and preview | Format tabs precede every entry path. Accept the clipboard, dropped file or text at entry, retain the explicit type chooser and reveal only its required settings before review. |
+| 9 | Chat | Inspect a conversation with streaming, retry and an attachment before restructuring. Prioritize returning to the thread and composing the next message. Keep provider actions beside the affected response. |
+| 10 | Settings and first run | Keep the category list and native file dialogs. Check reading preferences with a live sample and separate setup guidance from maintenance, recovery and model downloads. |
+
+Native material is applied to the window in `src-tauri/src/lib.rs` with `apply_liquid_glass` and a vibrancy fallback. The dock uses WebKit-rendered controls within that window. Collection text, artwork and selection stay in React so the same item, focus and keyboard state serves gallery and list. Native window chrome and file pickers remain appropriate AppKit boundaries.

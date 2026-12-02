@@ -220,7 +220,7 @@ async function waitForUrl(url, timeoutMs = 15000) {
   throw new Error(`Timed out waiting for ${url}`);
 }
 
-const server = spawn("npm", ["run", "dev", "--", "--port", String(PORT), "--strictPort", "--host", "127.0.0.1"], {
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--port", String(PORT), "--strictPort", "--host", "127.0.0.1"], {
   stdio: "ignore",
   detached: false,
 });
@@ -263,13 +263,12 @@ try {
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
 
-  const scenarios = [
-    { name: "library-dark-1440x900", width: 1440, height: 900, theme: "dark", empty: false },
-    { name: "library-light-1440x900", width: 1440, height: 900, theme: "light", empty: false },
-    { name: "library-dark-1280x800", width: 1280, height: 800, theme: "dark", empty: false },
-    { name: "library-dark-980x640", width: 980, height: 640, theme: "dark", empty: false },
-    { name: "library-empty-dark-1280x800", width: 1280, height: 800, theme: "dark", empty: true },
-  ];
+  const scenarios = ["light", "dark"].flatMap((theme) =>
+    [[1440, 900], [1280, 800], [980, 640]].map(([width, height]) => ({
+      name: `library-${theme}-${width}x${height}`, width, height, theme, empty: false,
+    })),
+  );
+  scenarios.push({ name: "library-empty-dark-1280x800", width: 1280, height: 800, theme: "dark", empty: true });
 
   const report = [];
 
@@ -288,7 +287,15 @@ try {
       db.lessons = [];
       db.playlists = [];
     }
-    await cdp.eval(`localStorage.setItem("mila-mock-db", ${JSON.stringify(JSON.stringify(db))}); location.reload();`);
+    await cdp.eval(`localStorage.setItem("mila-mock-db", ${JSON.stringify(JSON.stringify(db))})`);
+    await cdp.send("Page.reload");
+    const deadline = Date.now() + 20000;
+    while (Date.now() < deadline) {
+      const ready = await cdp.eval(`document.documentElement.dataset.theme === ${JSON.stringify(sc.theme)} &&
+        ${sc.empty ? 'document.body.textContent.includes("Your library is empty")' : 'document.querySelectorAll(".shelf-item").length === 7'}`).catch(() => false);
+      if (ready) break;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
     await new Promise((r) => setTimeout(r, 1100));
 
     const metrics = await cdp.eval(`(() => {
@@ -325,6 +332,9 @@ try {
       };
     })()`);
 
+    assert.equal(metrics.theme, sc.theme, sc.name);
+    assert.equal(metrics.count, sc.empty ? 0 : 7, sc.name);
+    assert.ok(metrics.dockTop > 0, sc.name);
     const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
     const file = path.join(OUT_DIR, `${sc.name}.png`);
     fs.writeFileSync(file, Buffer.from(shot.data, "base64"));
