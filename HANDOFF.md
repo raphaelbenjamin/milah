@@ -4,6 +4,7 @@
 
 - The permanent operating protocol in [AGENTS.md](AGENTS.md) now defines desktop non-interference, focused checks, and builds only on request. The earlier native verification below is historical.
 - AI Settings exposes the existing Word inspector tutor model for contextual notes and enrichment, Tutor preloading, and sentence breakdown. Instant translation and translation preloading have separate routes. Chat and simplification share their route. Local features share the selected language model. Existing provider catalogs, keys, and defaults are preserved.
+- Follow-up on the user’s screenshot places the tutor first, distinguishes engines from models, links to the ChatGPT model section, and uses the platform dropdown indicator in AI Settings to avoid tiled chevrons. Source only. Native appearance awaits user testing after a requested build.
 - Tutor cache entries stay associated with their model. A switch looks up the newly selected model’s entries and does not purge or regenerate earlier notes. Switching back can reuse the previous entries.
 - `./node_modules/.bin/tsc -b` and `git diff --check` passed. The canonical app and build receipt still point to `4f9ccd2`. The Settings edits are pending an explicitly requested build.
 

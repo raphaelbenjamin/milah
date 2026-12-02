@@ -376,7 +376,7 @@ function ChatGptAccount({ explain, words, chat, preload }: { explain: boolean; w
         return (
           <label className="online-model" key={key}>
             <span>{label}<small id={`${key}-description`}>{description}</small></span>
-            <select className="select" aria-label={label} aria-describedby={`${key}-description`} value={value} disabled={!!busy || loading || !options.length}
+            <select className="select" id={key} aria-label={label} aria-describedby={`${key}-description`} value={value} disabled={!!busy || loading || !options.length}
               onChange={(e) => void setSetting(key, e.target.value).catch((error) => setError(errorText(error)))}>
               {key !== "online_model_chatgpt" && (
                 <option value="">{defaultName ? t(`Par défaut (${defaultName})`, `Default (${defaultName})`) : t("Modèle par défaut", "Default model")}</option>
@@ -467,6 +467,14 @@ export function OnlineSection() {
   const provider = t(`Fournisseur · ${p.name}`, `Provider · ${p.name}`);
   const roles = [
     {
+      key: "online_explain_engine",
+      title: t("Tuteur du panneau Mot", "Word inspector tutor"),
+      description: t("Sens en contexte, expressions, formes, mots liés et nuances. Les fiches préchargées et l’analyse de phrase partagent ce modèle.", "Meanings in context, common chunks, forms, related words and insights. Also powers Tutor preloading and sentence breakdown."),
+      value: st.explain ? "chatgpt" : "local",
+      remote: "chatgpt",
+      label: "ChatGPT",
+    },
+    {
       key: "online_translation_engine",
       title: t("Traduction instantanée", "Instant AI translation"),
       description: t("Sens des mots et traduction des phrases pendant la lecture.", "Word meanings and sentence translations as you read."),
@@ -483,14 +491,6 @@ export function OnlineSection() {
       label: "ChatGPT",
     },
     {
-      key: "online_explain_engine",
-      title: t("Tuteur du panneau Mot", "Word inspector tutor"),
-      description: t("Sens en contexte, expressions, formes et mots liés. Les fiches préchargées et l’analyse de phrase partagent ce modèle.", "Contextual meanings, chunks, forms and related words. Tutor preloading and sentence breakdown share this model."),
-      value: st.explain ? "chatgpt" : "local",
-      remote: "chatgpt",
-      label: "ChatGPT",
-    },
-    {
       key: "online_chat_engine",
       title: t("Chat IA et simplification", "AI chat and text simplification"),
       description: t("Conversations et réécriture des leçons.", "Conversations and lesson rewrites."),
@@ -503,7 +503,7 @@ export function OnlineSection() {
   return (
     <>
       <section className="set-section">
-        <h3>{t("Modèle par fonction", "AI by feature")}</h3>
+        <h3>{t("Moteur par fonction", "AI engines by feature")}</h3>
         <div className="set-card">
           {roles.map(({ key, title, description, value, remote, label }) => (
             <label className="set-row ai-route" key={key}>
@@ -536,10 +536,13 @@ export function OnlineSection() {
             </label>
           )}
         </div>
+        {st.explain && (
+          <p><a href="#ai-chatgpt-account">{t("Choisir le modèle ChatGPT du tuteur", "Choose the tutor’s ChatGPT model")}</a></p>
+        )}
       </section>
 
       {showAccount && (
-        <section className="set-section">
+        <section className="set-section" id="ai-chatgpt-account">
           <h3>{t("Compte ChatGPT", "ChatGPT account")}</h3>
           {st.explain && (
             <p>{t(
