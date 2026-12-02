@@ -5,8 +5,8 @@
     "evidence": "Reproduced production frontend asset names and native Library accessibility tree. Historical executable has no embedded commit."
   },
   {
-    "revision": "9f6d64e0883ce946ed6eb9fd2b9cc25bb9d69434",
-    "sha256": "94eaf2ae7ffebbf5a25cbd14a06f760e1579485cbcce2b8314511b466b0d59a8",
-    "evidence": "Rebuilt canonical Mila.app (110.07 MiB) with unified Import dialog, finalized cool-blue/warm-gold/violet/green semantic palette, reconstructed Liquid Glass Reader inspector (Word/Timeline/Chat), persistent zero-unmount tab switching, Training reconstruction, and consolidated shared controls. Verified codesign, icon match, zero Dev preview leakage, 155/155 Rust tests, 11/11 JS tests, core E2E workflow, Chromium dark/light/980x640 captures, and disposable native liquid-glass launch."
+    "revision": "fb4153ed6e39cff08ad56daec43cae3d3e1d1ea2",
+    "sha256": "4b5f421fe6954ed473c56d06678d4d0a61f56d5409c7ff25741e0d4d4a158ec8",
+    "evidence": "Canonical Mila.app (110.07 MiB) rebuilt after removing side-tab stripe from active Timeline rows (Impeccable hook clean). Includes unified Import dialog, finalized cool-blue/warm-gold/violet/green semantic palette, reconstructed Liquid Glass Reader inspector (Word/Timeline/Chat), persistent zero-unmount tab switching, Training reconstruction, and consolidated shared controls. Verified codesign, 155/155 Rust tests, 11/11 JS tests, and core E2E workflow."
   }
 ]

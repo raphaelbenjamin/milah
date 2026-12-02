@@ -1,9 +1,9 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical `Mila.app` delivered (`9f6d64e`) — Import, semantic colors, Reader inspector & perf
+## Current handoff · Canonical `Mila.app` delivered (`fb4153e`) — Import, semantic colors, Reader inspector & perf
 
-- **Branch & revision:** `codex/mila-reading-room`, packaged source commit `9f6d64e0883ce946ed6eb9fd2b9cc25bb9d69434`. Preserved Codex's unapproved Library experiment untouched on `codex/library-reconstruction-paused` (`ccf3a7f`). Pre-existing `docs/mila/screenshots/latest/` diffs, `docs/mila/screenshots/reading-room/`, `docs/mila/screenshots/import-review/`, and local agent files (`.agent/`, `.agents/`, `skills-lock.json`) remain unstaged/untracked.
-- **Canonical production bundle (UPDATED & VERIFIED):** `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`110.07 MiB`, `com.raphaelbenjamin.mila`, executable SHA-256 `94eaf2ae7ffebbf5a25cbd14a06f760e1579485cbcce2b8314511b466b0d59a8`, recorded in `docs/mila/verified-builds.json`).
+- **Branch & revision:** `codex/mila-reading-room`, packaged source commit `fb4153ed6e39cff08ad56daec43cae3d3e1d1ea2` (removing the side-tab accent stripe on active Timeline rows flagged by the Impeccable hook). Preserved Codex's unapproved Library experiment untouched on `codex/library-reconstruction-paused` (`ccf3a7f`). Pre-existing `docs/mila/screenshots/latest/` diffs, `docs/mila/screenshots/reading-room/`, `docs/mila/screenshots/import-review/`, and local agent files (`.agent/`, `.agents/`, `skills-lock.json`) remain unstaged/untracked.
+- **Canonical production bundle (UPDATED & VERIFIED):** `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`110.07 MiB`, `com.raphaelbenjamin.mila`, executable SHA-256 `4b5f421fe6954ed473c56d06678d4d0a61f56d5409c7ff25741e0d4d4a158ec8`, recorded in `docs/mila/verified-builds.json`).
   - `codesign --verify --deep --strict`: passed (`0`). `cmp icon.icns`: matched.
   - Production assets (`dist/assets/index-DqQk-ZPs.js`, `dist/assets/index-B6t6EaA1.css`) verified to include `import-intake`, `mila-aside-glass`, `training-scope-bar`, `#8fa8ff` and `0` occurrences of `"Dev preview"` or `"/__dev/sample-db.json"`.
   - Disposable native smoke launch (`MILA_DATA_DIR=/private/tmp/mila-canonical-smoke MILA_GLASS_MODE=liquid`): `STATUS=ALIVE`, `[mila-glass] backend=liquid-glass reduce_transparency=false`, created `lumen.db` (`4096 B`), cleanly terminated and removed afterwards so Finder opens the user's personal library.
