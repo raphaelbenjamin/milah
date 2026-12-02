@@ -18,5 +18,21 @@
     "revision": "bf63f8416f422f7a2066a8ebc9666d3070c7caed",
     "sha256": "5907f8240b920eded7afb69db7bced000414d725f254dd038500d9bfa0422a8c",
     "evidence": "Canonical Mila.app (110.16 MiB) replacing legacy Chunk Mode with an in-text AI Tutor Harness: preloaded Word Tutor Snippets (form pill, 1-line usage note, related chips, parts, examples) directly below the AI translation for all languages (ChatGPT flagship or local AI, on-demand via AI tools + optional Auto-preload on open toggle), on-demand Sentence Tutor with in-place sentence spotlight and clickable meaning-chunks, and fixed WordFloat top-edge margin anchoring + instant in-memory Tutor cache. Verified codesign, 155/155 Rust tests, 11/11 JS tests, core E2E workflow, and browser visuals across Dark/Light 1440x900, 1280x800, 980x640."
+  },
+  {
+    "revision": "4f9ccd2c3feddd92110a2dfc929dea9239123f53",
+    "sha256": "d2d5982dd1493034c43c9d6dc5944bb3f23f2e906ed493925155a198b48889c2",
+    "executableModifiedAt": "2026-12-02T21:12:37.515191+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-DumeDRRq.js",
+      "index-CI-64ypz.css"
+    ],
+    "evidence": "Canonical local Mila.app Word inspector. Strict deep signature verification and embedded production asset match. Packaged WKWebView dark and light, dock-to-float at 980 × 640, saved vocabulary across restart, and a persisted live Local AI note. Fresh Qwen 2B generation and native vocabulary/sentence interactions verified before the final CSS-only correction. 156 Rust tests passed, 38 ignored, 11 JS regressions passed, and the Chromium core and focused Word inspector checks passed.",
+    "screenshots": [
+      "docs/mila/screenshots/word-inspector/native-docked-dark.png",
+      "docs/mila/screenshots/word-inspector/native-docked-light.png",
+      "docs/mila/screenshots/word-inspector/native-floating-light-980x640.png"
+    ]
   }
 ]
