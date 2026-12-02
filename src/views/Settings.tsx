@@ -1046,7 +1046,7 @@ function AiPane() {
         </div>
       </Section>
       {isWindows && <GpuSection />}
-      <Section title={t("Modèles locaux", "Local models")} note={t("Téléchargez un modèle pour les fonctions configurées sur Modèle local.", "Download a model for features set to Local model.")}>
+      <Section title={t("Modèles locaux", "Local models")} note={t("Les fonctions réglées sur Modèle local partagent le modèle de langue sélectionné.", "Features set to Local model share the selected language model.")}>
         <div className="set-card">{lines("llm")}</div>
       </Section>
       <Section title={t("Transcription audio et vidéo", "Audio and video transcription")} note={t("Whisper transcrit et synchronise les mots avec le son.", "Whisper transcribes speech and aligns each word with the audio.")}>

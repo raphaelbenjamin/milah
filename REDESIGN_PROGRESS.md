@@ -100,7 +100,7 @@ Mila is a minimalist, macOS-native reimagining of Umbra — preserving **100% of
 
 ## 7. Next Actionable Task
 
-Use [UI_MIGRATION.md](UI_MIGRATION.md) and [HANDOFF.md](HANDOFF.md) to resume the active implementation batch and its native verification.
+Use [HANDOFF.md](HANDOFF.md) for the current source and build state. Follow [AGENTS.md](AGENTS.md) for build and verification scope. [UI_MIGRATION.md](UI_MIGRATION.md) records earlier migration evidence.
 
 ### Phase 3 Live Prototype Harness Summary (`src/dev/prototypes/`)
 * **Isolated Wiring (`src/dev/DevBootstrap.tsx`):** `?proto=1` (or `/prototypes/redesign`) lazily mounts `PrototypeHarness.tsx` without touching production `src/App.tsx` or production stylesheets.

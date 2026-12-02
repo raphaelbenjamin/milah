@@ -6,12 +6,23 @@ Mila (`Mila.app`, executable `mila`, bundle ID `com.raphaelbenjamin.mila`) is an
 
 ## Permanent session and delivery protocol
 
-1. Start in `/Users/benjaminlevy/Documents/Mila`. Run `npm run session`, inspect staged and unstaged diffs, recent commits and the listed worktrees. Read the current handoff at the top of HANDOFF.md, the design register in DESIGN.md, REDESIGN_PROGRESS.md and the relevant parity and migration notes. Check evidence against the running app. Resolve discrepancies before implementation.
-2. Maintain one production frontend. Use a separate worktree for concurrent edits and preserve experiments on named branches. Begin from the verified production baseline plus accepted work. A commit records implementation; user review establishes visual approval. Check existing components and dependencies before adding alternatives.
-3. Identify each launch in chat as canonical production, a development preview, or a packaged test with disposable data. Give its executable or URL and profile. Use synthetic data for every test. Native development defaults to a separate support directory. Set `MILA_DATA_DIR` to an isolated directory for repeatable native tests, including packaged tests. Close packaged test instances afterwards so Finder opens the intended library.
-4. Before a UI change, capture the inherited native window and record the screen objective, approved elements and observed defect. Compare matching data and dimensions after implementation. Inspect both appearances at 1440 × 900, 1280 × 800 and 980 × 640, exercise relevant keyboard and pointer interactions and difficult content. Label browser and native evidence explicitly.
-5. Keep unreviewed changes in development. On an accepted milestone, verify Git integration and relevant tests, rebuild the canonical bundle using `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production asset names and native runtime against the source. Record its executable SHA-256, source revision and evidence in `docs/mila/verified-builds.json`. The canonical path is `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`.
-6. Update the current handoff after verified steps. At session end record branch, source commit, dirty paths, preserved experiments, approval status, known defects, completed and remaining screens, before/after evidence, exact checks, preview launch configuration, canonical build status and next task. Mark older entries as historical where they disagree. Update the design register when the user approves or supersedes a decision.
+Start in `/Users/benjaminlevy/Documents/Mila` with `npm run session`. Read the current handoff and inspect Git changes relevant to the task. Continue from the latest source and recorded build, preserving both agents’ work and useful uncommitted changes. Investigate historical baselines only when there is a discrepancy. Keep one production frontend and use separate worktrees for concurrent edits.
+
+### Non-interference
+
+Use code, Terminal and non-interactive tools. Without explicit user authorization, never move the cursor, simulate keyboard input, click, drag, scroll, use computer-use or macOS accessibility automation, launch visible previews or browsers, change window focus, close applications the user is using, or modify system settings. Filesystem and Terminal access grant no desktop permission. Never automatically launch Mila.app. The user performs native visual and usability testing. If a requested build requires closing the running app, notify the user and let them close it.
+
+### Efficient development and proportionate checks
+
+Read only relevant files, reuse existing infrastructure, batch related changes, and make the smallest coherent improvement. Use focused compilation and essential checks for ordinary Settings, UI, CSS and prompt edits. For parsing, persistence, caching, importing and other higher-risk work, add targeted automated verification and prefer mocked AI responses. Reserve comprehensive release checks for explicit requests or genuine data-integrity needs. Avoid repeated audits, screenshots, native interactions, real-model calls and unchanged-file reads. Record unrelated minor defects and finish the requested task without widening scope.
+
+Use Mila’s established design system, supplied design skills and references, existing components and Liquid Glass. Preserve approved compositions and colors. Prioritize responsive interaction and avoid unnecessary motion, layered blur, blocking work and speculative refactors. Exercise independent judgment on proposed changes.
+
+### Build and handoff
+
+The canonical bundle is `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`. Batch native changes and build once at an explicitly requested milestone. Use `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production assets and source revision, and record the executable SHA-256 and evidence in `docs/mila/verified-builds.json`. Any explicitly authorized launch must be identified by executable or URL and profile. Use synthetic data with an isolated `MILA_DATA_DIR` for native testing.
+
+Keep the current handoff concise and distinguish committed source from the packaged revision. Record the checks actually run and any remaining issues. Keep historical verification records as evidence of those builds. This protocol supersedes earlier exhaustive verification, capture and native-build requirements in project documentation.
 
 ## 1. Hard Isolation Rules (Always Enforce)
 
@@ -24,7 +35,7 @@ Mila (`Mila.app`, executable `mila`, bundle ID `com.raphaelbenjamin.mila`) is an
 
 ## 2. Permanent Cross-Agent Rules (1–10)
 
-1. **Read shared project docs first:** Before substantial work, read `AGENTS.md`, [`DESIGN.md`](DESIGN.md), [`HANDOFF.md`](HANDOFF.md), and [`REDESIGN_PROGRESS.md`](REDESIGN_PROGRESS.md).
+1. **Read relevant project docs first:** Read the current handoff and consult other project docs when relevant.
 2. **Inspect Git state first:** Run `git status`, `git log -n 5 --oneline`, and review uncommitted changes before editing.
 3. **Preserve the previous agent's work:** Treat prior verified edits and doc logs as the starting point.
 4. **Never destructively reset or overwrite existing changes:** Never run `git reset --hard`, `git checkout --`, or `git clean -fd` without explicit user permission.
@@ -56,7 +67,7 @@ The active production presentation lives on `codex/mila-reading-room` under `src
 - **Liquid Glass Discipline:** Apply glass strictly on floating navigation, toolbars, popovers, and audio controls — never behind reading prose, artwork, or list/form rows. Wire Rust `macos_reduce_transparency()` onto `<html data-reduce-transparency>`.
 - **Traffic-Light Safe Zone:** Keep `(20, 24)` (`78×52px` top-leading) clear at `1440×900` and `980×640`.
 - **Non-Negotiables:** Keep the Language dropdown picker (never an `FR | HE | ZH` pill bar), the current Library’s uniform 3:4 containers with contained original artwork and no overlaid title, sentence case, distinct Lucide icons (`1.5px` stroke), zero AI-slop (`gradient-text`, `bounce-easing`, `side-tab` stripes, `.glow-surface`, card-in-card nesting, `LingqCard` promos).
-- **Deterministic Checks:** Run [`docs/design-rules.md`](docs/design-rules.md) before finalizing UI passes.
+- **Deterministic Checks:** Apply [`docs/design-rules.md`](docs/design-rules.md) with checks proportionate to the UI change.
 
 ---
 
@@ -84,7 +95,7 @@ Do **NOT** duplicate or symlink `.agent/skills/impeccable/` into `.agents/skills
   - *Installed Auxiliary (not primary for macOS webview):* `animate-expo`, `mobile-native`, `write-swift`
 - **Impeccable (`.agent/skills/impeccable/` v4.12.1) — Agent Differences:**
   - **Antigravity:** Auto-discovers `.agent/skills/impeccable/SKILL.md` and executes post-edit/stop hooks in `.agents/hooks.json` (`wiring .agent: wired`).
-  - **Codex (`codex-cli 0.172.0`):** Auto-discovers root `AGENTS.md` and `.agents/skills/*/SKILL.md`, but **does NOT auto-discover `.agent/skills/`** and **does NOT execute `.agents/hooks.json` tool-matcher hooks**. In Codex, read `.agent/skills/impeccable/SKILL.md` (`reference/audit.md`, `reference/craft-floor.md`) explicitly by path and run `.agent/skills/impeccable/scripts/impeccable detect src/ --json` manually after UI edits.
+  - **Codex (`codex-cli 0.172.0`):** Auto-discovers root `AGENTS.md` and `.agents/skills/*/SKILL.md`, but **does NOT auto-discover `.agent/skills/`** and **does NOT execute `.agents/hooks.json` tool-matcher hooks**. In Codex, read `.agent/skills/impeccable/SKILL.md` (`reference/audit.md`, `reference/craft-floor.md`) explicitly by path when using Impeccable. Run its detector manually when warranted by the UI scope.
 - **WKWebView Browser Tooling Note:** Tauri `WKWebView` exposes no CDP; both agents use headless Chromium CDP scripts (`npm run visuals`, `scripts/capture-prototypes.mjs`) for automated pixel inspection and packaged `Mila.app` + user review for native window glass verification.
 
 ---

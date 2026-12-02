@@ -288,10 +288,14 @@ function ChatGptAccount({ explain, words, chat, preload }: { explain: boolean; w
   };
 
   const modelFields = [
-    { enabled: explain, key: "online_model_chatgpt_explain", label: t("Modèle pour Expliquer", "Explain model") },
-    { enabled: words, key: "online_model_chatgpt", label: t("Modèle de traduction", "Translation model") },
-    { enabled: preload, key: "online_model_chatgpt_preload", label: t("Modèle de préchargement", "Preload model") },
-    { enabled: chat, key: "online_model_chatgpt_chat", label: t("Modèle pour Chat et Simplifier", "Chat and Simplify model") },
+    { enabled: explain, key: "online_model_chatgpt_explain", label: t("Tuteur du panneau Mot", "Word inspector tutor"),
+      description: t("Notes sur les mots, fiches préchargées et analyse de phrase.", "Word notes, preloaded tutor notes and sentence breakdown.") },
+    { enabled: words, key: "online_model_chatgpt", label: t("Traduction instantanée", "Instant translation"),
+      description: t("Traductions à la demande dans le lecteur.", "On-demand translations in the Reader.") },
+    { enabled: preload, key: "online_model_chatgpt_preload", label: t("Préchargement des traductions", "Translation preload"),
+      description: t("Traductions de mots par lots.", "Batch word translations.") },
+    { enabled: chat, key: "online_model_chatgpt_chat", label: t("Chat IA et simplification", "AI chat and text simplification"),
+      description: t("Un même modèle pour discuter et adapter les textes.", "One model for lesson chat and adapting texts.") },
   ];
   const manage = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -364,15 +368,15 @@ function ChatGptAccount({ explain, words, chat, preload }: { explain: boolean; w
         )}
       </AnimatePresence>
 
-      {ready && modelFields.filter((field) => field.enabled).map(({ key, label }) => {
+      {ready && modelFields.filter((field) => field.enabled).map(({ key, label, description }) => {
         const value = settings[key] ?? "";
         const options = catalog?.models ?? [];
         const missing = !!value && !options.some((option) => option.id === value);
         const defaultName = options.find((option) => option.id === model)?.name ?? model;
         return (
           <label className="online-model" key={key}>
-            <span>{label}</span>
-            <select className="select" value={value} disabled={!!busy || loading || !options.length}
+            <span>{label}<small id={`${key}-description`}>{description}</small></span>
+            <select className="select" aria-label={label} aria-describedby={`${key}-description`} value={value} disabled={!!busy || loading || !options.length}
               onChange={(e) => void setSetting(key, e.target.value).catch((error) => setError(errorText(error)))}>
               {key !== "online_model_chatgpt" && (
                 <option value="">{defaultName ? t(`Par défaut (${defaultName})`, `Default (${defaultName})`) : t("Modèle par défaut", "Default model")}</option>
@@ -480,15 +484,15 @@ export function OnlineSection() {
     },
     {
       key: "online_explain_engine",
-      title: t("Expliquer", "Explain"),
-      description: t("Explication, analyse et exemples à la demande dans le panneau de lecture.", "On-demand tutor breakdowns and examples in the reader."),
+      title: t("Tuteur du panneau Mot", "Word inspector tutor"),
+      description: t("Sens en contexte, expressions, formes et mots liés. Les fiches préchargées et l’analyse de phrase partagent ce modèle.", "Contextual meanings, chunks, forms and related words. Tutor preloading and sentence breakdown share this model."),
       value: st.explain ? "chatgpt" : "local",
       remote: "chatgpt",
       label: "ChatGPT",
     },
     {
       key: "online_chat_engine",
-      title: t("Chat et Simplifier", "Chat and Simplify"),
+      title: t("Chat IA et simplification", "AI chat and text simplification"),
       description: t("Conversations et réécriture des leçons.", "Conversations and lesson rewrites."),
       value: st.chat ? "provider" : "local",
       remote: "provider",
@@ -515,11 +519,11 @@ export function OnlineSection() {
           ))}
           <div className="set-row">
             <span className="grow">
-              <strong>{t("Précharger à l’ouverture", "Preload when opening a lesson")}</strong>
+              <strong>{t("Précharger les traductions à l’ouverture", "Preload translations when opening a lesson")}</strong>
               <span>{t("Utilise le nombre de pages défini dans le menu IA du lecteur.", "Uses the pages-ahead count in the reader’s AI menu.")}</span>
             </span>
             <Switch on={autoPreload} onChange={(on) => void setSetting("translation_preload_on_open", on ? "1" : "0")}
-              label={t("Précharger à l’ouverture", "Preload when opening a lesson")} />
+              label={t("Précharger les traductions à l’ouverture", "Preload translations when opening a lesson")} />
           </div>
           {autoPreload && (
             <label className="set-row ai-route">
@@ -539,8 +543,14 @@ export function OnlineSection() {
           <h3>{t("Compte ChatGPT", "ChatGPT account")}</h3>
           {st.explain && (
             <p>{t(
-              "Quand vous cliquez sur Expliquer, ChatGPT reçoit la sélection et sa phrase de contexte.",
-              "When you click Explain, ChatGPT receives the selection and its surrounding sentence.",
+              "Le tuteur envoie le texte étudié à ChatGPT pour générer les fiches et les analyses de phrase.",
+              "The tutor sends lesson text to ChatGPT to generate word notes and sentence breakdowns.",
+            )}</p>
+          )}
+          {st.explain && (
+            <p>{t(
+              "Les fiches en cache restent associées à leur modèle. Le changement de modèle ne relance aucun préchargement.",
+              "Cached notes stay tied to their model. Changing models starts no new preload.",
             )}</p>
           )}
           {batchPreload && (

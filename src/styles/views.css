@@ -2889,6 +2889,15 @@
   font-weight: 550;
   color: var(--muted);
 }
+.chatgpt-account .online-model > span {
+  flex: 1;
+  min-width: 0;
+}
+.chatgpt-account .online-model small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+}
 .online-url .input,
 .online-model .input {
   flex: 1;

@@ -1,6 +1,13 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical Mila.app delivered — contextual Word inspector
+## Current handoff · Source-only AI Settings clarification
+
+- The permanent operating protocol in [AGENTS.md](AGENTS.md) now defines desktop non-interference, focused checks, and builds only on request. The earlier native verification below is historical.
+- AI Settings exposes the existing Word inspector tutor model for contextual notes and enrichment, Tutor preloading, and sentence breakdown. Instant translation and translation preloading have separate routes. Chat and simplification share their route. Local features share the selected language model. Existing provider catalogs, keys, and defaults are preserved.
+- Tutor cache entries stay associated with their model. A switch looks up the newly selected model’s entries and does not purge or regenerate earlier notes. Switching back can reuse the previous entries.
+- `./node_modules/.bin/tsc -b` and `git diff --check` passed. The canonical app and build receipt still point to `4f9ccd2`. The Settings edits are pending an explicitly requested build.
+
+## Historical handoff · Canonical Mila.app delivered — contextual Word inspector
 
 - Branch `codex/mila-reading-room` at packaged source `4f9ccd2c3feddd92110a2dfc929dea9239123f53`. The inherited source `bf63f84` and receipt `a7cfcfb` are ancestors. The Library experiment remains on `codex/library-reconstruction-paused` at `ccf3a7f`. Existing `docs/mila/screenshots/latest/` changes, untracked `reading-room/` and `import-review/` captures, and local `.agent/`, `.agents/`, and `skills-lock.json` remain outside the milestone commits.
 - Canonical bundle `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app` (`com.raphaelbenjamin.mila`, 110.30 MiB). Executable SHA-256 `d2d5982dd1493034c43c9d6dc5944bb3f23f2e906ed493925155a198b48889c2`, modified `2026-12-02T21:12:37.515191+00:00`. Embedded `index-DumeDRRq.js` and `index-CI-64ypz.css` match the production build. [Build receipt](docs/mila/verified-builds.json)
