@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, AvatarArt } from "../components/Avatar";
 import { Icon } from "../components/Icon";
@@ -33,7 +33,6 @@ import {
    vit ce profil. Rien de communautaire : il reste sur ce Mac et dans la
    sauvegarde iCloud de l'apprenant. */
 
-const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 /** Champ texte enregistré en douceur : après une courte pause, et en quittant le champ. */
 export function useDraft(key: string, max: number): [string, (v: string) => void, () => void] {
@@ -96,7 +95,6 @@ export function ProfileSection() {
   const setSetting = useApp((s) => s.setSetting);
   const toast = useApp((s) => s.toast);
   const langs = useApp((s) => s.langs)();
-  const still = !!useReducedMotion();
   const [name, setName, saveName] = useDraft("user_name", NAME_MAX);
   const [why, setWhy, saveWhy] = useDraft("user_why", WHY_MAX);
   const journey = useJourney();
@@ -135,18 +133,15 @@ export function ProfileSection() {
 
   return (
     <>
-      <motion.div className="me-hero" initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
-        <span className="me-hero-glow" aria-hidden="true" />
-        <span className="me-hero-avatar">
-          <Avatar size={92} />
-        </span>
+      <div className="me-hero set-card">
+        <Avatar size={58} />
         <div className="me-hero-text">
           <label className="me-name-label" htmlFor="me-name">
             {t("Comment Mila vous appelle", "What Mila calls you")}
           </label>
           <input
             id="me-name"
-            className="me-name"
+            className="input me-name"
             value={name}
             placeholder={t("Votre prénom ou un pseudo", "Your first name or a nickname")}
             onChange={(e) => setName(e.target.value)}
@@ -164,11 +159,11 @@ export function ProfileSection() {
             <span>{journey}</span>
           </span>
         </div>
-      </motion.div>
+      </div>
 
       <section className="set-section">
         <h3>{t("Avatar", "Avatar")}</h3>
-        <p>{t("Une lumière à vous, votre initiale ou une photo. Il vous accompagne dans la barre latérale.", "A light of your own, your initial or a photo. It stays with you in the sidebar.")}</p>
+        <p>{t("Choisissez une illustration, votre initiale ou une photo.", "Choose an illustration, your initial, or a photo.")}</p>
         <AvatarPicker onPhoto={pickPhoto} onRemovePhoto={removePhoto} />
       </section>
 

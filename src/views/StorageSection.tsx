@@ -68,17 +68,11 @@ function DiskCard({ usage }: { usage: MediaUsage | null }) {
     <div className="set-card disk-card">
       <div className="disk-head">
         <strong className="disk-total num">{usage ? formatBytes(total) : "…"}</strong>
-        <span>{t("utilisés par Mila sur ce Mac", "used by Mila on this Mac")}</span>
+        <span>{t("utilisés par Mila", "used by Mila")}</span>
       </div>
       <div className="disk-bar" aria-hidden="true">
         {filled.map((p) => (
-          <motion.i
-            key={p.id}
-            className={`disk-seg ${p.id}`}
-            initial={false}
-            animate={{ width: `${total ? (p.bytes / total) * 100 : 0}%` }}
-            transition={{ type: "spring", stiffness: 120, damping: 22 }}
-          />
+          <i key={p.id} className={`disk-seg ${p.id}`} style={{ width: `${(p.bytes / total) * 100}%` }} />
         ))}
       </div>
       <ul className="disk-legend">
@@ -168,8 +162,8 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
               <Icon name="check" size={16} />
             </span>
             <div className="grow">
-              <strong>{t("Tout est déjà léger", "Everything is already light")}</strong>
-              <span>{t("Les prochaines vidéos et les prochains sons s'allègeront d'eux-mêmes à l'import.", "Upcoming videos and sounds will be lightened on their own when imported.")}</span>
+              <strong>{t("Tout est déjà léger", "No files to compress")}</strong>
+              <span>{t("Les prochaines vidéos et les prochains sons s'allègeront d'eux-mêmes à l'import.", "Mila applies the selected quality to new imports.")}</span>
             </div>
           </motion.div>
         )}
@@ -201,26 +195,11 @@ export function StorageSection() {
 
       <section className="set-section">
         <h3>{t("Vidéos et sons importés", "Imported videos and sounds")}</h3>
-        <p>
-          {isWindows
-            ? t(
-                "Mila choisit pour chaque vidéo en ligne le format le plus léger que ce PC lit. Les fichiers du PC restent tels quels.",
-                "For each online video, Mila picks the lightest format this PC can play. Files from the PC stay as they are.",
-              )
-            : t(
-                "À l'import, l'image est réencodée en HEVC par la puce vidéo du Mac, pendant la transcription, et le son en AAC, en mono quand il n'y a qu'une voix. Les vidéos en ligne arrivent d'abord dans le format le plus léger que Mila sait lire.",
-                "On import, the picture is re-encoded to HEVC by the Mac's video chip, during the transcription, and the sound to AAC, in mono when there's a single voice. Online videos first arrive in the lightest format Mila can play.",
-              )}
-        </p>
         <div className="set-card">
           <div className="set-row storage-quality">
             <div className="grow">
               <strong>{t("Qualité", "Quality")}</strong>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={shown} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-                  {qualityNote(shown)}
-                </motion.span>
-              </AnimatePresence>
+              <span>{qualityNote(shown)}</span>
             </div>
             <Segmented id="media-quality" label={t("Qualité des vidéos et des sons", "Video and sound quality")} value={shown} onChange={(v) => setSetting("media_quality", v)} options={qualityOptions()} />
           </div>

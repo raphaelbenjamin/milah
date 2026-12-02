@@ -1,7 +1,7 @@
-import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "../components/Icon";
-import { Sheet } from "../components/ui";
+import { Segmented, Sheet } from "../components/ui";
+import { SearchField } from "../presentation/WindowControls";
 import { api, errorText, isTauri } from "../lib/api";
 import { prepareCover, youtubeId } from "../lib/covers";
 import { pickFiles } from "../lib/dialogs";
@@ -32,12 +32,12 @@ import { PodcastTab, usePodcastForm } from "./import/PodcastTab";
 
 type Tab = ImportTab;
 
-const tabs = (): { id: Tab; label: string; hint: string; icon: IconName }[] => [
-  { id: "text", label: t("Texte", "Text"), hint: t("Coller", "Paste"), icon: "text" },
-  { id: "link", label: t("Lien", "Link"), hint: t("Web, vidéo, podcast", "Web, video, podcast"), icon: "link" },
-  { id: "file", label: t("Fichier", "File"), hint: "EPUB, PDF, SRT…", icon: "file" },
-  { id: "media", label: t("Audio, vidéo", "Audio, video"), hint: "Transcription", icon: "wave" },
-  { id: "podcast", label: "Podcast", hint: t("Écrit pour vous", "Made for you"), icon: "podcast" },
+const tabs = (): { id: Tab; label: string; icon: IconName }[] => [
+  { id: "text", label: t("Texte", "Text"), icon: "text" },
+  { id: "link", label: t("Lien", "Link"), icon: "link" },
+  { id: "file", label: t("Fichier", "File"), icon: "file" },
+  { id: "media", label: t("Audio et vidéo", "Audio and video"), icon: "wave" },
+  { id: "podcast", label: "Podcast", icon: "podcast" },
 ];
 
 interface Pending {
@@ -631,243 +631,212 @@ export function ImportSheet() {
   return (
     <Sheet open={open} onClose={() => !busy && close()} title={t(`Importer ${inLang(lang)}`, `Import ${inLang(lang)}`)} footer={footer}>
       {!busy && (
-        <div className="import-tabs" role="tablist">
-          {tabs().map((tb) => (
-            <button
-              key={tb.id}
-              role="tab"
-              aria-selected={tab === tb.id}
-              className={`import-tab ${tab === tb.id ? "on" : ""}`}
-              onClick={() => {
-                setTab(tb.id);
-                setPreview(null);
-                setBook(null);
-                setFound(null);
-                setError(null);
-              }}
-            >
-              <Icon name={tb.icon} size={20} />
-              <div>
-                {tb.label}
-                <br />
-                <span>{tb.hint}</span>
-              </div>
-            </button>
-          ))}
+        <div className="import-tabs">
+          <Segmented
+            id="import-source"
+            label={t("Source de l’import", "Import source")}
+            value={tab}
+            onChange={(source) => {
+              setTab(source);
+              setPreview(null);
+              setBook(null);
+              setFound(null);
+              setError(null);
+            }}
+            options={tabs().map(({ id, label, icon }) => ({
+              value: id,
+              label: <><Icon name={icon} size={15} /> {label}</>,
+            }))}
+          />
         </div>
       )}
 
-      <AnimatePresence mode="wait">
-        {busy ? (
-          <motion.div key="busy" className="working" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="beam">
-              <span className="orb" style={{ width: 46, height: 46, ["--s" as string]: "46px" }} />
-            </div>
-            <h3>{busy}…</h3>
-            {progress !== null && (
-              <>
-                <div className="bar live">
-                  <i style={{ width: `${progress}%` }} />
-                </div>
-                <span className="muted num">{t(`${Math.round(progress)} %`, `${Math.round(progress)}%`)}</span>
-              </>
-            )}
-            <span className="import-hint">{t("Tout se passe sur votre Mac. Rien n'est envoyé en ligne.", "Everything happens on your Mac. Nothing is sent online.")}</span>
-          </motion.div>
-        ) : (
-          <motion.div key={tab + (preview ? "p" : "") + (book ? "b" : "") + (found ? "f" : "")} className="import-pane" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            {error && (
-              <div className="file-item" style={{ background: "color-mix(in srgb, var(--danger) 12%, transparent)", color: "var(--danger)" }}>
-                <Icon name="ban" size={16} /> <span className="grow" style={{ whiteSpace: "normal" }}>{error}</span>
+      {busy ? (
+        <div className="working" role="status">
+          <h3>{busy}…</h3>
+          {progress !== null && (
+            <>
+              <div className="bar live">
+                <i style={{ width: `${progress}%` }} />
               </div>
-            )}
+              <span className="muted num">{t(`${Math.round(progress)} %`, `${Math.round(progress)}%`)}</span>
+            </>
+          )}
+        </div>
+      ) : (
+        <div key={tab + (preview ? "p" : "") + (book ? "b" : "") + (found ? "f" : "")} className="import-pane">
+          {error && (
+            <div className="file-item" role="alert" style={{ background: "color-mix(in srgb, var(--danger) 12%, transparent)", color: "var(--danger)" }}>
+              <Icon name="ban" size={16} /> <span className="grow" style={{ whiteSpace: "normal" }}>{error}</span>
+            </div>
+          )}
 
-            {preview && (
-              <>
-                <div className="field">
-                  <label htmlFor="pv-title">{t("Titre", "Title")}</label>
-                  <input id="pv-title" className="input" value={preview.title} onChange={(e) => setPreview({ ...preview, title: e.target.value })} />
+          {preview && (
+            <>
+              <div className="field">
+                <label htmlFor="pv-title">{t("Titre", "Title")}</label>
+                <input id="pv-title" className="input" value={preview.title} onChange={(e) => setPreview({ ...preview, title: e.target.value })} />
+              </div>
+              <div className="file-item">
+                <Icon name="text" size={16} />
+                <span className="grow">
+                  {count(wordCount(preview.text), "mot", "mots", "word", "words")}
+                  {previewPartCount > 1
+                    ? tab === "file"
+                      ? t(` · un livre de ${previewPartCount} parties, une seule carte dans la bibliothèque`, ` · a book in ${previewPartCount} parts, a single card in the library`)
+                      : t(` · découpé en ${previewPartCount} leçons`, ` · split into ${previewPartCount} lessons`)
+                    : ""}
+                </span>
+              </div>
+              <div className="textarea" style={{ maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap", minHeight: 0 }}>
+                {preview.text.slice(0, 1600)}
+                {preview.text.length > 1600 ? "…" : ""}
+              </div>
+            </>
+          )}
+
+          {!preview && tab === "text" && (
+            <>
+              <div className="field">
+                <label htmlFor="imp-title">{t("Titre (facultatif)", "Title (optional)")}</label>
+                <input id="imp-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("Ex. : Chapitre 1", "E.g. Chapter 1")} />
+              </div>
+              <div className="field">
+                <label htmlFor="imp-text">{t(`Texte ${inLang(lang)}`, `Text ${inLang(lang)}`)}</label>
+                <textarea
+                  id="imp-text"
+                  className="textarea"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder={t("Collez ici un article, un chapitre, des paroles…", "Paste an article, a chapter, song lyrics… here")}
+                />
+              </div>
+              {LONE_LINK.test(text.trim()) ? (
+                <div className="file-item link-pasted">
+                  <Icon name="link" size={16} />
+                  <span className="grow">{t("Vous avez collé un lien.", "You pasted a link.")}</span>
+                  <button
+                    className="btn sm accent"
+                    onClick={() => {
+                      setUrl(text.trim());
+                      setText("");
+                      setTab("link");
+                    }}
+                  >
+                    {t("L'ouvrir comme lien", "Open it as a link")}
+                  </button>
                 </div>
-                <div className="file-item">
-                  <Icon name="text" size={16} />
-                  <span className="grow">
-                    {count(wordCount(preview.text), "mot", "mots", "word", "words")}
-                    {previewPartCount > 1
-                      ? tab === "file"
-                        ? t(` · un livre de ${previewPartCount} parties, une seule carte dans la bibliothèque`, ` · a book in ${previewPartCount} parts, a single card in the library`)
-                        : t(` · découpé en ${previewPartCount} leçons`, ` · split into ${previewPartCount} lessons`)
-                      : ""}
+              ) : (
+                <span className="import-hint num">{count(wordCount(text), "mot", "mots", "word", "words")}</span>
+              )}
+            </>
+          )}
+
+          {!preview && tab === "link" && !found && (
+            <>
+              <div className="field">
+                <label htmlFor="imp-url">{t("Adresse", "Address")}</label>
+                <input
+                  id="imp-url"
+                  className="input"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://…"
+                  onKeyDown={(e) => e.key === "Enter" && url.trim().length >= 4 && probeLink()}
+                />
+              </div>
+              <span className="import-hint">
+                {t("Collez un lien vers un article, une vidéo ou un podcast.", "Paste a link to an article, video or podcast.")}
+                {info && !info.ytdlp ? t(" Pour les vidéos, Mila installe la première fois ses composants (environ 40 Mo).", " For videos, Mila installs its components the first time (about 40 MB).") : ""}
+              </span>
+            </>
+          )}
+
+          {!preview && tab === "link" && found && <LinkFound found={found} onChange={setFound} captionsAvailable={canUseCaptions(found.info)} asrMissing={!asrReady && (found.choice === "media" || found.choice === "both") ? <AsrMissing /> : null} />}
+
+          {!preview && tab === "file" && !book && (
+            <button className="file-drop" onClick={chooseDocs} disabled={!isTauri}>
+              <Icon name="file" size={28} />
+              <strong style={{ color: "var(--text)" }}>{t("Choisir des fichiers", "Choose files")}</strong>
+              <span>{t("EPUB (un livre, un chapitre par leçon), PDF, TXT, Markdown, sous-titres SRT ou VTT, pages HTML", "EPUB (a book, one chapter per lesson), PDF, TXT, Markdown, SRT or VTT subtitles, HTML pages")}</span>
+              <span className="import-hint">{t("Vous pouvez aussi les déposer n'importe où dans la fenêtre.", "You can also drop them anywhere in the window.")}</span>
+            </button>
+          )}
+
+          {tab === "file" && book && (
+            <>
+              <div className="book-head">
+                <BookCoverThumb blob={book.cover} />
+                <div className="field grow">
+                  <label htmlFor="book-title">{t("Livre", "Book")}</label>
+                  <input id="book-title" className="input" value={book.title} onChange={(e) => setBook({ ...book, title: e.target.value })} />
+                  <span className="import-hint num">
+                    {count(book.chapters.length, "chapitre", "chapitres", "chapter", "chapters")} ·{" "}
+                    {count(
+                      book.chapters.filter((c) => c.on).reduce((n, c) => n + c.words, 0),
+                      "mot",
+                      "mots",
+                      "word",
+                      "words",
+                    )}{" "}
+                    · {t("une seule carte dans la bibliothèque, et une playlist pour lire dans l'ordre", "a single card in the library, and a playlist to read in order")}
                   </span>
                 </div>
-                <div className="textarea" style={{ maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap", minHeight: 0 }}>
-                  {preview.text.slice(0, 1600)}
-                  {preview.text.length > 1600 ? "…" : ""}
-                </div>
-              </>
-            )}
+              </div>
+              <div className="chapter-list">
+                {book.chapters.map((c, i) => (
+                  <label key={i} className={`chapter-item ${c.extra ? "extra" : ""}`}>
+                    <input
+                      type="checkbox"
+                      checked={c.on}
+                      onChange={(e) => setBook({ ...book, chapters: book.chapters.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)) })}
+                    />
+                    <span className="chapter-title">{c.title}</span>
+                    {c.extra && <span className="chapter-tag">{t("annexe", "front or back matter")}</span>}
+                    <span className="muted num">{count(c.words, "mot", "mots", "word", "words")}</span>
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
 
-            {!preview && tab === "text" && (
-              <>
-                <div className="field">
-                  <label htmlFor="imp-title">{t("Titre (facultatif)", "Title (optional)")}</label>
-                  <input id="imp-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("Ex. : Chapitre 1", "E.g. Chapter 1")} />
-                </div>
-                <div className="field">
-                  <label htmlFor="imp-text">{t(`Texte ${inLang(lang)}`, `Text ${inLang(lang)}`)}</label>
-                  <textarea
-                    id="imp-text"
-                    className="textarea"
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder={t("Collez ici un article, un chapitre, des paroles…", "Paste an article, a chapter, song lyrics… here")}
-                    autoFocus
-                  />
-                </div>
-                {LONE_LINK.test(text.trim()) ? (
-                  <div className="file-item link-pasted">
-                    <Icon name="link" size={16} />
-                    <span className="grow">{t("Vous avez collé un lien.", "You pasted a link.")}</span>
-                    <button
-                      className="btn sm accent"
-                      onClick={() => {
-                        setUrl(text.trim());
-                        setText("");
-                        setTab("link");
-                      }}
-                    >
-                      {t("L'ouvrir comme lien", "Open it as a link")}
-                    </button>
-                  </div>
-                ) : (
-                  <span className="import-hint num">{count(wordCount(text), "mot", "mots", "word", "words")}</span>
-                )}
-              </>
-            )}
+          {tab === "podcast" && <PodcastTab form={podcast} />}
 
-            {!preview && tab === "link" && !found && (
-              <>
-                <div className="field">
-                  <label htmlFor="imp-url">{t("Adresse", "Address")}</label>
-                  <input
-                    id="imp-url"
-                    className="input"
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="https://…"
-                    onKeyDown={(e) => e.key === "Enter" && url.trim().length >= 4 && probeLink()}
-                    autoFocus
-                  />
-                </div>
-                <div className="link-sources" aria-hidden="true">
-                  {(
-                    [
-                      ["globe", t("Articles et blogs", "Articles and blogs")],
-                      ["youtube", t("YouTube et mille sites vidéo", "YouTube and a thousand video sites")],
-                      ["podcast", t("Podcasts et radios", "Podcasts and radio shows")],
-                      ["music", "Spotify"],
-                    ] as [IconName, string][]
-                  ).map(([icon, label]) => (
-                    <span key={icon} className="link-source">
-                      <Icon name={icon} size={14} /> {label}
-                    </span>
-                  ))}
-                </div>
-                <span className="import-hint">
-                  {t(
-                    "Collez n'importe quel lien : Mila trouve l'article, la vidéo ou les épisodes qui s'y cachent, et vous choisissez quoi importer. Le son est transcrit mot à mot sur votre Mac.",
-                    "Paste any link: Mila finds the article, video or episodes behind it, and you choose what to import. The sound is transcribed word by word on your Mac.",
-                  )}
-                  {info && !info.ytdlp ? t(" Pour les vidéos, Mila installe la première fois ses composants (environ 40 Mo).", " For videos, Mila installs its components the first time (about 40 MB).") : ""}
-                </span>
-              </>
-            )}
-
-            {!preview && tab === "link" && found && <LinkFound found={found} onChange={setFound} captionsAvailable={canUseCaptions(found.info)} asrMissing={!asrReady && (found.choice === "media" || found.choice === "both") ? <AsrMissing /> : null} />}
-
-            {!preview && tab === "file" && !book && (
-              <button className="file-drop" onClick={chooseDocs} disabled={!isTauri}>
-                <Icon name="file" size={28} />
-                <strong style={{ color: "var(--text)" }}>{t("Choisir des fichiers", "Choose files")}</strong>
-                <span>{t("EPUB (un livre, un chapitre par leçon), PDF, TXT, Markdown, sous-titres SRT ou VTT, pages HTML", "EPUB (a book, one chapter per lesson), PDF, TXT, Markdown, SRT or VTT subtitles, HTML pages")}</span>
-                <span className="import-hint">{t("Vous pouvez aussi les déposer n'importe où dans la fenêtre.", "You can also drop them anywhere in the window.")}</span>
+          {tab === "media" && (
+            <>
+              <button className="file-drop" onClick={() => void chooseSubtitledMedia()} disabled={!isTauri}>
+                <Icon name="file" size={24} />
+                <strong style={{ color: "var(--text)" }}>{t("Média + sous-titres SRT/VTT", "Audio or video + SRT/VTT")}</strong>
+                <span>{t("Sélectionnez le média et ses sous-titres.", "Select the media and subtitle files together.")}</span>
               </button>
-            )}
-
-            {tab === "file" && book && (
-              <>
-                <div className="book-head">
-                  <BookCoverThumb blob={book.cover} />
-                  <div className="field grow">
-                    <label htmlFor="book-title">{t("Livre", "Book")}</label>
-                    <input id="book-title" className="input" value={book.title} onChange={(e) => setBook({ ...book, title: e.target.value })} />
-                    <span className="import-hint num">
-                      {count(book.chapters.length, "chapitre", "chapitres", "chapter", "chapters")} ·{" "}
-                      {count(
-                        book.chapters.filter((c) => c.on).reduce((n, c) => n + c.words, 0),
-                        "mot",
-                        "mots",
-                        "word",
-                        "words",
-                      )}{" "}
-                      · {t("une seule carte dans la bibliothèque, et une playlist pour lire dans l'ordre", "a single card in the library, and a playlist to read in order")}
-                    </span>
-                  </div>
-                </div>
-                <div className="chapter-list">
-                  {book.chapters.map((c, i) => (
-                    <label key={i} className={`chapter-item ${c.extra ? "extra" : ""}`}>
-                      <input
-                        type="checkbox"
-                        checked={c.on}
-                        onChange={(e) => setBook({ ...book, chapters: book.chapters.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)) })}
-                      />
-                      <span className="chapter-title">{c.title}</span>
-                      {c.extra && <span className="chapter-tag">{t("annexe", "front or back matter")}</span>}
-                      <span className="muted num">{count(c.words, "mot", "mots", "word", "words")}</span>
-                    </label>
+              <button className="btn soft" onClick={() => void chooseSubtitledMedia(true)} disabled={!isTauri}>
+                <Icon name="file" size={16} />
+                {t("Importer un dossier de médias et sous-titres", "Import folder of media and subtitles")}
+              </button>
+              {!asrReady && <AsrMissing />}
+              <button className="file-drop" onClick={chooseMedia} disabled={!isTauri}>
+                <Icon name="wave" size={28} />
+                <strong style={{ color: "var(--text)" }}>{t("Choisir des fichiers audio ou vidéo", "Choose audio or video files")}</strong>
+                <span>{t("MP3, M4A, AAC, WAV, FLAC, OGG, MP4, MOV… Transcription mot à mot, synchronisée avec le son.", "MP3, M4A, AAC, WAV, FLAC, OGG, MP4, MOV… Word-by-word transcript, in sync with the sound.")}</span>
+              </button>
+              {mediaFiles.length > 0 && (
+                <div className="file-list">
+                  {mediaFiles.map((f) => (
+                    <div key={f} className="file-item">
+                      <Icon name={["mp4", "mov", "m4v", "mkv", "webm"].includes(extOf(f)) ? "video" : "wave"} size={16} />
+                      <span className="grow">{baseName(f)}</span>
+                      <button className="icon-btn" aria-label={t("Retirer", "Remove")} onClick={() => setMediaFiles((m) => m.filter((x) => x !== f))}>
+                        <Icon name="close" size={14} />
+                      </button>
+                    </div>
                   ))}
                 </div>
-              </>
-            )}
+              )}
+            </>
+          )}
 
-            {tab === "podcast" && <PodcastTab form={podcast} />}
-
-            {tab === "media" && (
-              <>
-                <button className="file-drop" onClick={() => void chooseSubtitledMedia()} disabled={!isTauri}>
-                  <Icon name="file" size={24} />
-                  <strong style={{ color: "var(--text)" }}>{t("Média + sous-titres SRT/VTT", "Audio or video + SRT/VTT")}</strong>
-                  <span>{t("Sélectionnez le média et ses sous-titres.", "Select the media and subtitle files together.")}</span>
-                </button>
-                <button className="btn soft" onClick={() => void chooseSubtitledMedia(true)} disabled={!isTauri}>
-                  <Icon name="file" size={16} />
-                  {t("Importer un dossier de médias et sous-titres", "Import folder of media and subtitles")}
-                </button>
-                {!asrReady && <AsrMissing />}
-                <button className="file-drop" onClick={chooseMedia} disabled={!isTauri}>
-                  <Icon name="wave" size={28} />
-                  <strong style={{ color: "var(--text)" }}>{t("Choisir des fichiers audio ou vidéo", "Choose audio or video files")}</strong>
-                  <span>{t("MP3, M4A, AAC, WAV, FLAC, OGG, MP4, MOV… Transcription mot à mot, synchronisée avec le son.", "MP3, M4A, AAC, WAV, FLAC, OGG, MP4, MOV… Word-by-word transcript, in sync with the sound.")}</span>
-                </button>
-                {mediaFiles.length > 0 && (
-                  <div className="file-list">
-                    {mediaFiles.map((f) => (
-                      <div key={f} className="file-item">
-                        <Icon name={["mp4", "mov", "m4v", "mkv", "webm"].includes(extOf(f)) ? "video" : "wave"} size={16} />
-                        <span className="grow">{baseName(f)}</span>
-                        <button className="icon-btn" aria-label={t("Retirer", "Remove")} onClick={() => setMediaFiles((m) => m.filter((x) => x !== f))}>
-                          <Icon name="close" size={14} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -956,16 +925,13 @@ function MediaList({ media, picked, onPick, youtube }: { media: LinkMedia[]; pic
     <>
       {tools && (
         <div className="link-list-tools">
-          <label className="search">
-            <Icon name="search" size={15} />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => e.stopPropagation()}
-              placeholder={t(`Chercher parmi ${formatNumber(n)} titres`, `Search ${formatNumber(n)} titles`)}
-              aria-label={t("Chercher un titre", "Search a title")}
-            />
-          </label>
+          <SearchField
+            value={q}
+            onChange={setQ}
+            onKeyDown={(e) => { if (e.key !== "Tab") e.stopPropagation(); }}
+            placeholder={t(`Chercher parmi ${formatNumber(n)} titres`, `Search ${formatNumber(n)} titles`)}
+            label={t("Chercher un titre", "Search titles")}
+          />
           {dated && (
             <button className="btn ghost sm" onClick={() => setNewest(!newest)} title={t("Changer l'ordre", "Change the order")}>
               <Icon name="clock" size={14} />

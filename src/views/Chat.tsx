@@ -8,7 +8,6 @@ import { api } from "../lib/api";
 import { useChat, type LessonRef } from "../lib/chat";
 import { confirmAsk } from "../lib/dialogs";
 import { locale, t } from "../lib/i18n";
-import { langInfo } from "../lib/langs";
 import { useApp } from "../lib/store";
 import type { ChatSummary } from "../lib/types";
 import { ChatThread } from "./chat/ChatThread";
@@ -87,32 +86,14 @@ export function Chat() {
       </WindowBar>
       <div className={`chat-view ${compact ? (listOpen ? "m-list" : "m-thread") : ""}`}>
         <aside className="chat-side" aria-label={t("Conversations", "Conversations")}>
-          <div className="chat-side-head">
-            <h1>Chat</h1>
-            <button className="icon-btn" onClick={startFresh} aria-label={t("Nouvelle conversation", "New conversation")} title={t("Nouvelle conversation", "New conversation")}>
-              <Icon name="edit" size={17} />
-            </button>
-          </div>
-          <p className="chat-side-sub">
-            {t(`Un professeur de ${langInfo(lang).name.toLowerCase()} sur votre Mac`, `Your ${langInfo(lang).name} teacher, on your Mac`)}
-          </p>
+          <h1 className="chat-side-title">{t("Conversations", "Conversations")}</h1>
           <div className="chat-list">
-            <button className={`chat-item new ${!thread ? "on" : ""}`} onClick={startFresh}>
-              {!thread && <motion.span layoutId="chat-pill" className="chat-pill" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-              <span className="chat-item-icon">
-                <Icon name="plus" size={14} stroke={2} />
-              </span>
-              <span className="chat-item-text">
-                <strong>{t("Nouvelle conversation", "New conversation")}</strong>
-              </span>
-            </button>
             <AnimatePresence initial={false}>
               {list.map((c) => {
                 const on = thread?.chat.id === c.id;
                 return (
                   <motion.div key={c.id} layout="position" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="chat-item-row">
-                    <button className={`chat-item ${on ? "on" : ""}`} onClick={() => (on ? setListOpen(false) : openThread(c.id))}>
-                      {on && <motion.span layoutId="chat-pill" className="chat-pill" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+                    <button className={`chat-item ${on ? "on" : ""}`} aria-current={on || undefined} onClick={() => (on ? setListOpen(false) : openThread(c.id))}>
                       <span className="chat-item-icon">{pending?.chatId === c.id ? <span className="ember" /> : <Icon name={c.lesson_id ? "book" : "chat"} size={14} />}</span>
                       <span className="chat-item-text">
                         <strong>{frenchSpaces(c.title || t("Nouvelle conversation", "New conversation"))}</strong>
@@ -161,9 +142,14 @@ export function Chat() {
               </h2>
             )}
             {thread && (
-              <button className="icon-btn" onClick={() => void del(thread.chat)} aria-label={t("Supprimer la conversation", "Delete the conversation")} title={t("Supprimer la conversation", "Delete the conversation")}>
-                <Icon name="trash" size={16} />
-              </button>
+              <div className="chat-head-actions">
+                <ToolButton onClick={() => setEditing(true)} aria-label={t("Renommer la conversation", "Rename conversation")} title={t("Renommer la conversation", "Rename conversation")}>
+                  <Icon name="edit" size={15} />
+                </ToolButton>
+                <ToolButton onClick={() => void del(thread.chat)} aria-label={t("Supprimer la conversation", "Delete conversation")} title={t("Supprimer la conversation", "Delete conversation")}>
+                  <Icon name="trash" size={15} />
+                </ToolButton>
+              </div>
             )}
           </header>
           <ChatThread compact={compact} lessonNow={lessonNow} />

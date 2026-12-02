@@ -1,15 +1,4 @@
 .mila-route { display:flex; flex-direction:column; flex:1; min-height:0; min-width:0 }
-.app.immersive {
-  --room-paper:#f8f8f5; --room-ink:#262823; --room-muted:#63665f;
-  --room-rule:rgba(38,40,35,.14); --room-fill:rgba(38,40,35,.06);
-  --room-glass:rgba(250,250,247,.88); --room-selected:#dce7dc;
-  --room-font:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
-}
-[data-theme=dark] .app.immersive {
-  --room-paper:#20211f; --room-ink:#f2f1e9; --room-muted:#b1b2a9;
-  --room-rule:rgba(240,239,230,.16); --room-fill:rgba(240,239,230,.085);
-  --room-glass:rgba(47,48,44,.92); --room-selected:#405245;
-}
 .mila-route[data-view=library] { background:var(--room-paper); color:var(--room-ink); font-family:var(--room-font) }
 .mila-window-bar { height:54px; flex:none; display:flex; align-items:center; justify-content:space-between; padding-inline:90px 24px; font-size:14px; border-bottom:1px solid var(--room-rule) }
 .mila-window-actions,.mila-search,.collection-tools,.collection-tools-end,.mila-segment,.shelf-info,.shelf-progress,.folio-tools { display:flex; align-items:center }
@@ -19,7 +8,7 @@
 .collection-scroll { min-height:0; flex:1; overflow:auto; scroll-padding-bottom:100px }
 .collection { width:min(100%,1176px); margin:auto; padding:clamp(28px,5vh,56px) clamp(22px,5vw,70px) 118px; }
 .collection-heading { display:flex; align-items:center; justify-content:space-between; gap:24px; padding-bottom:30px }
-.collection-heading h1 { font:650 clamp(25px,2.4vw,34px)/1.12 var(--room-font); letter-spacing:-.043em; margin:0 }
+.collection-heading h1 { font:650 clamp(25px,2.4vw,34px)/1.12 var(--room-font); letter-spacing:-.04em; margin:0 }
 .collection-heading p,.resume-strip small,.shelf-info { color:var(--room-muted); font-size:12px; font-variant-numeric:tabular-nums }
 .collection-heading p { margin:8px 0 0 }
 .resume-strip { display:flex; align-items:center; gap:12px; text-align:start; max-width:42%; color:inherit; padding:6px 9px; border-radius:9px; }
@@ -34,6 +23,7 @@
 .collection-filter { font-size:15px; font-weight:600; padding-inline-start:0 }
 .mila-segment { margin-inline:7px; padding:2px; border-radius:8px; background:var(--room-fill) }
 .mila-segment .mila-tool { display:grid; place-items:center; min-height:25px }
+.mila-tool { display:inline-flex; align-items:center; justify-content:center; gap:5px }
 .mila-tool[aria-pressed=true] { background:var(--room-glass); box-shadow:0 0 0 1px var(--room-rule) }
 .collection-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr)); gap:30px 24px; align-items:end; margin-top:28px }
 .collection-gallery.density-small { grid-template-columns:repeat(auto-fill,minmax(min(117px,100%),1fr)); gap:20px 16px }

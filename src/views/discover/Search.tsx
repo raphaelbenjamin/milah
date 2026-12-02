@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CoverArt } from "../../components/Cover";
 import { Icon, type IconName } from "../../components/Icon";
 import { prefetchStream } from "../../components/Preview";
-import { Menu, Orb, useGlow } from "../../components/ui";
+import { Menu, Orb } from "../../components/ui";
+import { SearchField, ToolButton } from "../../presentation/WindowControls";
 import { grainTexture, youtubeId } from "../../lib/covers";
 import { ago, cleanTitle, levelRange } from "../../lib/discover";
 import { count, formatNumber, t } from "../../lib/i18n";
@@ -153,7 +154,6 @@ function lyricsBadge(hit: SearchHit): { icon: IconName; text: string; on: boolea
 
 /** `lesson` : la leçon déjà tirée de ce résultat (même vidéo, même page, même chanson). */
 function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson: number | null }) {
-  const glow = useGlow<HTMLDivElement>();
   const open = usePreview((s) => s.open);
   const openImportLink = useApp((s) => s.openImportLink);
   const openLesson = useApp((s) => s.openLesson);
@@ -187,9 +187,7 @@ function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson
       transition={{ delay: Math.min(index, 8) * 0.035, type: "spring", stiffness: 260, damping: 28 }}
     >
       <div
-        className={`find-card glow-surface ${hit.in_lang === false ? "elsewhere" : ""} ${lesson ? "done" : ""}`}
-        ref={glow.ref}
-        onMouseMove={glow.onMouseMove}
+        className={`find-card ${hit.in_lang === false ? "elsewhere" : ""} ${lesson ? "done" : ""}`}
         onMouseEnter={warm}
         onMouseLeave={cool}
       >
@@ -481,24 +479,22 @@ export function SearchBar({ lang }: { lang: LangCode }) {
           go(text);
         }}
       >
-        <Icon name={link ? "link" : "search"} size={19} />
-        <input
-          data-find
+        <SearchField
+          icon={link ? "link" : "search"}
           ref={input}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={setText}
           onFocus={() => setFocus(true)}
           onBlur={() => window.setTimeout(() => setFocus(false), 160)}
           placeholder={placeholderOf(tab, lang)}
-          aria-label={t("Chercher en ligne", "Search online")}
+          label={t("Chercher en ligne", "Search online")}
           dir="auto"
-          spellCheck={false}
           enterKeyHint="search"
         />
         {text && (
-          <button type="button" className="icon-btn" onClick={() => go("")} aria-label={t("Effacer", "Clear")}>
+          <ToolButton onClick={() => go("")} aria-label={t("Effacer la recherche", "Clear search")} title={t("Effacer la recherche", "Clear search")}>
             <Icon name="close" size={15} />
-          </button>
+          </ToolButton>
         )}
         <button type="submit" className="btn primary sm disc-search-go" disabled={!text.trim()}>
           {link ? t("Ouvrir", "Open") : t("Chercher", "Search")}

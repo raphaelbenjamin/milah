@@ -6,8 +6,9 @@ import { useOnline } from "../lib/online";
 import { shortName } from "../lib/writers";
 import type { LangCode, ModelRow } from "../lib/types";
 import { Icon, type IconName } from "./Icon";
+import { Sheet } from "./ui";
 
-/* Le petit guide : quatre cartes illustrées pour comprendre Umbra en une minute
+/* Le petit guide : quatre cartes illustrées pour comprendre Mila en une minute
    (le principe, toucher puis tourner la page, la lanterne, les modèles d'IA). */
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -353,10 +354,10 @@ const cards = (): Card[] => [
     ),
   },
   {
-    title: t("Une IA qui vit sur votre Mac", "An AI that lives on your Mac"),
+    title: t("Modèles locaux", "Local models"),
     body: t(
-      "Un modèle, c'est un gros fichier qui a lu des milliards de phrases. Téléchargé une fois, il travaille ici, même sans Internet : ce que vous lisez ne quitte jamais votre Mac.",
-      "A model is a big file that has read billions of sentences. Downloaded once, it works right here, even offline: what you read never leaves your Mac.",
+      "Une fois téléchargé, un modèle local peut traduire et expliquer le texte sans connexion.",
+      "After a download, a local model can translate and explain text offline.",
     ),
     note: t(
       "Léger, Équilibré ou Maximum : c'est la taille du traducteur. Plus il est grand, plus il est fin, mais plus il pèse et demande de mémoire.",
@@ -372,7 +373,6 @@ export function Guide() {
   const lang = useApp((s) => s.lang)();
   const still = !!useReducedMotion();
   const [card, setCard] = useState(0);
-  const [dir, setDir] = useState(1);
   const list = cards();
   const last = card === list.length - 1;
   // la langue étudiée si elle a sa phrase d'exemple, sinon l'italien
@@ -380,14 +380,12 @@ export function Guide() {
 
   useEffect(() => {
     if (open !== null) {
-      setDir(1);
       setCard(open);
     }
   }, [open]);
 
   const goTo = (i: number) => {
     if (i < 0 || i >= list.length || i === card) return;
-    setDir(i > card ? 1 : -1);
     setCard(i);
   };
   const next = () => (last ? close() : goTo(card + 1));
@@ -396,18 +394,17 @@ export function Guide() {
   useEffect(() => {
     if (open === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey) return;
-      e.stopPropagation();
-      // Entrée ou Espace sur un bouton : le bouton s'en charge
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const onButton = !!(e.target as HTMLElement).closest?.("button");
-      if (e.key === "Escape") close();
-      else if (e.key === "ArrowRight" || (e.key === "Enter" && !onButton)) {
+      if (e.key === "ArrowRight" || (e.key === "Enter" && !onButton)) {
         e.preventDefault();
+        e.stopPropagation();
         next();
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
+        e.stopPropagation();
         goTo(card - 1);
-      } else if (e.key === " " && !onButton) e.preventDefault();
+      }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -419,93 +416,45 @@ export function Guide() {
   };
 
   const c = list[card];
-  const slide = {
-    initial: (d: number) => (still ? { opacity: 0 } : { opacity: 0, x: d * 28, filter: "blur(6px)" }),
-    animate: { opacity: 1, x: 0, filter: "blur(0px)" },
-    exit: (d: number) => (still ? { opacity: 0 } : { opacity: 0, x: d * -20, filter: "blur(6px)" }),
-  };
+  const footer = (
+    <>
+      <div className="guide-dots" role="group" aria-label={t("Cartes du guide", "Guide cards")}>
+        {list.map((item, index) => (
+          <button key={item.title} type="button" aria-pressed={index === card} aria-label={item.title} title={item.title} onClick={() => goTo(index)} />
+        ))}
+      </div>
+      <button className="btn sm ghost" onClick={card > 0 ? () => goTo(card - 1) : close}>
+        {card > 0 ? t("Retour", "Back") : t("Passer", "Skip")}
+      </button>
+      <button className="btn sm primary" onClick={next}>
+        {last ? t("Terminé", "Done") : t("Suivant", "Next")}
+        <Icon name={last ? "check" : "forward"} size={14} />
+      </button>
+    </>
+  );
 
   return (
-    <AnimatePresence>
-      {open !== null && (
-        <motion.div className="scrim guide-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-          <motion.div
-            className="guide"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("Le petit guide de Mila", "Mila's short guide")}
-            initial={{ opacity: 0, y: 24, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 340, damping: 32 }}
-          >
-            <div className="guide-head">
-              <span className="eyebrow">{t("Le petit guide", "The short guide")}</span>
-              <button className="icon-btn" onClick={close} aria-label={t("Fermer le guide", "Close the guide")}>
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-
-            <div className="guide-stage">
-              <AnimatePresence mode="wait" custom={dir} initial={false}>
-                <motion.div key={card} className="guide-scene-wrap" custom={dir} variants={slide} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.4, ease: EASE }}>
-                  {card === 0 && <SceneLight sample={sample} lang={sampleLang} still={still} />}
-                  {card === 1 && <SceneTap sample={sample} lang={sampleLang} still={still} />}
-                  {card === 2 && <SceneListen sample={sample} lang={sampleLang} still={still} />}
-                  {card === 3 && <SceneModels still={still} />}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
-            <div className="guide-text">
-              <AnimatePresence mode="wait" custom={dir} initial={false}>
-                <motion.div key={card} custom={dir} variants={slide} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.4, ease: EASE, delay: 0.04 }}>
-                  <h2 className="display">{c.title}</h2>
-                  <p>{c.body}</p>
-                  {c.note && (
-                    <p className="note">
-                      {c.note}{" "}
-                      <button className="guide-more" onClick={seeModels}>
-                        {t("Voir les modèles", "See the models")} <Icon name="forward" size={12} stroke={2} />
-                      </button>
-                    </p>
-                  )}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
-            <div className="guide-foot">
-              <div className="guide-dots" role="tablist" aria-label={t("Cartes du guide", "Guide cards")}>
-                {list.map((x, i) => (
-                  <button key={i} role="tab" aria-selected={i === card} aria-label={x.title} className={i === card ? "on" : ""} onClick={() => goTo(i)}>
-                    {i === card && <motion.i layoutId="guide-dot" transition={{ type: "spring", stiffness: 480, damping: 36 }} />}
-                  </button>
-                ))}
-              </div>
-              {card > 0 ? (
-                <button className="btn sm ghost" onClick={() => goTo(card - 1)}>
-                  {t("Retour", "Back")}
-                </button>
-              ) : (
-                <button className="btn sm ghost" onClick={close}>
-                  {t("Passer", "Skip")}
-                </button>
-              )}
-              <button className="btn sm primary glow" onClick={next} autoFocus>
-                {last ? (
-                  <>
-                    {t("C'est parti", "Let's go")} <Icon name="check" size={14} stroke={2.2} />
-                  </>
-                ) : (
-                  <>
-                    {t("Suivant", "Next")} <Icon name="forward" size={14} stroke={2} />
-                  </>
-                )}
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <Sheet open={open !== null} onClose={close} title={t("Guide de Mila", "Mila guide")} width={640} footer={footer}>
+      <div className="guide-stage">
+        <div key={card} className="guide-scene-wrap">
+          {card === 0 && <SceneLight sample={sample} lang={sampleLang} still={still} />}
+          {card === 1 && <SceneTap sample={sample} lang={sampleLang} still={still} />}
+          {card === 2 && <SceneListen sample={sample} lang={sampleLang} still={still} />}
+          {card === 3 && <SceneModels still={still} />}
+        </div>
+      </div>
+      <div className="guide-text">
+        <h3>{c.title}</h3>
+        <p>{c.body}</p>
+        {c.note && (
+          <p className="note">
+            {c.note}{" "}
+            <button className="guide-more" onClick={seeModels}>
+              {t("Voir les modèles", "See models")} <Icon name="forward" size={12} />
+            </button>
+          </p>
+        )}
+      </div>
+    </Sheet>
   );
 }

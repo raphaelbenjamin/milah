@@ -65,6 +65,7 @@ export function WordFloat({ col, page, scroller, a, b, layout, children }: Props
       const playerTop = box.querySelector(".player")?.getBoundingClientRect().top ?? c.bottom;
       const dockTop = document.querySelector(".immersive-dock-wrap")?.getBoundingClientRect().top ?? c.bottom;
       const maxY = Math.min(playerTop, dockTop) - c.top - EDGE;
+      if (maxY <= minY) return setSeen(false);
       // mot sorti de la vue (défilement) : la carte attend qu'il revienne
       if (bottom < minY || top > maxY) return setSeen(false);
       // sur une ligne : le milieu du passage ; sur plusieurs : son premier mot
@@ -76,14 +77,18 @@ export function WordFloat({ col, page, scroller, a, b, layout, children }: Props
       // a déjà lu, pas la suite) ; sinon du côté le plus grand
       const up = above >= FULL_H || above >= below;
       // colonne à peine plus large que la carte (iPhone) : toute la largeur, comme une feuille
-      const width = c.width < CARD_W + 120 ? c.width - EDGE * 2 : CARD_W;
+      const width = Math.min(CARD_W, c.width - EDGE * 2);
       const left = Math.min(Math.max(x - width / 2, EDGE), c.width - width - EDGE);
+      const anchorY = up ? top - GAP : bottom + GAP;
+      const available = up ? above : below;
+      const maxH = Math.min(Math.max(140, available), maxY - minY);
+      const y = up ? Math.max(anchorY, minY + maxH) : Math.min(anchorY, maxY - maxH);
       const next: Place = {
         left: Math.round(left),
-        y: Math.round(up ? top - GAP : bottom + GAP),
+        y: Math.round(y),
         width,
         up,
-        maxH: Math.max(140, Math.round(up ? above : below)),
+        maxH: Math.floor(maxH),
         tip: Math.round(Math.min(Math.max(x - left, 22), width - 22)),
       };
       setSeen(true);

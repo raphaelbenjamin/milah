@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "../lib/store";
 import { Icon } from "./Icon";
@@ -24,20 +24,42 @@ export function Segmented<T extends string>({
   id: string;
   label?: string;
 }) {
+  const reduceMotion = useReducedMotion();
+  const selected = Math.max(0, options.findIndex((option) => option.value === value));
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={(event) => {
+      const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+      const index = buttons.indexOf(event.target as HTMLButtonElement);
+      if (index < 0) return;
+      const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+      const next = {
+        ArrowLeft: index + (rtl ? 1 : -1),
+        ArrowRight: index + (rtl ? -1 : 1),
+        ArrowUp: index - 1,
+        ArrowDown: index + 1,
+        Home: 0,
+        End: options.length - 1,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = (next + options.length) % options.length;
+      buttons[target]?.focus();
+      onChange(options[target].value);
+    }}>
+      {options.map((o, index) => (
         <button
+          type="button"
           key={o.value}
           role="radio"
           aria-checked={o.value === value}
+          tabIndex={index === selected ? 0 : -1}
           aria-label={o.title}
           title={o.title}
           className={`${o.value === value ? "on" : ""} ${o.title ? "seg-icon" : ""}`}
           onClick={() => onChange(o.value)}
         >
           {o.value === value && (
-            <motion.span layoutId={`seg-${id}`} className="seg-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+            <motion.span layoutId={reduceMotion ? undefined : `seg-${id}`} className="seg-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
           )}
           {o.label}
         </button>
@@ -99,9 +121,33 @@ export function Sheet({
   footer?: ReactNode;
   width?: number;
 }) {
+  const titleId = useId();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => {
+    if (open) return;
+    const remember = () => {
+      if (document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
+    };
+    remember();
+    document.addEventListener("focusin", remember);
+    return () => document.removeEventListener("focusin", remember);
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!open || !sheetRef.current) return;
+    const sheet = sheetRef.current;
+    const trigger = returnFocus.current ?? document.activeElement;
+    if (!sheet.contains(document.activeElement)) sheet.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && !sheet.contains(trigger) && trigger.isConnected) trigger.focus();
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
@@ -116,18 +162,32 @@ export function Sheet({
           onMouseDown={(e) => e.target === e.currentTarget && onClose()}
         >
           <motion.div
+            ref={sheetRef}
             className="sheet"
             role="dialog"
             aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab" || !event.currentTarget.contains(event.target as Node)) return;
+              const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+                'button, input, select, textarea, a[href], [tabindex]',
+              )).filter((item) => item.tabIndex >= 0 && !item.matches(":disabled") && item.getClientRects().length);
+              const index = focusable.indexOf(document.activeElement as HTMLElement);
+              const end = event.shiftKey ? 0 : focusable.length - 1;
+              if (index >= 0 && index !== end) return;
+              event.preventDefault();
+              focusable[event.shiftKey ? focusable.length - 1 : 0]?.focus();
+            }}
             style={width ? { width: `min(${width}px, 100%)` } : undefined}
-            initial={{ opacity: 0, y: 24, scale: 0.97 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+            transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }}
           >
             <div className="sheet-head">
-              <h2>{title}</h2>
-              <button className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")}>
+              <h2 id={titleId}>{title}</h2>
+              <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")} title={t("Fermer", "Close")}>
                 <Icon name="close" />
               </button>
             </div>
@@ -157,6 +217,7 @@ export function useGlow<T extends HTMLElement>() {
 interface MenuSpot {
   top: number;
   left: number;
+  maxHeight: number;
   /** ouvert au-dessus de son bouton, faute de place dessous */
   up: boolean;
 }
@@ -188,15 +249,21 @@ export function Menu({
     if (!a || !el) return;
     // offsetWidth et offsetHeight ignorent l'animation d'entrée (échelle)
     const w = el.offsetWidth;
-    const h = el.offsetHeight;
+    const h = el.scrollHeight + el.offsetHeight - el.clientHeight;
     const edge = 8;
     const gap = 6;
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const up = a.bottom + gap + h > vh - edge && a.top - gap - h >= edge;
-    const top = up ? a.top - gap - h : Math.max(edge, Math.min(a.bottom + gap, vh - edge - h));
+    const dockTop = document.querySelector(".immersive-dock-wrap")?.getBoundingClientRect().top;
+    const bottom = (dockTop && a.bottom < dockTop ? dockTop : window.innerHeight) - edge;
+    const above = Math.max(0, Math.min(a.top - gap, bottom) - edge);
+    const below = Math.max(0, bottom - Math.max(edge, a.bottom + gap));
+    const up = h > below && above > below;
+    const maxHeight = up ? above : below;
+    const top = up ? Math.min(a.top - gap, bottom) - Math.min(h, maxHeight) : Math.max(edge, a.bottom + gap);
     const left = Math.max(edge, Math.min(align === "right" ? a.right - w : a.left, vw - edge - w));
-    setSpot((s) => (s && s.top === top && s.left === left && s.up === up ? s : { top, left, up }));
+    setSpot((s) => (s && s.top === top && s.left === left && s.up === up && s.maxHeight === maxHeight
+      ? s
+      : { top, left, up, maxHeight }));
   }, [align]);
   useLayoutEffect(() => {
     if (open && !document.documentElement.classList.contains("compact")) place();
@@ -209,18 +276,40 @@ export function Menu({
       if (ref.current?.contains(target) || box.current?.contains(target)) return;
       onClose();
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const active = document.activeElement;
+      const inMenu = box.current?.contains(active);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (inMenu) ref.current?.querySelector<HTMLElement>("button")?.focus();
+        onClose();
+        return;
+      }
+      if (!inMenu && !ref.current?.contains(active)) return;
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const items = Array.from(box.current?.querySelectorAll<HTMLElement>(
+        ':is(.menu-item, [role^="menuitem"], .reading-actions button):not(:disabled, [aria-disabled="true"])',
+      ) ?? []).filter((item) => item.getClientRects().length);
+      if (!items.length) return;
+      event.preventDefault();
+      const current = items.indexOf(active as HTMLElement);
+      const index = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
+        event.key === "ArrowDown" ? (current + 1) % items.length :
+          current < 1 ? items.length - 1 : current - 1;
+      items[index].focus();
+    };
     // la page défile ou change de taille : le menu suit son bouton (pas la feuille de l'iPhone)
     const follow = () => !document.documentElement.classList.contains("compact") && place();
     window.addEventListener("mousedown", onDown);
     window.addEventListener("touchstart", onDown, { passive: true });
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", follow);
     window.addEventListener("scroll", follow, true);
     return () => {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("touchstart", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", follow);
       window.removeEventListener("scroll", follow, true);
     };
@@ -274,6 +363,8 @@ export function Menu({
                 position: "fixed",
                 top: spot?.top ?? 0,
                 left: spot?.left ?? 0,
+                maxHeight: spot?.maxHeight,
+                overflowY: "auto",
                 visibility: spot ? "visible" : "hidden",
                 transformOrigin: `${align === "right" ? "right" : "left"} ${spot?.up ? "bottom" : "top"}`,
               }}

@@ -1,6 +1,6 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ReactNode } from "react";
 import { Menu } from "../components/ui";
-import { Icon } from "../components/Icon";
+import { Icon, type IconName } from "../components/Icon";
 
 export function WindowBar({ title, children }: { title: string; children?: ReactNode }) {
   return <header className="mila-window-bar drag" data-tauri-drag-region>
@@ -9,11 +9,18 @@ export function WindowBar({ title, children }: { title: string; children?: React
   </header>;
 }
 
-export function SearchField({ label, value, onChange }: { label: string; value: string; onChange(value: string): void }) {
+type SearchFieldProps = Omit<ComponentPropsWithRef<"input">, "type" | "value" | "onChange" | "aria-label"> & {
+  label: string;
+  icon?: IconName;
+  value: string;
+  onChange(value: string): void;
+};
+
+export function SearchField({ label, placeholder = label, icon = "search", value, onChange, ...inputProps }: SearchFieldProps) {
   return <label className="mila-search">
-    <Icon name="search" size={14} />
-    <input type="search" data-find aria-label={label} placeholder={label} value={value}
-      onChange={(event) => onChange(event.currentTarget.value)} />
+    <Icon name={icon} size={14} />
+    <input {...inputProps} type="search" data-find aria-label={label} placeholder={placeholder}
+      value={value} onChange={(event) => onChange(event.currentTarget.value)} spellCheck={false} />
   </label>;
 }
 

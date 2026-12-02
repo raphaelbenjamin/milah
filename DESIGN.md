@@ -1,18 +1,19 @@
 # Mila Design System — Approved Immersive Liquid Glass Identity
 
-The user approved the Immersive navigation architecture and rejected the first production presentation at `85fac42`. The current shell, Library, Reader and lookup are on `codex/mila-reading-room` for visual review. Extend this design to other screens after user approval.
+The user approved the Immersive navigation architecture and asked to extend the dock’s design language across Mila. The shell, Library, Reader and lookup under `src/presentation/` form the production reference. See [UI_MIGRATION.md](UI_MIGRATION.md) for per-surface evidence.
 
 ## Current production slice
 
 | Surface | Presentation and behavior |
 | --- | --- |
-| Window and navigation | The window keeps the system traffic lights. A compact title bar holds Library search. The floating bottom dock labels the active destination and gives each other destination an accessible name. The scrolling area reserves space for the dock. |
+| Window and navigation | The window keeps the system traffic lights. A compact title bar holds Library search. The floating bottom dock labels the active destination and gives each other destination an accessible name. On desktop, scrolling views stop above the dock. The Reader reserves its own space for page and media controls. Portaled menus use the space above the dock when their anchors are in the content. |
 | Library | Put the resume thumbnail and position beside the collection heading. Align covers on a shared baseline with titles and progress immediately below. A book uses a portrait cover, audio a square, and an article or video a landscape image. Search, media filter, sort, gallery density and list view operate on the same collection. |
 | Reader | Center the prose on an opaque reading surface. Use system type for the chapter heading and controls, and the reader’s chosen typeface for the text. Reading tools group secondary commands. Paged text gets a page indicator. Media lessons retain their player. |
 | Lookup | Open at the selected word. Put the contextual translation first, retain the status control, and disclose dictionary and editing tools. Readers can explicitly pin the inspector. |
 | Control materials | The macOS window material comes from the Rust bridge. React renders the dock and contextual controls in WKWebView. Use semantic buttons and search inputs with focus rings, HTML selects for filtering and sorting, grouped pressed buttons for density, and the existing accessible menu and sheet mechanisms. Keep reading text and form rows opaque. |
 | Appearance | Use the system UI font, warm white or charcoal paper, and one subdued selection color. Shared variables and component styles for this slice live in `src/presentation/`. Existing paper and writing-system preferences take precedence within prose. |
-| Secondary surfaces | Tables, forms, sliders and switches continue to operate through their existing components. Use the same typography, focus treatment and compact spacing when their screens enter the approved implementation scope. |
+| Secondary surfaces | Use the shared search field, toolbar controls and segmented controls across routes. Keep tables, forms and list rows opaque. Settings uses a compact category list and grouped rows, with a direct switch between panes. |
+| App identity | Use the approved glass open-book artwork in the macOS bundle, About and onboarding. The original is `design/icon-source.png`. Generate platform exports from the transparent `design/icon-1024.png` with `node scripts/design.mjs`. |
 
 The sections below preserve the original Immersive architecture and prototype specifications. The table above describes the newer production composition.
 
@@ -123,3 +124,6 @@ When rules conflict, resolve in strict order:
 
 Baseline taste rules live in [`docs/design-rules.md`](docs/design-rules.md). Append durable Phase 4–9 user visual refinements here during implementation:
 - *2026-12-01:* Selected **Immersive (Variant 3)** — full-bleed content canvas, zero persistent sidebar, floating frosted bottom dock, top-right clear utility capsule, authentic cover ratios without title overlays, and strict dropdown Language selector.
+
+- *2026-12-02:* Extend the dock’s system typography, line icons, selected fill and press feedback to shared controls. Keep the reading and content layers opaque. Use compact labels and keep privacy, recovery and availability information next to the relevant action.
+- *2026-12-02:* Reserve `--dock-clearance` below desktop scrolling views. At 980 × 640, verify that the dock leaves the drill grading buttons, last settings row and bottom menu choices reachable.

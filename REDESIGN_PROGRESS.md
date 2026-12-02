@@ -20,7 +20,7 @@ Mila is a minimalist, macOS-native reimagining of Umbra — preserving **100% of
 
 ## 2. Current Phase & Status
 
-* **Current phase** — Full-app Liquid Glass & Reading Room migration complete across shell, Library, Reader, Lookup, Vocabulary, Training, Progress, Playlists, Discover, Chat, Settings, and ImportSheet. Verified via build, JS/Rust tests, E2E workflow, 16-screen visual inspection, and packaged `Mila.app`.
+* **Current phase** — The cohesion pass is implemented across the main routes and packaged as `Mila.app`. [UI_MIGRATION.md](UI_MIGRATION.md) records the verified interactions and open coverage for secondary states and service-dependent flows.
 * **Active branch** — `codex/mila-reading-room`. The preceding functional MVP remains at `85fac42` on `redesign/liquid-glass`.
 * **Baseline Commit / Tag on `main`:** `ef5e60f` (`pre-redesign-baseline`)
 
@@ -32,7 +32,7 @@ Mila is a minimalist, macOS-native reimagining of Umbra — preserving **100% of
 - [x] **Cross-Agent Workflow** — Configured shared [`AGENTS.md`](AGENTS.md), [`DESIGN.md`](DESIGN.md), [`HANDOFF.md`](HANDOFF.md), and skill compatibility rules for Antigravity & Codex
 - [x] **Phase 4** — Permanent [`DESIGN.md`](DESIGN.md), [`src/styles/tokens.css`](src/styles/tokens.css), `data-reduce-transparency` wiring, [`Icon.tsx`](src/components/Icon.tsx) (`lucide-react`), and [`Cover.tsx`](src/components/Cover.tsx)
 - [x] **Phase 5 (Core Functional Priority)** — Immersive App Shell & [`ImmersiveDock.tsx`](src/components/ImmersiveDock.tsx), functional [`Library.tsx`](src/views/Library.tsx), functional [`Reader.tsx`](src/views/reader/Reader.tsx) + instant/deduplicated AI [`translationCache.ts`](src/views/reader/translationCache.ts) + [`WordPanel.tsx`](src/views/reader/WordPanel.tsx), 0 Impeccable static findings, verified E2E workflow + `Mila.app` build
-- [x] **Phase 5 (Secondary Deep Polish)** — Unified `src/presentation/surfaces.css` + `WindowBar`/`SearchField`/`ToolButton` migration across `Vocabulary`, `Training`, `LightningCards`, `Progress`, `Discover`, `Playlists`, `Chat`, `Settings`, and `ImportSheet`; visually verified across 16 screens and packaged `Mila.app`
+- [x] **Phase 5 (Secondary Deep Polish)** — Unified `src/presentation/surfaces.css` + `WindowBar`/`SearchField`/`ToolButton` migration across `Vocabulary`, `Training`, `LightningCards`, `Progress`, `Discover`, `Playlists`, `Chat`, `Settings`, and `ImportSheet`; captured in Chromium across 16 screens and smoke-launched as packaged `Mila.app`
 - [ ] **Phase 6** — Motion & interaction engineering (8-step Emil Kowalski sequence)
 - [ ] **Phase 7** — Performance optimization & packaged `Mila.app` profiling
 - [ ] **Phase 8** — Final visual refinement, Impeccable review & `break-ui` stress testing
@@ -100,7 +100,7 @@ Mila is a minimalist, macOS-native reimagining of Umbra — preserving **100% of
 
 ## 7. Next Actionable Task
 
-Inspect the packaged Library, Reader and contextual lookup in both appearances. See [the native comparison](docs/mila/screenshots/reading-room/index.html) and [the handoff](HANDOFF.md) for reproduction and verification. User approval opens the next implementation phase.
+Use [UI_MIGRATION.md](UI_MIGRATION.md) and [HANDOFF.md](HANDOFF.md) to resume the active implementation batch and its native verification.
 
 ### Phase 3 Live Prototype Harness Summary (`src/dev/prototypes/`)
 * **Isolated Wiring (`src/dev/DevBootstrap.tsx`):** `?proto=1` (or `/prototypes/redesign`) lazily mounts `PrototypeHarness.tsx` without touching production `src/App.tsx` or production stylesheets.

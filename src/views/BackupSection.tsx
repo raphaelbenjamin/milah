@@ -405,7 +405,6 @@ export function BackupSection() {
 
   // une restauration occupe aussi le natif : ce n'est pas une sauvegarde
   const busy = saving || (s.running && !restoring);
-  const beacon = busy ? "busy" : s.enabled && s.error ? "warn" : s.enabled && s.last_at !== null ? "on" : "off";
 
   const toggle = async (on: boolean) => {
     const ok = await enable(on);
@@ -434,7 +433,7 @@ export function BackupSection() {
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
-              <strong>{t("Importer depuis Lumen", "Import from original Lumen")}</strong>
+              <strong>{t("Importer depuis Lumen", "Import from Lumen")}</strong>
               <span>{t("Fusionne vos bibliothèques dans Mila.", "Adds your original library to Mila.")}</span>
               <label>
                 <input type="checkbox" checked={copyMedia} disabled={importingOriginal} onChange={(e) => setCopyMedia(e.target.checked)} />
@@ -450,8 +449,8 @@ export function BackupSection() {
 
       <div className="set-card">
         <div className="set-row backup-hero">
-          <span className={`backup-beacon ${beacon}`} aria-hidden="true">
-            <i />
+          <span className="set-row-icon" aria-hidden="true">
+            <Icon name={busy ? "clock" : "cloud"} size={16} />
           </span>
           <div className="grow">
             <strong>{t("Sauvegarde automatique", "Automatic backup")}</strong>
@@ -479,8 +478,8 @@ export function BackupSection() {
             <span>
               {s.local_video ? t(`${formatBytes(s.local_video)} sur ce Mac. `, `${formatBytes(s.local_video)} on this Mac. `) : ""}
               {t(
-                `Les vidéos en ligne se retéléchargent depuis leur leçon : inutile d'en encombrer ${s.icloud ? "iCloud" : placeName(s)}.`,
-                `Online videos can be downloaded again from their lesson: no need to fill ${s.icloud ? "iCloud" : placeName(s)} with them.`,
+                "Vous pouvez retélécharger les vidéos en ligne depuis leurs leçons.",
+                "You can download online videos again from their lessons.",
               )}
             </span>
           </div>
@@ -514,7 +513,7 @@ export function BackupSection() {
           <span className="backup-note">
             {t(
               "Toutes les 10 minutes pendant que vous lisez, et en quittant Mila. Les versions des 14 derniers jours restent disponibles.",
-              "Every 10 minutes while you read, and when you quit Mila. Versions from the last 14 days stay available.",
+              "Backs up every 10 minutes while you read and when you quit. Keeps 14 days of versions.",
             )}
           </span>
           <button className="btn sm primary" disabled={busy || !s.dir} onClick={() => void save()}>

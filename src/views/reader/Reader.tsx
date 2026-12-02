@@ -1336,7 +1336,7 @@ export function Reader() {
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable], [data-page-ai]") || e.metaKey || e.ctrlKey) return;
+      if (e.defaultPrevented || t.closest('input, textarea, select, [contenteditable], [data-page-ai], [aria-modal="true"]') || e.metaKey || e.ctrlKey) return;
       if ((e.key === " " || e.key === "Enter") && t.closest(".player-page-controls button, .leaf-arrow")) return;
       if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || pageQuiz || complete || lookOpen || adding) return;
       if (e.key.toLowerCase() === "r" && !e.altKey && !e.shiftKey && lesson?.media_path) {

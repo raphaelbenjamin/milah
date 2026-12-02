@@ -57,26 +57,26 @@ export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): voi
 
   if (drill) {
     return <div className="lightning-drill">
-      <ReviewDrill title={t("Cartes éclair", "Lightning Cards")} lang={lang} cards={drill}
+      <ReviewDrill title={t("Cartes éclair", "Lightning cards")} lang={lang} cards={drill}
         onGrade={async (card, known) => {
           if (known) await resetReviewWord(lang, card.term);
           await updateReviewQueue(lang, (cards) => cards.filter(({ id }) => id !== card.id));
         }}
-        onExit={() => setDrill(undefined)} exitLabel={t("Retour aux cartes éclair", "Back to Lightning Cards")}
+        onExit={() => setDrill(undefined)} exitLabel={t("Retour aux cartes éclair", "Back to Lightning cards")}
         onLibrary={() => go("library")} />
     </div>;
   }
 
   return (
     <>
-      <WindowBar title={t("Cartes éclair", "Lightning Cards")}>
-        <ToolButton onClick={onBack}>{t("Retour à Entraînement", "Back to Training")}</ToolButton>
+      <WindowBar title={t("Cartes éclair", "Lightning cards")}>
+        <ToolButton onClick={onBack}>{t("Retour à Entraînement", "Back to training")}</ToolButton>
       </WindowBar>
       <div className="view training-view">
         <div className="view-inner">
           <header className="page-head">
             <div>
-              <h1>{t("Cartes éclair", "Lightning Cards")}</h1>
+              <h1>{t("Cartes éclair", "Lightning cards")}</h1>
             </div>
           </header>
           <div className="training-toolbar">
@@ -87,7 +87,12 @@ export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): voi
               {t("Trier par fréquence avec ChatGPT", "Sort by frequency with ChatGPT")}
             </button>
           </div>
-          {!queue.length && <p className="muted">{t("Les cartes envoyées depuis une révision de leçon apparaissent ici.", "Cards you send from a lesson review appear here.")}</p>}
+          {!queue.length && (
+            <div className="empty">
+              <h3>{t("Aucune carte à réviser", "No cards to review")}</h3>
+              <p>{t("Ajoutez des cartes depuis la révision d’une leçon.", "Add cards from a lesson review.")}</p>
+            </div>
+          )}
           {sortProgress && <p role="status" className="muted">{t("Tri en cours", "Sorting")} · {sortProgress.done} / {sortProgress.total}</p>}
           {error && <p role="alert">{error}</p>}
         </div>

@@ -8,12 +8,61 @@
 .app.immersive .folio-heading h1 { font:600 clamp(21px,2.2vw,29px)/1.18 var(--room-font); letter-spacing:-.035em; text-wrap:balance }
 .folio-heading .reader-crumb,.folio-byline { font:400 12px/1.4 var(--room-font); color:var(--muted); margin:0 }
 .reader .player.reader-page-only { align-self:center; width:fit-content; max-width:95%; height:32px; min-height:32px; padding-inline:12px; background:transparent; backdrop-filter:none; border:0 }
-.reader .player:not(.reader-page-only) { width:min(900px,96%); align-self:center; border-radius:14px; margin-block:3px; height:46px; border:1px solid var(--border); background:var(--panel) }
+.reader .player:not(.reader-page-only) {
+  --text: var(--room-ink);
+  --muted: var(--room-muted);
+  --bg: var(--room-paper);
+  --border: var(--room-rule);
+  --border-strong: var(--room-rule-strong);
+  --chip: var(--room-fill);
+  --chip-hover: var(--room-fill-hover);
+  width: min(900px, 96%);
+  align-self: center;
+  border: 1px solid var(--room-rule);
+  border-radius: 22px;
+  margin-block: 3px;
+  height: 46px;
+  background: var(--room-glass-strong);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+}
+.reader .player .play-btn.playing { box-shadow: none }
+.reader .player .page-dots button.on::before { box-shadow: none }
+.app.immersive .reader .word-panel {
+  background: var(--room-elev);
+  border-left: 0;
+  border-inline-start: 1px solid var(--room-rule);
+  transition: none;
+}
+.app.immersive .reader .word-panel.away { border-inline-start-color: transparent }
+.wp-dock .wp-scroll { padding-inline: 18px }
+.wp-dock .wp-foot { padding-inline: 18px }
+
 .reader .wp-float-at { transition:none }
-.app.immersive .wp-float { border-radius:13px; background:var(--bg-elev); border:1px solid var(--border-strong); box-shadow:0 4px 18px #0002; }
+.app.immersive .wp-float,
+.app.immersive .word-panel {
+  --text: var(--room-ink);
+  --muted: var(--room-muted);
+  --border: var(--room-rule);
+  --border-strong: var(--room-rule-strong);
+  --chip: var(--room-fill);
+  --chip-hover: var(--room-fill-hover);
+  color: var(--room-ink);
+}
+.app.immersive .wp-float {
+  border-radius: 13px;
+  background: var(--room-glass-strong);
+  border: 1px solid var(--room-rule);
+  box-shadow: var(--room-shadow);
+}
+.wp-lookup .wp-word h2 { font: 600 21px / 1.35 var(--room-font); letter-spacing: -.02em }
+.wp-lookup .wp-word h2[lang="he"] { line-height: 1.8 }
+.wp-lookup .wp-word h2.long { font-size: 17px }
+.wp-word-actions { display: flex; flex: none; gap: 2px }
+.wp-lookup .wp-expr:hover { background: var(--room-fill); box-shadow: none }
+.wp-lookup .wp-ai { font: 450 16px / 1.45 var(--room-font); color: var(--text) }
+
 .wp-float .wp-scroll.wp-lookup { padding:13px 15px 9px; gap:7px }
-.wp-float .wp-word h2 { font:600 19px/1.3 var(--room-font); letter-spacing:-.02em }
-.wp-float .wp-sense .wp-ai { font:450 16px/1.45 var(--room-font); color:var(--text); }
 .lookup-details > summary { cursor:pointer; font:500 12px/1.5 var(--room-font); color:var(--muted); padding-block:5px }
 .lookup-details > div { display:grid; gap:9px; }
 .wp-float .wp-foot { padding:8px 14px; background:transparent }
@@ -25,9 +74,16 @@
 .reading-actions .look-anchor { margin:0 }
 .folio-tools .mila-tool { display:grid; place-items:center; background:transparent; }
 
-.app.immersive .wp-float-tip { background:var(--bg-elev); border-color:var(--border-strong) }
+.app.immersive .wp-float-tip { background:var(--room-glass-strong); border-color:var(--room-rule) }
 [data-reduce-transparency="1"] .app.immersive .wp-float,
-[data-reduce-transparency="1"] .app.immersive .immersive-dock { background:var(--room-paper) !important; }
+[data-reduce-transparency="1"] .app.immersive .wp-float-tip,
+[data-reduce-transparency="1"] .app.immersive .reader .player:not(.reader-page-only),
+[data-reduce-transparency="1"] .app.immersive .chat-float {
+  background: var(--room-elev);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-reduce-transparency="1"] .app.immersive .immersive-dock { background: var(--room-paper) !important }
 .app.immersive .reader .wp-float-at { transition:none; }
 @media(prefers-reduced-motion:reduce) {
   .app.immersive .wp-float { transform:none !important; opacity:1 !important }

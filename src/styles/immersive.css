@@ -101,6 +101,13 @@
   box-shadow: var(--glass-shadow);
 }
 
+.immersive-dock .ogui-button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
 .immersive-dock-sep {
   width: 1px;
   height: 18px;
@@ -120,7 +127,6 @@
   background: var(--chip-hover);
   font-size: 10.5px;
   font-weight: 600;
-  margin-left: 2px;
 }
 
 .immersive-menu-row {

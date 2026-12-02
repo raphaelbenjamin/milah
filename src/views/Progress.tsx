@@ -1,8 +1,8 @@
 import { motion } from "motion/react";
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../components/Icon";
 import { CountUp, Duration, Menu, Segmented } from "../components/ui";
-import { WindowBar } from "../presentation/WindowControls";
+import { ToolButton, WindowBar } from "../presentation/WindowControls";
 import { api } from "../lib/api";
 import { count, formatNumber, locale, pick, t } from "../lib/i18n";
 import { MILESTONES, inLang } from "../lib/langs";
@@ -60,23 +60,12 @@ export function Progress() {
           <header className="page-head">
             <div>
               <h1>{t("Progrès", "Progress")}</h1>
-              <p>
-                {t(
-                  `Votre progression ${inLang(lang)}, jour après jour : seul compte le temps passé dans les leçons.`,
-                  `Your progress ${inLang(lang)}, day after day: only time spent in lessons counts.`,
-                )}
-              </p>
-              {/* ce qui fait apprendre, choisi dans le profil : un rappel, pour soi */}
-              {why && (
-                <motion.p className="page-why" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
-                  <span className="page-why-mark" aria-hidden="true" />
-                  {t(`« ${why} »`, `“${why}”`)}
-                </motion.p>
-              )}
+              <p>{t(`Activité ${inLang(lang)}`, `Activity ${inLang(lang)}`)}</p>
+              {why && <p className="page-why">{t(`« ${why} »`, `“${why}”`)}</p>}
             </div>
           </header>
 
-          <StreakHero st={st} onGoal={load} />
+          <DailyActivity st={st} onGoal={load} />
 
           <div className="period-head">
             <h2>{periodTitle(period)}</h2>
@@ -114,21 +103,11 @@ function periodTitle(p: Period): string {
 
 // ---------- série et objectif du jour ----------
 
-function StreakHero({ st, onGoal }: { st: Stats | null; onGoal(): Promise<void> }) {
+function DailyActivity({ st, onGoal }: { st: Stats | null; onGoal(): Promise<void> }) {
   const setSetting = useApp((s) => s.setSetting);
   const [menu, setMenu] = useState(false);
   const streak: Streak = st?.streak ?? { current: 0, best: 0, today_done: false, goal_min: 10, today_secs: 0 };
   const goalSecs = streak.goal_min * 60;
-  const left = Math.max(60, goalSecs - streak.today_secs);
-  const state = streak.today_done ? "lit" : streak.current > 0 ? "wait" : "out";
-
-  const message =
-    state === "lit"
-      ? t("Objectif du jour atteint. La flamme brille jusqu'à demain.", "Daily goal reached. The flame burns until tomorrow.")
-      : state === "wait"
-        ? t(`Encore ${studyTime(left)} dans une leçon aujourd'hui pour garder votre série.`, `${studyTime(left)} more in a lesson today to keep your streak.`)
-        : t(`Passez ${streak.goal_min} min dans une leçon aujourd'hui pour allumer la flamme.`, `Spend ${streak.goal_min} min in a lesson today to light the flame.`);
-
   const chooseGoal = async (m: number) => {
     setMenu(false);
     await setSetting("daily_goal", String(m));
@@ -136,84 +115,47 @@ function StreakHero({ st, onGoal }: { st: Stats | null; onGoal(): Promise<void> 
   };
 
   return (
-    <motion.section className={`streak-hero ${state}`} data-tour="streak" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
-      <div className="streak-main">
-        <Flame state={state} />
-        <div className="streak-text">
-          <span className="eyebrow">{t("Série", "Streak")}</span>
-          <div className="streak-count">
-            <strong className="num">
-              <CountUp value={streak.current} duration={900} />
-            </strong>
-            <span>{pick(streak.current, "jour de suite", "jours de suite", "day in a row", "days in a row")}</span>
-          </div>
-          <p className="streak-msg">{message}</p>
-          <WeekStrip days={st?.days ?? []} />
-        </div>
-      </div>
-
-      <div className="goal">
-        <GoalRing secs={streak.today_secs} goal={goalSecs} done={streak.today_done} />
-        <div className="goal-side">
-          <Menu
-            open={menu}
-            onClose={() => setMenu(false)}
-            align="right"
-            anchor={
-              <button className="goal-pick" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu}>
-                {t(`Objectif : ${streak.goal_min} min par jour`, `Goal: ${streak.goal_min} min a day`)}
-                <Icon name="chevron" size={14} />
-              </button>
-            }
-          >
-            <div className="menu-note">{t("Temps actif dans une leçon, chaque jour", "Active time in a lesson, every day")}</div>
-            {GOALS.map((m) => (
-              <button key={m} className="menu-item" role="menuitem" onClick={() => void chooseGoal(m)}>
-                <span style={{ flex: 1 }}>{t(`${m} min par jour`, `${m} min a day`)}</span>
-                {m === streak.goal_min && <Icon name="check" size={16} />}
-              </button>
-            ))}
-          </Menu>
+    <section className="daily-activity" data-tour="streak" aria-label={t("Activité quotidienne", "Daily activity")}>
+      <div className="daily-streak">
+        <h2><Icon name="flame" size={17} /> {t("Série", "Streak")}</h2>
+        <div className="daily-status">
+          <strong className="num">{formatNumber(streak.current)} {pick(streak.current, "jour de suite", "jours de suite", "day in a row", "days in a row")}</strong>
           {streak.best > 0 && (
-            <span className="goal-best muted num">{t(`Record : ${count(streak.best, "jour", "jours", "", "")}`, `Best: ${count(streak.best, "", "", "day", "days")}`)}</span>
+            <span className="muted num">{t(`Record : ${count(streak.best, "jour", "jours", "", "")}`, `Best: ${count(streak.best, "", "", "day", "days")}`)}</span>
           )}
         </div>
+        <WeekStrip days={st?.days ?? []} />
       </div>
-    </motion.section>
-  );
-}
-
-/** Flamme de la série : éteinte, en attente (série d'hier à prolonger) ou allumée. */
-function Flame({ state }: { state: "lit" | "wait" | "out" }) {
-  const id = useId().replace(/:/g, "");
-  return (
-    <div className={`flame ${state}`} aria-hidden="true">
-      <span className="flame-halo" />
-      <svg viewBox="0 0 64 64" width="96" height="96">
-        <defs>
-          <linearGradient id={`fo${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" style={{ stopColor: "var(--flame-top)" }} />
-            <stop offset="1" style={{ stopColor: "var(--flame-base)" }} />
-          </linearGradient>
-          <linearGradient id={`fi${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" style={{ stopColor: "var(--flame-core-top)" }} />
-            <stop offset="1" style={{ stopColor: "var(--flame-core)" }} />
-          </linearGradient>
-        </defs>
-        <g className="flame-body">
-          <path
-            className="flame-outer"
-            fill={`url(#fo${id})`}
-            d="M32 4C36 14 48 22 48 38C48 50 41 58 32 58C23 58 16 50 16 39C16 30 21 25 24 20C25 26 27 29 30 30C28 21 29 12 32 4Z"
-          />
-          <path
-            className="flame-inner"
-            fill={`url(#fi${id})`}
-            d="M32 30C35 36 40 40 40 46C40 51 36.5 54 32 54C27.5 54 24 51 24 46.5C24 42 27 39 29 36C29.6 39 30.6 40.5 32 41C31.2 37 31.2 33.5 32 30Z"
-          />
-        </g>
-      </svg>
-    </div>
+      <div className="daily-goal">
+        <h2>{t("Objectif quotidien", "Daily goal")}</h2>
+        <div className="daily-status">
+          <strong className="num">
+            {streak.today_done ? t("Objectif atteint", "Goal reached") : `${studyTime(streak.today_secs)} / ${streak.goal_min} min`}
+          </strong>
+          {streak.today_done && <span className="muted num">{studyTime(streak.today_secs)} {t("aujourd’hui", "today")}</span>}
+        </div>
+        <progress value={streak.today_done ? goalSecs : streak.today_secs} max={goalSecs} aria-label={t("Objectif quotidien", "Daily goal")} />
+        <Menu
+          open={menu}
+          onClose={() => setMenu(false)}
+          anchor={
+            <ToolButton aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}
+              aria-label={t("Modifier l’objectif", "Change goal")} title={t("Modifier l’objectif", "Change goal")}>
+              {t(`Objectif · ${streak.goal_min} min`, `Goal · ${streak.goal_min} min`)}
+              <Icon name="chevron" size={13} />
+            </ToolButton>
+          }
+        >
+          <div className="menu-note">{t("Temps actif dans une leçon", "Active time in a lesson")}</div>
+          {GOALS.map((m) => (
+            <button key={m} className="menu-item" role="menuitemradio" aria-checked={m === streak.goal_min} onClick={() => void chooseGoal(m)}>
+              <span>{t(`${m} min par jour`, `${m} min a day`)}</span>
+              {m === streak.goal_min && <Icon name="check" size={16} />}
+            </button>
+          ))}
+        </Menu>
+      </div>
+    </section>
   );
 }
 
@@ -237,58 +179,13 @@ function WeekStrip({ days }: { days: DayStat[] }) {
           : undefined;
         return (
           <div key={i} className={`wd ${cls} ${isToday ? "today" : ""}`} role="listitem" title={tip}>
-            <motion.span
-              className="wd-dot"
-              initial={{ scale: 0.4, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 0.15 + i * 0.05, type: "spring", stiffness: 380, damping: 22 }}
-            >
-              {d?.goal_met && <Icon name="check" size={12} stroke={2.4} />}
-            </motion.span>
+            <span className="wd-dot">
+              {d?.goal_met && <Icon name="check" size={12} />}
+            </span>
             <span className="wd-name">{n}</span>
           </div>
         );
       })}
-    </div>
-  );
-}
-
-/** Anneau de l'objectif du jour. */
-function GoalRing({ secs, goal, done }: { secs: number; goal: number; done: boolean }) {
-  const id = useId().replace(/:/g, "");
-  const p = Math.min(1, secs / Math.max(1, goal));
-  return (
-    <div className={`goal-ring ${done ? "done" : ""}`}>
-      <svg viewBox="0 0 120 120" width="148" height="148" aria-hidden="true">
-        <defs>
-          <linearGradient id={`gr${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" style={{ stopColor: "var(--light)" }} />
-            <stop offset="1" style={{ stopColor: "var(--light-strong)" }} />
-          </linearGradient>
-        </defs>
-        <circle cx="60" cy="60" r="51" className="goal-track" />
-        {p > 0 && (
-          <motion.circle
-            cx="60"
-            cy="60"
-            r="51"
-            className="goal-fill"
-            stroke={`url(#gr${id})`}
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: p }}
-            transition={{ duration: 1.1, ease: EASE, delay: 0.2 }}
-          />
-        )}
-      </svg>
-      <div className="goal-center">
-        <strong>
-          <Duration secs={secs} />
-        </strong>
-        <span>{done ? t("objectif atteint", "goal reached") : t(`sur ${Math.round(goal / 60)} min`, `of ${Math.round(goal / 60)} min`)}</span>
-      </div>
-      <span className="sr-only">
-        {t(`Aujourd'hui : ${studyTime(secs)} sur ${Math.round(goal / 60)} min`, `Today: ${studyTime(secs)} of ${Math.round(goal / 60)} min`)}
-      </span>
     </div>
   );
 }
@@ -334,14 +231,8 @@ function PeriodCards({ st, period }: { st: Stats | null; period: Period }) {
   return (
     <>
       <div className="period-grid">
-        {cards.map((c, i) => (
-          <motion.div
-            key={c.m}
-            className={`period-card m-${c.m}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.05 + i * 0.05, duration: 0.4, ease: EASE }}
-          >
+        {cards.map((c) => (
+          <div key={c.m} className={`period-card m-${c.m}`}>
             <span className="period-label">
               <Icon name={c.icon} size={15} />
               {c.label}
@@ -350,7 +241,7 @@ function PeriodCards({ st, period }: { st: Stats | null; period: Period }) {
               {c.value}
             </strong>
             <span className="period-sub">{sub(c.m)}</span>
-          </motion.div>
+          </div>
         ))}
       </div>
       {notes.length > 0 && <p className="period-notes">{notes.join(" · ")}</p>}

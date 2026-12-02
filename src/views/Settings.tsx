@@ -1,12 +1,12 @@
+import appIcon from "../../src-tauri/icons/128x128@2x.png";
 import { canUpdate, useUpdate } from "../lib/updater";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "../components/Avatar";
 import { Icon, type IconName } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
 import { sampleFor, splitWords } from "../components/Guide";
-import { Orb, Segmented, Switch } from "../components/ui";
-import { WindowBar } from "../presentation/WindowControls";
+import { Segmented, Switch } from "../components/ui";
+import { SearchField, WindowBar } from "../presentation/WindowControls";
 import { api, isTauri } from "../lib/api";
 import { useBackup } from "../lib/backup";
 import { confirmAsk } from "../lib/dialogs";
@@ -38,16 +38,13 @@ import { shortName, writerFor } from "../lib/writers";
 /* Réglages : un menu de catégories à gauche, une page par catégorie à droite.
    Chaque page ne montre que son domaine ; la recherche du menu retrouve un réglage. */
 
-const EASE = [0.2, 0.8, 0.2, 1] as const;
 /** Dépôt public du code de Mila (GPL-3.0). */
 const SOURCE_URL = "https://github.com/raphaelbenjamin/mila";
 
 interface Tab {
   id: SettingsTab;
-  icon: IconName | "orb";
+  icon: IconName;
   label: string;
-  /** présentation de la page, sous son titre */
-  lead: string;
   /** mots de la recherche, dans les deux langues */
   keys: string;
 }
@@ -61,10 +58,6 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
         id: "profile",
         icon: "user",
         label: t("Profil", "Profile"),
-        lead: t(
-          "Votre nom, votre avatar, ce qui vous motive. Il rend Mila un peu plus à vous, et il reste à vous : sur ce Mac et dans votre sauvegarde, jamais ailleurs.",
-          "Your name, your avatar, what motivates you. It makes Mila a little more yours, and it stays yours: on this Mac and in your backup, nowhere else.",
-        ),
         keys: "profil nom prenom pseudo avatar photo image initiale teinte couleur motivation pourquoi apprendre centres interet passions loisirs accords feminin masculin chat icloud profile name first nickname picture photo initial hue color motivation why learning interests hobbies agreement feminine masculine gender",
       },
     ],
@@ -76,7 +69,6 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
         id: "general",
         icon: "settings",
         label: t("Général", "General"),
-        lead: t("La langue de Mila et sa lumière, de l'aube à la nuit.", "Mila's language and its light, from dawn to night."),
         keys: "langue interface francais anglais theme apparence clair sombre systeme bibliotheque presentation cartes grandes petites liste finder tri language french english appearance light dark system library view cards large small list sort",
       },
     ],
@@ -88,20 +80,12 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
         id: "langs",
         icon: "globe",
         label: t("Langues", "Languages"),
-        lead: t(
-          "Chaque langue a sa bibliothèque, son vocabulaire et ses progrès. Retirer une langue garde ses leçons et ses mots.",
-          "Each language has its own library, vocabulary and progress. Removing a language keeps its lessons and words.",
-        ),
         keys: "langues etudiees ajouter retirer dictionnaire hors ligne languages study add remove dictionary offline",
       },
       {
         id: "reading",
         icon: "book",
         label: t("Lecture", "Reading"),
-        lead: t(
-          "Réglez la page à votre œil. Tout se règle aussi dans une leçon, par le bouton « Aa » en haut à droite.",
-          "Adjust the page to your eye. You can also change all of this inside a lesson, with the “Aa” button at the top right.",
-        ),
         keys:
           "lecture page pages defilement mise en page police taille texte couleur papier sepia crepuscule nuit encre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color paper sepia dusk night ink line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa",
       },
@@ -109,30 +93,18 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
         id: "voice",
         icon: "speaker",
         label: t("Voix", "Voice"),
-        lead: t(
-          "La voix naturelle prononce les mots que vous touchez et lit vos leçons de texte. Les voix du système lisent à voix haute sans préparation.",
-          "The natural voice pronounces the words you tap and reads your text lessons. The system voices read aloud with no preparation.",
-        ),
         keys: "voix naturelle supertonic systeme lecture a voix haute prononciation audio natural voice system read aloud pronunciation speech",
       },
       {
         id: "discover",
         icon: "sparkle",
         label: t("Découvrir", "Discover"),
-        lead: t(
-          "Des vidéos, des podcasts, des chansons et des articles choisis pour vos langues, rangés par niveau ; et la recherche en ligne.",
-          "Videos, podcasts, songs and articles chosen for your languages, sorted by level; and online search.",
-        ),
         keys: "decouvrir sources niveau a1 a2 b1 b2 c1 chaque jour podcasts videos articles chansons musique recherche youtube lemmes mots differents discover level daily songs music search lemmas",
       },
       {
         id: "podcasts",
         icon: "podcast",
         label: t("Podcasts", "Podcasts"),
-        lead: t(
-          "Des podcasts écrits pour vous : un sujet, votre niveau, une durée. Gemini, l'IA en ligne de Google, les écrit et les dit ; ils deviennent des leçons avec leur lanterne.",
-          "Podcasts made for you: a topic, your level, a length. Gemini, Google's online AI, writes and voices them; they become lessons with their lantern.",
-        ),
         keys: "podcasts podcast gemini notebook notebooklm google ai studio cle api voix creer sur mesure sujet niveau duree key voices create custom topic level length",
       },
     ],
@@ -144,22 +116,12 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
         id: "ai",
         icon: "cpu",
         label: t("IA", "AI"),
-        lead: t(
-          "Sur ce Mac, les modèles sont téléchargés une seule fois puis fonctionnent hors ligne. Si vous le souhaitez, une IA en ligne peut prendre le relais pour la traduction et le chat, avec votre clé.",
-          "Choose a model for instant translation, Explain, and Chat and Simplify.",
-        ),
         keys: "ia locale modele modeles qwen whisper asr transcription traduction chat expliquer explain tutor profil leger equilibre maximum telecharger en ligne api cle fournisseur deepseek gemini nvidia nemotron gratuit mistral openai chatgpt claude anthropic openrouter ollama lm studio serveur abonnement carte graphique gpu vulkan processeur nvidia geforce amd radeon intel local ai model models translation profile light balanced download online key provider free server subscription graphics card processor",
       },
       {
         id: "videos",
         icon: "video",
         label: t("Vidéos en ligne", "Online videos"),
-        lead: isIOS
-          ? t("YouTube et Dailymotion : le son est transcrit sur votre Mac et l'image téléchargée en haute définition.", "YouTube and Dailymotion: the sound is transcribed on your Mac and the picture downloaded in high definition.")
-          : t(
-              "YouTube et la plupart des sites vidéo : le son est transcrit sur votre Mac et l'image téléchargée en haute définition.",
-              "YouTube and most video sites: the sound is transcribed on your Mac and the picture downloaded in high definition.",
-            ),
         keys: "videos en ligne youtube dailymotion navigateur cookies yt-dlp composants online videos browser components",
       },
     ],
@@ -171,30 +133,18 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
         id: "backup",
         icon: "cloud",
         label: t("Sauvegarde", "Backup"),
-        lead: t(
-          "Une copie de votre progression dans votre iCloud Drive, votre Dropbox, Google Drive ou OneDrive : mots, expressions, leçons, playlists, conversations et réglages. Si ce Mac est effacé ou remplacé, vous la retrouvez en un clic. Elle ne passe par aucun serveur de Mila : seul votre compte la reçoit.",
-          "A copy of your progress in your iCloud Drive, Dropbox, Google Drive or OneDrive: words, phrases, lessons, playlists, conversations and settings. If this Mac is wiped or replaced, you get it back in one click. It goes through no Mila server: only your account receives it.",
-        ),
         keys: "sauvegarde icloud drive dropbox google drive onedrive box proton pcloud nextcloud nuage cloud dossier cle usb disque emplacement restaurer historique audio videos synchroniser synchronisation fusionner appareils iphone ipad mac backup folder usb disk location restore history sync merge devices",
       },
       {
         id: "storage",
         icon: "disk",
         label: t("Stockage", "Storage"),
-        lead: t(
-          "Ce que Mila garde sur ce Mac, et des vidéos et des sons importés bien plus légers, à qualité presque identique.",
-          "What Mila keeps on this Mac, and imported videos and sounds that take far less space, at nearly identical quality.",
-        ),
         keys: "stockage espace disque place occupee go mo videos sons audio compression compresser alleger allegement leger lourd hevc h265 aac mono qualite originale compacte 720p 1080p modeles dictionnaires storage disk space used compress lighten lighter heavy quality original compact models dictionaries",
       },
       {
         id: "lingq",
         icon: "import",
         label: "LingQ",
-        lead: t(
-          "Retrouvez dans Mila tout votre parcours LingQ : mots connus et ignorés, LingQ avec leurs traductions et leurs notes, et les leçons de tous vos cours avec leur audio.",
-          "Bring your whole LingQ journey into Mila: known and ignored words, LingQs with their translations and notes, and the lessons of all your courses with their audio.",
-        ),
         keys: "lingq import cle api vocabulaire lecons key vocabulary lessons",
       },
     ],
@@ -204,9 +154,8 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
     tabs: [
       {
         id: "about",
-        icon: "orb",
+        icon: "info",
         label: t("À propos", "About"),
-        lead: t("Mila, ses nouveautés, sa visite guidée et ceux qui le rendent possible.", "Mila, what's new, its guided tour and those who make it possible."),
         keys: "a propos version mises a jour nouveautes visite guidee guide raccourcis clavier touches accueil credits dossier donnees about updates what's new whats new tour keyboard shortcuts keys welcome credits data folder code source logiciel libre licence gpl github source code free software license open source",
       },
     ],
@@ -222,7 +171,7 @@ function fold(s: string): string {
 }
 
 function matches(tab: Tab, q: string): boolean {
-  const hay = fold(`${tab.label} ${tab.lead} ${tab.keys}`);
+  const hay = fold(`${tab.label} ${tab.keys}`);
   return fold(q)
     .split(/\s+/)
     .filter(Boolean)
@@ -251,18 +200,13 @@ function ProfileNavItem({ on, onClick }: { on: boolean; onClick(): void }) {
   const me = useUser();
   return (
     <button data-tab="profile" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className={`set-nav-item set-nav-me ${on ? "on" : ""}`} onClick={onClick} title={t("Profil", "Profile")}>
-      {on && <motion.span layoutId="set-nav-pill" className="set-nav-pill" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-      <Avatar size={36} className={on ? "lit" : ""} />
+      <Avatar size={30} />
       <span className="set-nav-label">
         <strong>{me.name || t("Votre profil", "Your profile")}</strong>
-        <small>{me.name ? t("Profil", "Profile") : t("Nom, avatar, envies", "Name, avatar, interests")}</small>
+        <small>{me.name ? t("Profil", "Profile") : t("Profil", "Profile")}</small>
       </span>
     </button>
   );
-}
-
-function TabIcon({ tab, size = 16 }: { tab: Tab; size?: number }) {
-  return tab.icon === "orb" ? <Orb size={size - 2} /> : <Icon name={tab.icon} size={size} />;
 }
 
 export function Settings() {
@@ -271,7 +215,6 @@ export function Settings() {
   // iPhone : la liste des catégories, puis la page choisie (« ‹ Réglages » y ramène)
   const compact = useCompact();
   const paneOpen = useApp((s) => s.settingsPane);
-  const still = !!useReducedMotion();
   const [query, setQuery] = useState("");
   const mainRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
@@ -282,6 +225,7 @@ export function Settings() {
   const found = query.trim() ? tabs.filter((x) => matches(x, query)) : tabs;
 
   const pick = (id: SettingsTab) => {
+    if (id !== tab) mainRef.current?.scrollTo(0, 0);
     if (id !== tab || (compact && !paneOpen)) openSettings(id);
   };
 
@@ -291,7 +235,10 @@ export function Settings() {
   useEffect(() => {
     // sur iPhone, la liste trouvée reste sous les yeux : on touche la page voulue
     if (compact) return;
-    if (query.trim() && first && !shown) openSettings(first);
+    if (query.trim() && first && !shown) {
+      mainRef.current?.scrollTo(0, 0);
+      openSettings(first);
+    }
   }, [query, first, shown, openSettings, compact]);
 
   // ↑ ↓ dans le menu : page précédente ou suivante (parmi celles trouvées)
@@ -312,25 +259,15 @@ export function Settings() {
       <div className={`settings-shell ${compact ? (paneOpen ? "m-pane" : "m-list") : ""}`}>
         <nav className="set-nav" ref={navRef} aria-label={t("Catégories des réglages", "Settings categories")} onKeyDown={onNavKey}>
           <h1 className="set-nav-title">{t("Réglages", "Settings")}</h1>
-          <label className="set-search">
-            <Icon name="search" size={14} />
-            <input
-              value={query}
-              placeholder={t("Rechercher", "Search")}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setQuery("");
-                if (e.key === "Enter" && found[0]) pick(found[0].id);
-              }}
-              aria-label={t("Rechercher un réglage", "Search for a setting")}
-              spellCheck={false}
-            />
-            {query && (
-              <button className="set-search-clear" onClick={() => setQuery("")} aria-label={t("Effacer la recherche", "Clear the search")}>
-                <Icon name="close" size={11} stroke={2.2} />
-              </button>
-            )}
-          </label>
+          <SearchField
+            label={t("Rechercher un réglage", "Search settings")}
+            value={query}
+            onChange={setQuery}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+              if (e.key === "Enter" && found[0]) pick(found[0].id);
+            }}
+          />
           <div className="set-nav-list" role="tablist" aria-orientation="vertical">
             {all.map((g, gi) => {
               const shown = g.tabs.filter((x) => found.includes(x));
@@ -354,10 +291,7 @@ export function Settings() {
                         onClick={() => pick(x.id)}
                         title={x.label}
                       >
-                        {on && <motion.span layoutId="set-nav-pill" className="set-nav-pill" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-                        <span className={`set-tile ${on ? "lit" : ""}`}>
-                          <TabIcon tab={x} size={15} />
-                        </span>
+                        <Icon name={x.icon} size={16} />
                         <span className="set-nav-label">{x.label}</span>
                         {badge && <span className={`set-badge ${badge}`} />}
                       </button>
@@ -368,60 +302,25 @@ export function Settings() {
             })}
             {!found.length && <p className="set-nav-empty">{t("Aucun réglage ne correspond.", "No setting matches.")}</p>}
           </div>
-          <p className="set-nav-foot">
-            {t("Les modèles locaux fonctionnent hors ligne.", "Local models work offline.")}
-          </p>
         </nav>
 
         <div className="set-main" ref={mainRef} role="tabpanel" aria-label={current.label}>
-          <AnimatePresence
-            mode="wait"
-            initial={false}
-            onExitComplete={() => {
-              // chaque page s'ouvre en haut
-              if (mainRef.current) mainRef.current.scrollTop = 0;
-            }}
-          >
-            <motion.div
-              key={current.id}
-              className="set-pane"
-              initial={still ? { opacity: 0 } : { opacity: 0, y: 12, filter: "blur(6px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              exit={still ? { opacity: 0 } : { opacity: 0, y: -6, filter: "blur(4px)" }}
-              transition={{ duration: 0.26, ease: EASE }}
-            >
-              {compact && (
-                <button className="set-back" onClick={() => useApp.setState({ settingsPane: false })}>
-                  <Icon name="back" size={18} /> {t("Réglages", "Settings")}
+          <div key={current.id} className="set-pane">
+            {compact && (
+              <button className="set-back" onClick={() => useApp.setState({ settingsPane: false })}>
+                <Icon name="back" size={18} /> {t("Réglages", "Settings")}
+              </button>
+            )}
+            <header className="set-pane-head">
+              <h2>{current.label}</h2>
+              {current.id === "ai" && (
+                <button className="btn sm soft" onClick={() => useApp.getState().openGuide(3)}>
+                  {t("Guide des modèles", "Model guide")}
                 </button>
               )}
-              <header className="set-pane-head">
-                <motion.span
-                  className="set-pane-icon"
-                  initial={still ? false : { scale: 0.7, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 22, delay: 0.05 }}
-                >
-                  <TabIcon tab={current} size={22} />
-                </motion.span>
-                <div>
-                  <h2>{current.label}</h2>
-                  <p>
-                    {current.lead}
-                    {current.id === "ai" && (
-                      <>
-                        {" "}
-                        <button className="guide-more" onClick={() => useApp.getState().openGuide(3)}>
-                          {t("Qu'est-ce qu'un modèle ?", "What is a model?")}
-                        </button>
-                      </>
-                    )}
-                  </p>
-                </div>
-              </header>
-              <Pane tab={current.id} />
-            </motion.div>
-          </AnimatePresence>
+            </header>
+            <Pane tab={current.id} />
+          </div>
         </div>
       </div>
     </>
@@ -484,7 +383,7 @@ function GeneralPane() {
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
-              <strong>{t("Mila en", "Mila in")}</strong>
+              <strong>{t("Langue", "Language")}</strong>
             </div>
             <Segmented
               id="ui-lang"
@@ -499,19 +398,28 @@ function GeneralPane() {
           </div>
         </div>
       </Section>
-      <Section
-        title={t("Apparence", "Appearance")}
-        note={t("« Système » suit le Mac : l'aube le jour, une nuit chaude le soir.", "“System” follows your Mac: dawn by day, a warm night in the evening.")}
-      >
-        <ThemePicker value={settings.theme || "system"} onChange={(v) => void setSetting("theme", v)} />
+      <Section title={t("Apparence", "Appearance")}>
+        <div className="set-card">
+          <div className="set-row">
+            <div className="grow">
+              <strong>{t("Thème", "Theme")}</strong>
+              <span>{t("Système suit l’apparence de votre appareil.", "System follows your device’s appearance.")}</span>
+            </div>
+            <Segmented
+              id="appearance"
+              label={t("Thème", "Theme")}
+              value={settings.theme || "system"}
+              onChange={(v) => void setSetting("theme", v)}
+              options={[
+                { value: "system", label: t("Système", "System") },
+                { value: "light", label: t("Clair", "Light") },
+                { value: "dark", label: t("Sombre", "Dark") },
+              ]}
+            />
+          </div>
+        </div>
       </Section>
-      <Section
-        title={t("Bibliothèque", "Library")}
-        note={t(
-          "Grandes cartes avec un extrait, petites cartes pour en voir davantage, ou une liste comme dans le Finder, triée d'un clic sur le titre d'une colonne.",
-          "Large cards with an excerpt, small cards to see more at once, or a list like in Finder, sorted with a click on a column title.",
-        )}
-      >
+      <Section title={t("Bibliothèque", "Library")}>
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
@@ -523,8 +431,8 @@ function GeneralPane() {
               value={settings.library_view || "large"}
               onChange={(v) => void setSetting("library_view", v)}
               options={[
-                { value: "large", label: t("Grandes cartes", "Large cards") },
-                { value: "small", label: t("Petites cartes", "Small cards") },
+                { value: "large", label: t("Grande galerie", "Large gallery") },
+                { value: "small", label: t("Petite galerie", "Small gallery") },
                 { value: "list", label: t("Liste", "List") },
               ]}
             />
@@ -532,56 +440,6 @@ function GeneralPane() {
         </div>
       </Section>
     </>
-  );
-}
-
-/** Thème : trois petites fenêtres d’Umbra, en clair, en sombre, ou partagées. */
-function ThemePicker({ value, onChange }: { value: string; onChange(v: string): void }) {
-  const opts = [
-    { v: "system", label: t("Système", "System") },
-    { v: "light", label: t("Clair", "Light") },
-    { v: "dark", label: t("Sombre", "Dark") },
-  ];
-  const art = (base: "light" | "dark") => (
-    <span className={`theme-art paper-${base}`}>
-      <i className="ta-side">
-        <b className="ta-orb" />
-        <b />
-        <b />
-        <b />
-      </i>
-      <i className="ta-main">
-        <b className="ta-title" />
-        <span className="ta-line">
-          <b className="ta-w s4" />
-          <b className="ta-w s0" />
-          <b className="ta-w s4" />
-        </span>
-        <span className="ta-line">
-          <b className="ta-w s1" />
-          <b className="ta-w s4" />
-          <b className="ta-w s0" />
-        </span>
-      </i>
-    </span>
-  );
-  return (
-    <div className="theme-picker" role="radiogroup" aria-label={t("Thème", "Theme")}>
-      {opts.map((o) => (
-        <button key={o.v} role="radio" aria-checked={value === o.v} className={`theme-opt ${value === o.v ? "on" : ""}`} onClick={() => onChange(o.v)}>
-          {value === o.v && <motion.span layoutId="theme-ring" className="look-ring" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
-          {o.v === "system" ? (
-            <span className="theme-split">
-              {art("light")}
-              {art("dark")}
-            </span>
-          ) : (
-            art(o.v as "light" | "dark")
-          )}
-          <span className="theme-label">{o.label}</span>
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -1151,7 +1009,6 @@ function ModelLine({ m }: { m: ModelRow }) {
 
 function AiPane() {
   const settings = useApp((s) => s.settings);
-  const online = useOnline();
   const setSetting = useApp((s) => s.setSetting);
   const models = useApp((s) => s.models);
   const download = useApp((s) => s.download);
@@ -1173,27 +1030,20 @@ function AiPane() {
   return (
     <>
       <OnlineSection />
-      <Section
-        title={t("Puissance", "Power")}
-        note={
-          t("Plus le modèle est grand, plus il saisit les nuances, mais plus il pèse et demande de mémoire.", "The bigger the model, the more nuance it catches, but the more space and memory it needs.") +
-          ((online.on || online.explain) ? " " + t("Avec l'IA en ligne, il sert hors connexion et pour ce qui reste sur ce Mac.", "With the online AI, it's used offline and for whatever stays on this Mac.") : "")
-        }
-      >
-        <div className="profile-grid">
-          {PROFILES.map((p) => (
-            <button key={p.id} className={`profile ${activeProfile === p.id ? "on" : ""}`} onClick={() => pickProfile(p.id)}>
-              <span className="rays">
-                {[1, 2, 3].map((r) => (
-                  <i key={r} className={r <= p.rays ? "on" : ""} />
-                ))}
+      <Section title={t("Profils des modèles", "Model profiles")}>
+        <div className="set-card">
+          {PROFILES.map((profile) => (
+            <button type="button" className="set-row model-choice" key={profile.id}
+              aria-pressed={activeProfile === profile.id} onClick={() => pickProfile(profile.id)}>
+              <span className="grow">
+                <strong>{profile.name}</strong>
+                <span>{profile.desc}</span>
               </span>
-              <strong>{p.name}</strong>
-              <span>{p.desc}</span>
-              <span className="size">
-                {formatBytes(p.size)}
-                {isIOS && p.id === advised && <em className="padvised">{t("Conseillé pour ce Mac", "Advised for this Mac")}</em>}
+              <span className="muted num">
+                {formatBytes(profile.size)}
+                {isIOS && profile.id === advised && t(" · Conseillé", " · Recommended")}
               </span>
+              {activeProfile === profile.id && <Icon name="check" size={16} />}
             </button>
           ))}
         </div>
@@ -1202,15 +1052,15 @@ function AiPane() {
       <Section title={t("Modèles locaux", "Local models")} note={t("Téléchargez un modèle pour les fonctions configurées sur Modèle local.", "Download a model for features set to Local model.")}>
         <div className="set-card">{lines("llm")}</div>
       </Section>
-      <Section title={t("Transcription audio et vidéo", "Audio and video transcription")} note={t("Whisper écoute vos fichiers et vos vidéos, et situe chaque mot dans le temps pour la lanterne.", "Whisper listens to your files and videos, and places each word in time for the lantern.")}>
+      <Section title={t("Transcription audio et vidéo", "Audio and video transcription")} note={t("Whisper transcrit et synchronise les mots avec le son.", "Whisper transcribes speech and aligns each word with the audio.")}>
         <div className="set-card">{lines("asr")}</div>
       </Section>
       <Section
         title={t("Texte des transcriptions", "Transcript text")}
         note={
           t(
-            "Facultatif, conseillé : un second modèle écrit le texte, plus juste et sans phrase sautée, et Whisper repère chaque mot dans le temps pour la lanterne. Qwen3-ASR sert dans 15 langues, dont le japonais, le coréen et l'arabe ; Parakeet, plus léger et plus rapide, dans 18 langues européennes, dont l'ukrainien, le croate et le lituanien. Chacun ne sert que là où il a été mesuré au moins aussi juste que Whisper seul ; avec les deux, Mila prend le meilleur.",
-            "Optional, recommended: a second model writes the text, more accurately and without skipped sentences, and Whisper times each word for the lantern. Qwen3-ASR works in 15 languages, including Japanese, Korean and Arabic; Parakeet, lighter and faster, in 18 European languages, including Ukrainian, Croatian and Lithuanian. Each one is only used where it was measured at least as accurate as Whisper alone; with both, Mila picks the better one.",
+            "Un modèle facultatif peut améliorer le texte pendant que Whisper synchronise les mots. Qwen3-ASR prend en charge 15 langues et Parakeet 18 langues européennes.",
+            "An optional model can improve the transcript while Whisper aligns the words. Qwen3-ASR supports 15 languages and Parakeet supports 18 European languages.",
           ) +
           " " +
           (writer
@@ -1383,15 +1233,10 @@ function AboutPane() {
   return (
     <>
       <div className="about-hero">
-        <span className="about-orb">
-          <Orb size={58} />
-        </span>
+        <img src={appIcon} width={72} height={72} alt="" />
         <div>
           <strong className="about-name">Mila</strong>
-          <span className="about-version num">{version ? t(`Version ${version}`, `Version ${version}`) : ""}</span>
-          <span className="about-tag">
-            {t("Apprendre une langue en lisant et en écoutant. Toute l'intelligence vit sur votre Mac.", "Learn a language by reading and listening. All the intelligence lives on your Mac.")}
-          </span>
+          {version && <span className="about-version num">{t(`Version ${version}`, `Version ${version}`)}</span>}
         </div>
       </div>
 

@@ -501,19 +501,19 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
       <WindowBar title={t("Entraînement", "Training")}>
         {!drill && (
           <ToolButton onClick={onLightning}>
-            {t("Cartes éclair", "Lightning Cards")}
+            <Icon name="cards" size={15} /> {t("Cartes éclair", "Lightning cards")}
           </ToolButton>
         )}
       </WindowBar>
       <div className="view training-view">
         <div className="view-inner">
-          <header className="page-head">
-            <div>
+          {!drill && (
+            <header className="page-head">
               <h1>{t("Entraînement", "Training")}</h1>
-            </div>
-          </header>
+            </header>
+          )}
       {drill ? (
-        <section className="training-drill">
+        <section className="training-drill" aria-label={t("Exercice", "Practice drill")}>
           <div className="training-toolbar">
             <button className="btn ghost" onClick={() => setDrill(null)}>{t("Retour aux mots", "Back to words")}</button>
             {revealPicker}
@@ -595,26 +595,28 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
               <p className="muted">{t("Les clips manquants sont créés à la lecture et mis en cache. Azure utilise votre quota.", "Missing clips are generated on first play and saved. Azure generation uses your speech quota.")}</p>
             </section></div>
           )}
-          <h2 className="training-setup-title">{t("Préparer un exercice", "Set up a drill")}</h2>
-          <Segmented id="training-difficulty" label={t("Difficulté", "Difficulty")} value={difficulty}
-            onChange={(v) => { setDifficulty(v); setLimit(100); }}
-            options={[{ value: "all", label: t("Toutes", "All levels") }, ...tiers]} />
-          <div className="training-toolbar">
-            <Segmented id="training-recall" label={t("Dernier résultat", "Last result")} value={filter}
-              onChange={(v) => { setFilter(v); setLimit(100); }}
-              options={[
-                { value: "all", label: t("Tous", "All words") },
-                { value: "unchecked", label: t("Non cochés", "Unchecked") },
-                { value: "checked", label: t("Cochés", "Checked") },
-              ]} />
-            <div className="training-shuffle">
-              <span>{t("Mélanger", "Shuffle")}</span>
-              <Switch label={t("Mélanger", "Shuffle")} on={shuffle} onChange={setShuffle} />
+          <section className="training-setup" aria-label={t("Exercice", "Drill setup")}>
+            <h2 className="training-setup-title">{t("Exercice", "Drill setup")}</h2>
+            <Segmented id="training-difficulty" label={t("Difficulté", "Difficulty")} value={difficulty}
+              onChange={(v) => { setDifficulty(v); setLimit(100); }}
+              options={[{ value: "all", label: t("Toutes", "All levels") }, ...tiers]} />
+            <div className="training-toolbar">
+              <Segmented id="training-recall" label={t("Dernier résultat", "Last result")} value={filter}
+                onChange={(v) => { setFilter(v); setLimit(100); }}
+                options={[
+                  { value: "all", label: t("Tous", "All words") },
+                  { value: "unchecked", label: t("Non cochés", "Unchecked") },
+                  { value: "checked", label: t("Cochés", "Checked") },
+                ]} />
+              <div className="training-shuffle">
+                <span>{t("Mélanger", "Shuffle")}</span>
+                <Switch label={t("Mélanger", "Shuffle")} on={shuffle} onChange={setShuffle} />
+              </div>
+              {revealPicker}
+              <button className="btn primary" disabled={!practice.length} onClick={start}>{t("S’entraîner", "Start drill")} · {practice.length}</button>
             </div>
-            {revealPicker}
-            <button className="btn primary" disabled={!practice.length} onClick={start}>{t("S’entraîner", "Start drill")} · {practice.length}</button>
-          </div>
-          {candidates.length > practice.length && <p className="muted">{t("Les mots sans définition attendent dans la liste. Créez leurs définitions pour les ajouter à l’exercice.", "Words without a definition stay in the list. Generate definitions to include them in the drill.")}</p>}
+          </section>
+          {candidates.length > practice.length && <p className="muted">{t("Ajoutez une définition pour inclure un mot dans l’exercice.", "Add a definition to include a word in the drill.")}</p>}
           <div className="training-list">
             {[...tiers, { value: "unsorted", label: t("Non classés", "Unsorted") }].map(({ value, label }) => {
               const levelWords = eligible.filter(({ term }) => (deck[term]?.difficulty ?? "unsorted") === value);

@@ -1,8 +1,7 @@
-import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
-import { Orb, Segmented } from "../components/ui";
+import { Segmented } from "../components/ui";
 import { SearchField, ToolButton, WindowBar } from "../presentation/WindowControls";
 import { api, errorText, isTauri } from "../lib/api";
 import { exportVocabulary } from "../lib/menu";
@@ -25,23 +24,29 @@ export function Vocabulary() {
   const [items, setItems] = useState<Term[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const request = useRef(0);
 
   const load = async (offset = 0) => {
+    const id = ++request.current;
     setLoading(true);
     try {
       const res = await api().termsList({ lang, filter, search, limit: PAGE, offset });
+      if (request.current !== id) return;
       setItems((prev) => (offset ? [...prev, ...res.items] : res.items));
       setTotal(res.total);
     } catch (e) {
-      toast(errorText(e), "error");
+      if (request.current === id) toast(errorText(e), "error");
     } finally {
-      setLoading(false);
+      if (request.current === id) setLoading(false);
     }
   };
 
   useEffect(() => {
     const t = window.setTimeout(() => void load(0), search ? 180 : 0);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      request.current++;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, filter, search]);
 
@@ -57,7 +62,7 @@ export function Vocabulary() {
     <>
       <WindowBar title={t("Vocabulaire", "Vocabulary")}>
         <SearchField
-          label={t("Chercher un mot ou un sens", "Search a word or a meaning")}
+          label={t("Chercher un mot ou un sens", "Search vocabulary")}
           value={search}
           onChange={setSearch}
         />
@@ -72,7 +77,7 @@ export function Vocabulary() {
           <header className="page-head">
             <div>
               <h1>{t("Vocabulaire", "Vocabulary")}</h1>
-              <p>{t(`Les mots et expressions que vous avez rencontrés ${inLang(lang)}.`, `The words and phrases you have met ${inLang(lang)}.`)}</p>
+              <p>{t(`Mots et expressions ${inLang(lang)}`, `Words and phrases ${inLang(lang)}`)}</p>
             </div>
             <span className="muted num">{count(total, "terme", "termes", "term", "terms")}</span>
           </header>
@@ -95,54 +100,48 @@ export function Vocabulary() {
 
           {!loading && items.length === 0 ? (
             <div className="empty">
-              <Orb size={40} />
-              <h3>{t("Rien ici pour l'instant", "Nothing here yet")}</h3>
-              <p>
-                {t(
-                  "Touchez les mots pendant la lecture : ils apparaîtront ici, avec leur traduction et la phrase où vous les avez croisés.",
-                  "Tap words while you read: they will appear here, with their translation and the sentence where you met them.",
-                )}
-              </p>
+              <Icon name="vocab" size={28} />
+              <h3>{t("Aucun terme", "No terms")}</h3>
+              <p>{search.trim()
+                ? t("Modifiez la recherche ou le filtre.", "Change the search or filter.")
+                : t("Les mots enregistrés dans le lecteur apparaissent ici.", "Words you save in the Reader appear here.")}</p>
             </div>
           ) : (
-            <div className="vocab-list">
-              <div className="vocab-row head">
-                <span>{t("Terme", "Term")}</span>
-                <span>{t("Sens", "Meaning")}</span>
-                <span>{t("Rencontré dans", "Met in")}</span>
-                <span>{t("Statut", "Status")}</span>
+            <div className="vocab-list" role="table" aria-label={t("Vocabulaire", "Vocabulary")} aria-busy={loading}>
+              <div className="vocab-row head" role="row">
+                <span role="columnheader">{t("Terme", "Term")}</span>
+                <span role="columnheader">{t("Sens", "Meaning")}</span>
+                <span role="columnheader">{t("Contexte", "Context")}</span>
+                <span role="columnheader">{t("Statut", "Status")}</span>
               </div>
-              {items.map((tm, i) => (
-                <motion.div
-                  key={tm.term}
-                  className="vocab-row"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: Math.min(i, 20) * 0.012 }}
-                >
-                  <span className="vocab-term" dir="auto" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              {items.map((tm) => (
+                <div key={tm.term} className="vocab-row" role="row">
+                  <span className="vocab-term" role="cell" lang={lang} dir="auto">
                     {tm.term}
                     <button
                       className="icon-btn"
                       style={{ width: 26, height: 26 }}
                       onClick={() => void pronounce(tm.term, lang, settings[`voice_${lang}`])}
                       aria-label={t(`Prononcer ${tm.term}`, `Pronounce ${tm.term}`)}
+                      title={t(`Prononcer ${tm.term}`, `Pronounce ${tm.term}`)}
                     >
                       <Icon name="speaker" size={14} />
                     </button>
                   </span>
-                  <span className={`vocab-tr ${tm.translation ? "" : "empty"}`} dir="auto">{tm.translation || <span className="muted">·</span>}</span>
-                  <span className={`vocab-ctx ${tm.context ? "" : "empty"}`} dir="auto" title={tm.context}>
+                  <span className="vocab-tr" role="cell" dir="auto">{tm.translation || <span className="muted">·</span>}</span>
+                  <span className="vocab-ctx" role="cell" lang={lang} dir="auto" title={tm.context}>
                     {tm.context || "·"}
                   </span>
-                  <span className="status-dots" role="radiogroup" aria-label={t(`Statut de ${tm.term}`, `Status of ${tm.term}`)}>
-                    {[1, 2, 3, 4].map((s) => (
-                      <button key={s} role="radio" aria-checked={tm.status === s} className={`s${s} ${tm.status === s ? "on" : ""}`} onClick={() => setStatus(tm, s)}>
-                        {s === 4 ? <Icon name="check" size={13} stroke={2.4} /> : s}
-                      </button>
-                    ))}
+                  <span role="cell">
+                    <span className="status-dots" role="group" aria-label={t(`Statut de ${tm.term}`, `Status of ${tm.term}`)}>
+                      {[1, 2, 3, 4].map((s) => (
+                        <button key={s} aria-pressed={tm.status === s} aria-label={s === 4 ? t("Connu", "Known") : t(`Niveau ${s}`, `Level ${s}`)} title={s === 4 ? t("Connu", "Known") : t(`Niveau ${s}`, `Level ${s}`)} className={`s${s} ${tm.status === s ? "on" : ""}`} onClick={() => setStatus(tm, s)}>
+                          {s === 4 ? <Icon name="check" size={13} stroke={2.4} /> : s}
+                        </button>
+                      ))}
+                    </span>
                   </span>
-                </motion.div>
+                </div>
               ))}
             </div>
           )}

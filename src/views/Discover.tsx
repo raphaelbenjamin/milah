@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CoverArt } from "../components/Cover";
 import { Icon, type IconName } from "../components/Icon";
 import { prefetchStream } from "../components/Preview";
-import { Menu, Orb, ScrollTop, Segmented, useGlow } from "../components/ui";
+import { Menu, Orb, ScrollTop, Segmented } from "../components/ui";
 import { WindowBar } from "../presentation/WindowControls";
 import { formatWhen } from "../lib/backup";
 import { grainTexture, youtubeId } from "../lib/covers";
@@ -41,14 +41,6 @@ function kindLabel(it: DiscoverItem): string {
 function sourceLabel(it: DiscoverItem): string {
   if (youtubeId(it.url)) return t("Voir sur YouTube", "Watch on YouTube");
   return it.kind === "text" ? t("Lire sur le site", "Read on the site") : t("Écouter sur le site", "Listen on the site");
-}
-
-/** Ce que devient l'élément une fois choisi, dit simplement. */
-function whatHappens(it: DiscoverItem): string {
-  if (it.lesson_id) return t("Déjà dans votre bibliothèque : reprenez là où vous en étiez.", "Already in your library: pick up where you left off.");
-  if (it.kind === "text") return t("L'article devient une leçon de lecture. Trop riche ? Le bouton « Simplifier » le réécrit à votre niveau.", "The article becomes a reading lesson. Too rich? The “Simplify” button rewrites it at your level.");
-  if (it.page_text) return t("Le son et le texte publié par la source : la lanterne suit la voix, mot à mot.", "The sound and the text published by the source: the lantern follows the voice, word by word.");
-  return t("Regardez ou écoutez d'abord ; si ça vous plaît, Mila en fait une leçon pendant que vous continuez d'explorer.", "Watch or listen first; if you like it, Mila turns it into a lesson while you keep exploring.");
 }
 
 /** Toucher un élément : la leçon s'il en est déjà une, sinon l'aperçu (regarder, écouter, lire). */
@@ -124,7 +116,6 @@ function FindThumb({ item, big = false }: { item: DiscoverItem; big?: boolean })
 }
 
 function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang: LangCode; index: number; intro: boolean; seen: number }) {
-  const glow = useGlow<HTMLDivElement>();
   const [menu, setMenu] = useState(false);
   const open = useOpenItem();
   const warm = useWarm(item);
@@ -140,7 +131,7 @@ function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: intro ? Math.min(index, 7) * 0.045 : 0, type: "spring", stiffness: 260, damping: 28 }}
     >
-      <div className={`find-card glow-surface ${item.lesson_id ? "done" : ""}`} ref={glow.ref} onMouseMove={glow.onMouseMove} {...warm}>
+      <div className={`find-card ${item.lesson_id ? "done" : ""}`} {...warm}>
         <button className="lesson-hit" onClick={() => open(item)} aria-label={item.lesson_id ? t(`Ouvrir ${title}`, `Open ${title}`) : t(`Aperçu de ${title}`, `Preview ${title}`)} />
         <FindThumb item={item} />
         {isNew(item, seen) && <span className="find-new">{t("Nouveau", "New")}</span>}
@@ -242,21 +233,13 @@ function Shelf({ title, hint, items, lang, seen, intro }: { title: string; hint:
 
 /** « À la une pour vous » : la plus belle trouvaille du jour, à votre niveau. */
 function FindHero({ item, lang }: { item: DiscoverItem; lang: LangCode }) {
-  const glow = useGlow<HTMLDivElement>();
   const open = useOpenItem();
   const warm = useWarm(item);
   const enqueue = useImports((s) => s.enqueue);
   const verb = item.kind === "text" ? t("Lire", "Read") : item.kind === "audio" ? t("Écouter", "Listen") : t("Regarder", "Watch");
   const facts = [item.source_name, kindLabel(item), item.duration > 0 ? formatDuration(item.duration) : "", ago(item.published)].filter(Boolean);
   return (
-    <motion.div
-      className="find-hero glow-surface"
-      ref={glow.ref}
-      onMouseMove={glow.onMouseMove}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ type: "spring", stiffness: 220, damping: 26 }}
-    >
+    <section className="find-hero">
       <button className="find-hero-media" onClick={() => open(item)} aria-label={cleanTitle(item.title)} {...warm}>
         <FindThumb item={item} big />
         {!item.lesson_id && item.kind !== "text" && (
@@ -266,22 +249,15 @@ function FindHero({ item, lang }: { item: DiscoverItem; lang: LangCode }) {
         )}
       </button>
       <div className="find-hero-body">
-        <span className="eyebrow find-eyebrow">
-          <Icon name="sparkle" size={13} /> {t("À la une pour vous", "Picked for you")}
-          <LevelChip item={item} />
-        </span>
-        <h2 className="display" dir="auto">
-          {cleanTitle(item.title)}
-        </h2>
-        <p className="find-hero-facts num">{facts.join(" · ")}</p>
+        <h2 dir="auto">{cleanTitle(item.title)}</h2>
+        <p className="find-hero-facts num">{facts.join(" · ")} <LevelChip item={item} /></p>
         {item.summary && (
           <p className="hero-excerpt" dir="auto">
             {item.summary}
           </p>
         )}
-        <p className="find-hero-hint">{whatHappens(item)}</p>
         <div className="hero-foot">
-          <button className="btn primary lg glow" onClick={() => open(item)}>
+          <button className="btn primary" onClick={() => open(item)}>
             <Icon name={item.lesson_id ? "book" : item.kind === "text" ? "text" : "play"} size={17} /> {item.lesson_id ? t("Ouvrir la leçon", "Open the lesson") : verb}
           </button>
           {!item.lesson_id && (
@@ -295,19 +271,18 @@ function FindHero({ item, lang }: { item: DiscoverItem; lang: LangCode }) {
           <JobBadge jobKey={item.url} />
         </div>
       </div>
-    </motion.div>
+    </section>
   );
 }
 
 /** La lumière cherche : cartes fantômes traversées d'un reflet, pendant la première lecture. */
 function Searching({ lang, progress, tools }: { lang: LangCode; progress: number; tools: boolean }) {
   return (
-    <div className="disc-searching">
+    <div className="disc-searching" role="status">
       <div className="disc-searching-head">
         <Orb size={30} />
         <div>
-          <strong>{tools ? t("Installation des composants vidéo, une seule fois…", "Installing the video components, just once…") : t(`Mila parcourt les sources ${inLang(lang)}…`, `Mila is reading the sources ${inLang(lang)}…`)}</strong>
-          <span className="muted">{t("Chaînes, podcasts et journaux : quelques secondes.", "Channels, podcasts and newspapers: a few seconds.")}</span>
+          <strong>{tools ? t("Installation des composants vidéo, une seule fois…", "Installing the video components, just once…") : t(`Recherche de contenus ${inLang(lang)}…`, `Finding content ${inLang(lang)}…`)}</strong>
         </div>
       </div>
       <div className="bar live disc-searching-bar">
@@ -530,7 +505,7 @@ export function Discover({ lang }: { lang: LangCode }) {
                     <p>{t("La recherche en arrière-plan est coupée dans les Réglages : Mila ne cherche que lorsque vous le lui demandez.", "Background search is turned off in Settings: Mila only looks when you ask it to.")}</p>
                   </>
                 )}
-                <button className="btn primary lg glow" onClick={() => void refresh(lang)}>
+                <button className="btn primary" onClick={() => void refresh(lang)}>
                   <Icon name="refresh" size={16} /> {autoOn ? t("Réessayer", "Try again") : t("Chercher maintenant", "Look now")}
                 </button>
               </div>
@@ -656,7 +631,6 @@ export function DiscoverView() {
           <header className="page-head">
             <div>
               <h1>{t("Découvrir", "Discover")}</h1>
-              <p>{t(`Des vidéos, des podcasts, des chansons et des articles ${inLang(lang)}, à votre niveau.`, `Videos, podcasts, songs and articles ${inLang(lang)}, at your level.`)}</p>
             </div>
           </header>
           <Discover lang={lang} />

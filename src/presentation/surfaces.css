@@ -36,7 +36,7 @@
 
 /* ---------- Unify All Views onto the Reading Room Palette ---------- */
 
-.app.immersive {
+:is(.app.immersive, .ob) {
   --bg: var(--room-paper);
   --bg-elev: var(--room-elev);
   --bg-sunk: var(--room-paper);
@@ -63,6 +63,18 @@
   background: var(--room-paper);
   color: var(--room-ink);
   font-family: var(--room-font);
+}
+
+.app.immersive:not(.compact) .mila-route:not([data-view="reader"]) {
+  padding-block-end: var(--dock-clearance);
+}
+
+.app.immersive:not(.compact) :is(.view-inner, .collection, .set-pane, .set-nav, .chat-main, .chat-side) {
+  padding-block-end: 20px;
+}
+
+.app.immersive:not(.compact):has(.lib-selbar) .collection {
+  padding-block-end: 68px;
 }
 
 .app.immersive .view {
@@ -125,7 +137,7 @@
 
 /* ---------- Shared Buttons & Interactive States ---------- */
 
-.app.immersive .btn,
+:is(.app.immersive, .ob) .btn,
 .sheet .btn,
 .menu .btn {
   font-family: var(--room-font);
@@ -137,7 +149,7 @@
   transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out), opacity 140ms var(--ease-out);
 }
 
-.app.immersive .btn.sm,
+:is(.app.immersive, .ob) .btn.sm,
 .sheet .btn.sm {
   font-size: 12px;
   min-height: 28px;
@@ -145,43 +157,43 @@
   border-radius: 7px;
 }
 
-.app.immersive .btn.soft,
+:is(.app.immersive, .ob) .btn.soft,
 .sheet .btn.soft {
   background: var(--room-fill);
   color: var(--room-ink);
   border: 1px solid transparent;
 }
 
-.app.immersive .btn.soft:hover:not(:disabled),
+:is(.app.immersive, .ob) .btn.soft:hover:not(:disabled),
 .sheet .btn.soft:hover:not(:disabled) {
   background: var(--room-fill-hover);
 }
 
-.app.immersive .btn.outline,
+:is(.app.immersive, .ob) .btn.outline,
 .sheet .btn.outline {
   background: transparent;
   color: var(--room-ink);
   border: 1px solid var(--room-rule-strong);
 }
 
-.app.immersive .btn.outline:hover:not(:disabled),
+:is(.app.immersive, .ob) .btn.outline:hover:not(:disabled),
 .sheet .btn.outline:hover:not(:disabled) {
   background: var(--room-fill);
 }
 
-.app.immersive .btn.ghost,
+:is(.app.immersive, .ob) .btn.ghost,
 .sheet .btn.ghost {
   background: transparent;
   color: var(--room-muted);
 }
 
-.app.immersive .btn.ghost:hover:not(:disabled),
+:is(.app.immersive, .ob) .btn.ghost:hover:not(:disabled),
 .sheet .btn.ghost:hover:not(:disabled) {
   background: var(--room-fill);
   color: var(--room-ink);
 }
 
-.app.immersive .btn.primary,
+:is(.app.immersive, .ob) .btn.primary,
 .sheet .btn.primary {
   background: var(--room-ink);
   color: var(--room-paper);
@@ -189,19 +201,19 @@
   box-shadow: none;
 }
 
-.app.immersive .btn.primary:hover:not(:disabled),
+:is(.app.immersive, .ob) .btn.primary:hover:not(:disabled),
 .sheet .btn.primary:hover:not(:disabled) {
   opacity: 0.9;
 }
 
-.app.immersive .btn:active:not(:disabled),
+:is(.app.immersive, .ob) .btn:active:not(:disabled),
 .sheet .btn:active:not(:disabled),
 .app.immersive .icon-btn:active:not(:disabled),
 .mila-tool:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-.app.immersive .btn:disabled,
+:is(.app.immersive, .ob) .btn:disabled,
 .sheet .btn:disabled,
 .mila-tool:disabled,
 .app.immersive .icon-btn:disabled {
@@ -209,13 +221,16 @@
   cursor: not-allowed;
 }
 
-.app.immersive .btn:focus-visible,
+:is(.app.immersive, .ob) .btn:focus-visible,
 .sheet .btn:focus-visible,
 .app.immersive .icon-btn:focus-visible,
 .mila-tool:focus-visible,
 .mila-picker:focus-visible,
-.app.immersive .segmented button:focus-visible,
-.app.immersive .switch:focus-visible,
+.pl-open:focus-visible,
+.ob :is(.ob-card, .ob-flag, .ob-me-opt):focus-visible,
+.sheet .segmented button:focus-visible,
+:is(.app.immersive, .ob) .segmented button:focus-visible,
+:is(.app.immersive, .ob) .switch:focus-visible,
 .sheet .switch:focus-visible,
 .menu-item:focus-visible {
   outline: 2px solid AccentColor;
@@ -241,7 +256,7 @@
 
 /* ---------- Segmented Controls, Switches, Inputs & Sliders ---------- */
 
-.app.immersive .segmented,
+:is(.app.immersive, .ob) .segmented,
 .sheet .segmented {
   background: var(--room-fill);
   border: 1px solid var(--room-rule);
@@ -250,7 +265,7 @@
   gap: 2px;
 }
 
-.app.immersive .segmented button,
+:is(.app.immersive, .ob) .segmented button,
 .sheet .segmented button {
   font-family: var(--room-font);
   font-size: 12.5px;
@@ -260,12 +275,12 @@
   padding: 5px 11px;
 }
 
-.app.immersive .segmented button.on,
+:is(.app.immersive, .ob) .segmented button.on,
 .sheet .segmented button.on {
   color: var(--room-ink);
 }
 
-.app.immersive .segmented .seg-pill,
+:is(.app.immersive, .ob) .segmented .seg-pill,
 .sheet .segmented .seg-pill {
   background: var(--room-elev);
   border: 1px solid var(--room-rule);
@@ -273,7 +288,7 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-.app.immersive .input,
+:is(.app.immersive, .ob) .input,
 .sheet .input,
 .app.immersive select.input,
 .sheet select.input {
@@ -286,7 +301,7 @@
   transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
-.app.immersive .input:focus,
+:is(.app.immersive, .ob) .input:focus,
 .sheet .input:focus,
 .app.immersive textarea.input:focus,
 .sheet textarea.input:focus {
@@ -296,13 +311,13 @@
   box-shadow: none;
 }
 
-.app.immersive .switch,
+:is(.app.immersive, .ob) .switch,
 .sheet .switch {
   background: var(--room-rule-strong);
   border: 0;
 }
 
-.app.immersive .switch.on,
+:is(.app.immersive, .ob) .switch.on,
 .sheet .switch.on {
   background: var(--accent);
 }
@@ -418,7 +433,6 @@
 .app.immersive .card,
 .app.immersive .vocab-list,
 .app.immersive .lib-list,
-.app.immersive .streak-hero,
 .app.immersive .period-card,
 .app.immersive .activity-card,
 .app.immersive .vocab-card,
@@ -522,7 +536,6 @@
 
 /* ---------- Playlists & Discover Surfaces ---------- */
 
-.app.immersive .pl-card,
 .app.immersive .pl-detail-head,
 .app.immersive .pl-rows,
 .app.immersive .find-card {
@@ -530,29 +543,6 @@
   border: 1px solid var(--room-rule);
   border-radius: 12px;
   box-shadow: none;
-}
-
-.app.immersive .pl-new {
-  background: var(--room-fill);
-  border: 1px dashed var(--room-rule-strong);
-  color: var(--room-ink);
-}
-
-.app.immersive .pl-new:hover {
-  background: var(--room-fill-hover);
-  border-color: var(--room-ink);
-}
-
-.app.immersive .pl-new-plus {
-  background: var(--room-elev);
-  color: var(--room-ink);
-  border: 1px solid var(--room-rule);
-  box-shadow: none;
-}
-
-.app.immersive .find-card:hover,
-.app.immersive .pl-card:hover {
-  border-color: var(--room-rule-strong);
 }
 
 /* ---------- Chat Surface ---------- */
@@ -576,12 +566,6 @@
 
 .app.immersive .chat-item.on {
   color: var(--room-ink);
-}
-
-.app.immersive .chat-pill {
-  background: var(--room-selected);
-  border: 0;
-  box-shadow: none;
 }
 
 .app.immersive .chat-compose,
@@ -611,25 +595,14 @@
   display: none;
 }
 
-.app.immersive .set-search {
-  background: var(--room-fill);
-  border: 1px solid transparent;
-  border-radius: 8px;
+.set-nav > .mila-search {
+  min-height: 32px;
+  margin-block-end: 10px;
 }
 
-.app.immersive .set-search:focus-within {
-  outline: 2px solid AccentColor;
-  border-color: transparent;
-}
-
-.app.immersive .set-nav-pill {
-  background: var(--room-selected);
-  border: 0;
-  box-shadow: none;
-}
-
-.app.immersive .set-nav-item.on {
-  color: var(--room-ink);
+.set-nav > .mila-search input {
+  width: 100%;
+  min-width: 0;
 }
 
 .app.immersive .set-main {
@@ -638,24 +611,7 @@
 }
 
 .app.immersive .set-pane {
-  padding-bottom: 118px;
-}
-
-.app.immersive .set-pane-head h2 {
-  font: 650 24px / 1.18 var(--room-font);
-  letter-spacing: -0.03em;
-  color: var(--room-ink);
-}
-
-.app.immersive .set-pane-icon {
-  background: var(--room-fill);
-  color: var(--room-ink);
-  border: 1px solid var(--room-rule);
-  box-shadow: none;
-}
-
-.app.immersive .set-pane-icon::after {
-  display: none;
+  padding-block: 24px 118px;
 }
 
 .app.immersive .set-card {
@@ -680,34 +636,6 @@
 .app.immersive .set-row .select:focus-visible {
   outline: 2px solid AccentColor;
   outline-offset: 2px;
-}
-
-/* ---------- Import Sheet Surface ---------- */
-
-.sheet .import-tabs {
-  background: var(--room-fill);
-  border: 1px solid var(--room-rule);
-  border-radius: 10px;
-  padding: 3px;
-}
-
-.sheet .import-tab {
-  border-radius: 8px;
-  color: var(--room-muted);
-  background: transparent;
-  border: 1px solid transparent;
-}
-
-.sheet .import-tab:hover:not(.on) {
-  background: var(--room-fill);
-  color: var(--room-ink);
-}
-
-.sheet .import-tab.on {
-  background: var(--room-elev);
-  color: var(--room-ink);
-  border: 1px solid var(--room-rule);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 /* ---------- Empty, Loading & Error States ---------- */
@@ -748,13 +676,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app.immersive .btn,
+  :is(.app.immersive, .ob) .btn,
   .sheet .btn,
   .app.immersive .icon-btn,
   .mila-tool {
     transition: none;
   }
-  .app.immersive .btn:active:not(:disabled),
+  :is(.app.immersive, .ob) .btn:active:not(:disabled),
   .sheet .btn:active:not(:disabled),
   .app.immersive .icon-btn:active:not(:disabled),
   .mila-tool:active:not(:disabled) {

@@ -1,3 +1,4 @@
+import { ToolButton } from "../../presentation/WindowControls";
 import { ExplanationParts, ReaderExplain } from "./ReaderExplain";
 import { displayText } from "../../lib/tokenize";
 import { AnimatePresence, motion } from "motion/react";
@@ -441,13 +442,13 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
                 </span>
               )}
             </h2>
-            <div style={{ display: "flex", gap: 2 }}>
-              <button className="icon-btn" onClick={() => void pronounce(sel.surface, lang, settings[`voice_${lang}`])} aria-label={t("Prononcer", "Pronounce")}>
-                <Icon name="speaker" size={18} />
-              </button>
-              <button className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")}>
-                <Icon name="close" size={16} />
-              </button>
+            <div className="wp-word-actions">
+              <ToolButton onClick={() => void pronounce(sel.surface, lang, settings[`voice_${lang}`])} aria-label={t("Prononcer", "Pronounce")} title={t("Prononcer", "Pronounce")}>
+                <Icon name="speaker" size={16} />
+              </ToolButton>
+              <ToolButton onClick={onClose} aria-label={t("Fermer", "Close")} title={t("Fermer", "Close")}>
+                <Icon name="close" size={15} />
+              </ToolButton>
             </div>
           </div>
         </div>
@@ -460,7 +461,7 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
           </button>
         )}
 
-        <div className="wp-block wp-sense">
+        <div className="wp-block wp-sense" aria-busy={aiState === "loading" || aiState === "stream"}>
           {aiState === "nomodel" ? (
             <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
               {llmDownloading
@@ -469,8 +470,8 @@ export function WordPanel({ lang, sel, term, preparedExplanation, preparedTransl
                     "The translation model is downloading. The translation in context will appear here as soon as it's ready.",
                   )
                 : t(
-                    "La traduction en contexte demande une IA : un modèle sur ce Mac, ou une IA en ligne dans les réglages.",
-                    "Translation in context needs an AI: a model on this Mac, or an online AI in Settings.",
+                    "Installez un modèle local ou configurez un fournisseur dans les réglages.",
+                    "Install a local model or set up a provider in Settings.",
                   )}
               {!llmDownloading && (
                 <button className="btn sm soft" onClick={() => openSettings("ai")}>

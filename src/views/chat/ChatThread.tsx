@@ -2,15 +2,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { Markdown, frenchSpaces, plainText } from "../../components/Markdown";
-import { Orb } from "../../components/ui";
 import { api } from "../../lib/api";
-import { attachedLesson, efforts, langWithArticle, suggestions, useChat, type LessonRef, type Pending, type Suggestion } from "../../lib/chat";
+import { attachedLesson, efforts, suggestions, useChat, type LessonRef, type Pending, type Suggestion } from "../../lib/chat";
 import { count, t } from "../../lib/i18n";
 import { inLang } from "../../lib/langs";
 import { useOnline } from "../../lib/online";
 import { useApp } from "../../lib/store";
 import type { ChatEffort, ChatMessage, LangCode, LessonSummary } from "../../lib/types";
-import { useUserName } from "../../lib/user";
 
 /**
  * Conversation avec l'IA (sur ce Mac ou en ligne) : messages, réponse qui s'écrit, réflexion,
@@ -52,7 +50,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
       <div className="chat-scroll" ref={scrollRef} onScroll={onScroll}>
         <div className="chat-inner">
           {empty ? (
-            <Welcome key={thread?.chat.id ?? "new"} lang={lang} lesson={lesson} compact={compact} />
+            <Welcome key={thread?.chat.id ?? "new"} lang={lang} lesson={lesson} />
           ) : (
             messages.map((m) => <Message key={m.id} m={m} lang={lang} />)
           )}
@@ -85,7 +83,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
 
 // ---------- messages ----------
 
-function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef | null; compact: boolean }) {
+function Welcome({ lang, lesson }: { lang: LangCode; lesson: LessonRef | null }) {
   const online = useOnline();
   const send = useChat((s) => s.send);
   const busy = useChat((s) => !!s.pending);
@@ -96,62 +94,30 @@ function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef 
     useChat.getState().setDraft(q.text);
     useChat.getState().focus();
   };
-  const name = useUserName();
   return (
-    <motion.div className="chat-welcome" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}>
-      <div className="chat-dawn" aria-hidden="true">
-        <Orb size={compact ? 30 : 42} />
-      </div>
-      <h2>
-        {frenchSpaces(
-          lesson
-            ? t("Parlons de cette leçon", "Let's talk about this lesson")
-            : name
-              ? t(`Que voulez-vous comprendre, ${name} ?`, `What would you like to understand, ${name}?`)
-              : t("Que voulez-vous comprendre ?", "What would you like to understand?"),
-        )}
-      </h2>
-      <p>
-        {frenchSpaces(
-          lesson
-            ? t(
-                `Mila a lu « ${lesson.title} ». Demandez le sens d'un mot, une règle de grammaire, un résumé…`,
-                `Mila has read “${lesson.title}”. Ask for the meaning of a word, a grammar rule, a summary…`,
-              )
-            : t(
-                `Posez vos questions sur ${langWithArticle(lang)}, ou écrivez ${inLang(lang)} pour vous entraîner : Mila vous répond et vous corrige.`,
-                `Ask your questions about ${langWithArticle(lang)}, or write ${inLang(lang)} to practise: Mila answers and corrects you.`,
-              ),
-        )}
-      </p>
+    <section className="chat-welcome">
+      <h2>{t("Suggestions", "Suggested prompts")}</h2>
+      {lesson && <p>{t(`À propos de « ${lesson.title} »`, `About “${lesson.title}”`)}</p>}
       <div className="chat-suggest">
-        {items.map((q, i) => (
-          <motion.button
-            key={q.text}
-            className={q.draft ? "draft" : undefined}
-            disabled={busy}
-            onClick={() => use(q)}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.12 + i * 0.06, duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
-          >
+        {items.map((q) => (
+          <button key={q.text} className={q.draft ? "draft" : undefined} disabled={busy} onClick={() => use(q)}>
             {frenchSpaces(q.label ?? q.text)}
-          </motion.button>
+          </button>
         ))}
       </div>
       <p className="chat-private">
         {online.chat ? (
           <>
             <span className="dot online" />{" "}
-            {t(`${online.provider.name} répond, en ligne : vos questions et la leçon jointe lui sont envoyées`, `${online.provider.name} answers, online: your questions and the attached lesson are sent to it`)}
+            {t(`Les messages et les leçons jointes sont envoyés à ${online.provider.name}.`, `Messages and attached lessons are sent to ${online.provider.name}.`)}
           </>
         ) : (
           <>
-            <span className="dot ok" /> {t("Calculé sur votre Mac, rien ne quitte votre ordinateur", "Computed on your Mac, nothing leaves your computer")}
+            <span className="dot ok" /> {t("Traité sur cet appareil", "Processed on this device")}
           </>
         )}
       </p>
-    </motion.div>
+    </section>
   );
 }
 

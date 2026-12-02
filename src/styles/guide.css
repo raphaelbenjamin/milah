@@ -2,36 +2,13 @@
    Le petit guide : quatre cartes illustrées, et son invitation dans le lecteur
    ========================================================================== */
 
-.guide {
-  width: min(600px, 100%);
-  max-height: calc(100vh - 80px);
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: 26px;
-  box-shadow: var(--shadow-l), 0 0 80px var(--light-veil);
-  overflow: hidden;
-}
-.guide-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 14px 0 26px;
-}
-
-/* la scène : une aube discrète, la lumière monte de l'horizon */
 .guide-stage {
   position: relative;
   height: 232px;
-  margin: 10px 14px 0;
-  border-radius: 18px;
+  border-radius: 10px;
   overflow: hidden;
-  background:
-    radial-gradient(70% 90% at 50% 120%, var(--light-soft), transparent 70%),
-    radial-gradient(40% 50% at 50% 100%, var(--light-veil), transparent 80%),
-    var(--panel);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--room-elev);
+  border: 1px solid var(--room-rule);
 }
 .guide-scene-wrap {
   position: absolute;
@@ -375,23 +352,16 @@
 
 /* le texte de la carte */
 .guide-text {
-  /* la carte la plus longue (les modèles) : la fenêtre ne saute pas d'une carte à l'autre */
-  min-height: 196px;
-  padding: 22px 30px 6px;
+  padding: 18px 0 4px;
 }
-.guide-text h2 {
-  font-size: 30px;
+.guide-text h3 {
+  font: 650 18px / 1.25 var(--room-font);
 }
 .guide-text p {
-  margin: 10px 0 0;
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--muted);
-  text-wrap: pretty;
-}
-.guide-text p.note {
+  margin: 8px 0 0;
   font-size: 13px;
-  color: var(--faint);
+  line-height: 1.55;
+  color: var(--room-muted);
 }
 .guide-more {
   display: inline-flex;
@@ -411,12 +381,6 @@
   text-underline-offset: 3px;
 }
 
-.guide-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 18px 18px 30px;
-}
 .guide-dots {
   display: flex;
   gap: 4px;
@@ -443,13 +407,8 @@
 .guide-dots button:hover::before {
   background: var(--faint);
 }
-.guide-dots i {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--light-strong);
-  box-shadow: 0 0 10px var(--light);
+.guide-dots button[aria-pressed="true"]::before {
+  background: var(--room-ink);
 }
 
 /* ---------- invitation dans le panneau du mot ---------- */
