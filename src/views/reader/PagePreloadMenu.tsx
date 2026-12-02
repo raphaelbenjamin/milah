@@ -6,7 +6,7 @@ import type { TranslationPreloadEngine } from "./pagePreload";
 
 type Progress = { done: number; total: number; running: boolean; stopping?: boolean; error?: string; failed?: number } | null;
 type Job = { progress: Progress; stop(): void };
-type PageJob = Job & { start(count: number): void; savedCount: string; enabled?: boolean; ready?: boolean };
+type PageJob = Job & { start(count: number): void; startWholeLesson?(): void; savedCount: string; enabled?: boolean; ready?: boolean };
 
 function PageJobRow({ icon, label, job, disabled, countLabel }: {
   icon: "bulb" | "layers"; label: string; job: PageJob; disabled: boolean; countLabel: string;
@@ -162,11 +162,17 @@ export function PagePreloadMenu({
             <PageJobRow
               key={`tutor-${tutorEngine}`}
               icon="bulb"
-              label={t("Fiches tuteur", "Tutor notes")}
+              label={t("Vocabulaire", "Vocabulary")}
               job={tutor}
-              countLabel={countLabel}
+              countLabel={t("Pages suivantes (0 = page actuelle)", "Pages ahead (0 = current page)")}
               disabled={!hasText || running}
             />
+            {tutor.startWholeLesson && (
+              <button type="button" className="btn sm ghost" disabled={!hasText || running || tutor.enabled}
+                onClick={tutor.startWholeLesson}>
+                {t("Préparer le vocabulaire de toute la leçon", "Prepare whole lesson vocabulary")}
+              </button>
+            )}
             <div className="mila-ai-engine-row">
               <select
                 className="mila-ai-engine-select"

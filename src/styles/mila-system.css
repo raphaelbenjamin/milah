@@ -1752,15 +1752,13 @@
 }
 
 .word-tutor-action:hover:not(:disabled),
-.word-relative-row:hover,
-.word-tutor-section summary:hover {
+.word-relative-row:hover {
   background: var(--mila-surface-subtle);
   color: var(--mila-ink);
 }
 
 .word-tutor-action[aria-expanded="true"],
-.word-tutor-request > button,
-.word-tutor-insight > summary {
+.word-tutor-request > button {
   color: var(--mila-word-translation);
 }
 
@@ -1819,50 +1817,17 @@
   font-weight: 600;
 }
 
-.word-tutor-section {
-  border-top: 1px solid var(--mila-hairline);
-  padding-block: 9px;
+.word-tutor-details {
+  display: grid;
+  gap: 8px;
 }
-
-.word-tutor-section h3,
-.word-tutor-section summary {
+.word-tutor-section h3 {
   margin: 0;
   color: var(--mila-ink);
   font: 640 13.5px/1.4 var(--mila-font);
 }
-
-.word-tutor-section h3 {
-  padding-block: 6px 7px;
-}
-
-.word-tutor-section summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  margin-inline: -5px;
-  padding-inline: 5px;
-  border-radius: 6px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.word-tutor-section summary::-webkit-details-marker {
-  display: none;
-}
-
-.word-tutor-section summary > svg:last-child {
-  margin-inline-start: auto;
-  color: var(--mila-ink-secondary);
-  flex: none;
-}
-
-.word-tutor-section[open] > summary > svg:last-child {
-  transform: rotate(180deg);
-}
-
-.word-tutor-section.word-tutor-insight summary {
-  color: var(--mila-word-translation);
+.word-tutor-details > .word-tutor-section {
+  margin-block-start: 3px;
 }
 
 .word-tutor-list,

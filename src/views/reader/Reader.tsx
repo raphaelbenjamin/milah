@@ -2247,6 +2247,7 @@ ${question}` : question);
               stop: tutor.stop,
               enabled: tutor.enabled,
               savedCount: tutorCount,
+              startWholeLesson: tutor.startWholeLesson,
               start: (count) => {
                 tutor.start(count);
                 void setSetting("tutor_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));

@@ -59,21 +59,6 @@ export function cachedSentenceTutor(lang: LangCode, sentence: string): SentenceT
   return sentenceCache.get(sentenceTutorKey(lang, sentence)) ?? null;
 }
 
-const sentencePeeks = new Map<string, Promise<SentenceTutor | null>>();
-
-export function readCachedSentenceTutor(lang: LangCode, sentence: string) {
-  const key = sentenceTutorKey(lang, sentence);
-  const hit = sentenceCache.get(key);
-  if (hit) return Promise.resolve(hit);
-  const current = sentencePeeks.get(key);
-  if (current) return current;
-  const request = api().tutorSentence(lang, sentence, true).then((row) =>
-    sentenceCache.get(key) ?? (row && remember(sentenceCache, key, row)),
-  ).finally(() => sentencePeeks.delete(key));
-  sentencePeeks.set(key, request);
-  return request;
-}
-
 export function requestSentenceTutor(lang: LangCode, sentence: string): Promise<SentenceTutor> {
   const key = sentenceTutorKey(lang, sentence);
   const hit = sentenceCache.get(key);
@@ -111,21 +96,22 @@ export function readCachedExplanation(lang: LangCode, selection: string, sentenc
   return request;
 }
 
-export function requestExplanation(lang: LangCode, selection: string, sentence: string) {
+export function requestExplanation(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string) {
   const key = explanationKey(lang, selection, sentence);
   const hit = explanationCache.get(key);
   if (hit?.expanded) return Promise.resolve(hit);
   const current = pending.get(key);
   if (current) return current;
-  const request = api().explainSelection(lang, selection, sentence)
+  const request = api().explainSelection(lang, selection, sentence, contextualTranslation)
     .then((res) => remember(explanationCache, key, res))
     .finally(() => pending.delete(key));
   pending.set(key, request);
   return request;
 }
 
-export async function requestExplanationBatch(lang: LangCode, targets: { selection: string; sentence: string; requireReading?: boolean }[]) {
-  const keys = targets.map(({ selection, sentence }) => explanationKey(lang, selection, sentence));
+export async function requestExplanationBatch(lang: LangCode, targets: (Omit<Target, "offset"> & { offset?: number })[]) {
+  const keys = targets.map(({ selection, sentence, requireReading }) =>
+    explanationKey(lang, selection, sentence) + (requireReading ? ":quiz" : ""));
   const missing = new Map<string, (typeof targets)[number]>();
   const slots = keys.map((key, index) => {
     const hit = explanationCache.get(key);
@@ -377,12 +363,12 @@ export function useTutorLookahead({ scope, lessonId, auto, defaultCount, lang, t
   blocked: boolean;
 }) {
   const job = usePagePreload(scope, requestExplanation, requestExplanationBatch, false);
-  const [plan, setPlan] = useState<{ scope: string; count: number; from: number } | null>(null);
+  const [plan, setPlan] = useState<{ scope: string; count: number | null; from: number } | null>(null);
   const currentPlan = plan?.scope === scope ? plan : null;
   const attempted = useRef<string | null>(null);
   const autoStarted = useRef<number | null>(null);
   const generation = useRef(0);
-  const startPlan = useCallback((count: number) => {
+  const startPlan = useCallback((count: number | null) => {
     generation.current++;
     attempted.current = null;
     setPlan({ scope, count, from: page });
@@ -402,25 +388,29 @@ export function useTutorLookahead({ scope, lessonId, auto, defaultCount, lang, t
   }, [auto, ready, blocked, text, lessonId, currentPlan, startPlan, defaultCount]);
 
   const from = currentPlan?.from ?? page;
-  const start = pages[from]?.start;
-  const end = pages[Math.min(from + (currentPlan?.count ?? 0), pages.length - 1)]?.end;
+  const wholeLesson = currentPlan?.count === null;
+  const start = wholeLesson ? 0 : pages[from]?.start;
+  const end = wholeLesson ? tokens.length : pages[Math.min(from + (currentPlan?.count ?? 0), pages.length - 1)]?.end;
   useEffect(() => {
-    if (!currentPlan || !ready || blocked || job.progress?.running || text === undefined ||
+    if (!currentPlan || (!ready && !wholeLesson) || blocked || job.progress?.running || text === undefined ||
         start === undefined || end === undefined || start >= end) return;
     const window = `${start}:${end}`;
     if (attempted.current === window) return;
     attempted.current = window;
     const current = generation.current;
-    void job.prepare(lang, text, tokens, start, end, terms).then((ok) => {
-      if (ok === false && generation.current === current) setPlan(null);
-      else if (generation.current === current) setPlan(null);
+    void job.prepare(lang, text, tokens, start, end, terms).then(() => {
+      if (generation.current === current) setPlan(null);
     });
-  }, [currentPlan, ready, blocked, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end]);
+  }, [currentPlan, ready, blocked, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end, wholeLesson]);
 
   return {
     answers: job.answers,
     progress: job.progress,
     enabled: !!currentPlan,
+    startWholeLesson: () => {
+      autoStarted.current = lessonId;
+      startPlan(null);
+    },
     start: (count: number) => {
       autoStarted.current = lessonId;
       startPlan(count);

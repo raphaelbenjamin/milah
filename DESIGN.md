@@ -136,9 +136,10 @@ When rules conflict, resolve in strict order:
 
 ### Word inspector
 
-The approved vocabulary hierarchy starts with the selected surface form, concise grammar and lemma, contextual meaning, the original sentence and its available translation, and the learning selector. Give the sentence and its usage note one quiet reading surface. In the docked inspector, follow with reusable expressions and their pronunciation and save actions. Reveal forms, lexical relatives and language insights on demand. A related word opens within the same inspector and keeps the Reader selection and page anchored. Use status colors only for actual vocabulary state.
+Show the selected form and concise grammar, the existing contextual translation, and learning status in that order. Treat the contextual translation as authoritative. Keep the Reader sentence on the page. Put sentence breakdown under Dictionary and tools as an optional action.
 
-The floating lookup uses the same primary information with a compact disclosure level and an action to open the docked inspector. Keep the existing Word, Timeline and Chat glass navigation. Sentence breakdown stays anchored to the source sentence and appears on demand. Exploring with AI prepares an editable question in Reader Chat.
+In the docked inspector, show only useful enrichment directly beneath the status controls. Favor a short usage distinction, a few distinct expressions, useful forms or related words. Label probable transcription corrections without editing lesson text. Preserve pronunciation and vocabulary save actions. Related words open without moving the Reader selection. The floating view stays compact and offers access to the docked inspector. Exploring with AI prepares an editable question in Reader Chat.
+
 
 ## 7. Calibrated Taste Log (Living Section — Updated in Phase 9 via `learn-taste`)
 

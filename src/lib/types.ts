@@ -208,6 +208,7 @@ export interface Explanation {
   grammar?: string;
   sentence_translation?: string;
   insight?: string;
+  correction?: string;
   vocabulary?: TutorVocabulary;
   expanded?: boolean;
 }

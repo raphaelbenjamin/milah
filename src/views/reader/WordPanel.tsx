@@ -1,5 +1,5 @@
 import { MilaButton, MilaIconButton } from "../../components/mila";
-import { ExplanationParts, SentenceTutorCard, useTutorSentenceTranslation, useWordTutor, WordTutorAction } from "./ReaderExplain";
+import { ExplanationParts, SentenceTutorCard, useWordTutor, WordTutorAction } from "./ReaderExplain";
 import { WordTutorDetails } from "./WordTutorDetails";
 import { displayText } from "../../lib/tokenize";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { t } from "../../lib/i18n";
 import { preparePronunciation, pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
 import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Term, TutorRelative, WordAnswer } from "../../lib/types";
-import { pendingTranslation, readCachedExplanation, requestWordPreload, tutorSettingsKey } from "./pagePreload";
+import { pendingTranslation, requestWordPreload, tutorSettingsKey } from "./pagePreload";
 import { loadReaderDictionary } from "./dictionaryLookup";
 import {
   buildSentenceCacheKey,
@@ -143,7 +143,6 @@ function RelatedWord({ entry, lang, terms, onBack, onClose, onSaved, onRelated, 
         reading={dict?.pinyin || tutor.answer?.reading || relative.reading} onClose={onClose} />
       <p className="wp-ai" dir="auto">{tutor.answer?.meaning || dict?.entries[0]?.glosses[0] || term?.translation || relative.translation}</p>
       {status && <span className="word-related-learning" data-status={status.name}>{status.label}</span>}
-      {tutor.answer?.usage && <p className="word-context-usage">{tutor.answer.usage}</p>}
       <WordTutorAction tutor={tutor} />
       {tutor.answer && (
         <WordTutorDetails key={tutor.scope} answer={tutor.answer} lang={lang} terms={terms} onSaved={onSaved} onRelated={onRelated} />
@@ -284,11 +283,9 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
   const batchOffset = batchLookup ? sel?.before.length : undefined;
   const batchModel = batchLookup ? settings.online_model_chatgpt_preload || settings.online_model_chatgpt : undefined;
   const canLookUp = !!sel && dictLookable(lang, sel);
-  const tutor = useWordTutor(lang, sel && sel.words <= SENSE_MAX_WORDS ? surface : "", sentence, preparedExplanation);
+  const contextualTranslation = aiState === "done" ? ai : preparedTranslation?.translation;
+  const tutor = useWordTutor(lang, sel && sel.words <= SENSE_MAX_WORDS ? surface : "", sentence, preparedExplanation, contextualTranslation);
   const sentenceScope = JSON.stringify([lang, sentence, tutorSettingsKey(settings, lang)]);
-  const [sentenceAnswer, setSentenceAnswer] = useState<{ scope: string; translation: string }>();
-  const translatedSentence = useTutorSentenceTranslation(lang, sentence,
-    tutor.answer?.sentence_translation || (sentenceAnswer?.scope === sentenceScope ? sentenceAnswer.translation : undefined));
   const rootScope = JSON.stringify([lang, sel?.tokenIndex, surface, sentence]);
   const [trail, setTrail] = useState<{ scope: string; entries: RelatedEntry[] }>();
   const entries = trail?.scope === rootScope && !compact ? trail.entries : [];
@@ -341,11 +338,6 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
         onTranslation(sel.key, answer.translation, answer.note, sel.sentence, true);
       }
     };
-    if (preparedExplanation?.meaning && !preparedTranslation?.translation) {
-      setAi("");
-      setAiState("done");
-      return;
-    }
     if (preparedTranslation?.translation) {
       setAiError("");
       setSlow(false);
@@ -415,12 +407,6 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
           }
           return;
         }
-        const cachedTutor = await readCachedExplanation(lang, sel.surface, sel.sentence).catch(() => null);
-        if (id !== reqId.current) return;
-        if (cachedTutor?.meaning) {
-          setAiState("done");
-          return;
-        }
         const lookupOptions = { localOnly, batchOffset };
         const translateWord = () =>
           api().aiWord(
@@ -463,7 +449,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
       window.clearTimeout(slowTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedExplanation, preparedTranslation, shareWordRequest, localOnly, batchOffset, batchModel, retryNonce]);
+  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, localOnly, batchOffset, batchModel, retryNonce]);
 
   // la prononciation se prépare dès le toucher : le haut-parleur répond aussitôt
   useEffect(() => {
@@ -528,13 +514,8 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
   }
 
   const dictionaryGloss = dict?.breakdown ? "" : dict?.entries[0]?.glosses.find(Boolean);
-  const meaning = tutor.answer?.meaning || ai || term?.translation || dictionaryGloss || "";
-  const inferredUsage = tutor.answer?.usage || aiNote;
-  const source = tutor.answer?.meaning
-    ? settings.online_explain_engine === "chatgpt"
-      ? t("Fiche tuteur ChatGPT · le texte de la leçon est envoyé au fournisseur", "ChatGPT tutor note · lesson text is shared with the provider")
-      : t("Fiche tuteur créée sur votre Mac", "Tutor note generated on your Mac")
-    : ai && aiPreloaded
+  const meaning = ai || term?.translation || dictionaryGloss || "";
+  const source = ai && aiPreloaded
       ? t("Préchargé avec ChatGPT", "Preloaded with ChatGPT")
       : ai && onlineWords
         ? t(`Traduit en ligne par ${online.provider.name} · la phrase lui est envoyée`, `Translated online by ${online.provider.name} · the sentence is sent to it`)
@@ -594,26 +575,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
         <div hidden={!!related} className="word-entry">
           <WordHeading lang={lang} word={surface} grammar={dictionaryGrammar(dict, surface, tutor.answer)}
             reading={dict?.pinyin || tutor.answer?.reading} onClose={onClose} />
-          {meaning ? <p className={`wp-ai${aiState === "stream" && !tutor.answer ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
-
-          {(sentence || inferredUsage) && (
-            <section className="word-context" aria-label={t("Dans la leçon", "In the lesson")}>
-              {sentence && (
-                <p className="word-context-source" dir="auto" lang={lang}>
-                  {displayText(sel.before, lang)}<strong>{displayText(surface, lang)}</strong>{displayText(sel.after, lang)}
-                </p>
-              )}
-              {translatedSentence && <p className="word-context-translation" dir="auto">{translatedSentence}</p>}
-              {inferredUsage && <p className="word-context-usage">{inferredUsage}</p>}
-              {onToggleSentenceTutor && sentence.trim() && (
-                <button type="button" className="word-tutor-action" data-tutor-sentence-btn=""
-                  aria-expanded={!!sentenceTutorOpen} onClick={() => onToggleSentenceTutor(!sentenceTutorOpen)}>
-                  <Icon name="layers" size={13} />
-                  {sentenceTutorOpen ? t("Masquer l’analyse", "Hide breakdown") : t("Décomposer la phrase", "Break down sentence")}
-                </button>
-              )}
-            </section>
-          )}
+          {meaning ? <p className={`wp-ai${aiState === "stream" ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
 
           {(!sel.isPhrase || term) && (
             <WordStatus status={term?.status ?? 0} onChange={(status) => onStatus(sel.key, status, meaning, sentence)} />
@@ -621,12 +583,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
 
           {sentenceTutorOpen && sentence.trim() && (
             <SentenceTutorCard key={sentenceScope} lang={lang} sentence={sentence}
-              onSelectChunk={onSelectChunkText} onClose={() => onToggleSentenceTutor?.(false)}
-              onAnswer={(translation) => {
-                if (sentenceAnswer?.scope !== sentenceScope || sentenceAnswer.translation !== translation) {
-                  setSentenceAnswer({ scope: sentenceScope, translation });
-                }
-              }} />
+              onSelectChunk={onSelectChunkText} onClose={() => onToggleSentenceTutor?.(false)} />
           )}
 
           {sel.phrase && (
@@ -668,6 +625,13 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             </div>
           )}
           <details className="lookup-details"><summary>{t("Dictionnaire et outils", "Dictionary and tools")}</summary><div>
+          {onToggleSentenceTutor && sentence.trim() && (
+            <button type="button" className="word-tutor-action" aria-expanded={!!sentenceTutorOpen}
+              onClick={() => onToggleSentenceTutor(!sentenceTutorOpen)}>
+              <Icon name="layers" size={13} />
+              {sentenceTutorOpen ? t("Masquer l’analyse", "Hide breakdown") : t("Décomposer la phrase", "Break down sentence")}
+            </button>
+          )}
           {onSaveClip && <button className="btn sm soft" type="button" onClick={() => onSaveClip(meaning)}>
             <Icon name="speaker" size={15} /> {t("Enregistrer avec l’audio", "Save with audio")}
           </button>}

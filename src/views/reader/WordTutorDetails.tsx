@@ -7,14 +7,6 @@ import { pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
 import { displayText } from "../../lib/tokenize";
 import type { Explanation, ExplanationLine, LangCode, Term, TutorRelative } from "../../lib/types";
-import { ExplanationParts } from "./ReaderExplain";
-
-const relationLabels = () => ({
-  inflection: t("Formes fléchies", "Inflections"),
-  family: t("Famille de mots", "Word family"),
-  semantic: t("Sens proches", "Related meanings"),
-});
-
 function TermStatus({ term }: { term?: Term }) {
   if (!term || term.status < 1 || term.status > 4) return null;
   const known = term.status === 4;
@@ -93,78 +85,58 @@ export function WordTutorDetails({ answer, lang, terms, onSaved, onRelated }: {
     return () => { current = false; };
   }, [lang, expressions]);
 
-  const labels = relationLabels();
+  const relatives = vocabulary?.relatives.slice(0, 3) ?? [];
   const statusOf = (text: string) => {
     const row = records[text];
     return row && (terms[row.term] ?? row);
   };
   return (
     <div className="word-tutor-details" data-tutor-snippet="">
+      {answer.correction && (
+        <p className="word-context-usage">{t("Mot probablement entendu", "Likely intended word")} · <bdi lang={lang}>{answer.correction}</bdi></p>
+      )}
+      {(answer.insight || answer.usage) && <p className="word-context-usage">{answer.insight || answer.usage}</p>}
       {!!vocabulary?.chunks.length && (
         <section className="word-tutor-section" aria-label={t("Expressions courantes", "Common chunks")}>
           <h3>{t("Expressions courantes", "Common chunks")}</h3>
           <ul className="word-tutor-list">
-            {vocabulary.chunks.map((line, index) => (
+            {vocabulary.chunks.slice(0, 3).map((line, index) => (
               <ChunkRow key={index} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />
             ))}
           </ul>
         </section>
       )}
       {!!vocabulary?.forms.length && (
-        <details className="word-tutor-section">
-          <summary>{t("Formes du mot", "Word forms")}<Icon name="chevron" size={14} /></summary>
+        <section className="word-tutor-section">
+          <h3>{t("Formes utiles", "Useful forms")}</h3>
           <dl className="word-forms-list">
-            {vocabulary.forms.map((form, index) => (
+            {vocabulary.forms.slice(0, 3).map((form, index) => (
               <div key={index}>
                 <dt>{form.label}</dt>
                 <dd><TutorText line={form} lang={lang} /></dd>
               </div>
             ))}
           </dl>
-        </details>
+        </section>
       )}
-      {!!vocabulary?.relatives.length && (
-        <details className="word-tutor-section">
-          <summary>{t("Mots liés", "Related words")}<Icon name="chevron" size={14} /></summary>
-          {(Object.keys(labels) as TutorRelative["relation"][]).map((relation) => {
-            const rows = vocabulary.relatives.filter((row) => row.relation === relation);
-            return rows.length > 0 && (
-              <div className="word-relative-group" key={relation}>
-                <h4>{labels[relation]}</h4>
-                <ul className="word-tutor-list">
-                  {rows.map((row, index) => {
-                    const record = statusOf(row.text);
-                    return (
-                      <li key={index}>
-                        <button type="button" className="word-relative-row" onClick={(event) => onRelated(row, record, event.currentTarget)}>
-                          <TermStatus term={record} />
-                          <bdi lang={lang}>{displayText(row.text, lang)}</bdi>
-                          <bdi>{row.translation}</bdi>
-                          <Icon name="right" size={13} />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
-        </details>
+      {!!relatives.length && (
+        <section className="word-tutor-section">
+          <h3>{t("Mots liés", "Related words")}</h3>
+          <ul className="word-tutor-list">
+            {relatives.map((row, index) => (
+              <li key={index}>
+                <button type="button" className="word-relative-row" onClick={(event) => onRelated(row, statusOf(row.text), event.currentTarget)}>
+                  <TermStatus term={statusOf(row.text)} />
+                  <bdi lang={lang}>{displayText(row.text, lang)}</bdi>
+                  <bdi>{row.translation}</bdi>
+                  <Icon name="right" size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      {answer.insight && (
-        <details className="word-tutor-section word-tutor-insight">
-          <summary><Icon name="sparkle" size={14} />{t("Nuance de langue", "Language insight")}<Icon name="chevron" size={14} /></summary>
-          <p>{answer.insight}</p>
-        </details>
-      )}
-      {!!(answer.parts.length || answer.examples.length || answer.related?.length) && (
-        <details className="word-tutor-section">
-          <summary>{t("Exemples et détails", "Examples and details")}<Icon name="chevron" size={14} /></summary>
-          {!!answer.parts.length && <ExplanationParts parts={answer.parts} lang={lang} />}
-          {answer.examples.map((example, index) => <TutorText key={index} line={example} lang={lang} />)}
-          {!!answer.related?.length && <p className="word-tutor-legacy" lang={lang} dir="auto">{answer.related.join(" · ")}</p>}
-        </details>
-      )}
+      {!vocabulary?.chunks.length && answer.examples[0] && <TutorText line={answer.examples[0]} lang={lang} />}
     </div>
   );
 }

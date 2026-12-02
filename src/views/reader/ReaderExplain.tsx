@@ -4,7 +4,7 @@ import { errorText } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
 import type { Explanation, ExplanationLine, LangCode, SentenceTutor } from "../../lib/types";
-import { cachedExplanationMemory, cachedSentenceTutor, readCachedExplanation, readCachedSentenceTutor, requestExplanation, requestSentenceTutor, tutorSettingsKey } from "./pagePreload";
+import { cachedExplanationMemory, cachedSentenceTutor, readCachedExplanation, requestExplanation, requestSentenceTutor, tutorSettingsKey } from "./pagePreload";
 
 export function ExplanationParts({ parts, lang }: { parts: ExplanationLine[]; lang: LangCode }) {
   return (
@@ -22,7 +22,7 @@ export function ExplanationParts({ parts, lang }: { parts: ExplanationLine[]; la
   );
 }
 
-export function useWordTutor(lang: LangCode, word: string, sentence: string, prepared?: Explanation) {
+export function useWordTutor(lang: LangCode, word: string, sentence: string, prepared?: Explanation, contextualTranslation?: string) {
   const settings = useApp((s) => s.settings);
   const scope = JSON.stringify([lang, word, sentence, tutorSettingsKey(settings, lang)]);
   const active = useRef(scope);
@@ -48,7 +48,7 @@ export function useWordTutor(lang: LangCode, word: string, sentence: string, pre
     if (!available || state?.busy) return;
     setRequest({ scope, busy: true });
     try {
-      const row = await requestExplanation(lang, word, sentence);
+      const row = await requestExplanation(lang, word, sentence, contextualTranslation);
       if (active.current !== scope) return;
       setLoaded({ scope, answer: row });
       setRequest({ scope, busy: false });
@@ -69,7 +69,8 @@ export function WordTutorAction({ tutor }: { tutor: ReturnType<typeof useWordTut
         <Icon name="sparkle" size={14} />
         {tutor.busy ? t("Préparation de la fiche…", "Preparing tutor note…")
           : tutor.error ? t("Réessayer", "Retry")
-          : t("Générer la fiche tuteur", "Generate tutor note")}
+          : tutor.answer ? t("Actualiser le vocabulaire", "Refresh vocabulary")
+            : t("Préparer le vocabulaire", "Prepare vocabulary")}
       </button>
       {tutor.error && (
         <div className="wp-note mila-tutor-error" role="status">
@@ -83,21 +84,6 @@ export function WordTutorAction({ tutor }: { tutor: ReturnType<typeof useWordTut
   );
 }
 
-export function useTutorSentenceTranslation(lang: LangCode, sentence: string, translation?: string) {
-  const settings = useApp((s) => s.settings);
-  const scope = JSON.stringify([lang, sentence, tutorSettingsKey(settings, lang)]);
-  const [cached, setCached] = useState<{ scope: string; translation: string }>();
-  useEffect(() => {
-    if (!sentence.trim() || translation) return;
-    let current = true;
-    void readCachedSentenceTutor(lang, sentence).then((answer) => {
-      if (current && answer) setCached({ scope, translation: answer.translation });
-    }).catch(() => {});
-    return () => { current = false; };
-  }, [lang, sentence, scope, translation]);
-  return translation || (cached?.scope === scope ? cached.translation : cachedSentenceTutor(lang, sentence)?.translation);
-}
-
 /**
  * On-demand Sentence Tutor card: spotlights the active sentence on the page
  * and shows always-visible clickable meaning-chunks + 1-line structure intuition.
@@ -107,13 +93,11 @@ export function SentenceTutorCard({
   sentence,
   onSelectChunk,
   onClose,
-  onAnswer,
 }: {
   lang: LangCode;
   sentence: string;
   onSelectChunk?: (text: string) => void;
   onClose: () => void;
-  onAnswer?: (translation: string) => void;
 }) {
   const [answer, setAnswer] = useState<SentenceTutor | null>(() => cachedSentenceTutor(lang, sentence));
   const [busy, setBusy] = useState(false);
@@ -147,9 +131,7 @@ export function SentenceTutorCard({
     };
   }, [lang, sentence]);
 
-  useEffect(() => {
-    if (answer?.translation) onAnswer?.(answer.translation);
-  }, [answer, onAnswer]);
+
 
   const retry = () => {
     setError("");
