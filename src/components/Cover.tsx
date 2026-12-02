@@ -265,7 +265,7 @@ export function EditorialPlaceholder({ kind }: { kind: string }) {
 
 /**
  * Couverture d'une leçon : l'image choisie, sinon la miniature YouTube,
- * sinon un cadre sobre fidèle aux proportions authentiques (ou 3:4 éditorial).
+ * sinon un cadre sobre fidèle aux proportions authentiques.
  */
 export function Cover({
   lesson,
@@ -282,7 +282,7 @@ export function Cover({
   editable?: boolean;
   /** image seule, sans étiquette ni avancement (vignettes, mosaïques) */
   bare?: boolean;
-  /** cadre éditorial 3:4 uniforme sans dégradés abstraits (Bibliothèque) */
+  /** cadre éditorial au format du média sans dégradés abstraits (Bibliothèque) */
   editorial?: boolean;
   /** durée du son ou de la vidéo, en secondes (0 : rien n'est affiché) */
   duration?: number;
@@ -294,7 +294,7 @@ export function Cover({
   const custom = lesson.cover_path ? api().mediaUrl(lesson.cover_path) : null;
   const src = (custom !== failedCover ? custom : null) ?? (yt ? youtubeThumbs(yt)[stage] : undefined) ?? null;
   const k = KIND[lesson.kind] ?? KIND.text;
-  const ratioClass = editorial ? "mila-cover-editorial" : big ? "" : coverAspectClass(lesson.kind);
+  const ratioClass = editorial ? `mila-cover-editorial ${coverAspectClass(lesson.kind)}` : big ? "" : coverAspectClass(lesson.kind);
   const hasImg = !!src && shown === src;
 
   return (
@@ -341,7 +341,7 @@ export function Cover({
 }
 
 /**
- * Couverture d'un livre : proportions 3:4 éditoriales (ou 2:3 ailleurs) sans titre superposé sur l'image.
+ * Couverture d'un livre : proportions 2:3 sans titre superposé sur l'image.
  * `lesson` : le premier chapitre (couverture partagée par tous) ; `also` : les autres chapitres.
  */
 export function BookCover({
@@ -370,7 +370,7 @@ export function BookCover({
   return (
     <div className="cover-box">
       <div
-        className={`cover ${editorial ? "mila-cover-editorial" : "book-cover cover-book"} ${editorial && on ? "has-artwork" : ""}`}
+        className={`cover ${editorial ? "mila-cover-editorial cover-book" : "book-cover cover-book"} ${editorial && on ? "has-artwork" : ""}`}
         style={
           !editorial && !src
             ? { background: `color-mix(in srgb, hsl(${lesson.hue || 215} 38% 52%) 12%, var(--bg-sunk))` }

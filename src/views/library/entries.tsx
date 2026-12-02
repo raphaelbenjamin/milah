@@ -124,7 +124,7 @@ export function EntryMenu({ e, actions, open, setOpen }: { e: Entry; actions: En
       onClose={() => setOpen(false)}
       align="right"
       anchor={
-        <button className="icon-btn" onClick={() => setOpen(!open)} aria-label={e.b ? t("Options du livre", "Book options") : t("Options de la leçon", "Lesson options")}>
+        <button className="icon-btn" onClick={() => setOpen(!open)} title={e.b ? t("Options du livre", "Book options") : t("Options de la leçon", "Lesson options")} aria-haspopup="menu" aria-expanded={open} aria-label={e.b ? t("Options du livre", "Book options") : t("Options de la leçon", "Lesson options")}>
           <Icon name="more" size={18} stroke={2.6} />
         </button>
       }

@@ -282,7 +282,7 @@ async function main() {
     }
 
     const foundInLibrary = await client.eval(`(() => {
-      const titles = [...document.querySelectorAll('.shelf-caption h3')].map((n) => n.textContent?.trim());
+      const titles = [...document.querySelectorAll('.shelf-item h3')].map((n) => n.textContent?.trim());
       return titles.includes("E2E Immersion Book");
     })()`);
     assert.equal(foundInLibrary, true, "Imported book persists in Library after reload");

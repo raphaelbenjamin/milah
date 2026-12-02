@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
-const PHASE = process.argv[2] || "before";
+const PHASE = process.argv[2] || "current";
 const OUT_DIR = path.resolve(`/tmp/mila-lib-verify/${PHASE}`);
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -82,7 +82,7 @@ function buildStressDb(theme = "dark") {
   });
 
   const lessons = [
-    // Book 1 (with real portrait cover, 36 chapters)
+    // Synthetic portrait artwork and four chapters
     ...Array.from({ length: 4 }, (_, i) =>
       mkLesson(10 + i, `Capitolo ${i + 1}`, "book", {
         collection: "Harry Potter e i Doni della Morte",
@@ -117,7 +117,7 @@ function buildStressDb(theme = "dark") {
         word_count: 850,
       }),
     ),
-    // Video (NO cover — must be 3:4 with centered video icon, NOT stubby 16:9)
+    // Coverless landscape video
     mkLesson(50, "Ep.84: La dinastia Han - Parte 1", "video", {
       has_media: true,
       duration: 1845,
@@ -125,7 +125,7 @@ function buildStressDb(theme = "dark") {
       page: 1,
       word_count: 900,
     }),
-    // Audio / Podcast (NO cover — must be 3:4 with centered waveform artwork)
+    // Coverless square audio
     mkLesson(60, "Storie di filosofia quotidiana · Episodio 14", "audio", {
       has_media: true,
       duration: 1420,
@@ -133,7 +133,7 @@ function buildStressDb(theme = "dark") {
       page: 0,
       word_count: 1100,
     }),
-    // Text / Article (NO cover — must be 3:4 with centered text/article artwork)
+    // Coverless landscape article
     mkLesson(70, "Come leggere un libro in lingua straniera senza fermarsi ogni riga", "web", {
       page: 2,
       word_count: 720,
@@ -270,6 +270,7 @@ try {
   );
   scenarios.push({ name: "library-empty-dark-1280x800", width: 1280, height: 800, theme: "dark", empty: true });
 
+  scenarios.push({ name: "library-dense-mixed-script", width: 980, height: 640, theme: "light", dense: true });
   const report = [];
 
   for (const sc of scenarios) {
@@ -287,12 +288,22 @@ try {
       db.lessons = [];
       db.playlists = [];
     }
+    if (sc.dense) {
+      const titles = ["זִכְרוֹנוֹת מִן הַדֶּרֶךְ ".repeat(9), "山间小路上的一个漫长故事".repeat(12), "Unbroken".repeat(36)];
+      db.lessons = Array.from({ length: 180 }, (_, i) => ({
+        ...db.lessons.at(-1), id: 1000 + i, title: titles[i % titles.length] + i,
+        cover_path: i === 0 ? "data:image/png;base64,invalid" : null,
+        completed: false, opened_at: 1700000000 - i, page: i % 3,
+      }));
+      db.playlists = [];
+    }
+    const expectedCount = sc.empty ? 0 : sc.dense ? 24 : 7;
     await cdp.eval(`localStorage.setItem("mila-mock-db", ${JSON.stringify(JSON.stringify(db))})`);
     await cdp.send("Page.reload");
     const deadline = Date.now() + 20000;
     while (Date.now() < deadline) {
       const ready = await cdp.eval(`document.documentElement.dataset.theme === ${JSON.stringify(sc.theme)} &&
-        ${sc.empty ? 'document.body.textContent.includes("Your library is empty")' : 'document.querySelectorAll(".shelf-item").length === 7'}`).catch(() => false);
+        ${sc.empty ? 'document.body.textContent.includes("Your library is empty")' : `document.querySelectorAll(".shelf-item").length === ${expectedCount}`}`).catch(() => false);
       if (ready) break;
       await new Promise((resolve) => setTimeout(resolve, 150));
     }
@@ -313,7 +324,10 @@ try {
         const overlap = titleRect && info ? +(titleRect.bottom - info.top).toFixed(1) : 0;
         if (overlap > 0.5) defects.push({ kind: 'TITLE_INFO_OVERLAP', title: titleBtn?.textContent?.slice(0, 32), overlapPx: overlap });
         if (titleRect && titleRect.height > lh * 2 + 5) defects.push({ kind: 'TITLE_EXCEEDS_2_LINES', title: titleBtn?.textContent?.slice(0, 32), height: +titleRect.height.toFixed(1), max2Lines: +(lh * 2).toFixed(1) });
-        if (art && Math.abs(ratio - 0.75) > 0.04) defects.push({ kind: 'NON_3_4_RATIO', title: titleBtn?.textContent?.slice(0, 32), ratio });
+        const frame = el.querySelector('.shelf-art .cover');
+        const expected = frame?.classList.contains('cover-book') ? 2 / 3 : frame?.classList.contains('cover-audio') ? 1 : 16 / 9;
+        if (!art || Math.abs(ratio - expected) > 0.02) defects.push({ kind: 'ART_RATIO', ratio, expected });
+        if (!titleRect?.width || !info?.width) defects.push({ kind: 'MISSING_CAPTION' });
         return {
           title: titleBtn?.textContent?.slice(0, 36),
           artRatio: ratio,
@@ -321,6 +335,11 @@ try {
           gapToMeta: titleRect && info ? +(info.top - titleRect.bottom).toFixed(1) : null,
         };
       });
+      const scroll = document.querySelector('.collection-scroll');
+      if (dock && scroll.getBoundingClientRect().bottom > dock.top) defects.push({ kind: 'DOCK_COLLISION' });
+      if (scroll.scrollWidth > scroll.clientWidth + 1) defects.push({ kind: 'CATALOG_OVERFLOW' });
+      const lead = document.querySelector('.reading-feature h2');
+      if (items.length && (!lead || lead.offsetWidth < 50)) defects.push({ kind: 'HIDDEN_RESUME_TITLE' });
       const horizOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
       if (horizOverflow) defects.push({ kind: 'HORIZONTAL_OVERFLOW', scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth });
       return {
@@ -333,11 +352,23 @@ try {
     })()`);
 
     assert.equal(metrics.theme, sc.theme, sc.name);
-    assert.equal(metrics.count, sc.empty ? 0 : 7, sc.name);
+    assert.equal(metrics.count, expectedCount, sc.name);
+    assert.deepEqual(metrics.defects, [], sc.name);
     assert.ok(metrics.dockTop > 0, sc.name);
     const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
     const file = path.join(OUT_DIR, `${sc.name}.png`);
     fs.writeFileSync(file, Buffer.from(shot.data, "base64"));
+    if (sc.dense) {
+      await cdp.eval(`document.querySelector(".lib-more button").click()`);
+      assert.equal(await cdp.eval(`document.querySelectorAll(".shelf-item").length`), 48);
+      const bottom = await cdp.eval(`(() => {
+        const area = document.querySelector(".collection-scroll");
+        area.scrollTop = area.scrollHeight;
+        return [area.scrollTop, document.querySelector(".lib-more button").getBoundingClientRect().bottom,
+          document.querySelector(".immersive-dock-wrap").getBoundingClientRect().top];
+      })()`);
+      assert.ok(bottom[0] > 0 && bottom[1] <= bottom[2], "Pagination reachable above dock");
+    }
     report.push({ scenario: sc.name, file, ...metrics });
   }
 

@@ -118,6 +118,7 @@ export function App() {
   const info = useApp((s) => s.info);
   const init = useApp((s) => s.init);
   const view = useApp((s) => s.view);
+  const language = useApp((s) => s.settings.lang);
   const onboarded = useApp((s) => s.settings.onboarded);
   const replay = useApp((s) => s.replay);
   const ui = useApp((s) => s.settings.ui_lang) as UiLang;
@@ -192,7 +193,7 @@ export function App() {
       <div key={ui} className={`app immersive ${compact ? "compact" : ""}`}>
         <main className="main immersive-main">
           <div className="mila-route" data-view={view}>
-              {view === "library" && <Library />}
+              {view === "library" && <Library key={language} />}
               {view === "discover" && <DiscoverView />}
               {view === "playlists" && <Playlists />}
               {view === "reader" && <Reader />}

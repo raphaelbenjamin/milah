@@ -59,6 +59,7 @@ export function ShelfItem({ entry, actions, selecting, picked, onPick }: Props) 
           title={title}
           onClick={(event) => open(event.shiftKey)}
         />
+        {!selecting && <div className="shelf-options"><EntryMenu e={entry} actions={actions} open={menu} setOpen={setMenu} /></div>}
         {selecting ? (
           <span className="shelf-check" aria-hidden="true">
             {picked ? <Icon name="check" size={13} stroke={2.4} /> : null}
@@ -79,7 +80,6 @@ export function ShelfItem({ entry, actions, selecting, picked, onPick }: Props) 
               {title}
             </button>
           </h3>
-          <EntryMenu e={entry} actions={actions} open={menu} setOpen={setMenu} />
         </div>
 
         <div className="mila-card-meta">
