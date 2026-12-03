@@ -2,8 +2,6 @@
 
 Mila is an independent, redesigned macOS desktop application for daily language learning through reading, listening, and vocabulary building.
 
-Mila is derived from [Umbra](https://github.com/raphaelbenjamin/umbra) (branch `umbra`, commit `b2f29bf3e1f0a5478dcbc80e2737d31b53c1f710`, v2.0.60) and [Lumen](https://github.com/LivingTwice/lumen) by Ulysse Rives, and is licensed under [GNU GPLv3 or later](LICENSE).
-
 ## Isolation & Data Directories
 
 Mila runs completely independently from Umbra and Lumen:
@@ -44,9 +42,3 @@ To launch the compiled app with a disposable data directory:
 ```sh
 MILA_DATA_DIR=/tmp/mila-disposable src-tauri/target/release/bundle/macos/Mila.app/Contents/MacOS/mila
 ```
-
-## Licensing & Attribution
-
-- Application source code: GNU General Public License v3.0 or later ([LICENSE](LICENSE))
-- Upstream projects: Umbra (`raphaelbenjamin/umbra`) and Lumen (`LivingTwice/lumen`, © 2026 Ulysse Rives)
-- Third-party components, fonts, dictionaries, and AI runtimes: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
