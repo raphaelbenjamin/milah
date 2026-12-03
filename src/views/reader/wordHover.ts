@@ -8,6 +8,12 @@ export function hoverWordEligible(status: number) {
   return status >= 0 && status < 4;
 }
 
+export function hoverClickStatus(status: number): 1 | 4 | undefined {
+  if (status === 0 || status === 4) return 1;
+  if (status >= 1 && status <= 3) return 4;
+  return undefined;
+}
+
 export interface HoverLookup {
   index: number;
   word: string;

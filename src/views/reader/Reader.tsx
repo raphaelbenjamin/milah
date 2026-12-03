@@ -37,7 +37,7 @@ import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
 import { useInlineTranslations } from "./inlineTranslations";
 import { HoverTranslationPanel } from "./HoverTranslation";
-import { hoverWordEligible, useWordHover } from "./wordHover";
+import { hoverClickStatus, hoverWordEligible, useWordHover } from "./wordHover";
 import { ChinesePageQuiz } from "./ChinesePageQuiz";
 import { TimelinePanel } from "./TimelinePanel";
 import { TimelineMargin, type TimelineAnchor } from "./TimelineMargin";
@@ -855,7 +855,7 @@ export function Reader() {
   );
 
   const select = useCallback(
-    (a: number, b: number, sound: number | false = 0, markNewKnown = false) => {
+    (a: number, b: number, sound: number | false = 0, clickedStatus?: 1 | 4) => {
       if (a > b) [a, b] = [b, a];
       // retire la ponctuation aux extrémités
       while (a < b && !tokens[a].w) a++;
@@ -865,11 +865,13 @@ export function Reader() {
       if (sound !== false) hear(a, b, sound);
       if (a === b) {
         const k = tokens[a].k;
-        if (!termsRef.current[k]) {
+        if (termsRef.current[k]) {
+          if (clickedStatus !== undefined) setStatus(k, clickedStatus);
+        } else {
           session.current.lingqs++;
           const [sa, sb] = sentenceBounds(tokens, a);
           const ctx = lesson ? lesson.text.slice(tokens[sa].s, tokens[sb - 1].e).replace(/\s+/g, " ").trim() : "";
-          setStatus(k, markNewKnown ? 4 : 1, { context: ctx });
+          setStatus(k, 1, { context: ctx });
         }
       }
     },
@@ -878,13 +880,16 @@ export function Reader() {
 
   const { commit: commitHover, clear: clearHover } = hover;
   const lookupWord = useCallback((index: number, sound: number | false = 0, fromPointer = false) => {
-    const preview = fromPointer ? commitHover(index) : undefined;
+    const hoverClick = hoverEnabled && fromPointer;
+    const preview = hoverClick ? commitHover(index) : undefined;
+    const token = tokens[index];
+    const status = token && (termsRef.current[token.k]?.status ?? 0);
     if (!preview) clearHover();
-    select(index, index, sound, !!preview);
-    if (preview) clickedHover.current = { index, answer: preview.answer };
     toggleInlineTranslation(index, !!preview, preview?.answer);
+    select(index, index, sound, hoverClick && status !== undefined ? hoverClickStatus(status) : undefined);
+    if (hoverClick && status !== undefined && hoverWordEligible(status)) clickedHover.current = { index, answer: preview?.answer };
     autoSaveClip.current(index);
-  }, [select, toggleInlineTranslation, commitHover, clearHover]);
+  }, [select, toggleInlineTranslation, commitHover, clearHover, hoverEnabled, tokens]);
 
   useEffect(() => {
     if (!range) setSentenceTutorOpen(false);
@@ -1022,7 +1027,8 @@ export function Reader() {
       if (r && d.moved) select(r.a, r.b);
       else if (r) {
         const word = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-i]") : null;
-        lookupWord(r.a, 0, !!word && pageRef.current?.contains(word) && Number(word.dataset.i) === r.a);
+        lookupWord(r.a, 0, event.pointerType === "mouse" && !!word &&
+          pageRef.current?.contains(word) && Number(word.dataset.i) === r.a);
       }
     };
     window.addEventListener("pointerup", up);
