@@ -1,6 +1,12 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical hover translation
+## Current handoff · Canonical opt-in hover translation
+
+- Packaged source `f4cbba361b73984fcf799fd9d2d802b3f3d38d02` on `codex/mila-reading-room` moves **Translate on hover** to **Reader Preferences → Study** and defaults it to off. Explicitly saved values are honored. The main Settings no longer duplicates the hover control. **Translations below words** remains the separate feature that keeps a clicked translation under its word until another click hides it.
+- `./node_modules/.bin/tsc -b` and `git diff --check` passed. `node /tmp/mila-hover-check.mjs` passed five hover scenarios. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `1m 59s` and produced one bundle. Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Verified bundle identity, embedded assets and byte-for-byte icon match. The app stayed closed.
+- Canonical executable SHA-256 `e280aac36de97e248aacceb482d7d37fec63995bf4171c8f70022d63feb62107`, modified `2026-12-03T18:56:19.317498+00:00`. Production assets `index-MzXE4RTT.js and index-B-G1ITpA.css`. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Canonical hover translation
 
 - Packaged source `d4eae73f74f6b8235f91eeb4347408c51c5e3805` on `codex/mila-reading-room` enables **Settings → Reading → While reading → Translate on hover** by default. A 110 ms pointer dwell previews New and Learning words under the word and in the active Word inspector. Wheel and scroll cancel the preview and suppress activation for 220 ms. Hover leaves word status and pins untouched.
 - Clicking a previewed New word marks it Known. Clicking without a preview uses the existing Reader behavior. The first click on an active preview keeps its translation visible and preserves or creates the existing inline pin when click-to-pin is enabled. Later clicks retain click-to-hide. Passive translation uses the configured lookup route, with preloaded, saved and dictionary results available while the contextual lookup runs.

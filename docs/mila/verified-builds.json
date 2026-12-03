@@ -116,5 +116,17 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical build includes the read-only hover translation preview and explicit click promotion. Strict deep signature, bundle identity, embedded production assets, and icon match passed. Five simulated hover scenarios and seven focused Reader tests passed. Native and live provider behavior await review."
+  },
+  {
+    "revision": "f4cbba361b73984fcf799fd9d2d802b3f3d38d02",
+    "sha256": "e280aac36de97e248aacceb482d7d37fec63995bf4171c8f70022d63feb62107",
+    "executableModifiedAt": "2026-12-03T18:56:19.317498+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-MzXE4RTT.js",
+      "index-B-G1ITpA.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical build places the hover translation switch in Reader preferences under Study. Hover translation defaults to off and honors explicitly saved choices. Strict deep signature, bundle identity, embedded production assets, and icon match passed. TypeScript and five simulated hover scenarios passed. Native use awaits review."
   }
 ]
