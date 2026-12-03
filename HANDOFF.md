@@ -1,6 +1,13 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical hover translation styling and click behavior
+## Current handoff · Canonical hover translation continuity
+
+- Packaged source `94797b4093cc5652f5e2efbcfd8289dc3f837f14` on `codex/mila-reading-room` gives prepared translations and cache-only results priority and uses saved or dictionary glosses only after contextual lookup fails. With hover mode enabled, New → Learning keeps the translation visible, Learning → Known hides it and removes the selection highlight, and Known → Learning restores the translation while the pointer remains on the word. Hover-mode clicks leave saved inline translations alone. Moving off the word ends the transient preview.
+- `./node_modules/.bin/tsc -b` and `git diff --check` passed. `node /tmp/mila-hover-continuity-check.mjs` passed six cases covering immediate preloads, click visibility, cache priority, scroll suppression, stale results and fallback.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `3m 49s` and produced one bundle. Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Verified bundle identity, embedded assets and byte-for-byte icon match. The app stayed closed. Native use and live timing await user review.
+- Canonical executable SHA-256 `65adfeccf3688e18cfc498851d9184cbc2cbbe094c6a7f98523832a14cd94e00`, modified `2026-12-03T20:15:06.693135+00:00`. Production assets `index-IbYJb03Z.js and index-TQoyBWVS.css`. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Canonical hover translation styling and click behavior
 
 - Packaged source `77aef4f83bd3fd05e6651cd2a51b610b73693ef9` on `codex/mila-reading-room` uses the regular inline translation span for hover previews. Both modes reserve the same annotation spacing when enabled, and a hover preview appears and disappears without moving the prose. The transient span ignores pointer input and is excluded from saved translation collision cleanup. Hover keeps word status unchanged. With hover mode enabled, clicking New marks it Learning, and subsequent clicks alternate Learning and Known.
 - `./node_modules/.bin/tsc -b` and `git diff --check` passed. `node /tmp/mila-hover-check.mjs` passed six hover scenarios including repeated clicks and word status cycling. `node --test scripts/reader-chunks.test.mjs` passed five tests. `node /tmp/mila-hover-style-check.mjs` passed six theme and text-size combinations for identical label style and placement and identical prose geometry before and after the label appeared.
