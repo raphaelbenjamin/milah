@@ -2425,6 +2425,21 @@
   flex: none;
 }
 
+.mila-timeline-settings {
+  margin-top: 10px;
+  color: var(--mila-ink-secondary);
+  font-size: 12px;
+}
+
+.mila-timeline-settings summary { cursor: pointer; }
+.mila-timeline-settings label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
 .mila-timeline-glass {
   width: 100%;
   border-radius: var(--mila-radius-pill);
@@ -2540,6 +2555,35 @@
 .mila-timeline-list li.on .timeline-page {
   background: var(--mila-accent-soft);
   color: var(--mila-accent);
+}
+
+.mila-timeline-list li:has(.timeline-blurb) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.timeline-jump {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.timeline-jump:hover { color: var(--mila-ink); }
+.timeline-next {
+  margin-inline-start: 7px;
+  color: var(--mila-accent);
+  font-size: 11px;
+}
+
+.mila-timeline-list .timeline-blurb {
+  grid-column: 2 / -1;
+  margin: 0;
+  color: var(--mila-ink-secondary);
+  overflow-wrap: anywhere;
 }
 
 /* Reconstructed Embedded Reader Chat Tab (Native Assistant Aesthetics) */

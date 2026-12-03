@@ -124,13 +124,18 @@ pub fn tutor_words(conn: &rusqlite::Connection, lang: &str, source: &str) -> any
     Ok(serde_json::to_string(&items.into_iter().take(8).map(|(_, row)| row).collect::<Vec<_>>())?)
 }
 
-/// Use the imported book's actual order. The reading position gates any local
-/// material from later chapters unless the learner explicitly wants spoilers.
-pub fn book_context(conn: &rusqlite::Connection, lang: &str, id: i64, spoilers: bool) -> anyhow::Result<Option<(String, String)>> {
+pub(crate) fn imported_book_part(conn: &rusqlite::Connection, lang: &str, id: i64) -> anyhow::Result<Option<(db::Playlist, usize)>> {
     let Some(book) = db::playlists_list(conn, lang)?.into_iter().find(|book| book.kind == "book" && book.lessons.contains(&id)) else {
         return Ok(None);
     };
     let Some(current) = book.lessons.iter().position(|&chapter| chapter == id) else { return Ok(None) };
+    Ok(Some((book, current)))
+}
+
+/// Use the imported book's actual order. The reading position gates any local
+/// material from later chapters unless the learner explicitly wants spoilers.
+pub fn book_context(conn: &rusqlite::Connection, lang: &str, id: i64, spoilers: bool) -> anyhow::Result<Option<(String, String)>> {
+    let Some((book, current)) = imported_book_part(conn, lang, id)? else { return Ok(None) };
     let visible = if spoilers { book.lessons.len() } else { current + 1 };
     let mut info = format!("Imported book: {}. Current part: {} of {}.\n", book.name, current + 1, book.lessons.len());
     let mut stmt = conn.prepare("SELECT title, substr(text, 1, 1300) FROM lessons WHERE id=?1")?;

@@ -156,7 +156,7 @@ export interface Api {
   chatUpdate(id: number, patch: ChatPatch): Promise<ChatSummary>;
   chatDelete(id: number): Promise<void>;
   /** pose une question : la réflexion puis la réponse arrivent au fil de l'eau */
-  lessonTimeline(id: number, length: TimelineLength, pageStarts: number[]): Promise<TimelineEvent[]>;
+  lessonTimeline(id: number, length: TimelineLength, pageStarts: number[], refresh?: boolean): Promise<TimelineEvent[]>;
   chatSend(id: number, text: string, options: ChatOptions, onEvent: (e: ChatEvent) => void): Promise<ChatReply>;
   /** arrête la réponse en cours (ce qui est écrit est gardé) */
   chatStop(id: number): Promise<void>;
@@ -327,7 +327,7 @@ async function createTauriApi(): Promise<Api> {
     chatCreate: (lang, lesson) => invoke("chat_create", { lang, lesson }),
     chatUpdate: (id, patch) => invoke("chat_update", { id, patch }),
     chatDelete: (id) => invoke("chat_delete", { id }),
-    lessonTimeline: (id, length, pageStarts) => invoke("lesson_timeline", { id, length, pageStarts }),
+    lessonTimeline: (id, length, pageStarts, refresh) => invoke("lesson_timeline", { id, length, pageStarts, refresh }),
     chatSend: (id, text, options, onEvent) => invoke("chat_send", { id, text, options, onEvent: ch<ChatEvent>(onEvent) }),
     chatStop: (id) => invoke("model_cancel", { id: `chat:${id}` }),
     modelsList: () => invoke("models_list"),

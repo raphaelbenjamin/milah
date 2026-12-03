@@ -35,6 +35,7 @@ mod sherpa_ios;
 mod state;
 mod sync;
 mod text;
+mod timeline;
 mod tools;
 mod user;
 mod voice;

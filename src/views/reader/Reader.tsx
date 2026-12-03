@@ -173,6 +173,7 @@ export function Reader() {
   const [upNext, setUpNext] = useState<LessonSummary | null>(null);
   // panneau de droite : le mot touché, ou le chat sur la leçon
   const [aside, setAside] = useState<AsideTab>("word");
+  const [timelineScroll, setTimelineScroll] = useState<{ lesson: number; token: number }>();
   const [visitedTabs, setVisitedTabs] = useState<{ timeline: boolean; chat: boolean }>({ timeline: false, chat: false });
   useEffect(() => {
     if (aside === "timeline" && !visitedTabs.timeline) setVisitedTabs((v) => ({ ...v, timeline: true }));
@@ -693,6 +694,7 @@ export function Reader() {
         if (word !== undefined) {
           keepTok.current = word;
           anchorRef.current.want = word;
+          if (aside === "timeline" && lesson) setTimelineScroll({ lesson: lesson.id, token: word });
           if (!paged) setPage(pageOfToken(pages, word));
         }
         return;
@@ -1005,6 +1007,7 @@ export function Reader() {
       setTurn(p >= pageNow.current ? 1 : -1);
       setPage(p);
       setRange(null);
+      setTimelineScroll(undefined);
       const playingAt = cursorNow.current;
       if (playingAt >= 0 || lesson.media_path) setScrollDetached(true);
       window.clearTimeout(scrollTimer.current);
@@ -1377,7 +1380,7 @@ export function Reader() {
       if (e.defaultPrevented || t.closest('input, textarea, select, [contenteditable], [data-page-ai], [aria-modal="true"]') || e.metaKey || e.ctrlKey) return;
       if (e.key !== "Escape" && t.closest(".word-related-entry")) return;
       if ((e.key === " " || e.key === "Enter") &&
-          t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button")) return;
+          t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button, .reader-timeline button, .reader-timeline summary")) return;
       if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || pageQuiz || complete || lookOpen || adding) return;
       if (e.key.toLowerCase() === "r" && !e.altKey && !e.shiftKey && lesson?.media_path) {
         e.preventDefault();
@@ -2050,10 +2053,29 @@ ${question}` : question);
 
   const showBackToCurrent = cursor >= 0 && !cinema && !complete && (manualScroll || away !== 0);
 
+  const jumpToTimelineEvent = (offset: number) => {
+    const index = tokens.findIndex((token) => token.w && token.e > offset);
+    if (index < 0) return;
+    goPage(pageOfToken(pages, index));
+    setRange(null);
+    setScrollDetached(true);
+    studyStartAtViewport.current = false;
+    pendingStudyScroll.current = index;
+    keepTok.current = index;
+    anchorRef.current.want = index;
+    setStudyFocus(index);
+    if (floating) setAside("word");
+  };
+  const timelineToken = studyFocus ?? range?.a ?? (mediaPlaying && !scrollDetached.current ? cursor
+    : timelineScroll?.lesson === lesson.id ? timelineScroll.token : paged ? pr.start : keepTok.current);
+  const readingOffset = timelineToken >= pr.start && timelineToken < pr.end ? tokens[timelineToken]?.s ?? pageStart : pageStart;
   const timelinePanel = () => <TimelinePanel key={lesson.id} lessonId={lesson.id} source={lesson.text}
-    pageStarts={chatPageStarts} page={page}
+    pageStarts={chatPageStarts} page={page} readingOffset={readingOffset}
     length={timelineChoice?.id === lesson.id ? timelineChoice.length : null}
     onLength={(length) => setTimelineChoice({ id: lesson.id, length })}
+    showPreviews={settings.timeline_event_previews === "1"}
+    onShowPreviews={(show) => void setSetting("timeline_event_previews", show ? "1" : "0").catch((error) => toast(errorText(error), "error"))}
+    onJump={jumpToTimelineEvent}
     onClose={floating ? () => setAside("word") : undefined} />;
 
   const followPill = (

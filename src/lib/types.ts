@@ -395,6 +395,7 @@ export interface TimelineEvent {
   start: number;
   end: number;
   text: string;
+  blurb?: string;
 }
 
 export type LessonPrompt = "summary" | "primer" | "context" | "timeline" | "tutor";
