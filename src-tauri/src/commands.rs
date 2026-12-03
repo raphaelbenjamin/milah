@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use futures_util::{stream, StreamExt, TryStreamExt};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::ipc::{Channel, Response};
@@ -2028,10 +2029,10 @@ fn read_timeline_beats(raw: &str) -> Vec<TimelineBeat> {
 }
 
 #[tauri::command]
-pub async fn lesson_timeline(state: State<'_, AppState>, id: i64, length: TimelineLength, page_starts: Vec<usize>, refresh: Option<bool>) -> R<Vec<TimelineEvent>> {
+pub async fn lesson_timeline(state: State<'_, AppState>, id: i64, length: TimelineLength, page_starts: Vec<usize>, refresh: Option<bool>, cached_only: Option<bool>) -> R<Vec<TimelineEvent>> {
     let refresh = refresh.unwrap_or(false);
     if matches!(length, TimelineLength::Long) {
-        return chapter_timeline(state.inner(), id, refresh).await;
+        return chapter_timeline(state.inner(), id, refresh, cached_only.unwrap_or(false)).await;
     }
     let (title, source) = db::lesson_brief(&state.db.lock(), id).map_err(err)?
         .filter(|(_, text)| !text.trim().is_empty())
@@ -2101,7 +2102,7 @@ pub async fn lesson_timeline(state: State<'_, AppState>, id: i64, length: Timeli
     Ok(events)
 }
 
-async fn chapter_timeline(state: &AppState, id: i64, refresh: bool) -> R<Vec<TimelineEvent>> {
+async fn chapter_timeline(state: &AppState, id: i64, refresh: bool, cached_only: bool) -> R<Vec<TimelineEvent>> {
     const MAX_EVENTS: usize = 13;
     let (source, context) = {
         let conn = state.db.lock();
@@ -2123,10 +2124,13 @@ async fn chapter_timeline(state: &AppState, id: i64, refresh: bool) -> R<Vec<Tim
         return Err(t("Cette leçon ne contient aucun texte.", "This lesson has no text.").into());
     }
     let key = hash(&["chapter-timeline-1", &id.to_string(), &context, &source]);
-    if !refresh {
+    if !refresh || cached_only {
         if let Some(events) = db::cache_get(&state.db.lock(), &key).and_then(|json| serde_json::from_str(&json).ok()) {
             return Ok(events);
         }
+    }
+    if cached_only {
+        return Ok(Vec::new());
     }
     let brain = brain(state, online::Role::Chat)?;
     let budget = match &brain {
@@ -2139,12 +2143,17 @@ async fn chapter_timeline(state: &AppState, id: i64, refresh: bool) -> R<Vec<Tim
     let limit = MAX_EVENTS.div_ceil(batches.len().max(1)).max(4);
     let rules = format!("{} Return at most {limit} events. If the entire excerpt has no meaningful events, return an empty array.", timeline::CHAPTER_PROMPT);
     let alignment_error = || t("La chronologie n’a pas pu être alignée sur le texte. Réessayez.", "The timeline couldn’t be matched to the text. Try again.").to_string();
-    let mut events = Vec::new();
-    for batch in &batches {
+    // Independent online batches can overlap without changing their source or output budget.
+    let concurrency = if matches!(brain, Brain::Online(_)) { 2 } else { 1 };
+    let parts: Vec<Vec<TimelineEvent>> = stream::iter(batches.into_iter()).map(|batch: timeline::Batch| {
         let messages = [("system", rules.clone()), ("user", format!("Chapter metadata: {context}\n\n{}", batch.prompt))];
-        let raw = generate(state, &brain, &messages, 2_400, Priority::Background, None).await.map_err(err)?;
-        events.extend(timeline::match_events(&raw, &passages, batch).ok_or_else(alignment_error)?);
-    }
+        let (brain, passages) = (&brain, &passages);
+        async move {
+            let raw = generate(state, brain, &messages, 2_400, Priority::Background, None).await.map_err(err)?;
+            timeline::match_events(&raw, passages, &batch).ok_or_else(alignment_error)
+        }
+    }).buffered(concurrency).try_collect().await?;
+    let mut events: Vec<_> = parts.into_iter().flatten().collect();
     events.sort_by_key(|event| event.start);
     events.dedup_by_key(|event| event.start);
     if events.len() > MAX_EVENTS {

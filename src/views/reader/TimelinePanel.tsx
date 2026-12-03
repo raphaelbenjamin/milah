@@ -1,60 +1,27 @@
 import { Glass } from "open-glass-ui";
-import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { MilaButton, MilaIconButton } from "../../components/mila";
-import { api, errorText } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import type { TimelineEvent, TimelineLength } from "../../lib/types";
 
 interface Props {
-  lessonId: number;
   source: string;
   pageStarts: number[];
   page: number;
   readingOffset: number;
   showPreviews: boolean;
   length: TimelineLength | null;
+  current?: { events?: TimelineEvent[]; error?: string };
+  onRegenerate(): void;
   onLength(length: TimelineLength): void;
   onShowPreviews(show: boolean): void;
   onJump(offset: number): void;
   onClose?(): void;
 }
 
-const pending = new Map<string, Promise<TimelineEvent[]>>();
-
 export function TimelinePanel({
-  lessonId, source, pageStarts, page, readingOffset, showPreviews, length, onLength, onShowPreviews, onJump, onClose,
+  source, pageStarts, page, readingOffset, showPreviews, length, current, onLength, onShowPreviews, onJump, onRegenerate, onClose,
 }: Props) {
-  const pages = useRef(pageStarts);
-  pages.current = pageStarts;
-  const previewId = useId();
-  const [preview, setPreview] = useState<number>();
-  const [attempt, retry] = useState(0);
-  const [result, setResult] = useState<{ length: TimelineLength; events?: TimelineEvent[]; error?: string }>();
-  const current = result?.length === length ? result : undefined;
-
-  useEffect(() => {
-    if (!length) return;
-    let active = true;
-    const key = JSON.stringify([lessonId, length, source, attempt]);
-    let request = pending.get(key);
-    if (!request) {
-      request = api().lessonTimeline(lessonId, length, pages.current, attempt > 0).finally(() => pending.delete(key));
-      pending.set(key, request);
-    }
-    void request.then(
-      (events) => {
-        if (active) setResult({ length, events });
-      },
-      (error) => {
-        if (active) setResult({ length, error: errorText(error) });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [lessonId, source, length, attempt]);
-
   const start = pageStarts[page] ?? 0;
   const end = pageStarts[page + 1] ?? source.length;
   const live = (event: TimelineEvent) => event.start < end && start < event.end;
@@ -66,12 +33,6 @@ export function TimelinePanel({
     { value: "medium", label: t("Moyenne", "Medium") },
     { value: "long", label: t("Longue", "Long") },
   ] as const;
-
-  const regenerate = () => {
-    setPreview(undefined);
-    setResult(undefined);
-    retry((n) => n + 1);
-  };
 
   return (
     <section className="reader-timeline" aria-label={t("Chronologie", "Timeline")}>
@@ -86,7 +47,7 @@ export function TimelinePanel({
           {length && current && (
             <MilaIconButton
               size="sm"
-              onClick={regenerate}
+              onClick={onRegenerate}
               aria-label={t("Régénérer la chronologie", "Regenerate timeline")}
               title={t("Régénérer", "Regenerate")}
             >
@@ -118,11 +79,7 @@ export function TimelinePanel({
                   role="radio"
                   aria-checked={active}
                   onClick={() => {
-                    if (length === opt.value) return;
-                    setPreview(undefined);
-                    setResult(undefined);
-                    retry(0);
-                    onLength(opt.value);
+                    if (length !== opt.value) onLength(opt.value);
                   }}
                 >
                   {opt.label}
@@ -135,10 +92,9 @@ export function TimelinePanel({
           <summary>{t("Réglages de la chronologie", "Timeline settings")}</summary>
           <label>
             <input type="checkbox" checked={showPreviews} onChange={(event) => {
-              setPreview(undefined);
               onShowPreviews(event.currentTarget.checked);
             }} />
-            {t("Aperçus des événements (chronologie longue)", "Event previews in Long")}
+            {t("Aperçus de la chronologie longue dans la marge", "Long event previews in the reading margin")}
           </label>
         </details>
       </div>
@@ -164,7 +120,7 @@ export function TimelinePanel({
         {current?.error && (
           <div className="mila-timeline-error" role="status">
             <p>{current.error}</p>
-            <MilaButton variant="secondary" size="sm" icon="refresh" onClick={regenerate}>
+            <MilaButton variant="secondary" size="sm" icon="refresh" onClick={onRegenerate}>
               {t("Réessayer", "Retry")}
             </MilaButton>
           </div>
@@ -178,13 +134,9 @@ export function TimelinePanel({
               const label = first === last ? String(first) : `${first}–${last}`;
               const isLive = length === "long" ? index === activeBeat : live(event);
               const isNext = index === next;
-              const canPreview = showPreviews && !!event.blurb;
-              const open = canPreview && index === preview;
-              const id = `${previewId}-${index}`;
               return (
                 <li key={event.start + "-" + index} className={isLive ? "on" : undefined}
-                  aria-current={isLive ? "location" : undefined}
-                  onPointerLeave={() => setPreview((shown) => shown === index ? undefined : shown)}>
+                  aria-current={isLive ? "location" : undefined}>
                   <span className="timeline-page num" title={`${t("Page", "Page")} ${label}`}>
                     {label}
                   </span>
@@ -194,26 +146,6 @@ export function TimelinePanel({
                       {isNext && <span className="timeline-next">{t("À suivre", "Next")}</span>}
                     </button>
                   ) : <span className="timeline-text">{event.text}</span>}
-                  {canPreview && (
-                    <>
-                      <MilaIconButton size="sm" className="timeline-info"
-                        aria-label={t(`Aperçu de l’événement « ${event.text} »`, `Preview ${event.text}`)}
-                        aria-expanded={open} aria-controls={id} aria-describedby={open ? id : undefined}
-                        onPointerEnter={(event) => { if (event.pointerType !== "touch") setPreview(index); }}
-                        onFocus={() => setPreview(index)}
-                        onBlur={() => setPreview((shown) => shown === index ? undefined : shown)}
-                        onClick={() => setPreview(index)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Escape" && open) {
-                            event.preventDefault();
-                            setPreview(undefined);
-                          }
-                        }}>
-                        <Icon name="info" size={15} />
-                      </MilaIconButton>
-                      <p id={id} className="timeline-blurb" hidden={!open}>{event.blurb}</p>
-                    </>
-                  )}
                 </li>
               );
             })}

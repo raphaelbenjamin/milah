@@ -2557,10 +2557,6 @@
   color: var(--mila-accent);
 }
 
-.mila-timeline-list li:has(.timeline-blurb) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
 .timeline-jump {
   border: 0;
   padding: 0;
@@ -2577,13 +2573,6 @@
   margin-inline-start: 7px;
   color: var(--mila-accent);
   font-size: 11px;
-}
-
-.mila-timeline-list .timeline-blurb {
-  grid-column: 2 / -1;
-  margin: 0;
-  color: var(--mila-ink-secondary);
-  overflow-wrap: anywhere;
 }
 
 /* Reconstructed Embedded Reader Chat Tab (Native Assistant Aesthetics) */

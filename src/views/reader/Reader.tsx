@@ -38,6 +38,8 @@ import { ChunkReading } from "./ChunkReading";
 import { useInlineTranslations } from "./inlineTranslations";
 import { ChinesePageQuiz } from "./ChinesePageQuiz";
 import { TimelinePanel } from "./TimelinePanel";
+import { TimelineMargin, type TimelineAnchor } from "./TimelineMargin";
+import { useTimeline } from "./useTimeline";
 import { LessonReview, lessonReviewWords } from "./LessonReview";
 import { readReviewQueue, resetReviewWord, reviewQueueKey } from "../../lib/reviewQueue";
 import { wheelPageStep } from "./pageWheel";
@@ -1380,7 +1382,7 @@ export function Reader() {
       if (e.defaultPrevented || t.closest('input, textarea, select, [contenteditable], [data-page-ai], [aria-modal="true"]') || e.metaKey || e.ctrlKey) return;
       if (e.key !== "Escape" && t.closest(".word-related-entry")) return;
       if ((e.key === " " || e.key === "Enter") &&
-          t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button, .reader-timeline button, .reader-timeline summary")) return;
+          t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button, .reader-timeline button, .reader-timeline summary, .timeline-margin-marker")) return;
       if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || pageQuiz || complete || lookOpen || adding) return;
       if (e.key.toLowerCase() === "r" && !e.altKey && !e.shiftKey && lesson?.media_path) {
         e.preventDefault();
@@ -1533,6 +1535,18 @@ export function Reader() {
   // le chat cadre l'extrait des longues leçons sur la page lue
   const pageStart = tokens[pr.start]?.s ?? 0;
   const chatPageStarts = useMemo(() => pages.map(({ start }) => tokens[start]?.s ?? 0), [pages, tokens]);
+  const timelineLength = timelineChoice?.id === lesson?.id ? timelineChoice?.length ?? null : null;
+  const timelinePreviews = settings.timeline_event_previews === "1";
+  const timeline = useTimeline(lesson?.id === lessonId ? lesson?.id : undefined, lesson?.text,
+    chatPageStarts, timelineLength, timelinePreviews);
+  const timelineAnchors = useMemo(() => {
+    if (!timelinePreviews || !timeline.chapterEvents) return [];
+    return timeline.chapterEvents.flatMap((event): TimelineAnchor[] => {
+      if (!event.blurb) return [];
+      const token = tokens.findIndex((word) => word.w && word.e > event.start && word.s < event.end);
+      return token >= renderStart && token < renderEnd ? [{ token, event }] : [];
+    });
+  }, [timelinePreviews, timeline.chapterEvents, tokens, renderStart, renderEnd]);
   useEffect(() => {
     if (lesson) useChat.setState({ reading: { lesson: lesson.id, offset: pageStart, pageStarts: chatPageStarts } });
   }, [lesson, pageStart, chatPageStarts]);
@@ -1906,6 +1920,10 @@ export function Reader() {
       lang={lang}
       dir={li.rtl ? "rtl" : undefined}
     >
+      {timelineAnchors.length > 0 && (
+        <TimelineMargin anchors={timelineAnchors} rtl={!!li.rtl}
+          layout={`${relayout}:${look.size}:${look.lineHeight}:${look.width}:${look.font.id}:${studyClass}`} />
+      )}
       <div className="reader-lantern-track" aria-hidden="true">
         <motion.div className="lantern" animate={lantern} style={{ opacity: lanternOn ? 1 : 0 }} />
       </div>
@@ -2069,11 +2087,11 @@ ${question}` : question);
   const timelineToken = studyFocus ?? range?.a ?? (mediaPlaying && !scrollDetached.current ? cursor
     : timelineScroll?.lesson === lesson.id ? timelineScroll.token : paged ? pr.start : keepTok.current);
   const readingOffset = timelineToken >= pr.start && timelineToken < pr.end ? tokens[timelineToken]?.s ?? pageStart : pageStart;
-  const timelinePanel = () => <TimelinePanel key={lesson.id} lessonId={lesson.id} source={lesson.text}
+  const timelinePanel = () => <TimelinePanel key={lesson.id} source={lesson.text}
     pageStarts={chatPageStarts} page={page} readingOffset={readingOffset}
-    length={timelineChoice?.id === lesson.id ? timelineChoice.length : null}
+    length={timelineLength} current={timeline.current} onRegenerate={timeline.regenerate}
     onLength={(length) => setTimelineChoice({ id: lesson.id, length })}
-    showPreviews={settings.timeline_event_previews === "1"}
+    showPreviews={timelinePreviews}
     onShowPreviews={(show) => void setSetting("timeline_event_previews", show ? "1" : "0").catch((error) => toast(errorText(error), "error"))}
     onJump={jumpToTimelineEvent}
     onClose={floating ? () => setAside("word") : undefined} />;
@@ -2343,7 +2361,7 @@ ${question}` : question);
         )}
 
         {paged ? (
-          <div className={`reader-leaves${inlineEnabled ? " annotation-gutter" : ""}`} onWheel={onSwipe} onPointerDown={onVoidDown} {...touchProps}>
+          <div className={`reader-leaves${inlineEnabled ? " annotation-gutter" : ""}${timelineAnchors.length ? " has-timeline-margin" : ""}`} onWheel={onSwipe} onPointerDown={onVoidDown} {...touchProps}>
             {arrow("left")}
             <div className="leaf">
               <div className="leaf-view"

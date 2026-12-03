@@ -2484,3 +2484,51 @@ span.player-voice .icon-btn {
 .lesson-review-meaning p { margin: 0; }
 .lesson-review-grade { min-height: 35px; }
 .lesson-review-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.reader-leaves.has-timeline-margin .leaf-arrow { width: min(48px, calc(100% - 24px)); }
+.reader-leaves.has-timeline-margin .leaf-arrow .icon { max-width: 100%; }
+.reader-leaves.has-timeline-margin .leaf-arrow.left { justify-self: start; }
+.reader-leaves.has-timeline-margin .leaf-arrow.right { justify-self: end; }
+
+.timeline-margin {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.timeline-margin-marker {
+  position: absolute;
+  inset-inline-start: -24px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+  pointer-events: auto;
+  cursor: help;
+}
+
+.timeline-margin-marker:is(:hover, :focus-visible) { color: var(--text); }
+
+.timeline-margin-bubble {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  width: min(292px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--mila-hairline);
+  border-radius: 10px;
+  background: var(--mila-surface);
+  color: var(--mila-ink);
+  box-shadow: var(--mila-card-shadow);
+  font: 13px/1.45 var(--mila-font, system-ui);
+  overflow-wrap: anywhere;
+}
+
+.timeline-margin-bubble > div + div { margin-block-start: 10px; }
+.timeline-margin-bubble p { margin: 4px 0 0; color: var(--mila-ink-secondary); }
