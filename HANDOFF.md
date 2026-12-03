@@ -1,6 +1,13 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Page view fits the last line
+## Current handoff · Chapter-aware Long timeline
+
+- Source `fd2e51c` on `codex/mila-reading-room` sends the imported book title, chapter title and book order alongside the current chapter text. Long timelines return English event titles and blurbs. An exact quotation in the original language locates each event at a UTF-16 source offset, so page labels follow reflow and clicking an event takes the Reader to the matched word.
+- **Timeline settings → Event previews in Long** is off by default. When enabled, the info button previews an event on hover, focus or click. **Next** follows the current Reader position. Regenerate requests a fresh timeline.
+- `npm run build` and `git diff --check` passed. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline timeline::tests` passed 3 tests with mocked responses, covering UTF-16 offsets, multiple batches, and ambiguous or invalid anchors.
+- Canonical Mila.app remains at `4eb80c6`. The Timeline and Page view changes are ready for a requested build. Native appearance and live model output remain pending. Existing screenshot changes and local agent files remain outside this milestone.
+
+## Historical handoff · Page view fits the last line
 
 - Source `179ef26` on `codex/mila-reading-room` checks the composed paragraph height at each selected page break and stops the reading highlight from extending the paged scroller. The attached native evidence showed a final line below the fold. Continuous Scroll view still uses its existing layout.
 - A disposable headless Chromium layout probe used the Reader styles and synthetic Italian prose across 108 width, height, font size and line spacing combinations. Cases with overflow went from 61 to 0 and page ranges covered the source tokens in order. `./node_modules/.bin/tsc -b`, `node --test scripts/reader-chunks.test.mjs` (5 passed) and `git diff --check` passed. Native verification awaits user review.
