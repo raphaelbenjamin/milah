@@ -164,5 +164,17 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical build includes the Reader Study option to retain hover translations below words. TypeScript and eight focused hover and retention scenarios passed. Strict deep signature, bundle identity, embedded production assets, and icon match passed."
+  },
+  {
+    "revision": "f55dda346ffa0a73c20e60b7ff3eac53c09a5d50",
+    "sha256": "4a64bc534ccfa3bda9481a95024836a3f2222daceabece308f917f723996e000",
+    "executableModifiedAt": "2026-12-03T20:40:48.906306+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-C23-5Kx7.js",
+      "index-KwCJc8MU.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical build includes a background chapter preparation queue for translations and Long Timeline from the Library and chapter list. TypeScript, Reader tests and mocked queue, batching, failure, and cache checks passed. Strict deep signature, bundle identity, embedded production assets, and icon match passed."
   }
 ]

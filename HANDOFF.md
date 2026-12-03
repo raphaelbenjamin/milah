@@ -1,6 +1,14 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical persistent hover translations
+## Current handoff · Canonical background chapter preloads
+
+- Packaged source `f55dda346ffa0a73c20e60b7ff3eac53c09a5d50` on `codex/mila-reading-room` adds **Preload translations** and **Preload Long Timeline** to chapter and lesson menus. In the chapter list, **Select → Preload** queues several chapters in order. Jobs run while Mila is open and their completed results use the Reader's persistent caches. Background chapter loading skips dictionary warmup and leaves the Reader and reading progress alone.
+- Translation preparation uses the configured engine and batches up to 300 targets with ChatGPT. The Reader checks preloaded translations on click and hover even with auto-preload off. A cached Long Timeline is selected in the Timeline tab when the user has made no other choice. Reader and Library requests share any running Long Timeline generation for the same lesson.
+- `./node_modules/.bin/tsc -b` and `git diff --check` passed. `node /tmp/mila-chapter-preloads-check.mjs` passed mocked checks for target parity, 300-word batching, background loading, queue deduplication, partial retry, failure isolation and Reader cache routing. `node --test scripts/reader-chunks.test.mjs` passed five tests. `npm run test:reader-dictionary` passed two tests.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `3m 10s` and produced one bundle. Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Verified bundle identity, embedded assets and byte-for-byte icon match. The app stayed closed. Native menus and live provider timing await user review.
+- Canonical executable SHA-256 `4a64bc534ccfa3bda9481a95024836a3f2222daceabece308f917f723996e000`, modified `2026-12-03T20:40:48.906306+00:00`. Production assets `index-C23-5Kx7.js and index-KwCJc8MU.css`. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Canonical persistent hover translations
 
 - Packaged source `41720bdcc0de18b28260a764f44e562755ab2bac` on `codex/mila-reading-room` adds **Keep hover translations visible** beneath **Aa → Study → Translate on hover**. The sub-option is off by default. When enabled, revealed translations are stored by lesson and stay below New and Learning words after pointer exit and after reopening the lesson. Known status hides the annotation. Returning to Learning restores it. Retained hover translations are separate from click-to-show translations and do not change vocabulary status.
 - `./node_modules/.bin/tsc -b` and `git diff --check` passed. `node /tmp/mila-hover-retained-check.mjs` passed eight simulated scenarios, including persistence after pointer exit, opt-out, stale lookups and lesson isolation.
