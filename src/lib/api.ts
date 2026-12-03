@@ -95,7 +95,7 @@ export interface Api {
   settingsGet(): Promise<Record<string, string>>;
   settingsSet(key: string, value: string): Promise<void>;
   lessonsList(lang: LangCode): Promise<LessonSummary[]>;
-  lessonOpen(id: number): Promise<OpenedLesson>;
+  lessonOpen(id: number, background?: boolean): Promise<OpenedLesson>;
   lessonAudioSource(id: number): Promise<string | null>;
   lessonCreate(lesson: NewLesson): Promise<number>;
   lessonUpdate(id: number, patch: LessonPatch): Promise<void>;
@@ -275,7 +275,7 @@ async function createTauriApi(): Promise<Api> {
     settingsGet: () => invoke("settings_get"),
     settingsSet: (key, value) => invoke("settings_set", { key, value }),
     lessonsList: (lang) => invoke("lessons_list", { lang }),
-    lessonOpen: (id) => invoke("lesson_open", { id }),
+    lessonOpen: (id, background) => invoke("lesson_open", { id, background }),
     lessonAudioSource: (id) => invoke("lesson_audio_source", { id }),
     lessonCreate: (lesson) => invoke("lesson_create", { lesson }),
     lessonUpdate: (id, patch) => invoke("lesson_update", { id, patch }),

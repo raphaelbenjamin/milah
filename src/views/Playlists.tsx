@@ -1,6 +1,7 @@
 import { AnimatePresence, Reorder, motion, useDragControls } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookCover, Cover, KIND, PlaylistCover } from "../components/Cover";
+import { ChapterPreloadActions } from "../components/ChapterPreloadActions";
 import { Icon } from "../components/Icon";
 import { Menu, Orb, Segmented, Sheet } from "../components/ui";
 import { ToolButton, WindowBar } from "../presentation/WindowControls";
@@ -404,6 +405,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
 
   // ---------- sélection de plusieurs leçons ----------
   const [selecting, setSelecting] = useState(false);
+  const [preloadMenu, setPreloadMenu] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(() => new Set());
   // dernière leçon touchée : Maj + clic coche tout l'intervalle jusqu'à elle
   const pickFrom = useRef<number | null>(null);
@@ -414,6 +416,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
   };
   const stopSelect = () => {
     setSelecting(false);
+    setPreloadMenu(false);
     setPicked(new Set());
     pickFrom.current = null;
   };
@@ -656,6 +659,17 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
               <button className="btn sm ghost" onClick={pickAll}>
                 {allPicked ? t("Tout désélectionner", "Deselect all") : t("Tout sélectionner", "Select all")}
               </button>
+              <Menu
+                open={preloadMenu}
+                onClose={() => setPreloadMenu(false)}
+                align="right"
+                anchor={<button className="btn sm ghost" disabled={!pickedLessons.length} type="button"
+                  aria-expanded={preloadMenu} onClick={() => setPreloadMenu((open) => !open)}>
+                  <Icon name="sparkle" size={15} /> {t("Précharger", "Preload")}
+                </button>}
+              >
+                <ChapterPreloadActions chapters={pickedLessons} onClose={() => setPreloadMenu(false)} />
+              </Menu>
               <button className="btn sm ghost" onClick={markPicked} disabled={!picked.size}>
                 <Icon name={pickedRead ? "unread" : "read"} size={15} /> {pickedRead ? t("Marquer comme non lu", "Mark as unread") : t("Marquer comme lu", "Mark as read")}
               </button>
@@ -819,6 +833,8 @@ function Row({
               </button>
             }
           >
+            <ChapterPreloadActions chapters={[l]} onClose={() => setMenu(false)} />
+            <div className="menu-sep" />
             <button className="menu-item" onClick={run(onMark)}>
               <Icon name={l.completed ? "unread" : "read"} size={16} /> {l.completed ? t("Marquer comme non lu", "Mark as unread") : t("Marquer comme lu", "Mark as read")}
             </button>

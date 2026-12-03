@@ -31,7 +31,7 @@ import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, requestWordPreload, selectionContext, translationPreloadCount, tutorPreloadCount, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
+import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreloadCount, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
@@ -42,6 +42,7 @@ import { ChinesePageQuiz } from "./ChinesePageQuiz";
 import { TimelinePanel } from "./TimelinePanel";
 import { TimelineMargin, type TimelineAnchor } from "./TimelineMargin";
 import { useTimeline } from "./useTimeline";
+import { chapterPreloadPending, useChapterPreparation } from "./chapterPreparation";
 import { LessonReview, lessonReviewWords } from "./LessonReview";
 import { readReviewQueue, resetReviewWord, reviewQueueKey } from "../../lib/reviewQueue";
 import { wheelPageStep } from "./pageWheel";
@@ -391,13 +392,14 @@ export function Reader() {
   const toggleTutorAuto = (on: boolean) =>
     void setSetting("tutor_preload_on_open", on ? "1" : "0").catch((error) => toast(errorText(error), "error"));
   const tutorRunningRef = useRef(false);
+  const translationJob = useChapterPreparation((state) => lessonId === null ? undefined : state.jobs[lessonId]?.translations);
   const translations = useTranslationLookahead({
     scope: JSON.stringify([lessonId, lang, settings.ui_lang, translationEngine,
       translationEngine === "chatgpt" ? translationModel : settings.llm_model]),
     lessonId, engine: translationEngine, auto: settings.translation_preload_on_open === "1",
     defaultCount: Number(translationCount) || 0,
     lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
-    ready: !paged || fittedOk, blocked: tutorRunningRef.current,
+    ready: !paged || fittedOk, blocked: tutorRunningRef.current || chapterPreloadPending(translationJob),
   });
   const tutor = useTutorLookahead({
     scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang)]),
@@ -894,7 +896,8 @@ export function Reader() {
       index, word, saved: termsRef.current[token.k]?.translation,
       prepared: translations.answers[pageWordKey(word, sentence, offset)]
         ?? (retained ? { translation: retained, note: "", cached: true } : undefined),
-      cached: () => api().aiWord(lang, word, sentence, () => {}, true, { ...options, cachedOnly: true }),
+      cached: async () => await readPreloadedWord(lang, word, sentence, options.batchOffset)
+        ?? (localOnly ? undefined : await api().aiWord(lang, word, sentence, () => {}, true, { cachedOnly: true })),
       dictionary: async () => {
         const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
         return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
@@ -1606,10 +1609,11 @@ export function Reader() {
   // le chat cadre l'extrait des longues leçons sur la page lue
   const pageStart = tokens[pr.start]?.s ?? 0;
   const chatPageStarts = useMemo(() => pages.map(({ start }) => tokens[start]?.s ?? 0), [pages, tokens]);
-  const timelineLength = timelineChoice?.id === lesson?.id ? timelineChoice?.length ?? null : null;
+  const requestedTimelineLength = timelineChoice?.id === lesson?.id ? timelineChoice?.length ?? null : null;
   const timelinePreviews = settings.timeline_event_previews === "1";
   const timeline = useTimeline(lesson?.id === lessonId ? lesson?.id : undefined, lesson?.text,
-    chatPageStarts, timelineLength, timelinePreviews);
+    chatPageStarts, requestedTimelineLength, timelinePreviews);
+  const timelineLength = timeline.length;
   const timelineAnchors = useMemo(() => {
     if (!timelinePreviews || !timeline.chapterEvents) return [];
     return timeline.chapterEvents.flatMap((event): TimelineAnchor[] => {

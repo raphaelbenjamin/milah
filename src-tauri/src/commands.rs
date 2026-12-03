@@ -164,7 +164,7 @@ pub struct OpenedLesson {
 }
 
 #[tauri::command]
-pub async fn lesson_open(app: tauri::AppHandle, state: State<'_, AppState>, id: i64) -> R<OpenedLesson> {
+pub async fn lesson_open(app: tauri::AppHandle, state: State<'_, AppState>, id: i64, background: Option<bool>) -> R<OpenedLesson> {
     let conn = state.db.lock();
     let lesson = db::lesson_get(&conn, id).map_err(err)?;
     let tokens = text::tokenize(&lesson.text, &lesson.lang);
@@ -173,10 +173,12 @@ pub async fn lesson_open(app: tauri::AppHandle, state: State<'_, AppState>, id: 
     let lang = lesson.lang.clone();
     drop(conn);
     // prépare le dictionnaire en arrière-plan (ou le télécharge)
-    if state.dicts.available(&lang) {
-        state.dicts.warm(&lang);
-    } else if state.dicts.missing(&lang) {
-        fetch_dict(&app, &lang);
+    if !background.unwrap_or(false) {
+        if state.dicts.available(&lang) {
+            state.dicts.warm(&lang);
+        } else if state.dicts.missing(&lang) {
+            fetch_dict(&app, &lang);
+        }
     }
     Ok(OpenedLesson { lesson, tokens, terms })
 }

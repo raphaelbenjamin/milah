@@ -19,7 +19,7 @@ export interface HoverLookup {
   word: string;
   saved?: string;
   prepared?: WordAnswer;
-  cached(): Promise<WordAnswer>;
+  cached(): Promise<WordAnswer | undefined>;
   dictionary(): Promise<string | undefined>;
   translate(): Promise<WordAnswer>;
   onReveal?(meaning: string): void;
@@ -92,7 +92,7 @@ export function useWordHover(scope: string, source?: string) {
       return;
     }
     const cached = target.cached().then((answer) => {
-      if (!answer.translation.trim()) return false;
+      if (!answer?.translation.trim()) return false;
       show(answer.translation, answer);
       return true;
     }, () => false);

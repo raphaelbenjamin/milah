@@ -1,6 +1,7 @@
 // Bibliothèque : ce qu'elle montre (leçons, et livres réunis en un seul élément),
 // leur tri, et le menu « … » commun aux cartes et à la liste.
 import { useState } from "react";
+import { ChapterPreloadActions } from "../../components/ChapterPreloadActions";
 import { KIND } from "../../components/Cover";
 import { Icon } from "../../components/Icon";
 import { Menu } from "../../components/ui";
@@ -143,6 +144,8 @@ export function EntryMenu({ e, actions, open, setOpen }: { e: Entry; actions: En
         </>
       ) : (
         <>
+          {e.l && <ChapterPreloadActions chapters={[e.l]} onClose={() => setOpen(false)} />}
+          <div className="menu-sep" />
           <button className="menu-item" onClick={run(actions.onPlaylist)}>
             <Icon name="playlist" size={16} /> {t("Ajouter à une playlist…", "Add to a playlist…")}
           </button>

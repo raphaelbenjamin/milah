@@ -169,9 +169,59 @@ export function requestWordPreload(lang: LangCode, word: string, sentence: strin
   return request;
 }
 
+export async function readPreloadedWord(lang: LangCode, word: string, sentence: string, batchOffset?: number) {
+  const answer = await api().aiWord(lang, word, sentence, () => {}, true, {
+    localOnly: true, batchOffset, cachedOnly: true,
+  }).catch(() => undefined);
+  return answer?.translation.trim() ? answer : undefined;
+}
+
 const requestLocalPreload = (lang: LangCode, word: string, sentence: string) =>
   requestWordPreload(lang, word, sentence, { localOnly: true });
 const requestChatGptPreload = (lang: LangCode, targets: Target[]) => api().preloadWordBatch(lang, targets);
+
+export function collectPreloadTargets(text: string, tokens: Token[], start: number, end: number,
+  terms: Record<string, Term>, translation: boolean, cached?: ReadonlySet<string>) {
+  const targets = new Map<string, Target>();
+  let sentence = "";
+  let sentenceEnd = start;
+  let previousStart = 0;
+  let offset = 0;
+  for (let index = start; index < end; index++) {
+    const token = tokens[index];
+    if (!token?.w || (terms[token.k]?.status ?? 0) >= 4) continue;
+    const selection = text.slice(token.s, token.e).replace(/\s+/g, " ");
+    if (index >= sentenceEnd) {
+      const [first, last] = sentenceBounds(tokens, index);
+      const sentenceStart = tokens[first]?.s ?? 0;
+      sentenceEnd = last;
+      sentence = text.slice(sentenceStart, tokens[last - 1]?.e ?? token.e).replace(/\s+/g, " ").trim();
+      offset = text.slice(sentenceStart, token.s).replace(/\s+/g, " ").trimStart().length;
+    } else if (!translation || sentence.length <= 16_000) {
+      // The previous slice ended at the start of a word, so whitespace never spans both slices.
+      offset += text.slice(previousStart, token.s).replace(/\s+/g, " ").length;
+    }
+    previousStart = token.s;
+    if (translation && (Array.from(selection).length > 160 || sentence.length > 16_000)) continue;
+    const key = pageWordKey(selection, sentence, translation ? offset : undefined);
+    if (!cached?.has(key)) targets.set(key, { selection, sentence, offset });
+  }
+  return targets;
+}
+
+export async function preloadChapterTranslations(lessonId: number, engine: TranslationPreloadEngine) {
+  const { lesson, tokens, terms } = await api().lessonOpen(lessonId, true);
+  const targets = [...collectPreloadTargets(lesson.text, tokens, 0, tokens.length, terms, true).values()];
+  const batchSize = engine === "chatgpt" ? 300 : 1;
+  let done = 0;
+  for (let start = 0; start < targets.length; start += batchSize) {
+    const group = targets.slice(start, start + batchSize);
+    const results = engine === "chatgpt" ? await requestChatGptPreload(lesson.lang, group)
+      : [await requestLocalPreload(lesson.lang, group[0].selection, group[0].sentence)];
+    done += results.filter((result) => result?.translation.trim()).length;
+  }
+  return { done, total: targets.length };
+}
 
 export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T>,
   loadBatch?: (lang: LangCode, targets: Target[]) => Promise<(T | null)[]>, translation = false) {
@@ -199,30 +249,7 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
 
   const prepare = useCallback(async (lang: LangCode, text: string, tokens: Token[], start: number, end: number, terms: Record<string, Term>) => {
     if (active.current) return;
-    const targets = new Map<string, Target>();
-    let sentence = "";
-    let sentenceEnd = start;
-    let previousStart = 0;
-    let offset = 0;
-    for (let index = start; index < end; index++) {
-      const token = tokens[index];
-      if (!token?.w || (terms[token.k]?.status ?? 0) >= 4) continue;
-      const selection = text.slice(token.s, token.e).replace(/\s+/g, " ");
-      if (index >= sentenceEnd) {
-        const [first, last] = sentenceBounds(tokens, index);
-        const sentenceStart = tokens[first]?.s ?? 0;
-        sentenceEnd = last;
-        sentence = text.slice(sentenceStart, tokens[last - 1]?.e ?? token.e).replace(/\s+/g, " ").trim();
-        offset = text.slice(sentenceStart, token.s).replace(/\s+/g, " ").trimStart().length;
-      } else if (!translation || sentence.length <= 16_000) {
-        // The previous slice ended at the start of a word, so whitespace never spans both slices.
-        offset += text.slice(previousStart, token.s).replace(/\s+/g, " ").length;
-      }
-      previousStart = token.s;
-      if (translation && (Array.from(selection).length > 160 || sentence.length > 16_000)) continue;
-      const key = pageWordKey(selection, sentence, translation ? offset : undefined);
-      if (!cached.current.has(key)) targets.set(key, { selection, sentence, offset });
-    }
+    const targets = collectPreloadTargets(text, tokens, start, end, terms, translation, cached.current);
     if (!targets.size) {
       setProgress(null);
       return true;

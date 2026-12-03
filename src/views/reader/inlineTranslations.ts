@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { errorText, isNoModel } from "../../lib/api";
 import { useApp } from "../../lib/store";
 import type { LangCode, Token, WordAnswer } from "../../lib/types";
-import { pageWordKey, requestWordPreload, selectionContext } from "./pagePreload";
+import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext } from "./pagePreload";
 
 type Pin = { word: string; translation: string; pinnedAt?: number };
 type Pins = Record<number, Pin>;
@@ -70,6 +70,7 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     const word = token.t.replace(/\s+/g, " ");
     try {
       const answer = prepared?.[pageWordKey(word, sentence, offset)]
+        ?? await readPreloadedWord(lang, word, sentence, localOnly && prepared ? offset : undefined)
         ?? await requestWordPreload(lang, word, sentence, {
           localOnly, batchOffset: localOnly && prepared ? offset : undefined,
         });

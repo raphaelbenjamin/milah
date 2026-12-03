@@ -10,7 +10,7 @@ import { t } from "../../lib/i18n";
 import { preparePronunciation, pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
 import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Term, TutorRelative, WordAnswer } from "../../lib/types";
-import { pendingTranslation, requestWordPreload, tutorSettingsKey } from "./pagePreload";
+import { pendingTranslation, readPreloadedWord, requestWordPreload, tutorSettingsKey } from "./pagePreload";
 import { loadReaderDictionary } from "./dictionaryLookup";
 import {
   buildSentenceCacheKey,
@@ -424,9 +424,13 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             false,
             lookupOptions,
           );
-        const res = await readerTranslationCache.dedupeWord(wordKey, () => {
+        const res = await readerTranslationCache.dedupeWord(wordKey, async () => {
           const pending = pendingTranslation(lang, sel.surface, sel.sentence, lookupOptions);
           if (pending) return pending;
+          if (sel.words === 1) {
+            const cached = await readPreloadedWord(lang, sel.surface, sel.sentence, batchOffset);
+            if (cached) return cached;
+          }
           return shareWordRequest
             ? requestWordPreload(lang, sel.surface, sel.sentence, lookupOptions)
             : translateWord();

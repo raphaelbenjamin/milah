@@ -545,11 +545,13 @@ export function createMockApi(): Api {
         .sort((a, b) => (b.opened_at ?? b.created_at) - (a.opened_at ?? a.created_at));
     },
     async lessonAudioSource(id) { return (await this.lessonOpen(id)).lesson.media_path; },
-    async lessonOpen(id) {
+    async lessonOpen(id, background) {
       const l = db.lessons.find((x) => x.id === id);
       if (!l) throw t("Leçon introuvable", "Lesson not found");
-      (l as Lesson & { opened_at?: number }).opened_at = Date.now() / 1000;
-      commit();
+      if (!background) {
+        (l as Lesson & { opened_at?: number }).opened_at = Date.now() / 1000;
+        commit();
+      }
       const tokens = tokenize(l.text, l.lang);
       const terms: Record<string, Term> = {};
       for (const [k, t] of Object.entries(db.terms)) {
