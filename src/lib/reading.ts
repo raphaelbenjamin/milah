@@ -137,6 +137,10 @@ export const roomForSidePanel = (colW: number) => colW + 620;
 
 export const ANNOTATION_LINE_HEIGHT = 2.85;
 
+export function readerAnnotationSpacing(settings: Record<string, string>) {
+  return settings.reader_inline_translations === "1" || settings.reader_hover_translation === "1";
+}
+
 export const SIZE_MIN = 16;
 export const SIZE_MAX = 40;
 
@@ -220,7 +224,7 @@ export function readerLook(s: Record<string, string>, lang: string): Look {
   const lineHeight = Math.max(
     preferredLineHeight,
     lang === "he" ? 1.8 : 0,
-    s.reader_inline_translations === "1" ? ANNOTATION_LINE_HEIGHT : 0,
+    readerAnnotationSpacing(s) ? ANNOTATION_LINE_HEIGHT : 0,
   );
   const width = WIDTHS[widthKey] ?? WIDTHS.normal;
   return {

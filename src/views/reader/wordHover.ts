@@ -11,7 +11,6 @@ export function hoverWordEligible(status: number) {
 export interface HoverLookup {
   index: number;
   word: string;
-  rect: DOMRect;
   saved?: string;
   prepared?: WordAnswer;
   dictionary(): Promise<string | undefined>;

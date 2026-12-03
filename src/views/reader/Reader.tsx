@@ -11,7 +11,7 @@ import { studyTime, useStudyClock } from "../../lib/progress";
 import { formatNumber, useApp } from "../../lib/store";
 import { fitPages, pageOfToken } from "../../lib/pagefit";
 import { isMobile, isWindows } from "../../lib/platform";
-import { panelMode, readerLook, roomForSidePanel } from "../../lib/reading";
+import { panelMode, readerAnnotationSpacing, readerLook, roomForSidePanel } from "../../lib/reading";
 import { displayText, paginate, playbackParagraph, sentenceBounds, type PageRange } from "../../lib/tokenize";
 import { lessonClips, readTrainingDeck, withLessonClip } from "../../lib/training";
 import { chunksOf } from "./phrase";
@@ -36,7 +36,7 @@ import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
 import { useInlineTranslations } from "./inlineTranslations";
-import { HoverTranslationLabel, HoverTranslationPanel } from "./HoverTranslation";
+import { HoverTranslationPanel } from "./HoverTranslation";
 import { hoverWordEligible, useWordHover } from "./wordHover";
 import { ChinesePageQuiz } from "./ChinesePageQuiz";
 import { TimelinePanel } from "./TimelinePanel";
@@ -196,6 +196,7 @@ export function Reader() {
   const [adding, setAdding] = useState<{ lesson: LessonSummary; all: LessonSummary[] } | null>(null);
 
   const inlineEnabled = settings.reader_inline_translations === "1";
+  const annotationSpacing = readerAnnotationSpacing(settings);
   const inline = useInlineTranslations(inlineEnabled, lessonId);
   const look = readerLook(settings, data?.lesson.lang ?? settings.lang);
   const reducedMotion = useReducedMotion();
@@ -561,7 +562,7 @@ export function Reader() {
     const font = parseFloat(textStyle.fontSize) || look.size;
     const line = parseFloat(textStyle.lineHeight) || font * look.lineHeight;
     // Inline glosses are positioned below words and don't affect measured line boxes.
-    const annotationClearance = inlineEnabled ? Math.max(0, 0.65 * font + 2.13 * (font - 4) - line / 2) : 0;
+    const annotationClearance = annotationSpacing ? Math.max(0, 0.65 * font + 2.13 * (font - 4) - line / 2) : 0;
     // zone cachée (plein écran vidéo) ou minuscule : les pages d'avant restent
     if (height < line * 2 || box.clientWidth < 60) return;
     lastFit.current = { w: view.clientWidth, h: view.clientHeight };
@@ -581,7 +582,7 @@ export function Reader() {
     }
     fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paged, data?.lesson.id, tokens, look.size, look.lineHeight, look.width, look.font.id, fitTick, studyClass, chineseStudy, chunkMode, chunkSize, inlineEnabled]);
+  }, [paged, data?.lesson.id, tokens, look.size, look.lineHeight, look.width, look.font.id, fitTick, studyClass, chineseStudy, chunkMode, chunkSize, annotationSpacing]);
 
   // fenêtre, vidéo ou barre latérale qui changent la place du texte ; police arrivée après coup
   useEffect(() => {
@@ -947,16 +948,11 @@ export function Reader() {
       return;
     }
     if (!hover.canMove(index)) return;
-    const element = (event.target as HTMLElement).closest<HTMLElement>("[data-i]");
-    if (!element) return;
-    const rects = Array.from(element.getClientRects());
-    const rect = rects.find(({ top, bottom }) => event.clientY >= top && event.clientY <= bottom) ?? rects[0];
-    if (!rect) return;
     const { sentence, offset } = selectionContext(lesson.text, tokens, index, index);
     const word = token.t.replace(/\s+/g, " ");
     const localOnly = translationEngine === "chatgpt";
     hover.move({
-      index, word, rect, saved: term?.translation,
+      index, word, saved: term?.translation,
       prepared: translations.answers[pageWordKey(word, sentence, offset)],
       dictionary: async () => {
         const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
@@ -1815,6 +1811,9 @@ export function Reader() {
   const markClass = blurKnown || settings.word_style === "line" ? "mark-line" : "mark-tint";
   const activeParagraph = highlightParagraph ? playbackParagraph(tokens, cursor, renderStart, renderEnd) : undefined;
   const total = Math.max(1, pr.end - pr.start);
+  const hoverPreview = hover.preview;
+  const hoverIndex = hoverPreview?.target.index;
+  const hoverMeaning = hoverPreview?.meaning;
   const tokenPart = (i: number, source: string): ReaderPart => {
     const t = tokens[i];
     const ph = phraseCover.get(i);
@@ -1849,12 +1848,14 @@ export function Reader() {
     const pinyin = showPinyin ? annotation?.pinyin : undefined;
     const gloss = showGloss && annotation?.gloss ? shortChineseGloss(annotation.gloss) : undefined;
     const pin = inlineEnabled && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
-    if (pin) cls += " has-inline-translation";
+    const translation = pin || (i === hoverIndex ? hoverMeaning : undefined);
+    if (translation) cls += " has-inline-translation";
     return {
-      known: blurKnown && !pin && !selected && i !== studyFocus && !(highlightWord && i === cursor) && (st === 4 || blurLiteral(visible)),
+      known: blurKnown && !translation && !selected && i !== studyFocus && !(highlightWord && i === cursor) && (st === 4 || blurLiteral(visible)),
       node: <span key={i} className={cls} data-i={i} title={[pinyin, gloss].filter(Boolean).join(" · ") || undefined} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
         {chineseStudy ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} /> : visible}
-        {pin && <span className="reader-inline-translation" data-inline-position={t.s} dir="auto" title={pin}>{pin}</span>}
+        {translation && <span className={`reader-inline-translation${pin ? "" : " transient"}`}
+          data-inline-position={pin ? t.s : undefined} dir="auto" title={pin}>{translation}</span>}
       </span>,
     };
   };
@@ -1963,7 +1964,7 @@ export function Reader() {
       ref={pageRef}
       data-tour="page"
       data-reader-page={page}
-      className={`page ${markClass}${inlineEnabled ? " annotation-spacing" : ""}${chunkMode ? " chunk-page" : ""}${chineseStudy ? studyClass : ""}${illum ? " illuminate" : ""}`}
+      className={`page ${markClass}${annotationSpacing ? " annotation-spacing" : ""}${chunkMode ? " chunk-page" : ""}${chineseStudy ? studyClass : ""}${illum ? " illuminate" : ""}`}
       onPointerDown={onPointerDown}
       onPointerOver={onPointerOver}
       onPointerMove={onWordHover}
@@ -1996,6 +1997,8 @@ export function Reader() {
           return <ReadingSlice key={start} values={[
             tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
             blurKnown, inlineEnabled, inline.pins, glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
+            hoverIndex !== undefined && contains(hoverIndex) ? hoverIndex : undefined,
+            hoverIndex !== undefined && contains(hoverIndex) ? hoverMeaning : undefined,
             studyFocus !== null && contains(studyFocus) ? studyFocus : null,
             contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, chunkMode, showChunkNotes, revealChunkNotes,
             chunkMode ? breakdown.get(segmentText(segment)) : null, currentChunk,
@@ -2069,10 +2072,6 @@ ${question}` : question);
       focus();
     });
   };
-  const hoverPreview = hover.preview;
-  const hoverIndex = hoverPreview?.target.index;
-  const hoverToken = hoverIndex === undefined ? undefined : tokens[hoverIndex];
-  const hoverPinned = hoverToken && inlineEnabled && inline.pins[hoverToken.s]?.word === hoverToken.t;
   const passiveWordPanel = hoverPreview && aside === "word" && hoverIndex !== selection?.tokenIndex
     ? <HoverTranslationPanel word={hoverPreview.target.word} lang={lang} meaning={hoverPreview.meaning} pending={hoverPreview.pending} />
     : undefined;
@@ -2424,7 +2423,7 @@ ${question}` : question);
         )}
 
         {paged ? (
-          <div className={`reader-leaves${inlineEnabled ? " annotation-gutter" : ""}${timelineAnchors.length ? " has-timeline-margin" : ""}`} onWheel={onSwipe} onPointerDown={onVoidDown} {...touchProps}>
+          <div className={`reader-leaves${annotationSpacing ? " annotation-gutter" : ""}${timelineAnchors.length ? " has-timeline-margin" : ""}`} onWheel={onSwipe} onPointerDown={onVoidDown} {...touchProps}>
             {arrow("left")}
             <div className="leaf">
               <div className="leaf-view"
@@ -2436,7 +2435,7 @@ ${question}` : question);
                 <div className="leaf-ghost" ref={ghostRef} aria-hidden="true" inert>
                   {header}
                 </div>
-                <div className={`page leaf-measure ${markClass}${chineseStudy ? studyClass : ""}${chunkMode ? " chunk-page" : ""}${inlineEnabled ? " annotation-spacing" : ""}`} ref={measureRef} lang={lang} dir={li.rtl ? "rtl" : undefined} aria-hidden="true" />
+                <div className={`page leaf-measure ${markClass}${chineseStudy ? studyClass : ""}${chunkMode ? " chunk-page" : ""}${annotationSpacing ? " annotation-spacing" : ""}`} ref={measureRef} lang={lang} dir={li.rtl ? "rtl" : undefined} aria-hidden="true" />
                 <AnimatePresence mode="wait" initial={false} custom={turn * flip}>
                   <motion.div key={page} className="leaf-page" {...turnProps}>
                     {page === 0 && header}
@@ -2479,9 +2478,6 @@ ${question}` : question);
           onFinished={onFinished}
         />
 
-        {hoverPreview?.meaning && !hoverPinned && (
-          <HoverTranslationLabel rect={hoverPreview.target.rect} meaning={hoverPreview.meaning} />
-        )}
         {floating && passiveWordPanel && hoverIndex !== undefined && (
           <WordFloat col={colRef} page={pageRef} scroller={scrollRef} a={hoverIndex} b={hoverIndex} passive
             layout={`${page}:${relayout}`}>{passiveWordPanel}</WordFloat>
