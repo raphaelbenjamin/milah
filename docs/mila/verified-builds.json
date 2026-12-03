@@ -104,5 +104,17 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical build moves Long Timeline previews into the Reader margin and overlaps independent online batches. Strict deep signature, bundle identity, embedded production assets, and icon match passed. Frontend compilation and three mocked alignment tests passed. Native pointer behavior and live provider latency await review."
+  },
+  {
+    "revision": "d4eae73f74f6b8235f91eeb4347408c51c5e3805",
+    "sha256": "e90e37e9ee91afe49eebb4cfaf3497002e75eccc919c762ba7f37c6ef72f68f9",
+    "executableModifiedAt": "2026-12-03T18:43:47.043812+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-CUsd-gPO.js",
+      "index-B-G1ITpA.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical build includes the read-only hover translation preview and explicit click promotion. Strict deep signature, bundle identity, embedded production assets, and icon match passed. Five simulated hover scenarios and seven focused Reader tests passed. Native and live provider behavior await review."
   }
 ]

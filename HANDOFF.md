@@ -1,6 +1,14 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical Reader margin event previews
+## Current handoff · Canonical hover translation
+
+- Packaged source `d4eae73f74f6b8235f91eeb4347408c51c5e3805` on `codex/mila-reading-room` enables **Settings → Reading → While reading → Translate on hover** by default. A 110 ms pointer dwell previews New and Learning words under the word and in the active Word inspector. Wheel and scroll cancel the preview and suppress activation for 220 ms. Hover leaves word status and pins untouched.
+- Clicking a previewed New word marks it Known. Clicking without a preview uses the existing Reader behavior. The first click on an active preview keeps its translation visible and preserves or creates the existing inline pin when click-to-pin is enabled. Later clicks retain click-to-hide. Passive translation uses the configured lookup route, with preloaded, saved and dictionary results available while the contextual lookup runs.
+- `npm run build` and `git diff --check` passed. `node /tmp/mila-hover-check.mjs` passed five simulated hover scenarios for status eligibility, pointer dwell, one-shot click, scroll suppression, and stale lookup or lesson changes. `node --test scripts/reader-chunks.test.mjs` passed 5 and `npm run test:reader-dictionary` passed 2.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `3m 13s` and produced one bundle. Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Verified bundle identity, embedded assets and byte-for-byte icon match. The app stayed closed. Native hover behavior and live lookup latency await user review.
+- Canonical executable SHA-256 `e90e37e9ee91afe49eebb4cfaf3497002e75eccc919c762ba7f37c6ef72f68f9`, modified `2026-12-03T18:43:47.043812+00:00`. Production assets `index-CUsd-gPO.js and index-B-G1ITpA.css`. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Canonical Reader margin event previews
 
 - Packaged source `5861382d1109ad2290b299fc912d7290385401c1` on `codex/mila-reading-room` moves Long Timeline info buttons to the margin beside the event's opening line. Page arrows move outward when markers are present. The bubble closes on pointer exit and ignores pointer input. Keyboard focus can open it. **Timeline settings → Long event previews in the reading margin** retains the existing preview preference.
 - Previously generated events load from the chapter cache even when the Timeline tab is closed. Long chapters can run two independent online batches concurrently while retaining the same source, model and output budget. Single-request chapters use the existing generation path. Live latency and native hover behavior remain unverified.
