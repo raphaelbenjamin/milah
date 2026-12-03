@@ -128,5 +128,17 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical build places the hover translation switch in Reader preferences under Study. Hover translation defaults to off and honors explicitly saved choices. Strict deep signature, bundle identity, embedded production assets, and icon match passed. TypeScript and five simulated hover scenarios passed. Native use awaits review."
+  },
+  {
+    "revision": "77aef4f83bd3fd05e6651cd2a51b610b73693ef9",
+    "sha256": "768f1382d0d412be26fd62607ca49dce3adde2b236eec8fe605c330d87b997bc",
+    "executableModifiedAt": "2026-12-03T19:53:12.160908+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-CC4hb2st.js",
+      "index-TQoyBWVS.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical build matches hover and clicked translation styling and cycles vocabulary status on clicks in hover mode. TypeScript, six hover scenarios, and six synthetic style and geometry checks passed. Strict deep signature, bundle identity, embedded production assets, and icon match passed. Native use awaits review."
   }
 ]
