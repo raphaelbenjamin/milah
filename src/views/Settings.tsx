@@ -652,15 +652,6 @@ function ReadingPane() {
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
-              <strong>{t("Traduire au survol", "Translate on hover")}</strong>
-              <span>{t("Survolez un mot nouveau ou en apprentissage pour voir sa traduction. Cliquez sur un mot nouveau ainsi affiché pour le marquer connu.", "Hover to preview New and Learning words. Click a previewed New word to mark it Known.")}</span>
-            </div>
-            <Switch on={settings.reader_hover_translation !== "0"}
-              onChange={(v) => setSetting("reader_hover_translation", v ? "1" : "0")}
-              label={t("Traduire au survol", "Translate on hover")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
               <strong>{t("Flouter les mots connus", "Blur known words")}</strong>
               <span>{t("Les mots nouveaux et en apprentissage restent lisibles.", "New words and words you’re learning stay clear.")}</span>
             </div>
@@ -669,7 +660,7 @@ function ReadingPane() {
           <div className="set-row">
             <div className="grow">
               <strong>{t("Traductions sous les mots", "Translations below words")}</strong>
-              <span>{t("Touchez un mot pour afficher ou masquer sa traduction.", "Click a word to pin or hide its AI translation.")}</span>
+              <span>{t("Cliquez sur un mot pour laisser sa traduction affichée dessous. Cliquez à nouveau pour la masquer.", "Click a word to keep its translation visible below it. Click again to hide it.")}</span>
             </div>
             <Switch on={settings.reader_inline_translations === "1"}
               onChange={(v) => setSetting("reader_inline_translations", v ? "1" : "0")}

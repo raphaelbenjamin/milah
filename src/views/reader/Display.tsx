@@ -378,6 +378,7 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
       </section>
       <section hidden={tab !== "study"} className="reader-preference-section">
         {lang === "zh" && <ChineseStudyOptions compact />}
+        {toggle("reader_hover_translation", t("Traduire au survol", "Translate on hover"))}
         {toggle("reader_inline_translations", t("Traductions sous les mots", "Translations below words"))}
         {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"))}
         <div className="look-row panel-choice">

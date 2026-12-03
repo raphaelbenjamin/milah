@@ -412,7 +412,7 @@ export function Reader() {
     const eligible = token?.w && (termsRef.current[token.k]?.status ?? 0) < 4;
     void inline.toggle(lang, lesson.text, tokens, index, eligible || keepVisible ? translations.answers : undefined, translationEngine === "chatgpt", keepVisible, preview);
   }, [lesson, lessonId, lang, tokens, translations.answers, translationEngine, inline.toggle]);
-  const hoverEnabled = settings.reader_hover_translation !== "0";
+  const hoverEnabled = settings.reader_hover_translation === "1";
   const hover = useWordHover(JSON.stringify([hoverEnabled, lessonId, page, pr.start, pr.end, aside, lookOpen,
     look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]));
   const chineseBeginner = lang === "zh" && settings.chinese_beginner === "1";
