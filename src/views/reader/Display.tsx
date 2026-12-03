@@ -379,6 +379,11 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
       <section hidden={tab !== "study"} className="reader-preference-section">
         {lang === "zh" && <ChineseStudyOptions compact />}
         {toggle("reader_hover_translation", t("Traduire au survol", "Translate on hover"))}
+        {settings.reader_hover_translation === "1" && (
+          <div className="reader-hover-preference">
+            {toggle("reader_keep_hover_translations", t("Garder les traductions affichées", "Keep hover translations visible"))}
+          </div>
+        )}
         {toggle("reader_inline_translations", t("Traductions sous les mots", "Translations below words"))}
         {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"))}
         <div className="look-row panel-choice">

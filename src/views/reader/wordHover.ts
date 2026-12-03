@@ -22,6 +22,7 @@ export interface HoverLookup {
   cached(): Promise<WordAnswer>;
   dictionary(): Promise<string | undefined>;
   translate(): Promise<WordAnswer>;
+  onReveal?(meaning: string): void;
 }
 
 interface Preview {
@@ -82,6 +83,7 @@ export function useWordHover(scope: string, source?: string) {
       if (current.current !== entry) return;
       entry.answer = answer;
       setPreview({ target, meaning, answer, pending });
+      if (meaning && !pending) target.onReveal?.(meaning);
     };
 
     const immediate = target.prepared ?? cache.get(target.index);

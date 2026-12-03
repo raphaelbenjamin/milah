@@ -17,6 +17,25 @@ function readPins(saved?: string): Pins {
   }
 }
 
+export function useRetainedHoverTranslations(lessonId: number | null) {
+  const setting = `lesson_hover_translations_${lessonId}`;
+  const saved = useApp((state) => state.settings[setting]);
+  const retained = useMemo(() => readPins(saved), [saved]);
+
+  const retain = useCallback((token: Token, translation: string) => {
+    const state = useApp.getState();
+    if (lessonId === null || state.lessonId !== lessonId || state.settings.reader_hover_translation !== "1" ||
+        state.settings.reader_keep_hover_translations !== "1") return;
+    const latest = readPins(state.settings[setting]);
+    const existing = latest[token.s];
+    if (existing?.word === token.t && existing.translation === translation) return;
+    latest[token.s] = { word: token.t, translation };
+    void state.setSetting(setting, JSON.stringify(latest)).catch((error) => state.toast(errorText(error), "error"));
+  }, [lessonId, setting]);
+
+  return { retained, retain };
+}
+
 export function useInlineTranslations(enabled: boolean, lessonId: number | null) {
   const setting = `lesson_inline_translations_${lessonId}`;
   const saved = useApp((state) => state.settings[setting]);

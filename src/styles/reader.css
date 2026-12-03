@@ -2443,6 +2443,7 @@ span.player-voice .icon-btn {
   gap: 12px;
   padding-block: 5px 2px;
 }
+.reader-hover-preference { padding-inline-start: 14px; }
 .reader-preferences .input { max-width: 63%; font-size: 13px; }
 .reader-size-row { display: grid; gap: 7px; font-size: 13px; }
 .reader-size-row > span { display: flex; justify-content: space-between; }

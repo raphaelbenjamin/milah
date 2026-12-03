@@ -156,6 +156,7 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   line_height: "1.8",
   reader_inline_translations: "0",
   reader_hover_translation: "0",
+  reader_keep_hover_translations: "0",
   read_width: "normal",
   // couleur de la page : "auto" suit le thème de Lumen
   read_paper: "auto",

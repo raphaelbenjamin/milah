@@ -35,7 +35,7 @@ import { pageWordKey, requestWordPreload, selectionContext, translationPreloadCo
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
-import { useInlineTranslations } from "./inlineTranslations";
+import { useInlineTranslations, useRetainedHoverTranslations } from "./inlineTranslations";
 import { HoverTranslationPanel } from "./HoverTranslation";
 import { hoverClickStatus, hoverWordEligible, useWordHover } from "./wordHover";
 import { ChinesePageQuiz } from "./ChinesePageQuiz";
@@ -414,7 +414,9 @@ export function Reader() {
     void inline.toggle(lang, lesson.text, tokens, index, eligible ? translations.answers : undefined, translationEngine === "chatgpt");
   }, [lesson, lessonId, lang, tokens, translations.answers, translationEngine, inline.toggle]);
   const hoverEnabled = settings.reader_hover_translation === "1";
-  const hover = useWordHover(JSON.stringify([hoverEnabled, lessonId, page, pr.start, pr.end, aside, lookOpen,
+  const keepHoverTranslations = hoverEnabled && settings.reader_keep_hover_translations === "1";
+  const { retained: retainedHover, retain: retainHover } = useRetainedHoverTranslations(lessonId);
+  const hover = useWordHover(JSON.stringify([hoverEnabled, keepHoverTranslations, lessonId, page, pr.start, pr.end, aside, lookOpen,
     look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]), lesson?.text);
   const chineseBeginner = lang === "zh" && settings.chinese_beginner === "1";
   const chineseStudy = !chunkMode && chineseBeginner;
@@ -886,17 +888,23 @@ export function Reader() {
     const word = token.t.replace(/\s+/g, " ");
     const localOnly = translationEngine === "chatgpt";
     const options = { localOnly, batchOffset: localOnly ? offset : undefined };
+    const retained = keepHoverTranslations && retainedHover[token.s]?.word === token.t
+      ? retainedHover[token.s].translation : undefined;
     moveHover({
       index, word, saved: termsRef.current[token.k]?.translation,
-      prepared: translations.answers[pageWordKey(word, sentence, offset)],
+      prepared: translations.answers[pageWordKey(word, sentence, offset)]
+        ?? (retained ? { translation: retained, note: "", cached: true } : undefined),
       cached: () => api().aiWord(lang, word, sentence, () => {}, true, { ...options, cachedOnly: true }),
       dictionary: async () => {
         const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
         return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
       },
       translate: () => requestWordPreload(lang, word, sentence, options),
+      onReveal: keepHoverTranslations ? (meaning) => {
+        if (hoverWordEligible(termsRef.current[token.k]?.status ?? 0)) retainHover(token, meaning);
+      } : undefined,
     });
-  }, [lang, lesson, lessonId, moveHover, tokens, translationEngine, translations.answers]);
+  }, [lang, lesson, lessonId, moveHover, tokens, translationEngine, translations.answers, keepHoverTranslations, retainedHover, retainHover]);
 
   const lookupWord = useCallback((index: number, sound: number | false = 0, fromPointer = false) => {
     const token = tokens[index];
@@ -1869,7 +1877,9 @@ export function Reader() {
     const pinyin = showPinyin ? annotation?.pinyin : undefined;
     const gloss = showGloss && annotation?.gloss ? shortChineseGloss(annotation.gloss) : undefined;
     const pin = inlineEnabled && !hoverKnown && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
-    const translation = pin || (i === hoverIndex ? hoverMeaning : undefined);
+    const retained = keepHoverTranslations && hoverWordEligible(st) && retainedHover[t.s]?.word === t.t
+      ? retainedHover[t.s].translation : undefined;
+    const translation = pin || (i === hoverIndex ? hoverMeaning : undefined) || retained;
     if (translation) cls += " has-inline-translation";
     return {
       known: blurKnown && !translation && !selected && i !== studyFocus && !(highlightWord && i === cursor) && (st === 4 || blurLiteral(visible)),
@@ -2017,7 +2027,8 @@ export function Reader() {
           const currentChunk = chunkMode && start === pr.start;
           return <ReadingSlice key={start} values={[
             tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
-            blurKnown, inlineEnabled, hoverEnabled, inline.pins, glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
+            blurKnown, inlineEnabled, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
+            glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
             clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
             hoverIndex !== undefined && contains(hoverIndex) ? hoverIndex : undefined,
             hoverIndex !== undefined && contains(hoverIndex) ? hoverMeaning : undefined,
