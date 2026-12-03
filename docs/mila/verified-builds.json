@@ -80,5 +80,17 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical sunrise icon fitted to the macOS rounded tile. Before and after system icon renders from Quick Look verified the gray backing appeared on the previous build and was absent after the change. Strict signature verification and embedded asset and bundled icon checks passed."
+  },
+  {
+    "revision": "3ffae0c5a7ccb4291aacc6662453584a4b19d460",
+    "sha256": "5ad86e237b5ca2b90bfdeb470601aaeb290e2a15c6fd677c127808ccc9495d20",
+    "executableModifiedAt": "2026-12-03T14:44:39.658038+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-Bnw4bkcD.js",
+      "index-CZBkMZxF.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical build includes the chapter-aware Long timeline and Page view height fix. Strict deep signature, bundle identity, embedded production assets, and icon match passed. Source verification includes three mocked Timeline alignment tests and the Page view layout probe. Native use and live model output await user review."
   }
 ]

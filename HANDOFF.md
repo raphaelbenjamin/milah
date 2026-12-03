@@ -1,6 +1,12 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Chapter-aware Long timeline
+## Current handoff · Canonical build with Long Timeline and Page view fit
+
+- Canonical Mila.app packages source `3ffae0c5a7ccb4291aacc6662453584a4b19d460` on `codex/mila-reading-room`, including chapter-aware Long Timeline `fd2e51c` and Page view fit `179ef26`. In the Timeline tab, choose Long and enable **Timeline settings → Event previews in Long** to reveal the event info buttons. Clicking an event title jumps to the matched passage.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `0.60s` and produced one bundle. `codesign --verify --deep --strict --verbose=2` reported `valid on disk` and `satisfies its Designated Requirement`. Verified bundle ID, embedded Vite assets, and byte-for-byte icon match. The source checks and known limits are recorded below. Native appearance and live model output await user review.
+- Canonical path `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`. Executable SHA-256 `5ad86e237b5ca2b90bfdeb470601aaeb290e2a15c6fd677c127808ccc9495d20`, modified `2026-12-03T14:44:39.658038+00:00`. Production assets `index-Bnw4bkcD.js and index-CZBkMZxF.css`. Existing screenshot changes and agent files are outside this build. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Chapter-aware Long timeline
 
 - Source `fd2e51c` on `codex/mila-reading-room` sends the imported book title, chapter title and book order alongside the current chapter text. Long timelines return English event titles and blurbs. An exact quotation in the original language locates each event at a UTF-16 source offset, so page labels follow reflow and clicking an event takes the Reader to the matched word.
 - **Timeline settings → Event previews in Long** is off by default. When enabled, the info button previews an event on hover, focus or click. **Next** follows the current Reader position. Regenerate requests a fresh timeline.
