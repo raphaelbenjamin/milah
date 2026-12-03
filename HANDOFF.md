@@ -1,6 +1,13 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical background chapter preloads
+## Current handoff · Canonical Reader underline weights
+
+- Packaged source `d84f8530394273197751f64be76f9c8e88dbbc01` on `codex/mila-reading-room` gives New words a six percent thinner underline and Learning words a six percent thicker underline relative to the previous Reader baseline. Existing colors and Learning levels remain available. This build also contains the Library chapter preload feature.
+- `node /tmp/mila-underline-check.mjs` passed six computed-style cases across light and dark themes at 16, 20 and 24 px. `git diff --check` passed. Native appearance through the user's warm display filter awaits review.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `7m 30s` and produced one bundle. Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Verified bundle identity, embedded assets and byte-for-byte icon match. The app stayed closed.
+- Canonical executable SHA-256 `62026c1d3b1f05de0ea5094d7168701c7d3e8cf260f1120856cf127642b1b661`, modified `2026-12-03T20:51:23.068138+00:00`. Production assets `index-CVbKfXOF.js and index-CBIVPXcm.css`. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Canonical background chapter preloads
 
 - Packaged source `f55dda346ffa0a73c20e60b7ff3eac53c09a5d50` on `codex/mila-reading-room` adds **Preload translations** and **Preload Long Timeline** to chapter and lesson menus. In the chapter list, **Select → Preload** queues several chapters in order. Jobs run while Mila is open and their completed results use the Reader's persistent caches. Background chapter loading skips dictionary warmup and leaves the Reader and reading progress alone.
 - Translation preparation uses the configured engine and batches up to 300 targets with ChatGPT. The Reader checks preloaded translations on click and hover even with auto-preload off. A cached Long Timeline is selected in the Timeline tab when the user has made no other choice. Reader and Library requests share any running Long Timeline generation for the same lesson.

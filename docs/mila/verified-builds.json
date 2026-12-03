@@ -176,5 +176,17 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical build includes a background chapter preparation queue for translations and Long Timeline from the Library and chapter list. TypeScript, Reader tests and mocked queue, batching, failure, and cache checks passed. Strict deep signature, bundle identity, embedded production assets, and icon match passed."
+  },
+  {
+    "revision": "d84f8530394273197751f64be76f9c8e88dbbc01",
+    "sha256": "62026c1d3b1f05de0ea5094d7168701c7d3e8cf260f1120856cf127642b1b661",
+    "executableModifiedAt": "2026-12-03T20:51:23.068138+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-CVbKfXOF.js",
+      "index-CBIVPXcm.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical build includes a six percent weight difference in each direction for New and Learning underlines. The style check passed in both themes at three text sizes. Strict deep signature, bundle identity, embedded production assets, and icon match passed."
   }
 ]
