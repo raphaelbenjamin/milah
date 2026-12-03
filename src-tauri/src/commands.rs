@@ -587,6 +587,7 @@ pub async fn ai_word(
     preload: Option<bool>,
     local_only: Option<bool>,
     batch_offset: Option<usize>,
+    cached_only: Option<bool>,
 ) -> R<WordAnswer> {
     let native = i18n::native();
     if let Some(offset) = batch_offset {
@@ -607,6 +608,9 @@ pub async fn ai_word(
     if let Some(v) = db::cache_get(&state.db.lock(), &key_of(&brain)) {
         let (t, n) = v.split_once('\u{1f}').unwrap_or((&v, ""));
         return Ok(WordAnswer { translation: t.to_string(), note: n.to_string(), cached: true, preloaded: false });
+    }
+    if cached_only.unwrap_or(false) {
+        return Ok(WordAnswer { translation: String::new(), note: String::new(), cached: false, preloaded: false });
     }
     let epoch = (!preload.unwrap_or(false)).then(|| state.ai.next_epoch());
     // indice du dictionnaire : forme de base et premiers sens

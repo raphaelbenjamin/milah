@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { WordAnswer } from "../../lib/types";
 
-export const WORD_HOVER_DELAY = 110;
+const WORD_HOVER_DELAY = 65;
 const SCROLL_SETTLE_MS = 220;
 
 export function hoverWordEligible(status: number) {
@@ -19,6 +19,7 @@ export interface HoverLookup {
   word: string;
   saved?: string;
   prepared?: WordAnswer;
+  cached(): Promise<WordAnswer>;
   dictionary(): Promise<string | undefined>;
   translate(): Promise<WordAnswer>;
 }
@@ -30,9 +31,10 @@ interface Preview {
   pending: boolean;
 }
 
-export function useWordHover(scope: string) {
+export function useWordHover(scope: string, source?: string) {
   const [preview, setPreview] = useState<Preview>();
-  const current = useRef<{ target: HoverLookup; committed: boolean; preview?: Preview } | undefined>(undefined);
+  const current = useRef<{ target: HoverLookup; answer?: WordAnswer } | undefined>(undefined);
+  const answers = useRef(new Map<number, WordAnswer>());
   const timer = useRef(0);
   const resumeAt = useRef(0);
   const busy = useRef(false);
@@ -47,6 +49,7 @@ export function useWordHover(scope: string) {
 
   useLayoutEffect(() => {
     clear();
+    answers.current = new Map();
     window.addEventListener("resize", clear);
     return () => {
       window.removeEventListener("resize", clear);
@@ -54,47 +57,59 @@ export function useWordHover(scope: string) {
       current.current = undefined;
       next.current = undefined;
     };
-  }, [scope, clear]);
+  }, [scope, source, clear]);
 
   const suspend = useCallback(() => {
     resumeAt.current = performance.now() + SCROLL_SETTLE_MS;
     clear();
   }, [clear]);
 
-  const canMove = (index: number) => performance.now() >= resumeAt.current && current.current?.target.index !== index;
-  const move = (target: HoverLookup) => {
+  const canMove = useCallback((index: number) => performance.now() >= resumeAt.current && current.current?.target.index !== index, []);
+  const move = useCallback((target: HoverLookup) => {
     if (!canMove(target.index)) return;
     clear();
-    const entry: NonNullable<typeof current.current> = { target, committed: false };
+    const entry: NonNullable<typeof current.current> = { target };
     current.current = entry;
+    const cache = answers.current;
     const show = (meaning: string | undefined, answer?: WordAnswer, pending = false) => {
+      if (answer) {
+        cache.set(target.index, answer);
+        if (cache.size > 256) {
+          const oldest = cache.keys().next().value;
+          if (oldest !== undefined) cache.delete(oldest);
+        }
+      }
       if (current.current !== entry) return;
-      const result = { target, meaning, answer, pending };
-      entry.preview = result;
-      setPreview(result);
+      entry.answer = answer;
+      setPreview({ target, meaning, answer, pending });
     };
 
-    timer.current = window.setTimeout(() => {
-      if (target.prepared?.translation) {
-        show(target.prepared.translation, target.prepared);
-        return;
-      }
-      show(target.saved, undefined, true);
-      let fallback = target.saved;
-      if (!fallback) {
-        void target.dictionary().then((text) => {
-          fallback = text;
-          const result = entry.preview;
-          if (!result?.answer) show(text, undefined, !!result?.pending);
-        }, () => {});
-      }
+    const immediate = target.prepared ?? cache.get(target.index);
+    if (immediate?.translation) {
+      show(immediate.translation, immediate);
+      return;
+    }
+    const cached = target.cached().then((answer) => {
+      if (!answer.translation.trim()) return false;
+      show(answer.translation, answer);
+      return true;
+    }, () => false);
+
+    timer.current = window.setTimeout(async () => {
+      if (await cached || current.current !== entry) return;
+      show(undefined, undefined, true);
+      const fallback = async () => {
+        if (current.current !== entry) return;
+        const meaning = target.saved || await target.dictionary().catch(() => undefined);
+        show(meaning);
+      };
       const translate = () => {
         if (current.current !== entry) return;
         busy.current = true;
         void target.translate().then((answer) => {
           if (answer.translation.trim()) show(answer.translation, answer);
-          else show(fallback);
-        }, () => show(fallback)).finally(() => {
+          else return fallback();
+        }, fallback).finally(() => {
           busy.current = false;
           const waiting = next.current;
           next.current = undefined;
@@ -104,14 +119,12 @@ export function useWordHover(scope: string) {
       if (busy.current) next.current = translate;
       else translate();
     }, WORD_HOVER_DELAY);
-  };
+  }, [canMove, clear]);
 
-  const commit = useCallback((index: number) => {
-    const entry = current.current;
-    if (entry?.target.index !== index || !entry.preview || entry.committed) return undefined;
-    entry.committed = true;
-    return entry.preview;
+  const answerFor = useCallback((index: number) => {
+    const active = current.current?.target.index === index ? current.current.answer : undefined;
+    return active ?? answers.current.get(index);
   }, []);
 
-  return { preview, move, clear, suspend, commit, canMove };
+  return { preview, move, clear, suspend, answerFor, canMove };
 }

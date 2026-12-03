@@ -31,7 +31,6 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
 
   const toggle = useCallback(async (
     lang: LangCode, text: string, tokens: Token[], index: number, prepared: Record<string, WordAnswer> | undefined, localOnly: boolean,
-    keepVisible = false, preview?: WordAnswer,
   ) => {
     const token = tokens[index];
     if (!enabled || lessonId === null || !token?.w) return;
@@ -39,15 +38,11 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     const state = useApp.getState();
     const current = readPins(state.settings[setting]);
     if (current[position]?.word === token.t) {
-      if (keepVisible) return;
       delete current[position];
       await state.setSetting(setting, JSON.stringify(current)).catch((error) => state.toast(errorText(error), "error"));
       return;
     }
-    if (pending.current.has(position)) {
-      if (!keepVisible) pending.current.delete(position);
-      return;
-    }
+    if (pending.current.delete(position)) return;
 
     const request = Math.max(Date.now(), lastPin.current + 1);
     lastPin.current = request;
@@ -55,7 +50,7 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     const { sentence, offset } = selectionContext(text, tokens, index, index);
     const word = token.t.replace(/\s+/g, " ");
     try {
-      const answer = preview ?? prepared?.[pageWordKey(word, sentence, offset)]
+      const answer = prepared?.[pageWordKey(word, sentence, offset)]
         ?? await requestWordPreload(lang, word, sentence, {
           localOnly, batchOffset: localOnly && prepared ? offset : undefined,
         });

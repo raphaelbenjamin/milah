@@ -407,15 +407,15 @@ export function Reader() {
     ready: !paged || fittedOk, blocked: !!translations.progress?.running,
   });
   tutorRunningRef.current = !!tutor.progress?.running;
-  const toggleInlineTranslation = useCallback((index: number, keepVisible = false, preview?: WordAnswer) => {
+  const toggleInlineTranslation = useCallback((index: number) => {
     if (lesson?.id !== lessonId || !lesson) return;
     const token = tokens[index];
     const eligible = token?.w && (termsRef.current[token.k]?.status ?? 0) < 4;
-    void inline.toggle(lang, lesson.text, tokens, index, eligible || keepVisible ? translations.answers : undefined, translationEngine === "chatgpt", keepVisible, preview);
+    void inline.toggle(lang, lesson.text, tokens, index, eligible ? translations.answers : undefined, translationEngine === "chatgpt");
   }, [lesson, lessonId, lang, tokens, translations.answers, translationEngine, inline.toggle]);
   const hoverEnabled = settings.reader_hover_translation === "1";
   const hover = useWordHover(JSON.stringify([hoverEnabled, lessonId, page, pr.start, pr.end, aside, lookOpen,
-    look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]));
+    look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]), lesson?.text);
   const chineseBeginner = lang === "zh" && settings.chinese_beginner === "1";
   const chineseStudy = !chunkMode && chineseBeginner;
   const showPinyin = chineseStudy && settings.chinese_pinyin !== "0";
@@ -799,7 +799,7 @@ export function Reader() {
   }, [range, tokens, lesson, phraseCover, terms]);
 
   const setStatus = useCallback(
-    (key: string, status: number, extra?: Partial<Term>) => {
+    (key: string, status: number, extra?: Partial<Term>, glow = true) => {
       if (!lesson || !key) return;
       const wasKnown = termsRef.current[key]?.status === 4;
       setTerms((prev) => {
@@ -817,7 +817,7 @@ export function Reader() {
           };
         return next;
       });
-      if (status === 4) {
+      if (status === 4 && glow) {
         setGlowKeys(new Set([key]));
         window.setTimeout(() => setGlowKeys(new Set()), 1000);
       }
@@ -866,7 +866,7 @@ export function Reader() {
       if (a === b) {
         const k = tokens[a].k;
         if (termsRef.current[k]) {
-          if (clickedStatus !== undefined) setStatus(k, clickedStatus);
+          if (clickedStatus !== undefined) setStatus(k, clickedStatus, undefined, false);
         } else {
           session.current.lingqs++;
           const [sa, sb] = sentenceBounds(tokens, a);
@@ -878,18 +878,41 @@ export function Reader() {
     [tokens, setRange, setStatus, lesson, hear],
   );
 
-  const { commit: commitHover, clear: clearHover } = hover;
+  const { answerFor: hoverAnswerFor, clear: clearHover, move: moveHover } = hover;
+  const previewWord = useCallback((index: number) => {
+    const token = tokens[index];
+    if (!token?.w || lesson?.id !== lessonId || !lesson) return;
+    const { sentence, offset } = selectionContext(lesson.text, tokens, index, index);
+    const word = token.t.replace(/\s+/g, " ");
+    const localOnly = translationEngine === "chatgpt";
+    const options = { localOnly, batchOffset: localOnly ? offset : undefined };
+    moveHover({
+      index, word, saved: termsRef.current[token.k]?.translation,
+      prepared: translations.answers[pageWordKey(word, sentence, offset)],
+      cached: () => api().aiWord(lang, word, sentence, () => {}, true, { ...options, cachedOnly: true }),
+      dictionary: async () => {
+        const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
+        return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
+      },
+      translate: () => requestWordPreload(lang, word, sentence, options),
+    });
+  }, [lang, lesson, lessonId, moveHover, tokens, translationEngine, translations.answers]);
+
   const lookupWord = useCallback((index: number, sound: number | false = 0, fromPointer = false) => {
-    const hoverClick = hoverEnabled && fromPointer;
-    const preview = hoverClick ? commitHover(index) : undefined;
     const token = tokens[index];
     const status = token && (termsRef.current[token.k]?.status ?? 0);
-    if (!preview) clearHover();
-    toggleInlineTranslation(index, !!preview, preview?.answer);
-    select(index, index, sound, hoverClick && status !== undefined ? hoverClickStatus(status) : undefined);
-    if (hoverClick && status !== undefined && hoverWordEligible(status)) clickedHover.current = { index, answer: preview?.answer };
+    const next = hoverEnabled && fromPointer && status !== undefined ? hoverClickStatus(status) : undefined;
+    if (next === undefined) {
+      clearHover();
+      toggleInlineTranslation(index);
+    }
+    select(index, index, sound, next);
+    if (next !== undefined) {
+      if (next === 1) previewWord(index);
+      clickedHover.current = { index, answer: hoverAnswerFor(index) };
+    }
     autoSaveClip.current(index);
-  }, [select, toggleInlineTranslation, commitHover, clearHover, hoverEnabled, tokens]);
+  }, [select, toggleInlineTranslation, hoverAnswerFor, clearHover, hoverEnabled, previewWord, tokens]);
 
   useEffect(() => {
     if (!range) setSentenceTutorOpen(false);
@@ -946,25 +969,13 @@ export function Reader() {
     if (!hoverEnabled || lookOpen || event.pointerType !== "mouse" || event.buttons || drag.current ||
         event.altKey || event.shiftKey || event.metaKey || event.ctrlKey || lesson?.id !== lessonId || !lesson) return;
     const index = idxFromEvent(event);
+    if (!hover.canMove(index)) return;
     const token = tokens[index];
-    const term = token && termsRef.current[token.k];
-    if (!token?.w || !hoverWordEligible(term?.status ?? 0)) {
-      hover.clear();
+    if (!token?.w || !hoverWordEligible(termsRef.current[token.k]?.status ?? 0)) {
+      clearHover();
       return;
     }
-    if (!hover.canMove(index)) return;
-    const { sentence, offset } = selectionContext(lesson.text, tokens, index, index);
-    const word = token.t.replace(/\s+/g, " ");
-    const localOnly = translationEngine === "chatgpt";
-    hover.move({
-      index, word, saved: term?.translation,
-      prepared: translations.answers[pageWordKey(word, sentence, offset)],
-      dictionary: async () => {
-        const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
-        return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
-      },
-      translate: () => requestWordPreload(lang, word, sentence, { localOnly, batchOffset: localOnly ? offset : undefined }),
-    });
+    previewWord(index);
   };
   const onWordContextMenu = (e: React.MouseEvent) => {
     const token = tokens[idxFromEvent(e)];
@@ -987,7 +998,7 @@ export function Reader() {
       select(Math.min(range.a, i), Math.max(range.b, i));
       return;
     }
-    if (hover.preview?.target.index !== i) clearHover();
+    if (hover.canMove(i)) clearHover();
     drag.current = { start: i, moved: false };
     setRange({ a: i, b: i });
   };
@@ -1817,7 +1828,9 @@ export function Reader() {
   const markClass = blurKnown || settings.word_style === "line" ? "mark-line" : "mark-tint";
   const activeParagraph = highlightParagraph ? playbackParagraph(tokens, cursor, renderStart, renderEnd) : undefined;
   const total = Math.max(1, pr.end - pr.start);
-  const hoverPreview = hover.preview;
+  const candidateHover = hover.preview;
+  const candidateToken = candidateHover && tokens[candidateHover.target.index];
+  const hoverPreview = candidateToken && hoverWordEligible(statusOf(candidateToken.k)) ? candidateHover : undefined;
   const hoverIndex = hoverPreview?.target.index;
   const hoverMeaning = hoverPreview?.meaning;
   const tokenPart = (i: number, source: string): ReaderPart => {
@@ -1840,7 +1853,9 @@ export function Reader() {
       };
     }
     const st = statusOf(t.k);
-    const selected = range && i >= range.a && i <= range.b;
+    const hoverKnown = hoverEnabled && st === 4;
+    const selected = range && i >= range.a && i <= range.b &&
+      !(hoverKnown && range.a === range.b && clickedHover.current?.index === i);
     const inTutorSent = tutorSentenceRange && i >= tutorSentenceRange[0] && i < tutorSentenceRange[1];
     let cls = `w s${st}${chineseStudy ? " zh-study-word" : ""}`;
     if (inTutorSent) cls += " tutor-sent";
@@ -1853,7 +1868,7 @@ export function Reader() {
     const annotation = annotations[t.t];
     const pinyin = showPinyin ? annotation?.pinyin : undefined;
     const gloss = showGloss && annotation?.gloss ? shortChineseGloss(annotation.gloss) : undefined;
-    const pin = inlineEnabled && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
+    const pin = inlineEnabled && !hoverKnown && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
     const translation = pin || (i === hoverIndex ? hoverMeaning : undefined);
     if (translation) cls += " has-inline-translation";
     return {
@@ -2002,7 +2017,8 @@ export function Reader() {
           const currentChunk = chunkMode && start === pr.start;
           return <ReadingSlice key={start} values={[
             tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
-            blurKnown, inlineEnabled, inline.pins, glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
+            blurKnown, inlineEnabled, hoverEnabled, inline.pins, glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
+            clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
             hoverIndex !== undefined && contains(hoverIndex) ? hoverIndex : undefined,
             hoverIndex !== undefined && contains(hoverIndex) ? hoverMeaning : undefined,
             studyFocus !== null && contains(studyFocus) ? studyFocus : null,
@@ -2102,7 +2118,7 @@ ${question}` : question);
         : undefined}
       localWordLookup={translationEngine === "chatgpt"}
       batchLookup={translationEngine === "chatgpt" && selection?.words === 1 && (!!clickedPreview || (terms[selection.key]?.status ?? 0) < 4)}
-      shareWordRequest={inlineEnabled && selection?.words === 1}
+      shareWordRequest={(inlineEnabled || !!clickedPreview) && selection?.words === 1}
       passageChunk={passageChunk}
       onSaveClip={lesson.media_path && lesson.timings && selection && selection.words <= EXPR_MAX_WORDS ? saveClip : undefined}
       onCopyPage={pr.start < pr.end ? () => void copyPage() : undefined}

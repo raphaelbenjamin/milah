@@ -886,7 +886,8 @@ export function createMockApi(): Api {
       dictListeners.add(onChange);
       return () => dictListeners.delete(onChange);
     },
-    async aiWord(_lang, word, _sentence, onPiece) {
+    async aiWord(_lang, word, _sentence, onPiece, _preload, options) {
+      if (options?.cachedOnly) return { translation: "", note: "", cached: false };
       if (!online("words") && !db.installed.some((m) => m.startsWith("qwen"))) throw t("NO_MODEL:Aucun modèle de traduction n'est installé. Ouvrez Réglages › IA.", "NO_MODEL:No translation model is installed. Open Settings › AI.");
       await sleep(250);
       const d = MOCK_DICT[normalize(word)];
