@@ -152,5 +152,17 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical build surfaces prepared and cached contextual translations without an interim gloss. Clicking preserves the hover translation for New and Learning, hides it and clears the selection highlight for Known, and restores it on return to Learning. TypeScript and six focused hover scenarios passed. Strict deep signature, bundle identity, embedded production assets, and icon match passed."
+  },
+  {
+    "revision": "41720bdcc0de18b28260a764f44e562755ab2bac",
+    "sha256": "50a9819f215ecefa0349a274f718d1bc5dfab0e46ff89accc86424339b131207",
+    "executableModifiedAt": "2026-12-03T20:25:58.042890+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-VFdiv4ti.js",
+      "index-KwCJc8MU.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical build includes the Reader Study option to retain hover translations below words. TypeScript and eight focused hover and retention scenarios passed. Strict deep signature, bundle identity, embedded production assets, and icon match passed."
   }
 ]

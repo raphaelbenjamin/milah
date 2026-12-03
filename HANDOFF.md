@@ -1,6 +1,13 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical hover translation continuity
+## Current handoff · Canonical persistent hover translations
+
+- Packaged source `41720bdcc0de18b28260a764f44e562755ab2bac` on `codex/mila-reading-room` adds **Keep hover translations visible** beneath **Aa → Study → Translate on hover**. The sub-option is off by default. When enabled, revealed translations are stored by lesson and stay below New and Learning words after pointer exit and after reopening the lesson. Known status hides the annotation. Returning to Learning restores it. Retained hover translations are separate from click-to-show translations and do not change vocabulary status.
+- `./node_modules/.bin/tsc -b` and `git diff --check` passed. `node /tmp/mila-hover-retained-check.mjs` passed eight simulated scenarios, including persistence after pointer exit, opt-out, stale lookups and lesson isolation.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `3m 22s` and produced one bundle. Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Verified bundle identity, embedded assets and byte-for-byte icon match. The app stayed closed. Native appearance awaits user review.
+- Canonical executable SHA-256 `50a9819f215ecefa0349a274f718d1bc5dfab0e46ff89accc86424339b131207`, modified `2026-12-03T20:25:58.042890+00:00`. Production assets `index-VFdiv4ti.js and index-KwCJc8MU.css`. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Canonical hover translation continuity
 
 - Packaged source `94797b4093cc5652f5e2efbcfd8289dc3f837f14` on `codex/mila-reading-room` gives prepared translations and cache-only results priority and uses saved or dictionary glosses only after contextual lookup fails. With hover mode enabled, New → Learning keeps the translation visible, Learning → Known hides it and removes the selection highlight, and Known → Learning restores the translation while the pointer remains on the word. Hover-mode clicks leave saved inline translations alone. Moving off the word ends the transient preview.
 - `./node_modules/.bin/tsc -b` and `git diff --check` passed. `node /tmp/mila-hover-continuity-check.mjs` passed six cases covering immediate preloads, click visibility, cache priority, scroll suppression, stale results and fallback.
