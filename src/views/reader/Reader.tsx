@@ -15,7 +15,7 @@ import { panelMode, readerLook, roomForSidePanel } from "../../lib/reading";
 import { displayText, paginate, playbackParagraph, sentenceBounds, type PageRange } from "../../lib/tokenize";
 import { lessonClips, readTrainingDeck, withLessonClip } from "../../lib/training";
 import { chunksOf } from "./phrase";
-import type { LessonSummary, OpenedLesson, Term, TimelineLength, Token } from "../../lib/types";
+import type { LessonSummary, OpenedLesson, Term, TimelineLength, Token, WordAnswer } from "../../lib/types";
 import { Player, type PlayerHandle, type PlaybackState } from "./Player";
 import { useChat } from "../../lib/chat";
 import { chooseCover } from "../../lib/covers";
@@ -31,11 +31,13 @@ import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, selectionContext, translationPreloadCount, tutorPreloadCount, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
+import { pageWordKey, requestWordPreload, selectionContext, translationPreloadCount, tutorPreloadCount, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
 import { useInlineTranslations } from "./inlineTranslations";
+import { HoverTranslationLabel, HoverTranslationPanel } from "./HoverTranslation";
+import { hoverWordEligible, useWordHover } from "./wordHover";
 import { ChinesePageQuiz } from "./ChinesePageQuiz";
 import { TimelinePanel } from "./TimelinePanel";
 import { TimelineMargin, type TimelineAnchor } from "./TimelineMargin";
@@ -147,6 +149,7 @@ export function Reader() {
   const [page, setPage] = useState(0);
   const [range, setRangeState] = useState<Range | null>(null);
   const rangeRef = useRef<Range | null>(null);
+  const clickedHover = useRef<{ index: number; answer?: WordAnswer } | null>(null);
   const studyStartAtViewport = useRef(true);
   const pendingStudyScroll = useRef<number | null>(null);
   const studyFocusRef = useRef<number | null>(null);
@@ -157,6 +160,7 @@ export function Reader() {
   }, []);
   const setRange = useCallback((next: Range | null) => {
     rangeRef.current = next;
+    clickedHover.current = null;
     studyStartAtViewport.current = next === null;
     pendingStudyScroll.current = null;
     setRangeState(next);
@@ -402,12 +406,15 @@ export function Reader() {
     ready: !paged || fittedOk, blocked: !!translations.progress?.running,
   });
   tutorRunningRef.current = !!tutor.progress?.running;
-  const toggleInlineTranslation = useCallback((index: number) => {
+  const toggleInlineTranslation = useCallback((index: number, keepVisible = false, preview?: WordAnswer) => {
     if (lesson?.id !== lessonId || !lesson) return;
     const token = tokens[index];
     const eligible = token?.w && (termsRef.current[token.k]?.status ?? 0) < 4;
-    void inline.toggle(lang, lesson.text, tokens, index, eligible ? translations.answers : undefined, translationEngine === "chatgpt");
+    void inline.toggle(lang, lesson.text, tokens, index, eligible || keepVisible ? translations.answers : undefined, translationEngine === "chatgpt", keepVisible, preview);
   }, [lesson, lessonId, lang, tokens, translations.answers, translationEngine, inline.toggle]);
+  const hoverEnabled = settings.reader_hover_translation !== "0";
+  const hover = useWordHover(JSON.stringify([hoverEnabled, lessonId, page, pr.start, pr.end, aside, lookOpen,
+    look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]));
   const chineseBeginner = lang === "zh" && settings.chinese_beginner === "1";
   const chineseStudy = !chunkMode && chineseBeginner;
   const showPinyin = chineseStudy && settings.chinese_pinyin !== "0";
@@ -665,6 +672,7 @@ export function Reader() {
   }, [data, paged, chunkMode, pages, page, tokens, fittedOk, relayout, lessonId]);
 
   const onManualScroll = (event: React.WheelEvent | React.TouchEvent) => {
+    hover.suspend();
     if ("deltaY" in event && (event.ctrlKey || event.deltaY === 0)) return;
     studyStartAtViewport.current = true;
     pendingStudyScroll.current = null;
@@ -677,6 +685,7 @@ export function Reader() {
 
   /** Après un défilement : le mot prononcé s'il est visible, sinon le mot sur la ligne de lecture. */
   const onReaderScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    hover.suspend();
     const sc = e.currentTarget;
     setScrolled(sc.scrollTop > 90);
     if (performance.now() < ignoreScrollUntil.current) return;
@@ -845,7 +854,7 @@ export function Reader() {
   );
 
   const select = useCallback(
-    (a: number, b: number, sound: number | false = 0) => {
+    (a: number, b: number, sound: number | false = 0, markNewKnown = false) => {
       if (a > b) [a, b] = [b, a];
       // retire la ponctuation aux extrémités
       while (a < b && !tokens[a].w) a++;
@@ -859,18 +868,22 @@ export function Reader() {
           session.current.lingqs++;
           const [sa, sb] = sentenceBounds(tokens, a);
           const ctx = lesson ? lesson.text.slice(tokens[sa].s, tokens[sb - 1].e).replace(/\s+/g, " ").trim() : "";
-          setStatus(k, 1, { context: ctx });
+          setStatus(k, markNewKnown ? 4 : 1, { context: ctx });
         }
       }
     },
     [tokens, setRange, setStatus, lesson, hear],
   );
 
-  const lookupWord = useCallback((index: number, sound: number | false = 0) => {
-    select(index, index, sound);
-    toggleInlineTranslation(index);
+  const { commit: commitHover, clear: clearHover } = hover;
+  const lookupWord = useCallback((index: number, sound: number | false = 0, fromPointer = false) => {
+    const preview = fromPointer ? commitHover(index) : undefined;
+    if (!preview) clearHover();
+    select(index, index, sound, !!preview);
+    if (preview) clickedHover.current = { index, answer: preview.answer };
+    toggleInlineTranslation(index, !!preview, preview?.answer);
     autoSaveClip.current(index);
-  }, [select, toggleInlineTranslation]);
+  }, [select, toggleInlineTranslation, commitHover, clearHover]);
 
   useEffect(() => {
     if (!range) setSentenceTutorOpen(false);
@@ -923,10 +936,40 @@ export function Reader() {
     const el = (e.target as HTMLElement).closest("[data-i]") as HTMLElement | null;
     return el ? Number(el.dataset.i) : -1;
   };
+  const onWordHover = (event: React.PointerEvent) => {
+    if (!hoverEnabled || lookOpen || event.pointerType !== "mouse" || event.buttons || drag.current ||
+        event.altKey || event.shiftKey || event.metaKey || event.ctrlKey || lesson?.id !== lessonId || !lesson) return;
+    const index = idxFromEvent(event);
+    const token = tokens[index];
+    const term = token && termsRef.current[token.k];
+    if (!token?.w || !hoverWordEligible(term?.status ?? 0)) {
+      hover.clear();
+      return;
+    }
+    if (!hover.canMove(index)) return;
+    const element = (event.target as HTMLElement).closest<HTMLElement>("[data-i]");
+    if (!element) return;
+    const rects = Array.from(element.getClientRects());
+    const rect = rects.find(({ top, bottom }) => event.clientY >= top && event.clientY <= bottom) ?? rects[0];
+    if (!rect) return;
+    const { sentence, offset } = selectionContext(lesson.text, tokens, index, index);
+    const word = token.t.replace(/\s+/g, " ");
+    const localOnly = translationEngine === "chatgpt";
+    hover.move({
+      index, word, rect, saved: term?.translation,
+      prepared: translations.answers[pageWordKey(word, sentence, offset)],
+      dictionary: async () => {
+        const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
+        return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
+      },
+      translate: () => requestWordPreload(lang, word, sentence, { localOnly, batchOffset: localOnly ? offset : undefined }),
+    });
+  };
   const onWordContextMenu = (e: React.MouseEvent) => {
     const token = tokens[idxFromEvent(e)];
     if (!token?.w) return;
     e.preventDefault();
+    clearHover();
     const status = statusOf(token.k);
     if (status === 4) setStatus(token.k, 1);
     else if (status >= 1 && status <= 3) setStatus(token.k, 4);
@@ -943,6 +986,7 @@ export function Reader() {
       select(Math.min(range.a, i), Math.max(range.b, i));
       return;
     }
+    if (hover.preview?.target.index !== i) clearHover();
     drag.current = { start: i, moved: false };
     setRange({ a: i, b: i });
   };
@@ -950,7 +994,10 @@ export function Reader() {
     if (!drag.current) return;
     const i = idxFromEvent(e);
     if (i < 0) return;
-    if (i !== drag.current.start) drag.current.moved = true;
+    if (i !== drag.current.start) {
+      drag.current.moved = true;
+      clearHover();
+    }
     const a = Math.min(drag.current.start, i);
     const b = Math.max(drag.current.start, i);
     setRange({ a, b });
@@ -966,18 +1013,21 @@ export function Reader() {
   };
   useEffect(() => {
     // le toucher interrompu (défilement de la page) n'est pas une sélection
-    const cancel = () => (drag.current = null);
+    const cancel = () => { drag.current = null; clearHover(); };
     window.addEventListener("pointercancel", cancel);
     return () => window.removeEventListener("pointercancel", cancel);
-  }, []);
+  }, [clearHover]);
   useEffect(() => {
-    const up = () => {
+    const up = (event: PointerEvent) => {
       if (!drag.current) return;
       const d = drag.current;
       drag.current = null;
       const r = rangeRef.current;
       if (r && d.moved) select(r.a, r.b);
-      else if (r) lookupWord(r.a);
+      else if (r) {
+        const word = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-i]") : null;
+        lookupWord(r.a, 0, !!word && pageRef.current?.contains(word) && Number(word.dataset.i) === r.a);
+      }
     };
     window.addEventListener("pointerup", up);
     return () => window.removeEventListener("pointerup", up);
@@ -1916,6 +1966,8 @@ export function Reader() {
       className={`page ${markClass}${inlineEnabled ? " annotation-spacing" : ""}${chunkMode ? " chunk-page" : ""}${chineseStudy ? studyClass : ""}${illum ? " illuminate" : ""}`}
       onPointerDown={onPointerDown}
       onPointerOver={onPointerOver}
+      onPointerMove={onWordHover}
+      onPointerLeave={clearHover}
       onContextMenu={onWordContextMenu}
       lang={lang}
       dir={li.rtl ? "rtl" : undefined}
@@ -2017,6 +2069,14 @@ ${question}` : question);
       focus();
     });
   };
+  const hoverPreview = hover.preview;
+  const hoverIndex = hoverPreview?.target.index;
+  const hoverToken = hoverIndex === undefined ? undefined : tokens[hoverIndex];
+  const hoverPinned = hoverToken && inlineEnabled && inline.pins[hoverToken.s]?.word === hoverToken.t;
+  const passiveWordPanel = hoverPreview && aside === "word" && hoverIndex !== selection?.tokenIndex
+    ? <HoverTranslationPanel word={hoverPreview.target.word} lang={lang} meaning={hoverPreview.meaning} pending={hoverPreview.pending} />
+    : undefined;
+  const clickedPreview = selection && clickedHover.current?.index === selection.tokenIndex ? clickedHover.current : null;
   const wordPanel = (
     <WordPanel
       lang={lang}
@@ -2030,10 +2090,13 @@ ${question}` : question);
       sel={selection}
       term={selection ? terms[selection.key] : undefined}
       preparedExplanation={selectedWord ? tutor.answers[selectedWord] : undefined}
-      preparedTranslation={selection?.words === 1 && (terms[selection.key]?.status ?? 0) < 4
-        ? translations.answers[pageWordKey(selection.surface, selection.sentence, selection.before.length)] : undefined}
+      preparedTranslation={selection?.words === 1
+        ? clickedPreview?.answer
+          ?? (clickedPreview || (terms[selection.key]?.status ?? 0) < 4
+            ? translations.answers[pageWordKey(selection.surface, selection.sentence, selection.before.length)] : undefined)
+        : undefined}
       localWordLookup={translationEngine === "chatgpt"}
-      batchLookup={translationEngine === "chatgpt" && selection?.words === 1 && (terms[selection.key]?.status ?? 0) < 4}
+      batchLookup={translationEngine === "chatgpt" && selection?.words === 1 && (!!clickedPreview || (terms[selection.key]?.status ?? 0) < 4)}
       shareWordRequest={inlineEnabled && selection?.words === 1}
       passageChunk={passageChunk}
       onSaveClip={lesson.media_path && lesson.timings && selection && selection.words <= EXPR_MAX_WORDS ? saveClip : undefined}
@@ -2416,8 +2479,15 @@ ${question}` : question);
           onFinished={onFinished}
         />
 
+        {hoverPreview?.meaning && !hoverPinned && (
+          <HoverTranslationLabel rect={hoverPreview.target.rect} meaning={hoverPreview.meaning} />
+        )}
+        {floating && passiveWordPanel && hoverIndex !== undefined && (
+          <WordFloat col={colRef} page={pageRef} scroller={scrollRef} a={hoverIndex} b={hoverIndex} passive
+            layout={`${page}:${relayout}`}>{passiveWordPanel}</WordFloat>
+        )}
         <AnimatePresence>
-          {floating && aside === "word" && range && selection && (
+          {floating && aside === "word" && range && selection && !passiveWordPanel && (
             <WordFloat key="word-float" col={colRef} page={pageRef} scroller={scrollRef} a={range.a} b={range.b} layout={`${page}:${pr.start}:${pr.end}:${paged}:${look.size}:${look.lineHeight}:${look.font.id}:${relayout}`}>
               {wordPanel}
             </WordFloat>
@@ -2588,9 +2658,10 @@ ${question}` : question);
             <div className="wp-top drag" data-tauri-drag-region>
               <AsideTabs value={aside} onChange={setAside} />
             </div>
-            <div className="aside-body" hidden={aside !== "word"}>
+            <div className="aside-body" hidden={aside !== "word" || !!passiveWordPanel}>
               {wordPanel}
             </div>
+            {passiveWordPanel && <div className="aside-body">{passiveWordPanel}</div>}
             {(visitedTabs.timeline || aside === "timeline") && (
               <div className="aside-body" hidden={aside !== "timeline"}>
                 {timelinePanel()}

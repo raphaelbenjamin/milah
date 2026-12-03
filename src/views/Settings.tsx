@@ -652,6 +652,15 @@ function ReadingPane() {
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
+              <strong>{t("Traduire au survol", "Translate on hover")}</strong>
+              <span>{t("Survolez un mot nouveau ou en apprentissage pour voir sa traduction. Cliquez sur un mot nouveau ainsi affiché pour le marquer connu.", "Hover to preview New and Learning words. Click a previewed New word to mark it Known.")}</span>
+            </div>
+            <Switch on={settings.reader_hover_translation !== "0"}
+              onChange={(v) => setSetting("reader_hover_translation", v ? "1" : "0")}
+              label={t("Traduire au survol", "Translate on hover")} />
+          </div>
+          <div className="set-row">
+            <div className="grow">
               <strong>{t("Flouter les mots connus", "Blur known words")}</strong>
               <span>{t("Les mots nouveaux et en apprentissage restent lisibles.", "New words and words you’re learning stay clear.")}</span>
             </div>

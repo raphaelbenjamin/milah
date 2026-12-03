@@ -21,6 +21,7 @@ interface Props {
   a: number;
   b: number;
   layout: string;
+  passive?: boolean;
   children: ReactNode;
 }
 
@@ -29,7 +30,7 @@ interface Props {
  * Places the card in the immediate left or right margin beside the prose column
  * so it never covers reading text; falls back cleanly on narrow viewports.
  */
-export function WordFloat({ col, page, scroller, a, b, layout, children }: Props) {
+export function WordFloat({ col, page, scroller, a, b, layout, passive, children }: Props) {
   const [place, setPlace] = useState<Place | null>(null);
   const [seen, setSeen] = useState(false);
 
@@ -142,16 +143,16 @@ export function WordFloat({ col, page, scroller, a, b, layout, children }: Props
 
   return (
     <div
-      className={`wp-float-at mila-margin-float ${place && seen ? "" : "gone"}`}
+      className={`wp-float-at mila-margin-float ${place && seen ? "" : "gone"}${passive ? " passive" : ""}`}
       style={place ? { left: place.left, top: place.top, width: place.width } : undefined}
     >
       <motion.div
         className={`wp-float mila-margin-card side-${place?.side ?? "right"}`}
         data-tour="panel"
-        role="dialog"
+        role={passive ? undefined : "dialog"}
         aria-label={t("Détail du mot", "Word details")}
         style={{ maxHeight: place?.maxH }}
-        initial={{ opacity: 0, x: place?.side === "left" ? -8 : place?.side === "right" ? 8 : 0, scale: 0.97 }}
+        initial={passive ? false : { opacity: 0, x: place?.side === "left" ? -8 : place?.side === "right" ? 8 : 0, scale: 0.97 }}
         animate={{ opacity: 1, x: 0, scale: 1 }}
         exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
         transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
