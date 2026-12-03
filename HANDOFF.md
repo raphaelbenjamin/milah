@@ -1,6 +1,13 @@
 # Mila — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Canonical build with Long Timeline and Page view fit
+## Current handoff · Canonical Reader margin event previews
+
+- Packaged source `5861382d1109ad2290b299fc912d7290385401c1` on `codex/mila-reading-room` moves Long Timeline info buttons to the margin beside the event's opening line. Page arrows move outward when markers are present. The bubble closes on pointer exit and ignores pointer input. Keyboard focus can open it. **Timeline settings → Long event previews in the reading margin** retains the existing preview preference.
+- Previously generated events load from the chapter cache even when the Timeline tab is closed. Long chapters can run two independent online batches concurrently while retaining the same source, model and output budget. Single-request chapters use the existing generation path. Live latency and native hover behavior remain unverified.
+- `npm run build` and `git diff --check` passed. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline timeline::tests` passed all three focused tests. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `3m 13s` and produced one bundle. Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. The app stayed closed.
+- The canonical executable SHA-256 is `fed17f46635b19eaa5b5e55358c724dbc6afd44ad857e5366994c51995b44132`, modified `2026-12-03T17:39:21.183943+00:00`. Production assets `index-DdkpSpfl.js and index-BXzuLYK0.css`. Bundle identity and source icon match passed. [Build receipt](docs/mila/verified-builds.json)
+
+## Historical handoff · Canonical build with Long Timeline and Page view fit
 
 - Canonical Mila.app packages source `3ffae0c5a7ccb4291aacc6662453584a4b19d460` on `codex/mila-reading-room`, including chapter-aware Long Timeline `fd2e51c` and Page view fit `179ef26`. In the Timeline tab, choose Long and enable **Timeline settings → Event previews in Long** to reveal the event info buttons. Clicking an event title jumps to the matched passage.
 - `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` ran once. Release compilation finished in `0.60s` and produced one bundle. `codesign --verify --deep --strict --verbose=2` reported `valid on disk` and `satisfies its Designated Requirement`. Verified bundle ID, embedded Vite assets, and byte-for-byte icon match. The source checks and known limits are recorded below. Native appearance and live model output await user review.

@@ -92,5 +92,17 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical build includes the chapter-aware Long timeline and Page view height fix. Strict deep signature, bundle identity, embedded production assets, and icon match passed. Source verification includes three mocked Timeline alignment tests and the Page view layout probe. Native use and live model output await user review."
+  },
+  {
+    "revision": "5861382d1109ad2290b299fc912d7290385401c1",
+    "sha256": "fed17f46635b19eaa5b5e55358c724dbc6afd44ad857e5366994c51995b44132",
+    "executableModifiedAt": "2026-12-03T17:39:21.183943+00:00",
+    "bundleId": "com.raphaelbenjamin.mila",
+    "frontendAssets": [
+      "index-DdkpSpfl.js",
+      "index-BXzuLYK0.css"
+    ],
+    "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
+    "evidence": "Canonical build moves Long Timeline previews into the Reader margin and overlaps independent online batches. Strict deep signature, bundle identity, embedded production assets, and icon match passed. Frontend compilation and three mocked alignment tests passed. Native pointer behavior and live provider latency await review."
   }
 ]
