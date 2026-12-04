@@ -3,7 +3,10 @@
 ## Current handoff · Milah rename
 
 - GitHub repository and default branch renamed to `raphaelbenjamin/milah` and `codex/milah-reading-room`. Source adopts the Milah app, bundle and executable identities. The desktop profile migrates on first launch, and existing backup roots remain readable through the transition.
-- The new bundle and build receipt are pending. The entries below document previous builds.
+- Canonical [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) packages source `093af7911ba8d2766ab2c4f8d8d01c5a79d5e587`. The checkout is now `/Users/benjaminlevy/Documents/Milah`. A hidden compatibility link keeps older workspace paths usable. The previous bundle is archived under the release target.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` reported `✓ built in 650ms`, `Finished \`release\` profile [optimized] target(s) in 2m 59s` and `Milah.app (110.06 MiB)`. Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Verified macOS display name, bundle ID, executable, embedded assets and byte-for-byte icon match. The app stayed closed.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline` reported `162 passed; 0 failed; 38 ignored`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 7`, `pass 7` and `fail 0`. Plist validation and `git diff --check` passed. Live first launch and the existing server-side ChatGPT authorization label remain unverified.
+- Canonical executable SHA-256 `021e8fda672cfb62be0f4bd6e196b95636e3de2e7dd5f5685f1db69e31eca59d`, modified `2026-12-04T05:56:24.637492+00:00`. Production assets `index-naSbMW8k.js` and `index-BObiy0bW.css`. [Build receipt](docs/milah/verified-builds.json)
 
 ## Historical handoff · Canonical Reader underline weights
 

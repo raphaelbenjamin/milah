@@ -188,5 +188,16 @@
     ],
     "iconSha256": "9596d15a52eefcbc256a18e8c9f86c0f8b605280eac3fd11aaf4cab3ddfff08c",
     "evidence": "Canonical build includes a six percent weight difference in each direction for New and Learning underlines. The style check passed in both themes at three text sizes. Strict deep signature, bundle identity, embedded production assets, and icon match passed."
+  },
+  {
+    "revision": "093af7911ba8d2766ab2c4f8d8d01c5a79d5e587",
+    "sha256": "021e8fda672cfb62be0f4bd6e196b95636e3de2e7dd5f5685f1db69e31eca59d",
+    "executableModifiedAt": "2026-12-04T05:56:24.637492+00:00",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-naSbMW8k.js",
+      "index-BObiy0bW.css"
+    ],
+    "evidence": "Canonical Milah.app v2.0.60, executable milah. Strict deep ad-hoc signature, macOS bundle identity and display name, embedded frontend assets and source icon match passed. 162 Rust tests passed (38 ignored), including synthetic data and backup migrations. Seven Reader JS tests passed. App stayed closed."
   }
 ]
