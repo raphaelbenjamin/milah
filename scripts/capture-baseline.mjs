@@ -3,9 +3,9 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const REPO_DIR = "/Users/benjaminlevy/Documents/Mila";
-const SAMPLE_DB = "/tmp/mila-sample-profile/mila-mock-db.json";
-const OUT_DIR = "/Users/benjaminlevy/Documents/Mila/docs/mila/screenshots/baseline";
+const REPO_DIR = "/Users/benjaminlevy/Documents/Milah";
+const SAMPLE_DB = "/tmp/milah-sample-profile/milah-mock-db.json";
+const OUT_DIR = "/Users/benjaminlevy/Documents/Milah/docs/milah/screenshots/baseline";
 const PORT = 1429;
 const CDP_PORT = 9229;
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -84,7 +84,7 @@ class CDPClient {
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   const sampleJson = readFileSync(SAMPLE_DB, "utf8");
-  const chromeProfile = "/tmp/mila-cdp-profile";
+  const chromeProfile = "/tmp/milah-cdp-profile";
   rmSync(chromeProfile, { recursive: true, force: true });
 
   const vite = spawn("npm", ["run", "dev"], { cwd: REPO_DIR, stdio: "ignore" });
@@ -116,7 +116,7 @@ async function main() {
     // Seed synthetic sample data into localStorage and reload
     await cdp.eval(`
       localStorage.clear();
-      localStorage.setItem("mila-mock-db", ${JSON.stringify(sampleJson)});
+      localStorage.setItem("milah-mock-db", ${JSON.stringify(sampleJson)});
       location.reload();
     `);
     await sleep(1400);

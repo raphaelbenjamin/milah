@@ -832,17 +832,17 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       {hasMedia && !single && <audio ref={audioRef} src={api().mediaUrl(lesson.media_path!)} preload="auto" {...masterEvents} />}
       {video && videoHost ? createPortal(video, videoHost) : video && <div style={{ display: "none" }}>{video}</div>}
       {showBottomLane && (
-        <div className="mila-reader-pill-lane" data-tour="player">
+        <div className="milah-reader-pill-lane" data-tour="player">
           <Dock
             label={t("Contrôles de lecture", "Playback controls")}
             material="frosted"
-            className="mila-reader-pill"
+            className="milah-reader-pill"
           >
-            <div className="player mila-reader-pill-inner">
+            <div className="player milah-reader-pill-inner">
               {hasMedia && (
                 <button
                   type="button"
-                  className="icon-btn mila-pill-skip"
+                  className="icon-btn milah-pill-skip"
                   onClick={() => skip(-15)}
                   aria-label={t("Reculer de 15 secondes", "Back 15 seconds")}
                   title="−15s"
@@ -861,7 +861,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
               {hasMedia && (
                 <button
                   type="button"
-                  className="icon-btn mila-pill-skip"
+                  className="icon-btn milah-pill-skip"
                   onClick={() => skip(15)}
                   aria-label={t("Avancer de 15 secondes", "Forward 15 seconds")}
                   title="+15s"
@@ -944,8 +944,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
             punctuate ? (
               <button className="btn sm soft player-resync" onClick={recaler} disabled={!!pageSync} aria-label={t("Ponctuer le texte", "Add punctuation")}
                 title={t(
-                  "La transcription a oublié la ponctuation sur de longs passages. Mila réécoute l'audio et remet les points, les virgules et les majuscules entendus. Les mots ne changent pas.",
-                  "The transcription left out punctuation in long passages. Mila listens to the audio again and puts back the full stops, commas and capitals it hears. The words don't change.",
+                  "La transcription a oublié la ponctuation sur de longs passages. Milah réécoute l'audio et remet les points, les virgules et les majuscules entendus. Les mots ne changent pas.",
+                  "The transcription left out punctuation in long passages. Milah listens to the audio again and puts back the full stops, commas and capitals it hears. The words don't change.",
                 )}
               >
                 <Icon name="sparkle" size={14} /> <span className="resync-label">{t("Ponctuer le texte", "Add punctuation")}</span>

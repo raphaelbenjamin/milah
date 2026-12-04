@@ -71,7 +71,7 @@ function useOnlineControls(p: OnlineProvider) {
       if (previous) {
         void setSetting(modelKey, previous);
         setTyped(previous);
-        setError(`${errorText(e)} ${t(`Mila garde ${previous}.`, `Mila keeps ${previous}.`)}`);
+        setError(`${errorText(e)} ${t(`Milah garde ${previous}.`, `Milah keeps ${previous}.`)}`);
       } else setError(errorText(e));
     } finally {
       setBusy(false);
@@ -167,7 +167,7 @@ function useOnlineControls(p: OnlineProvider) {
         {busy && (
           <motion.div key="busy" className="key-note" {...enter}>
             <Orb size={16} />
-            <span>{custom ? t("Mila pose une petite question au serveur…", "Mila is asking the server a little question…") : t(`Mila pose une petite question à ${p.name}…`, `Mila is asking ${p.name} a little question…`)}</span>
+            <span>{custom ? t("Milah pose une petite question au serveur…", "Milah is asking the server a little question…") : t(`Milah pose une petite question à ${p.name}…`, `Milah is asking ${p.name} a little question…`)}</span>
           </motion.div>
         )}
         {error && (
@@ -390,7 +390,7 @@ function useChatGptControls(enabled: boolean, words: boolean) {
         </div>
       )}
       {ready && !loading && catalog?.models.length === 0 && (
-        <p className="muted">{t("Votre compte ne propose aucun modèle à Mila pour le moment.", "Your account currently offers no models to Mila.")}</p>
+        <p className="muted">{t("Votre compte ne propose aucun modèle à Milah pour le moment.", "Your account currently offers no models to Milah.")}</p>
       )}
 
       <span className="import-hint">

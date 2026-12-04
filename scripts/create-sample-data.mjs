@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Generates deterministic synthetic sample data for Mila development and testing:
- * 1. Browser preview seed JSON (`mila-mock-db` shape)
- * 2. Umbra/Mila FORMAT=1 compatible backup directory (`Mila/Sample MacBook (...)/Progression.lumen`, `Infos.json`, `Médias/`)
+ * Generates deterministic synthetic sample data for Milah development and testing:
+ * 1. Browser preview seed JSON (`milah-mock-db` shape)
+ * 2. Umbra/Milah FORMAT=1 compatible backup directory (`Milah/Sample MacBook (...)/Progression.lumen`, `Infos.json`, `Médias/`)
  *
  * Usage:
  *   node scripts/create-sample-data.mjs [--mock-out <path>] [--backup-out <dir>] [--with-missing-media]
@@ -18,8 +18,8 @@ function arg(flag, fallback) {
   return idx >= 0 && process.argv[idx + 1] ? process.argv[idx + 1] : fallback;
 }
 
-const mockOut = arg("--mock-out", "/tmp/mila-sample-profile/mila-mock-db.json");
-const backupOut = arg("--backup-out", "/tmp/mila-sample-backup");
+const mockOut = arg("--mock-out", "/tmp/milah-sample-profile/milah-mock-db.json");
+const backupOut = arg("--backup-out", "/tmp/milah-sample-backup");
 const withMissingMedia = process.argv.includes("--with-missing-media");
 
 // ---------- minimal PNG generator (valid RGB PNG via Node zlib) ----------
@@ -442,11 +442,11 @@ const mockDb = {
 mkdirSync(dirname(mockOut), { recursive: true });
 writeFileSync(mockOut, JSON.stringify(mockDb, null, 2));
 
-// ---------- 2. Write FORMAT=1 Umbra/Mila backup fixture ----------
+// ---------- 2. Write FORMAT=1 Umbra/Milah backup fixture ----------
 
-const backupRoot = join(backupOut, "Mila");
+const backupRoot = join(backupOut, "Milah");
 const mediaDir = join(backupRoot, "Médias");
-const profileId = "mila01020304";
+const profileId = "milah01020304";
 const deviceId = "dev0a1b2c3d4";
 const folderKey = profileId.slice(0, 6) + deviceId.slice(0, 6);
 const deviceDir = join(backupRoot, `Sample MacBook (${folderKey})`);

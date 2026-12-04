@@ -124,13 +124,13 @@ export function PagePreloadMenu({
         {running && <span className="page-ai-busy" aria-hidden="true" />}
       </button>
       {open && (
-        <div className="look-pop page-ai-pop mila-ai-pop" role="group" aria-label={label}>
+        <div className="look-pop page-ai-pop milah-ai-pop" role="group" aria-label={label}>
           <div className="page-ai-heading" aria-hidden="true">
             <span>{t("Outils IA", "AI tools")}</span>
             <span>{countLabel}</span>
           </div>
 
-          <div className="mila-ai-preload-row">
+          <div className="milah-ai-preload-row">
             <PageJobRow
               key={`tr-${translationEngine}`}
               icon="layers"
@@ -139,9 +139,9 @@ export function PagePreloadMenu({
               countLabel={countLabel}
               disabled={!hasText || running}
             />
-            <div className="mila-ai-engine-row">
+            <div className="milah-ai-engine-row">
               <select
-                className="mila-ai-engine-select"
+                className="milah-ai-engine-select"
                 aria-label={t("Moteur de traduction", "Translation engine")}
                 value={translationEngine}
                 disabled={translations.enabled || running}
@@ -151,14 +151,14 @@ export function PagePreloadMenu({
                 <option value="chatgpt">ChatGPT</option>
               </select>
               {translationEngine === "chatgpt" && (
-                <button type="button" className="mila-ai-model-btn" onClick={() => runAction(onAiSettings)}>
+                <button type="button" className="milah-ai-model-btn" onClick={() => runAction(onAiSettings)}>
                   {translationModel || t("Modèle…", "Model…")}
                 </button>
               )}
             </div>
           </div>
 
-          <div className="mila-ai-preload-row mila-ai-preload-row--sep">
+          <div className="milah-ai-preload-row milah-ai-preload-row--sep">
             <PageJobRow
               key={`tutor-${tutorEngine}`}
               icon="bulb"
@@ -174,9 +174,9 @@ export function PagePreloadMenu({
                 {t("Précharger les aides pour toute la leçon", "Preload hints for the whole lesson")}
               </button>
             )}
-            <div className="mila-ai-engine-row">
+            <div className="milah-ai-engine-row">
               <select
-                className="mila-ai-engine-select"
+                className="milah-ai-engine-select"
                 aria-label={t("Moteur du tuteur", "Tutor engine")}
                 value={tutorEngine}
                 disabled={tutor.enabled || running}
@@ -186,18 +186,18 @@ export function PagePreloadMenu({
                 <option value="chatgpt">ChatGPT</option>
               </select>
               {tutorEngine === "chatgpt" && (
-                <button type="button" className="mila-ai-model-btn" onClick={() => runAction(onAiSettings)}>
+                <button type="button" className="milah-ai-model-btn" onClick={() => runAction(onAiSettings)}>
                   {tutorModel || t("Modèle…", "Model…")}
                 </button>
               )}
             </div>
-            <label className="mila-ai-auto-row">
+            <label className="milah-ai-auto-row">
               <span>{t("Précharger à l’ouverture", "Auto-preload on open")}</span>
               <Switch label={t("Précharger les fiches tuteur à l’ouverture", "Auto-preload tutor notes on open")} on={tutorAuto} onChange={onTutorAuto} />
             </label>
           </div>
 
-          <div className="page-ai-row mila-ai-preload-row--sep">
+          <div className="page-ai-row milah-ai-preload-row--sep">
             <span className="page-ai-label"><Icon name="sparkle" size={14} /> {t("Simplifier", "Simplify text")}</span>
             <span />
             <button

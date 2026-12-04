@@ -65,12 +65,12 @@ export function News() {
   };
 
   return (
-    <Sheet open={!!which && !!list.length} onClose={close} title={t("Nouveautés de Mila", "What’s new in Mila")} width={660}
+    <Sheet open={!!which && !!list.length} onClose={close} title={t("Nouveautés de Milah", "What’s new in Milah")} width={660}
       footer={<button className="btn primary" onClick={close}>{t("Terminé", "Done")}</button>}>
       {list.map((release, index) => (
         <section key={release.version} className="news-release">
           <header>
-            <h3>Mila {versionOf(release, version)}</h3>
+            <h3>Milah {versionOf(release, version)}</h3>
             {releaseDate(release) && <span className="muted">{releaseDate(release)}</span>}
           </header>
           <p>{tx(release.title)}</p>

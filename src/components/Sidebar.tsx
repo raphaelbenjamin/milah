@@ -96,7 +96,7 @@ export function Sidebar() {
       <div className="sidebar-top drag" data-tauri-drag-region />
       <div className="brand drag" data-tauri-drag-region>
         <Orb size={20} />
-        <span className="brand-name">Mila</span>
+        <span className="brand-name">Milah</span>
         {/* le profil de l'apprenant : son avatar, qui mène à Réglages › Profil */}
         <button
           className={`side-me no-drag ${view === "settings" && settingsTab === "profile" ? "on" : ""}`}

@@ -37,7 +37,8 @@ use crate::media::{self, ImportEvent};
 use crate::state::AppState;
 use crate::user;
 
-const ROOT_NAME: &str = "Mila";
+const ROOT_NAME: &str = "Milah";
+const LEGACY_ROOT_NAME: &str = "Mila";
 const MEDIA: &str = "Médias";
 const HISTORY: &str = "Historique";
 const SNAPSHOT: &str = "Progression.lumen";
@@ -229,12 +230,17 @@ pub fn icloud_drive() -> Option<PathBuf> {
     p.is_dir().then_some(p)
 }
 
-/// Mila's independent backup folder (`<place>/Mila`). Refuses Umbra or Lumen roots.
+/// Milah's independent backup folder (`<place>/Milah`). Refuses Umbra or Lumen roots.
 pub fn root(custom: &str) -> Option<PathBuf> {
+    resolve_root(custom, true)
+}
+
+fn resolve_root(custom: &str, include_legacy: bool) -> Option<PathBuf> {
     let custom = custom.trim();
     let folder = if custom.is_empty() { icloud_drive()? } else { PathBuf::from(custom) };
-    let destination = if folder.file_name().is_some_and(|name| name == ROOT_NAME) {
-        folder
+    let explicitly_legacy = folder.file_name().is_some_and(|name| name == LEGACY_ROOT_NAME);
+    let destination = if explicitly_legacy || folder.file_name().is_some_and(|name| name == ROOT_NAME) {
+        folder.with_file_name(ROOT_NAME)
     } else {
         folder.join(ROOT_NAME)
     };
@@ -259,7 +265,28 @@ pub fn root(custom: &str) -> Option<PathBuf> {
     if has_forbidden(&resolved) || has_forbidden(&destination) || std::fs::symlink_metadata(&destination).is_ok_and(|m| m.is_symlink()) {
         return None;
     }
+    if include_legacy {
+        let legacy = destination.with_file_name(LEGACY_ROOT_NAME);
+        if (explicitly_legacy || !destination.exists())
+            && fs::symlink_metadata(&legacy).is_ok_and(|metadata| metadata.is_dir())
+        {
+            return Some(legacy);
+        }
+    }
     Some(destination)
+}
+
+#[cfg(not(target_os = "ios"))]
+fn rename_legacy_backup(path: PathBuf) -> PathBuf {
+    if path.file_name().is_some_and(|name| name == LEGACY_ROOT_NAME) {
+        let current = path.with_file_name(ROOT_NAME);
+        if fs::symlink_metadata(&current).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+            && fs::rename(&path, &current).is_ok()
+        {
+            return current;
+        }
+    }
+    path
 }
 
 // ---------- nuages installés : Dropbox, Google Drive, OneDrive… ----------
@@ -563,13 +590,13 @@ pub fn place_dir(path: &str) -> Result<String, String> {
     let mut dirs: Vec<String> = fs::read_dir(p)
         .map_err(|e| match e.kind() {
             io::ErrorKind::PermissionDenied if cfg!(windows) => crate::i18n::t(
-                "Mila n'a pas accès à Google Drive. Ouvrez Google Drive, vérifiez que vous êtes connecté, puis réessayez.",
-                "Mila has no access to Google Drive. Open Google Drive, check that you're signed in, then try again.",
+                "Milah n'a pas accès à Google Drive. Ouvrez Google Drive, vérifiez que vous êtes connecté, puis réessayez.",
+                "Milah has no access to Google Drive. Open Google Drive, check that you're signed in, then try again.",
             )
             .into(),
             io::ErrorKind::PermissionDenied => crate::i18n::t(
-                "Mila n'a pas accès à Google Drive. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers, puis réessayez.",
-                "Mila has no access to Google Drive. Allow it in System Settings › Privacy & Security › Files and Folders, then try again.",
+                "Milah n'a pas accès à Google Drive. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers, puis réessayez.",
+                "Milah has no access to Google Drive. Allow it in System Settings › Privacy & Security › Files and Folders, then try again.",
             )
             .into(),
             _ => not_ready(),
@@ -1146,7 +1173,7 @@ pub fn restore(live: &Mutex<Connection>, data_dir: &Path, root: &Path, key: &str
     ensure_local(&mf, Duration::from_secs(30))?;
     let manifest = read_manifest(&mf).ok_or_else(|| anyhow!(crate::i18n::t("Les informations de cette sauvegarde sont illisibles.", "The details of this backup are unreadable.")))?;
     if manifest.format > FORMAT {
-        bail!(crate::i18n::t("Cette sauvegarde vient d'une version plus récente de Mila. Mettez Mila à jour, puis réessayez.", "This backup comes from a newer version of Mila. Update Mila, then try again."));
+        bail!(crate::i18n::t("Cette sauvegarde vient d'une version plus récente de Milah. Mettez Milah à jour, puis réessayez.", "This backup comes from a newer version of Milah. Update Milah, then try again."));
     }
     ensure_local(&snap, Duration::from_secs(600))?;
     let scratch = data_dir.join("restauration.tmp");
@@ -1324,8 +1351,8 @@ fn prefs(c: &Connection) -> Prefs {
 fn no_place() -> String {
     if cfg!(target_os = "ios") {
         return crate::i18n::t(
-            "Choisissez le dossier « Mila » où votre Mac sauvegarde (iCloud Drive, Google Drive, Dropbox…), dans Réglages › Sauvegarde.",
-            "Choose the “Mila” folder your Mac backs up to (iCloud Drive, Google Drive, Dropbox…), in Settings › Backup.",
+            "Choisissez le dossier « Milah » où votre Mac sauvegarde (iCloud Drive, Google Drive, Dropbox…), dans Réglages › Sauvegarde.",
+            "Choose the “Milah” folder your Mac backs up to (iCloud Drive, Google Drive, Dropbox…), in Settings › Backup.",
         )
         .into();
     }
@@ -1353,14 +1380,14 @@ fn io_message(io: &io::Error, place: &Place) -> Option<String> {
     let name = &place.name;
     match io.kind() {
         io::ErrorKind::PermissionDenied if cloud && cfg!(windows) => Some(crate::tr!(
-            "Mila n'a pas accès à {name}. Ouvrez {name}, vérifiez que vous êtes connecté, puis réessayez.",
-            "Mila has no access to {name}. Open {name}, check that you're signed in, then try again."
+            "Milah n'a pas accès à {name}. Ouvrez {name}, vérifiez que vous êtes connecté, puis réessayez.",
+            "Milah has no access to {name}. Open {name}, check that you're signed in, then try again."
         )),
         io::ErrorKind::PermissionDenied if cloud => Some(crate::tr!(
-            "Mila n'a pas accès à {name}. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers, puis réessayez.",
-            "Mila has no access to {name}. Allow it in System Settings › Privacy & Security › Files and Folders, then try again."
+            "Milah n'a pas accès à {name}. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Fichiers et dossiers, puis réessayez.",
+            "Milah has no access to {name}. Allow it in System Settings › Privacy & Security › Files and Folders, then try again."
         )),
-        io::ErrorKind::PermissionDenied => Some(crate::i18n::t("Mila ne peut pas écrire dans ce dossier. Choisissez-en un autre.", "Mila can't write to this folder. Choose another one.").into()),
+        io::ErrorKind::PermissionDenied => Some(crate::i18n::t("Milah ne peut pas écrire dans ce dossier. Choisissez-en un autre.", "Milah can't write to this folder. Choose another one.").into()),
         // iCloud Drive absent : `no_place` le dit déjà
         io::ErrorKind::NotFound if place.kind == "icloud" => None,
         io::ErrorKind::NotFound if cloud && cfg!(windows) => Some(crate::tr!(
@@ -1389,7 +1416,7 @@ fn friendly(e: &anyhow::Error, place: &Place, what: (&'static str, &'static str)
     e.to_string()
 }
 
-/// Dossier « Umbra » de la sauvegarde, avec l'accès qu'il demande. Sur iPhone et
+/// Dossier de la sauvegarde, avec l'accès qu'il demande. Sur iPhone et
 /// iPad, le dossier vient de l'app Fichiers : iOS n'y laisse entrer que par son
 /// signet, le temps du travail (l'accès se referme avec `Root`).
 struct Root {
@@ -1446,7 +1473,14 @@ pub fn run_now(state: &AppState) -> Result<(), String> {
     let place = place_of(&p.dir);
     let res = match open_root(state, &p) {
         None => Err(no_place()),
-        Some(r) => run(&state.data_dir, &Options { root: r.path.clone(), audio: p.audio, video: p.video }).map_err(|e| friendly(&e, &place, ("Sauvegarde impossible", "Backup failed"))),
+        Some(r) => {
+            #[cfg(not(target_os = "ios"))]
+            let path = rename_legacy_backup(r.path);
+            #[cfg(target_os = "ios")]
+            let path = r.path.clone();
+            run(&state.data_dir, &Options { root: path, audio: p.audio, video: p.video })
+                .map_err(|e| friendly(&e, &place, ("Sauvegarde impossible", "Backup failed")))
+        }
     };
     let mut error = state.backup.error.lock();
     match res {
@@ -1561,8 +1595,11 @@ pub fn status(state: &AppState) -> Status {
     // le dossier n'est lu qu'une fois la sauvegarde acceptée (macOS demande l'accès à iCloud Drive)
     let opened = if p.on == "1" { open_root(state, &p) } else { None };
     // iPhone et iPad : un emplacement seulement une fois le dossier choisi dans l'app Fichiers
-    let root = if cfg!(target_os = "ios") && p.bookmark.is_empty() { None } else { root(&p.dir) };
-    let _ = &opened;
+    let root = if cfg!(target_os = "ios") && p.bookmark.is_empty() {
+        None
+    } else {
+        opened.as_ref().map(|r| r.path.clone()).or_else(|| resolve_root(&p.dir, false))
+    };
     let (local_audio, local_video) = local_sizes(state);
     let mut s = Status {
         enabled: p.on == "1",
@@ -1798,7 +1835,7 @@ fn merge_original(live: &Mutex<Connection>, source: &Path, data_dir: &Path, incl
             let from = media::media_dir(source);
             let to = media::media_dir(data_dir);
             fs::create_dir_all(&to)?;
-            anyhow::ensure!(to.canonicalize()?.starts_with(data_dir.canonicalize()?), "Destination media must stay inside Mila");
+            anyhow::ensure!(to.canonicalize()?.starts_with(data_dir.canonicalize()?), "Destination media must stay inside Milah");
             for name in names {
                 if Path::new(&name).file_name().and_then(|n| n.to_str()) != Some(name.as_str()) {
                     continue;
@@ -2202,11 +2239,31 @@ mod tests {
         assert_eq!(folder_key(Path::new("/x/Médias")), None);
         assert_eq!(key_of("0123456789ab", "ba9876543210"), "012345ba9876");
         assert!(is_day("2026-10-03") && !is_day("2026-1-03") && !is_day("../../x"));
-        assert_eq!(root("/Users/x/Dropbox").unwrap(), PathBuf::from("/Users/x/Dropbox/Mila"));
-        assert_eq!(root("/Volumes/Clé/Mila").unwrap(), PathBuf::from("/Volumes/Clé/Mila"));
+        assert_eq!(root("/Users/x/Dropbox").unwrap(), PathBuf::from("/Users/x/Dropbox/Milah"));
+        assert_eq!(root("/Volumes/Clé/Milah").unwrap(), PathBuf::from("/Volumes/Clé/Milah"));
         assert!(root("/Volumes/Clé/Lumen").is_none());
         assert!(root("/Volumes/Clé/Umbra").is_none());
         assert!(root("/Volumes/Clé/Lumen Hebrew").is_none());
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    #[test]
+    fn legacy_backup_root_keeps_existing_files() {
+        let parent = std::env::temp_dir().join(format!("milah-backup-rename-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&parent);
+        let legacy = parent.join(LEGACY_ROOT_NAME);
+        let current = parent.join(ROOT_NAME);
+        fs::create_dir_all(&legacy).unwrap();
+        fs::write(legacy.join(SNAPSHOT), b"synthetic backup").unwrap();
+        assert_eq!(root(parent.to_str().unwrap()), Some(legacy.clone()));
+        assert_eq!(resolve_root(parent.to_str().unwrap(), false), Some(current.clone()));
+        assert_eq!(rename_legacy_backup(legacy.clone()), current);
+        assert_eq!(root(legacy.to_str().unwrap()), Some(current.clone()));
+        assert_eq!(fs::read(current.join(SNAPSHOT)).unwrap(), b"synthetic backup");
+        fs::create_dir(&legacy).unwrap();
+        assert_eq!(rename_legacy_backup(legacy.clone()), legacy);
+        assert_eq!(root(parent.to_str().unwrap()), Some(current));
+        fs::remove_dir_all(parent).unwrap();
     }
 
     // les nuages tels que macOS les range (chemins du Mac)

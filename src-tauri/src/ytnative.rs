@@ -167,7 +167,7 @@ fn target_of(raw: &str) -> Result<Target> {
     }
     let unsupported = || {
         anyhow!(t(
-            "Sur iPhone et iPad, Mila lit les vidéos de YouTube et de Dailymotion. Pour ce site, importez la leçon depuis votre Mac : elle viendra par la sauvegarde.",
+            "Sur iPhone et iPad, Milah lit les vidéos de YouTube et de Dailymotion. Pour ce site, importez la leçon depuis votre Mac : elle viendra par la sauvegarde.",
             "On iPhone and iPad, Lumen reads YouTube and Dailymotion videos. For this site, import the lesson on your Mac: it will come over with the backup."
         ))
     };
@@ -600,7 +600,7 @@ async fn resolve_channel(c: &reqwest::Client, url: &str) -> Result<String> {
         .as_str()
         .filter(|id| id.starts_with("UC"))
         .map(str::to_string)
-        .ok_or_else(|| anyhow!(t("Mila ne trouve pas cette chaîne YouTube.", "Mila can't find this YouTube channel.")))
+        .ok_or_else(|| anyhow!(t("Milah ne trouve pas cette chaîne YouTube.", "Milah can't find this YouTube channel.")))
 }
 
 /// Une liste, comme `yt-dlp -J --flat-playlist`.
@@ -971,8 +971,8 @@ async fn download(a: &Args, on_progress: &mut (dyn FnMut(f64) + Send)) -> Result
     let target = target_of(&a.url)?;
     let Target::Video(id) = target else {
         return Err(anyhow!(t(
-            "Sur iPhone et iPad, Mila télécharge seulement les vidéos de YouTube. Importez celle-ci depuis votre Mac : elle viendra par la sauvegarde.",
-            "On iPhone and iPad, Lumen only downloads YouTube videos. Import this one on your Mac: it will come over with the backup."
+            "Sur iPhone et iPad, Milah télécharge seulement les vidéos de YouTube. Importez celle-ci depuis votre Mac : elle viendra par la sauvegarde.",
+            "On iPhone and iPad, Milah only downloads YouTube videos. Import this one on your Mac: it will come over with the backup."
         )));
     };
     let c = client()?;

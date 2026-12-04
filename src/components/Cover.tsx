@@ -215,8 +215,8 @@ export function EditorialPlaceholder({ kind }: { kind: string }) {
   if (k === "audio" || k === "podcast" || k === "song") {
     const bars = [14, 24, 38, 28, 48, 34, 54, 40, 26, 36, 18];
     return (
-      <div className="mila-cover-placeholder mila-cover-placeholder--audio" aria-hidden="true">
-        <svg className="mila-cover-waveform" viewBox="0 0 110 64" fill="none">
+      <div className="milah-cover-placeholder milah-cover-placeholder--audio" aria-hidden="true">
+        <svg className="milah-cover-waveform" viewBox="0 0 110 64" fill="none">
           {bars.map((h, i) => (
             <rect
               key={i}
@@ -235,8 +235,8 @@ export function EditorialPlaceholder({ kind }: { kind: string }) {
   }
   if (k === "video") {
     return (
-      <div className="mila-cover-placeholder mila-cover-placeholder--video" aria-hidden="true">
-        <div className="mila-cover-video-frame">
+      <div className="milah-cover-placeholder milah-cover-placeholder--video" aria-hidden="true">
+        <div className="milah-cover-video-frame">
           <Icon name="play" size={22} stroke={1.6} />
         </div>
       </div>
@@ -244,15 +244,15 @@ export function EditorialPlaceholder({ kind }: { kind: string }) {
   }
   if (k === "book" || k === "epub" || k === "pdf") {
     return (
-      <div className="mila-cover-placeholder mila-cover-placeholder--book" aria-hidden="true">
-        <span className="mila-cover-spine" />
+      <div className="milah-cover-placeholder milah-cover-placeholder--book" aria-hidden="true">
+        <span className="milah-cover-spine" />
         <Icon name="book" size={26} stroke={1.4} />
       </div>
     );
   }
   return (
-    <div className="mila-cover-placeholder mila-cover-placeholder--text" aria-hidden="true">
-      <svg className="mila-cover-lines" viewBox="0 0 84 64" fill="none">
+    <div className="milah-cover-placeholder milah-cover-placeholder--text" aria-hidden="true">
+      <svg className="milah-cover-lines" viewBox="0 0 84 64" fill="none">
         <rect x="0" y="6" width="52" height="4" rx="2" fill="currentColor" opacity="0.65" />
         <rect x="0" y="18" width="84" height="3" rx="1.5" fill="currentColor" opacity="0.32" />
         <rect x="0" y="28" width="76" height="3" rx="1.5" fill="currentColor" opacity="0.32" />
@@ -294,7 +294,7 @@ export function Cover({
   const custom = lesson.cover_path ? api().mediaUrl(lesson.cover_path) : null;
   const src = (custom !== failedCover ? custom : null) ?? (yt ? youtubeThumbs(yt)[stage] : undefined) ?? null;
   const k = KIND[lesson.kind] ?? KIND.text;
-  const ratioClass = editorial ? "mila-cover-editorial" : big ? "" : coverAspectClass(lesson.kind);
+  const ratioClass = editorial ? "milah-cover-editorial" : big ? "" : coverAspectClass(lesson.kind);
   const hasImg = !!src && shown === src;
 
   return (
@@ -370,7 +370,7 @@ export function BookCover({
   return (
     <div className="cover-box">
       <div
-        className={`cover ${editorial ? "mila-cover-editorial" : "book-cover cover-book"} ${editorial && on ? "has-artwork" : ""}`}
+        className={`cover ${editorial ? "milah-cover-editorial" : "book-cover cover-book"} ${editorial && on ? "has-artwork" : ""}`}
         style={
           !editorial && !src
             ? { background: `color-mix(in srgb, hsl(${lesson.hue || 215} 38% 52%) 12%, var(--bg-sunk))` }

@@ -619,12 +619,12 @@
   align-items: center;
   gap: 6px;
 }
-.disc-search-field .mila-search {
+.disc-search-field .milah-search {
   flex: 1;
   min-width: 0;
   min-height: 34px;
 }
-.disc-search-field .mila-search input {
+.disc-search-field .milah-search input {
   width: 100%;
   min-width: 0;
 }

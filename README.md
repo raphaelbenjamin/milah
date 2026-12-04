@@ -1,16 +1,18 @@
-# Mila
+# Milah
 
-Mila is an independent, redesigned macOS desktop application for daily language learning through reading, listening, and vocabulary building.
+Milah is an independent, redesigned macOS desktop application for daily language learning through reading, listening, and vocabulary building.
 
 ## Isolation & Data Directories
 
-Mila runs completely independently from Umbra and Lumen:
+Milah runs completely independently from Umbra and Lumen:
 
-- **Bundle Identifier**: `com.raphaelbenjamin.mila` (`Mila.app`)
-- **Application Data Directory**: `~/Library/Application Support/com.raphaelbenjamin.mila` (or `MILA_DATA_DIR` when explicitly overridden for disposable profiles)
-- **Backup Root**: `Mila` inside iCloud Drive or your chosen backup folder (compatible with `FORMAT = 1` backup archives, without auto-redirecting to Umbra or Lumen folders)
-- **ChatGPT OAuth Vault**: `<data_dir>/chatgpt.json` (app-owned sign-in screens branded as Mila, with `agent_name_hint = "Mila"`)
-- **Updater**: Disabled in local builds (`canUpdate = false`) so Mila never polls Umbra release feeds
+- **Bundle Identifier**: `com.raphaelbenjamin.milah` (`Milah.app`)
+- **Application Data Directory**: `~/Library/Application Support/com.raphaelbenjamin.milah` (or `MILAH_DATA_DIR` when explicitly overridden for disposable profiles)
+- **Backup Root**: `Milah` inside iCloud Drive or your chosen backup folder (compatible with `FORMAT = 1` backup archives, without auto-redirecting to Umbra or Lumen folders)
+- **ChatGPT OAuth Vault**: `<data_dir>/chatgpt.json` (app-owned sign-in screens branded as Milah, with `agent_name_hint = "Milah"`)
+- **Updater**: Disabled in local builds (`canUpdate = false`) so Milah never polls Umbra release feeds
+
+On first launch, the desktop app moves the previous default profile into the Milah data directory. Existing backups remain available, and the next desktop backup renames the backup folder where the provider allows it.
 
 ## Development & Build (Apple Silicon)
 
@@ -40,5 +42,5 @@ npm run app:build -- --bundles app
 To launch the compiled app with a disposable data directory:
 
 ```sh
-MILA_DATA_DIR=/tmp/mila-disposable src-tauri/target/release/bundle/macos/Mila.app/Contents/MacOS/mila
+MILAH_DATA_DIR=/tmp/milah-disposable src-tauri/target/release/bundle/macos/Milah.app/Contents/MacOS/milah
 ```

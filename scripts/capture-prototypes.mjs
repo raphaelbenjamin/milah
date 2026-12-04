@@ -9,8 +9,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO_DIR = fileURLToPath(new URL("..", import.meta.url));
-const SAMPLE_DB = "/tmp/mila-sample-profile/mila-mock-db.json";
-const OUT_DIR = resolve(REPO_DIR, "docs/mila/screenshots/prototypes");
+const SAMPLE_DB = "/tmp/milah-sample-profile/milah-mock-db.json";
+const OUT_DIR = resolve(REPO_DIR, "docs/milah/screenshots/prototypes");
 const PORT = 1429;
 const CDP_PORT = 9233;
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -109,7 +109,7 @@ async function main() {
   }
   mkdirSync(OUT_DIR, { recursive: true });
   const sampleJson = readFileSync(SAMPLE_DB, "utf8");
-  const chromeProfile = "/tmp/mila-cdp-proto-profile";
+  const chromeProfile = "/tmp/milah-cdp-proto-profile";
   rmSync(chromeProfile, { recursive: true, force: true });
 
   const devUrl = `http://127.0.0.1:${PORT}/`;
@@ -146,7 +146,7 @@ async function main() {
 
     await cdp.eval(`
       localStorage.clear();
-      localStorage.setItem("mila-mock-db", ${JSON.stringify(sampleJson)});
+      localStorage.setItem("milah-mock-db", ${JSON.stringify(sampleJson)});
       location.href = "http://127.0.0.1:${PORT}/?proto=1&v=1";
     `);
     await sleep(1400);

@@ -54,6 +54,11 @@ use parking_lot::Mutex;
 use tauri::Manager;
 
 #[cfg(desktop)]
+const PROFILE_ID: &str = "com.raphaelbenjamin.milah";
+#[cfg(desktop)]
+const LEGACY_PROFILE_ID: &str = "com.raphaelbenjamin.mila";
+
+#[cfg(desktop)]
 fn forbidden_external_data_dir(path: &std::path::Path) -> bool {
     path.components().any(|part| {
         part.as_os_str().to_str().is_some_and(|name| {
@@ -80,29 +85,33 @@ fn desktop_data_dir_with_override(
     let selected = match override_dir.filter(|p| !p.as_os_str().is_empty()) {
         Some(custom) => {
             if forbidden_external_data_dir(&custom) {
-                return Err("Mila refuses to use an Umbra or Lumen data directory".into());
+                return Err("Milah refuses to use an Umbra or Lumen data directory".into());
             }
             custom
         }
         None => {
-            if path.file_name().and_then(|name| name.to_str()) != Some("com.raphaelbenjamin.mila") {
-                return Err("Mila requires its own application data directory".into());
+            if path.file_name().and_then(|name| name.to_str()) != Some(PROFILE_ID) {
+                return Err("Milah requires its own application data directory".into());
             }
             path
         }
     };
     if std::fs::symlink_metadata(&selected).is_ok_and(|metadata| metadata.is_symlink()) {
-        return Err("Mila requires a data directory that is not a symbolic link".into());
+        return Err("Milah requires a data directory that is not a symbolic link".into());
     }
     Ok(selected)
 }
 
 #[cfg(desktop)]
 fn desktop_data_dir(path: std::path::PathBuf) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
-    let custom = std::env::var_os("MILA_DATA_DIR").map(std::path::PathBuf::from);
-    if tauri::is_dev() && custom.as_ref().is_none_or(|p| p.as_os_str().is_empty()) {
-        return desktop_data_dir_with_override(path.clone(), Some(path.with_file_name("com.raphaelbenjamin.mila.development")));
+    let custom = std::env::var_os("MILAH_DATA_DIR")
+        .or_else(|| std::env::var_os("MILA_DATA_DIR"))
+        .filter(|value| !value.is_empty())
+        .map(std::path::PathBuf::from);
+    if tauri::is_dev() && custom.is_none() {
+        return desktop_data_dir_with_override(path.clone(), Some(path.with_file_name("com.raphaelbenjamin.milah.development")));
     }
+    let is_default = custom.is_none();
     let selected = desktop_data_dir_with_override(path.clone(), custom)?;
     if tauri::is_dev() {
         // Resolve existing ancestors before creating or opening the preview database.
@@ -111,21 +120,47 @@ fn desktop_data_dir(path: std::path::PathBuf) -> Result<std::path::PathBuf, Box<
             ancestor = ancestor.parent().ok_or("Invalid development profile")?;
         }
         if selected.components().any(|c| c == std::path::Component::ParentDir)
-            || selected.starts_with(&path)
-            || path.canonicalize().is_ok_and(|prod| ancestor.canonicalize().is_ok_and(|a| a.starts_with(prod)))
+            || [path.clone(), path.with_file_name(LEGACY_PROFILE_ID)].iter().any(|production| {
+                selected.starts_with(production)
+                    || production.canonicalize().is_ok_and(|prod| ancestor.canonicalize().is_ok_and(|a| a.starts_with(prod)))
+            })
         {
-            return Err("Development requires an isolated Mila profile".into());
+            return Err("Development requires an isolated Milah profile".into());
         }
+    } else if is_default {
+        migrate_desktop_profile(&selected)?;
     }
     Ok(selected)
 }
 
+#[cfg(desktop)]
+fn migrate_desktop_profile(current: &std::path::Path) -> std::io::Result<()> {
+    use std::{fs, io};
+
+    match fs::symlink_metadata(current) {
+        Ok(_) => return Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+
+    let legacy = current.with_file_name(LEGACY_PROFILE_ID);
+    match fs::symlink_metadata(&legacy) {
+        Ok(metadata) if metadata.is_dir() => {}
+        Ok(_) => return Err(io::Error::other("The previous application profile is not a regular directory")),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    }
+
+    // Keep the database, SQLite sidecars, media and provider credentials together.
+    fs::rename(&legacy, current)
+}
+
 #[cfg(all(test, desktop))]
 #[test]
-fn desktop_identity_isolates_mila_from_umbra_and_lumen() {
-    let base = std::env::temp_dir().join(format!("mila-identity-test-{}", std::process::id()));
+fn desktop_identity_isolates_milah_from_umbra_and_lumen() {
+    let base = std::env::temp_dir().join(format!("milah-identity-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
-    let current = base.join("com.raphaelbenjamin.mila");
+    let current = base.join("com.raphaelbenjamin.milah");
     let umbra = base.join("com.raphaelbenjamin.umbra");
     let lumen_hebrew = base.join("com.raphaelbenjamin.lumenhebrew");
     let official = base.join("app.lumen.reader");
@@ -136,18 +171,56 @@ fn desktop_identity_isolates_mila_from_umbra_and_lumen() {
     std::fs::create_dir_all(&current).unwrap();
     std::fs::create_dir_all(&disposable).unwrap();
 
-    // Even when Umbra / Lumen directories exist alongside Mila, Mila never redirects to them.
+    // Even when Umbra / Lumen directories exist alongside Milah, Milah never redirects to them.
     assert_eq!(desktop_data_dir_with_override(current.clone(), None).unwrap(), current);
     assert!(desktop_data_dir_with_override(umbra.clone(), None).is_err());
     assert!(desktop_data_dir_with_override(lumen_hebrew.clone(), None).is_err());
     assert!(desktop_data_dir_with_override(official.clone(), None).is_err());
 
-    // MILA_DATA_DIR supports isolated disposable profiles while still blocking Umbra/Lumen paths.
+    // MILAH_DATA_DIR supports isolated disposable profiles while still blocking Umbra/Lumen paths.
     assert_eq!(desktop_data_dir_with_override(current.clone(), Some(disposable.clone())).unwrap(), disposable);
     assert!(desktop_data_dir_with_override(current.clone(), Some(umbra)).is_err());
     assert!(desktop_data_dir_with_override(current, Some(official)).is_err());
 
     std::fs::remove_dir_all(base).unwrap();
+}
+
+#[cfg(all(test, desktop))]
+#[test]
+fn desktop_identity_migrates_existing_profile() {
+    use std::fs;
+
+    let base = std::env::temp_dir().join(format!("milah-migration-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let legacy = base.join(LEGACY_PROFILE_ID);
+    let current = base.join(PROFILE_ID);
+    let media_dir = media::media_dir(&legacy);
+    fs::create_dir_all(&media_dir).unwrap();
+    let audio = media_dir.join("sample.m4a");
+    fs::write(&audio, b"synthetic audio").unwrap();
+    fs::write(legacy.join("chatgpt.json"), b"synthetic sign-in state").unwrap();
+    let conn = db::open(&db::path(&legacy)).unwrap();
+    db::setting_set(&conn, "ui_lang", "fr").unwrap();
+    conn.execute(
+        "INSERT INTO lessons(lang,title,kind,text,media_path,created_at) VALUES ('fr','Example','audio','Bonjour',?1,1)",
+        [audio.to_string_lossy().as_ref()],
+    ).unwrap();
+    drop(conn);
+
+    migrate_desktop_profile(&current).unwrap();
+    assert!(!legacy.exists());
+    let conn = db::open(&db::path(&current)).unwrap();
+    assert_eq!(db::setting(&conn, "ui_lang").as_deref(), Some("fr"));
+    assert_eq!(fs::read(current.join("chatgpt.json")).unwrap(), b"synthetic sign-in state");
+    assert_eq!(db::rebase_media(&conn, &media::media_dir(&current)).unwrap(), 1);
+    let stored: String = conn.query_row("SELECT media_path FROM lessons", [], |row| row.get(0)).unwrap();
+    assert_eq!(fs::read(stored).unwrap(), b"synthetic audio");
+    migrate_desktop_profile(&current).unwrap();
+    fs::create_dir(&legacy).unwrap();
+    migrate_desktop_profile(&current).unwrap();
+    assert!(legacy.is_dir());
+    drop(conn);
+    fs::remove_dir_all(base).unwrap();
 }
 
 #[cfg(target_os = "macos")]
@@ -174,7 +247,7 @@ fn apply_macos_glass(window: &tauri::WebviewWindow) -> String {
         apply_liquid_glass, apply_vibrancy, LiquidGlassOptions, NSGlassEffectViewStyle,
         NSVisualEffectMaterial, NSVisualEffectState,
     };
-    let mode = std::env::var("MILA_GLASS_MODE").unwrap_or_else(|_| "liquid".into());
+    let mode = std::env::var("MILAH_GLASS_MODE").or_else(|_| std::env::var("MILA_GLASS_MODE")).unwrap_or_else(|_| "liquid".into());
     if mode.eq_ignore_ascii_case("off") {
         return "none".into();
     }
@@ -215,10 +288,10 @@ pub fn run() {
             i18n::set(&db::setting(&conn, "ui_lang").unwrap_or_default());
             // Windows : la carte graphique pour l'IA, sauf si l'apprenant a choisi le processeur
             ai::set_gpu(db::setting(&conn, "ai_gpu").as_deref() != Some("0"));
+            // Rebase paths after a profile move before cleaning up unreferenced media.
+            db::rebase_media(&conn, &media::media_dir(&data_dir))?;
             // allègement des médias : fichiers d'un travail interrompu, originaux mis de côté
             compress::sweep(&media::media_dir(&data_dir), |p| db::media_used(&conn, p, None));
-            // iPhone et iPad : le dossier de l'app change à chaque mise à jour ; les médias suivent
-            let _ = db::rebase_media(&conn, &media::media_dir(&data_dir));
             let resource_dir = app.path().resource_dir()?.join("dicts");
             let dicts = dict::Dicts::new(resource_dir, dict::dict_dir(&data_dir));
             let discover = discover::Store::open(&data_dir);
@@ -230,7 +303,7 @@ pub fn run() {
             #[cfg(not(target_os = "macos"))]
             let glass_backend = "none".to_string();
             eprintln!(
-                "[mila-glass] backend={glass_backend} reduce_transparency={}",
+                "[milah-glass] backend={glass_backend} reduce_transparency={}",
                 macos_reduce_transparency()
             );
             app.manage(state::AppState {
@@ -370,7 +443,7 @@ pub fn run() {
             commands::text_stats,
         ])
         .build(tauri::generate_context!())
-        .expect("Mila couldn't start")
+        .expect("Milah couldn't start")
         .run(|app, event| {
             // dernière sauvegarde en quittant, si la progression a changé
             if let tauri::RunEvent::Exit = event {

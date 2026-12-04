@@ -1,11 +1,11 @@
 {
-  "name": "mila",
+  "name": "milah",
   "private": true,
   "version": "2.0.60",
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "https://github.com/raphaelbenjamin/mila.git"
+    "url": "https://github.com/raphaelbenjamin/milah.git"
   },
   "type": "module",
   "scripts": {
@@ -19,7 +19,7 @@
     "tauri": "tauri",
     "app:dev": "npm run sidecar && tauri dev",
     "app:build": "npm run sidecar && tauri build",
-    "session": "node scripts/mila-session.mjs"
+    "session": "node scripts/milah-session.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

@@ -1129,8 +1129,8 @@ async fn run_with_fallback(
                 "This video is private. If the owner gave you access, select your browser in Settings › Online videos."
             ))),
             None => Err(anyhow!(crate::tr!(
-                "Le site demande de se connecter pour cette vidéo. Choisissez votre navigateur dans Réglages › Vidéos en ligne pour que Mila utilise votre session. ({e})",
-                "The site asks you to sign in for this video. Choose your browser in Settings › Online videos so that Mila can use your session. ({e})"
+                "Le site demande de se connecter pour cette vidéo. Choisissez votre navigateur dans Réglages › Vidéos en ligne pour que Milah utilise votre session. ({e})",
+                "The site asks you to sign in for this video. Choose your browser in Settings › Online videos so that Milah can use your session. ({e})"
             ))),
         },
         Err(e) => Err(e),
@@ -1432,7 +1432,7 @@ mod tests {
     async fn youtube_captions_keep_a_valid_track_when_another_download_fails() {
         use std::os::unix::fs::PermissionsExt;
 
-        let dir = std::env::temp_dir().join(format!("mila-captions-{}-{}", std::process::id(), new_stem()));
+        let dir = std::env::temp_dir().join(format!("milah-captions-{}-{}", std::process::id(), new_stem()));
         std::fs::create_dir(&dir).unwrap();
         let downloader = dir.join("yt-dlp");
         std::fs::write(&downloader, r#"#!/bin/sh

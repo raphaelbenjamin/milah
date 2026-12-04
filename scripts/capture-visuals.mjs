@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Upgraded free CDP visual-diff harness for Mila.
+ * Upgraded free CDP visual-diff harness for Milah.
  * Captures Light, Dark, 980x640 compact, Hebrew RTL, and all secondary views,
  * then builds a standalone zero-dependency <out>/compare.html diff viewer.
  */
@@ -10,7 +10,7 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO_DIR = fileURLToPath(new URL("..", import.meta.url));
-const SAMPLE_DB = "/tmp/mila-sample-profile/mila-mock-db.json";
+const SAMPLE_DB = "/tmp/milah-sample-profile/milah-mock-db.json";
 const PORT = 1429;
 const CDP_PORT = 9231;
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -21,14 +21,14 @@ function arg(flag, fallback) {
 }
 
 if (process.argv.includes("--help") || process.argv.includes("-h")) {
-  console.log(`Mila Visual Diff Capture Harness
+  console.log(`Milah Visual Diff Capture Harness
 
 Usage:
   node scripts/capture-visuals.mjs [options]
 
 Options:
-  --out <dir>        Output directory (default: docs/mila/screenshots/latest)
-  --baseline <dir>   Baseline directory for compare.html (default: docs/mila/screenshots/baseline)
+  --out <dir>        Output directory (default: docs/milah/screenshots/latest)
+  --baseline <dir>   Baseline directory for compare.html (default: docs/milah/screenshots/baseline)
   --update-baseline  Write captures directly to --baseline and skip compare.html
   --only <groups>    Comma-separated groups to capture: library,reader,secondary
   --skip-dark        Skip dark-theme captures
@@ -38,8 +38,8 @@ Options:
 }
 
 const UPDATE_BASELINE = process.argv.includes("--update-baseline");
-const BASELINE_DIR = resolve(REPO_DIR, arg("--baseline", "docs/mila/screenshots/baseline"));
-const OUT_DIR = UPDATE_BASELINE ? BASELINE_DIR : resolve(REPO_DIR, arg("--out", "docs/mila/screenshots/latest"));
+const BASELINE_DIR = resolve(REPO_DIR, arg("--baseline", "docs/milah/screenshots/baseline"));
+const OUT_DIR = UPDATE_BASELINE ? BASELINE_DIR : resolve(REPO_DIR, arg("--out", "docs/milah/screenshots/latest"));
 const ONLY_RAW = arg("--only", "");
 const ONLY = ONLY_RAW ? new Set(ONLY_RAW.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)) : null;
 const SKIP_DARK = process.argv.includes("--skip-dark");
@@ -136,7 +136,7 @@ function buildCompareHtml(captured) {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Mila Visual Diff — ${new Date().toISOString().slice(0, 16)}</title>
+<title>Milah Visual Diff — ${new Date().toISOString().slice(0, 16)}</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f1115; color: #f4f4f5; }
@@ -159,7 +159,7 @@ function buildCompareHtml(captured) {
 </head>
 <body>
 <header>
-  <div><strong>Mila Visual Diff</strong> <span class="badge">${rows.length} captures</span></div>
+  <div><strong>Milah Visual Diff</strong> <span class="badge">${rows.length} captures</span></div>
   <div class="controls">
     <button class="on" data-filter="all">All</button>
     <button data-filter="library">Library</button>
@@ -232,7 +232,7 @@ async function main() {
   }
   mkdirSync(OUT_DIR, { recursive: true });
   const sampleJson = readFileSync(SAMPLE_DB, "utf8");
-  const chromeProfile = "/tmp/mila-cdp-visuals-profile";
+  const chromeProfile = "/tmp/milah-cdp-visuals-profile";
   rmSync(chromeProfile, { recursive: true, force: true });
 
   const devUrl = `http://127.0.0.1:${PORT}/`;
@@ -268,7 +268,7 @@ async function main() {
 
     await cdp.eval(`
       localStorage.clear();
-      localStorage.setItem("mila-mock-db", ${JSON.stringify(sampleJson)});
+      localStorage.setItem("milah-mock-db", ${JSON.stringify(sampleJson)});
       location.href = "http://127.0.0.1:${PORT}/?capture=1";
     `);
     await sleep(1400);

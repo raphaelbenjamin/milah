@@ -1,26 +1,26 @@
-# Mila — Shared Agent Instructions (Antigravity & Codex)
+# Milah — Shared Agent Instructions (Antigravity & Codex)
 
-Mila (`Mila.app`, executable `mila`, bundle ID `com.raphaelbenjamin.mila`) is an independent macOS desktop language-learning application derived from Umbra/Lumen. Both **Google Antigravity** and **OpenAI Codex** work sequentially on this same repository at `/Users/benjaminlevy/Documents/Mila`.
+Milah (`Milah.app`, executable `milah`, bundle ID `com.raphaelbenjamin.milah`) is an independent macOS desktop language-learning application derived from Umbra/Lumen. Both **Google Antigravity** and **OpenAI Codex** work sequentially on this same repository at `/Users/benjaminlevy/Documents/Milah`.
 
 ---
 
 ## Permanent session and delivery protocol
 
-Start in `/Users/benjaminlevy/Documents/Mila` with `npm run session`. Read the current handoff and inspect Git changes relevant to the task. Continue from the latest source and recorded build, preserving both agents’ work and useful uncommitted changes. Investigate historical baselines only when there is a discrepancy. Keep one production frontend and use separate worktrees for concurrent edits.
+Start in `/Users/benjaminlevy/Documents/Milah` with `npm run session`. Read the current handoff and inspect Git changes relevant to the task. Continue from the latest source and recorded build, preserving both agents’ work and useful uncommitted changes. Investigate historical baselines only when there is a discrepancy. Keep one production frontend and use separate worktrees for concurrent edits.
 
 ### Non-interference
 
-Use code, Terminal and non-interactive tools. Without explicit user authorization, never move the cursor, simulate keyboard input, click, drag, scroll, use computer-use or macOS accessibility automation, launch visible previews or browsers, change window focus, close applications the user is using, or modify system settings. Filesystem and Terminal access grant no desktop permission. Never automatically launch Mila.app. The user performs native visual and usability testing. If a requested build requires closing the running app, notify the user and let them close it.
+Use code, Terminal and non-interactive tools. Without explicit user authorization, never move the cursor, simulate keyboard input, click, drag, scroll, use computer-use or macOS accessibility automation, launch visible previews or browsers, change window focus, close applications the user is using, or modify system settings. Filesystem and Terminal access grant no desktop permission. Never automatically launch Milah.app. The user performs native visual and usability testing. If a requested build requires closing the running app, notify the user and let them close it.
 
 ### Efficient development and proportionate checks
 
 Read only relevant files, reuse existing infrastructure, batch related changes, and make the smallest coherent improvement. Use focused compilation and essential checks for ordinary Settings, UI, CSS and prompt edits. For parsing, persistence, caching, importing and other higher-risk work, add targeted automated verification and prefer mocked AI responses. Reserve comprehensive release checks for explicit requests or genuine data-integrity needs. Avoid repeated audits, screenshots, native interactions, real-model calls and unchanged-file reads. Record unrelated minor defects and finish the requested task without widening scope.
 
-Use Mila’s established design system, supplied design skills and references, existing components and Liquid Glass. Preserve approved compositions and colors. Prioritize responsive interaction and avoid unnecessary motion, layered blur, blocking work and speculative refactors. Exercise independent judgment on proposed changes.
+Use Milah’s established design system, supplied design skills and references, existing components and Liquid Glass. Preserve approved compositions and colors. Prioritize responsive interaction and avoid unnecessary motion, layered blur, blocking work and speculative refactors. Exercise independent judgment on proposed changes.
 
 ### Build and handoff
 
-The canonical bundle is `/Users/benjaminlevy/Documents/Mila/src-tauri/target/release/bundle/macos/Mila.app`. Batch native changes and build once at an explicitly requested milestone. Use `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production assets and source revision, and record the executable SHA-256 and evidence in `docs/mila/verified-builds.json`. Any explicitly authorized launch must be identified by executable or URL and profile. Use synthetic data with an isolated `MILA_DATA_DIR` for native testing.
+The canonical bundle is `/Users/benjaminlevy/Documents/Milah/src-tauri/target/release/bundle/macos/Milah.app`. Batch native changes and build once at an explicitly requested milestone. Use `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production assets and source revision, and record the executable SHA-256 and evidence in `docs/milah/verified-builds.json`. Any explicitly authorized launch must be identified by executable or URL and profile. Use synthetic data with an isolated `MILAH_DATA_DIR` for native testing.
 
 Keep the current handoff concise and distinguish committed source from the packaged revision. Record the checks actually run and any remaining issues. Keep historical verification records as evidence of those builds. This protocol supersedes earlier exhaustive verification, capture and native-build requirements in project documentation.
 
@@ -29,7 +29,7 @@ Keep the current handoff concise and distinguish committed source from the packa
 - **NEVER** read, open, edit, quit, replace, reset, or migrate any **Umbra** or **Lumen** checkout, `/Applications/Umbra.app`, `~/Library/Application Support/com.raphaelbenjamin.umbra`, `com.raphaelbenjamin.lumenhebrew`, `app.lumen.reader`, `~/Documents/Umbra`, or `~/Documents/Lumen`.
 - **NEVER** push to `upstream` (`raphaelbenjamin/umbra`) or touch unrelated projects (`Sungold`).
 - **NEVER** enable an auto-updater (`canUpdate = false`) or publish a release without explicit user approval.
-- **Test Data Only:** Use synthetic data (`npm run sample-data` / `scripts/create-sample-data.mjs`) and disposable directories (`MILA_DATA_DIR=/tmp/mila-disposable`).
+- **Test Data Only:** Use synthetic data (`npm run sample-data` / `scripts/create-sample-data.mjs`) and disposable directories (`MILAH_DATA_DIR=/tmp/milah-disposable`).
 
 ---
 
@@ -42,8 +42,8 @@ Keep the current handoff concise and distinguish committed source from the packa
 5. **Update `HANDOFF.md` incrementally:** Update [`HANDOFF.md`](HANDOFF.md) after every verified sub-step during substantial tasks, not only at session end — either agent may hit its usage limit mid-task.
 6. **Create meaningful Git checkpoints:** Commit verified implementation milestones cleanly (see Git hygiene below).
 7. **Record actual build and test results:** Log exact commands, counts, and pass/fail outputs verbatim in [`HANDOFF.md`](HANDOFF.md).
-8. **Preserve functionality, user data, and approved design decisions:** Keep 100% of handlers, shortcuts, Tauri commands, and language edge cases in [`docs/mila/parity_inventory.md`](docs/mila/parity_inventory.md) and adhere to [`DESIGN.md`](DESIGN.md).
-9. **Do not repeat completed work:** Check [`REDESIGN_PROGRESS.md`](REDESIGN_PROGRESS.md), [`HANDOFF.md`](HANDOFF.md), and [`docs/mila/ux-audit.md`](docs/mila/ux-audit.md) before re-auditing or re-researching.
+8. **Preserve functionality, user data, and approved design decisions:** Keep 100% of handlers, shortcuts, Tauri commands, and language edge cases in [`docs/milah/parity_inventory.md`](docs/milah/parity_inventory.md) and adhere to [`DESIGN.md`](DESIGN.md).
+9. **Do not repeat completed work:** Check [`REDESIGN_PROGRESS.md`](REDESIGN_PROGRESS.md), [`HANDOFF.md`](HANDOFF.md), and [`docs/milah/ux-audit.md`](docs/milah/ux-audit.md) before re-auditing or re-researching.
 10. **Isolate concurrent edits with Git worktrees:** If Antigravity and Codex ever edit simultaneously, use `git worktree add` rather than editing one working tree concurrently.
 
 - **Git Hygiene:** Keep local agent directories untracked and **NEVER** stage or commit `.agent/`, `.agents/`, or `skills-lock.json`.
@@ -52,7 +52,7 @@ Keep the current handoff concise and distinguish committed source from the packa
 
 ## 3. Architecture & Coding Conventions
 
-The active production presentation lives on `codex/mila-reading-room` under `src/presentation/`. The functional MVP is preserved at `85fac42` on `redesign/liquid-glass`. The current review covers the shell, Library, Reader and contextual lookup. Wait for the user’s visual approval before reconstructing secondary screens.
+The active production presentation lives on `codex/milah-reading-room` under `src/presentation/`. The functional MVP is preserved at `85fac42` on `redesign/liquid-glass`. The current review covers the shell, Library, Reader and contextual lookup. Wait for the user’s visual approval before reconstructing secondary screens.
 
 - **Stack:** Tauri `2.12` + Rust + React `19.3` + TypeScript `5.9` + Vite `8.3` + `motion` `14` + `zustand` `5` + `window-vibrancy` `0.8.1` + `open-glass-ui` `0.5.1` + `lucide-react` `1.85.0`.
 - **Styling:** Plain modular CSS (no Tailwind migration). Semantic tokens go in `src/styles/tokens.css` (Phase 4+) and shared primitives live in `src/components/{Icon,Cover,ui}.tsx`.
@@ -77,7 +77,7 @@ The active production presentation lives on `codex/mila-reading-room` under `src
 - **Typecheck + build:** `npm run build` (`tsc -b && vite build`)
 - **JS unit tests:** `npm run test:reader-dictionary` and `node --test scripts/reader-chunks.test.mjs`
 - **Rust unit tests:** `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline`
-- **Synthetic DB & visuals:** `npm run sample-data`, `npm run visuals` (`docs/mila/screenshots/latest/compare.html`), `node scripts/capture-prototypes.mjs`
+- **Synthetic DB & visuals:** `npm run sample-data`, `npm run visuals` (`docs/milah/screenshots/latest/compare.html`), `node scripts/capture-prototypes.mjs`
 - **Impeccable static scan:** `.agent/skills/impeccable/scripts/impeccable detect src/ --json`
 - **Native WKWebView debug (`tauri dev`):** `curl -s localhost:1428/__remote/run --data '...'` ([`scripts/vite-remote.ts`](scripts/vite-remote.ts))
 - **Shell note:** Codex Desktop supplies `rg` in its PATH. In shells without it, use `grep -rn`.
@@ -96,7 +96,7 @@ Do **NOT** duplicate or symlink `.agent/skills/impeccable/` into `.agents/skills
 - **Impeccable (`.agent/skills/impeccable/` v4.12.1) — Agent Differences:**
   - **Antigravity:** Auto-discovers `.agent/skills/impeccable/SKILL.md` and executes post-edit/stop hooks in `.agents/hooks.json` (`wiring .agent: wired`).
   - **Codex (`codex-cli 0.172.0`):** Auto-discovers root `AGENTS.md` and `.agents/skills/*/SKILL.md`, but **does NOT auto-discover `.agent/skills/`** and **does NOT execute `.agents/hooks.json` tool-matcher hooks**. In Codex, read `.agent/skills/impeccable/SKILL.md` (`reference/audit.md`, `reference/craft-floor.md`) explicitly by path when using Impeccable. Run its detector manually when warranted by the UI scope.
-- **WKWebView Browser Tooling Note:** Tauri `WKWebView` exposes no CDP; both agents use headless Chromium CDP scripts (`npm run visuals`, `scripts/capture-prototypes.mjs`) for automated pixel inspection and packaged `Mila.app` + user review for native window glass verification.
+- **WKWebView Browser Tooling Note:** Tauri `WKWebView` exposes no CDP; both agents use headless Chromium CDP scripts (`npm run visuals`, `scripts/capture-prototypes.mjs`) for automated pixel inspection and packaged `Milah.app` + user review for native window glass verification.
 
 ---
 
@@ -106,7 +106,7 @@ Do **NOT** duplicate or symlink `.agent/skills/impeccable/` into `.agents/skills
 - [`HANDOFF.md`](HANDOFF.md) — Live session state, modified files, verified tests, and next actionable step
 - [`REDESIGN_PROGRESS.md`](REDESIGN_PROGRESS.md) — Phase 0–9 tracker, baseline metrics, and skill inventory
 - [`docs/design-rules.md`](docs/design-rules.md) — Deterministic De-sloppify checks and calibration log
-- [`docs/mila/parity_inventory.md`](docs/mila/parity_inventory.md) — Non-negotiable handlers, shortcuts, and Tauri commands
-- [`docs/mila/ux-audit.md`](docs/mila/ux-audit.md) — Phase 2 audit (11/20 baseline) and control decision matrix
-- [`docs/mila/HANDOFF.md`](docs/mila/HANDOFF.md) — Archived Milestone 1 identity/isolation setup record
+- [`docs/milah/parity_inventory.md`](docs/milah/parity_inventory.md) — Non-negotiable handlers, shortcuts, and Tauri commands
+- [`docs/milah/ux-audit.md`](docs/milah/ux-audit.md) — Phase 2 audit (11/20 baseline) and control decision matrix
+- [`docs/milah/HANDOFF.md`](docs/milah/HANDOFF.md) — Archived Milestone 1 identity/isolation setup record
 - [`docs/upstream-lumen-notes.md`](docs/upstream-lumen-notes.md) — Archived backend notes (targeted search only)

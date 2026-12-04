@@ -38,8 +38,8 @@ import { shortName, writerFor } from "../lib/writers";
 /* Réglages : un menu de catégories à gauche, une page par catégorie à droite.
    Chaque page ne montre que son domaine ; la recherche du menu retrouve un réglage. */
 
-/** Dépôt public du code de Mila (GPL-3.0). */
-const SOURCE_URL = "https://github.com/raphaelbenjamin/mila";
+/** Dépôt public du code de Milah (GPL-3.0). */
+const SOURCE_URL = "https://github.com/raphaelbenjamin/milah";
 
 interface Tab {
   id: SettingsTab;
@@ -585,7 +585,7 @@ function ReadingPane() {
           <div className="set-row set-stack">
             <div className="grow">
               <strong>{t("Couleur de la page", "Page color")}</strong>
-              <span>{t("« Auto » suit le thème de Mila. Le fond et le texte vont ensemble, pour bien se lire.", "“Auto” follows Mila's theme. Background and text come as a pair, so they stay easy to read.")}</span>
+              <span>{t("« Auto » suit le thème de Milah. Le fond et le texte vont ensemble, pour bien se lire.", "“Auto” follows Milah's theme. Background and text come as a pair, so they stay easy to read.")}</span>
             </div>
             <PaperPicker id="set" value={profile.paper.id} onChange={(v) => setSetting("read_paper", v)} font={profile.font.stack} />
           </div>
@@ -846,8 +846,8 @@ function DiscoverPane() {
   return (
     <Section
       note={t(
-        "Mila regarde ce que publient des chaînes, des podcasts et des journaux choisis pour vos langues, et vous le propose dans Découvrir. Il lit seulement des listes publiques, sans rien envoyer de personnel ; une vidéo ou un épisode n'est téléchargé que si vous en faites une leçon.",
-        "Mila looks at what channels, podcasts and newspapers chosen for your languages publish, and suggests it in Discover. It only reads public lists and sends nothing personal; a video or an episode is downloaded only if you make it a lesson.",
+        "Milah regarde ce que publient des chaînes, des podcasts et des journaux choisis pour vos langues, et vous le propose dans Découvrir. Il lit seulement des listes publiques, sans rien envoyer de personnel ; une vidéo ou un épisode n'est téléchargé que si vous en faites une leçon.",
+        "Milah looks at what channels, podcasts and newspapers chosen for your languages publish, and suggests it in Discover. It only reads public lists and sends nothing personal; a video or an episode is downloaded only if you make it a lesson.",
       )}
     >
       <div className="set-card">
@@ -892,8 +892,8 @@ function LevelExplained({ lang, forms }: { lang: LangCode; forms: string }) {
   const span = e.next ? e.next - e.floor : 0;
   const pct = span ? Math.min(100, Math.max(3, ((e.units - e.floor) / span) * 100)) : 100;
   let how: string;
-  if (e.unit === "kanji") how = t("En japonais, Mila compte les kanji que vous connaissez : c'est eux qui ouvrent les textes.", "In Japanese, Mila counts the kanji you know: they are what opens up texts.");
-  else if (e.unit === "syllables") how = t("En vietnamien, Mila compte les syllabes que vous connaissez : un mot en compte une ou deux.", "In Vietnamese, Mila counts the syllables you know: a word has one or two.");
+  if (e.unit === "kanji") how = t("En japonais, Milah compte les kanji que vous connaissez : c'est eux qui ouvrent les textes.", "In Japanese, Milah counts the kanji you know: they are what opens up texts.");
+  else if (e.unit === "syllables") how = t("En vietnamien, Milah compte les syllabes que vous connaissez : un mot en compte une ou deux.", "In Vietnamese, Milah counts the syllables you know: a word has one or two.");
   else if (lang === "zh")
     how = t(
       "En chinois, les mots ne changent pas de forme : chacun de vos mots connus compte une fois. Les paliers suivent ceux du HSK (environ 1 300 mots au niveau 2, 4 300 au niveau 5).",
@@ -906,8 +906,8 @@ function LevelExplained({ lang, forms }: { lang: LangCode; forms: string }) {
     );
   else
     how = t(
-      `Le dictionnaire ${inLang(lang)} n'est pas encore sur ce Mac : Mila estime le nombre de mots de base d'après vos ${forms}, selon le nombre de formes qu'ont les mots dans cette langue.`,
-      `The ${langLower(lang)} dictionary isn't on this Mac yet: Mila estimates the number of base words from your ${forms}, based on how many forms words have in this language.`,
+      `Le dictionnaire ${inLang(lang)} n'est pas encore sur ce Mac : Milah estime le nombre de mots de base d'après vos ${forms}, selon le nombre de formes qu'ont les mots dans cette langue.`,
+      `The ${langLower(lang)} dictionary isn't on this Mac yet: Milah estimates the number of base words from your ${forms}, based on how many forms words have in this language.`,
     );
   return (
     <div className="set-row level-explained">
@@ -1147,12 +1147,12 @@ function VideosPane() {
   // iPhone et iPad : ni yt-dlp ni cookies du navigateur, Umbra lit lui-même YouTube et Dailymotion
   if (isIOS)
     return (
-      <Section note={t("Collez un lien dans « Importer » : Mila en fait une leçon que vous regardez avec la transcription synchronisée.", "Paste a link in “Import”: Mila turns it into a lesson you watch with the transcript in sync.")}>
+      <Section note={t("Collez un lien dans « Importer » : Milah en fait une leçon que vous regardez avec la transcription synchronisée.", "Paste a link in “Import”: Milah turns it into a lesson you watch with the transcript in sync.")}>
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
               <strong>{t("YouTube et Dailymotion", "YouTube and Dailymotion")}</strong>
-              <span>{t("Lus directement par Mila, rien à installer. Le son est transcrit sur ce Mac, l'image téléchargée dans un format que l'écran lit sans effort.", "Read directly by Mila, nothing to install. The sound is transcribed on this Mac, the picture downloaded in a format the screen plays effortlessly.")}</span>
+              <span>{t("Lus directement par Milah, rien à installer. Le son est transcrit sur ce Mac, l'image téléchargée dans un format que l'écran lit sans effort.", "Read directly by Milah, nothing to install. The sound is transcribed on this Mac, the picture downloaded in a format the screen plays effortlessly.")}</span>
             </div>
             <span className="dot ok" />
           </div>
@@ -1166,14 +1166,14 @@ function VideosPane() {
           <div className="set-row">
             <div className="grow">
               <strong>{t("Autres sites vidéo", "Other video sites")}</strong>
-              <span>{t("TikTok, Instagram, Vimeo… : importez la leçon depuis Mila sur votre ordinateur, elle arrivera ici avec la sauvegarde.", "TikTok, Instagram, Vimeo…: import the lesson from Mila on your computer, it will arrive here with the backup.")}</span>
+              <span>{t("TikTok, Instagram, Vimeo… : importez la leçon depuis Milah sur votre ordinateur, elle arrivera ici avec la sauvegarde.", "TikTok, Instagram, Vimeo…: import the lesson from Milah on your computer, it will arrive here with the backup.")}</span>
             </div>
           </div>
         </div>
       </Section>
     );
   return (
-    <Section note={t("Collez un lien dans « Importer » : Mila en fait une leçon que vous regardez avec la transcription synchronisée.", "Paste a link in “Import”: Mila turns it into a lesson you watch with the transcript in sync.")}>
+    <Section note={t("Collez un lien dans « Importer » : Milah en fait une leçon que vous regardez avec la transcription synchronisée.", "Paste a link in “Import”: Milah turns it into a lesson you watch with the transcript in sync.")}>
       <div className="set-card">
         <div className="set-row">
           <div className="grow">
@@ -1232,12 +1232,12 @@ function AboutPane() {
       <div className="about-hero">
         <img src={appIcon} width={72} height={72} alt="" />
         <div>
-          <strong className="about-name">Mila</strong>
+          <strong className="about-name">Milah</strong>
           {version && <span className="about-version num">{t(`Version ${version}`, `Version ${version}`)}</span>}
         </div>
       </div>
 
-      <Section title={t("Découvrir Mila", "Getting to know Mila")}>
+      <Section title={t("Découvrir Milah", "Getting to know Milah")}>
         <div className="set-card">
           <div className="set-row">
             <span className="set-row-icon">
@@ -1245,7 +1245,7 @@ function AboutPane() {
             </span>
             <div className="grow">
               <strong>{t("Nouveautés", "What's new")}</strong>
-              <span>{t("Ce qui a changé dans chaque version de Mila.", "What changed in each version of Mila.")}</span>
+              <span>{t("Ce qui a changé dans chaque version de Milah.", "What changed in each version of Milah.")}</span>
             </div>
             <button className="btn sm soft" onClick={() => openNews("all")}>
               {t("Voir les nouveautés", "See what's new")}
@@ -1269,7 +1269,7 @@ function AboutPane() {
             </span>
             <div className="grow">
               <strong>{t("Petit guide", "Short guide")}</strong>
-              <span>{t("Le principe de Mila et le rôle de chaque modèle d'IA, en quatre images.", "How Mila works and what each AI model does, in four pictures.")}</span>
+              <span>{t("Le principe de Milah et le rôle de chaque modèle d'IA, en quatre images.", "How Milah works and what each AI model does, in four pictures.")}</span>
             </div>
             <button className="btn sm soft" onClick={() => openGuide()}>
               {t("Ouvrir le guide", "Open the guide")}
@@ -1297,7 +1297,7 @@ function AboutPane() {
             </span>
             <div className="grow">
               <strong>{t("Écran d'accueil", "Welcome screen")}</strong>
-              <span>{t("Revoir l’accueil de Mila. Vos leçons et votre vocabulaire restent intacts.", "See Mila’s welcome again. Your lessons and vocabulary stay intact.")}</span>
+              <span>{t("Revoir l’accueil de Milah. Vos leçons et votre vocabulaire restent intacts.", "See Milah’s welcome again. Your lessons and vocabulary stay intact.")}</span>
             </div>
             <button className="btn sm soft" onClick={() => useApp.getState().setReplay(true)}>
               {t("Revoir l'accueil", "Replay the welcome")}
@@ -1349,8 +1349,8 @@ function AboutPane() {
               <strong>{t("Code source", "Source code")}</strong>
               <span>
                 {t(
-                  "Mila est un logiciel libre sous licence GPL-3.0, dérivé d’Umbra et de Lumen (Ulysse Rives). Son code est public et chacun peut vérifier ce qui reste sur ce Mac.",
-                  "Mila is free software under the GPL-3.0 licence, derived from Umbra and Lumen (Ulysse Rives). Its source is public and anyone can inspect what stays on this Mac.",
+                  "Milah est un logiciel libre sous licence GPL-3.0, dérivé d’Umbra et de Lumen (Ulysse Rives). Son code est public et chacun peut vérifier ce qui reste sur ce Mac.",
+                  "Milah is free software under the GPL-3.0 licence, derived from Umbra and Lumen (Ulysse Rives). Its source is public and anyone can inspect what stays on this Mac.",
                 )}
               </span>
             </div>

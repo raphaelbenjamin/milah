@@ -1,11 +1,11 @@
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Menu } from "../components/ui";
 import { Icon } from "../components/Icon";
-import { MilaDragBar, MilaSearchField, MilaButton, type MilaSearchFieldProps } from "../components/mila";
+import { MilahDragBar, MilahSearchField, MilahButton, type MilahSearchFieldProps } from "../components/milah";
 
 /**
  * Unified top window drag bar.
- * Omit or keep `title` subtle when the view renders its own MilaPageHeader to avoid double titles.
+ * Omit or keep `title` subtle when the view renders its own MilahPageHeader to avoid double titles.
  */
 export function WindowBar({
   title,
@@ -17,18 +17,18 @@ export function WindowBar({
   children?: ReactNode;
 }) {
   return (
-    <MilaDragBar title={hideTitle ? undefined : title}>
+    <MilahDragBar title={hideTitle ? undefined : title}>
       {children}
-    </MilaDragBar>
+    </MilahDragBar>
   );
 }
 
-export function SearchField(props: MilaSearchFieldProps) {
-  return <MilaSearchField {...props} />;
+export function SearchField(props: MilahSearchFieldProps) {
+  return <MilahSearchField {...props} />;
 }
 
 export function ToolButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <MilaButton variant="quiet" size="sm" {...props} />;
+  return <MilahButton variant="quiet" size="sm" {...props} />;
 }
 
 export function ReaderActions({ label, children }: { label: string; children: ReactNode }) {

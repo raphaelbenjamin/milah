@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { MilaIconButton } from "../../components/mila";
+import { MilahIconButton } from "../../components/milah";
 import { Icon } from "../../components/Icon";
 import { api, errorText } from "../../lib/api";
 import { t } from "../../lib/i18n";
@@ -51,13 +51,13 @@ function ChunkRow({ line, lang, term, onSaved }: { line: ExplanationLine; lang: 
     <li className="word-chunk-row">
       <TutorText line={line} lang={lang} />
       <div className="word-chunk-actions">
-        <MilaIconButton size="sm" aria-label={playLabel} title={playLabel} onClick={() => void pronounce(line.text, lang, voice)}>
+        <MilahIconButton size="sm" aria-label={playLabel} title={playLabel} onClick={() => void pronounce(line.text, lang, voice)}>
           <Icon name="speaker" size={14} />
-        </MilaIconButton>
-        <MilaIconButton size="sm" aria-label={saveLabel} title={saveLabel} aria-disabled={added || saving} aria-busy={saving}
+        </MilahIconButton>
+        <MilahIconButton size="sm" aria-label={saveLabel} title={saveLabel} aria-disabled={added || saving} aria-busy={saving}
           data-saved={added || undefined} onClick={() => { if (!added && !saving) void save(); }}>
           <Icon name={added ? "check" : "plus"} size={14} />
-        </MilaIconButton>
+        </MilahIconButton>
       </div>
     </li>
   );

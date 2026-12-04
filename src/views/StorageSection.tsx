@@ -35,8 +35,8 @@ function qualityNote(q: MediaQuality): string {
   switch (q) {
     case "original":
       return t(
-        "Rien n'est réencodé. Les vidéos en ligne arrivent quand même dans le format le plus léger que Mila sait lire, sans rien perdre.",
-        "Nothing is re-encoded. Online videos still arrive in the lightest format Mila can play, losing nothing.",
+        "Rien n'est réencodé. Les vidéos en ligne arrivent quand même dans le format le plus léger que Milah sait lire, sans rien perdre.",
+        "Nothing is re-encoded. Online videos still arrive in the lightest format Milah can play, losing nothing.",
       );
     case "compact":
       return t(
@@ -68,7 +68,7 @@ function DiskCard({ usage }: { usage: MediaUsage | null }) {
     <div className="set-card disk-card">
       <div className="disk-head">
         <strong className="disk-total num">{usage ? formatBytes(total) : "…"}</strong>
-        <span>{t("utilisés par Mila", "used by Mila")}</span>
+        <span>{t("utilisés par Milah", "used by Milah")}</span>
       </div>
       <div className="disk-bar" aria-hidden="true">
         {filled.map((p) => (
@@ -109,7 +109,7 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
               <span className="num">
                 {run && run.total
                   ? t(`${Math.min(run.done + 1, run.total)} sur ${run.total} · ${formatBytes(run.saved)} gagnés`, `${Math.min(run.done + 1, run.total)} of ${run.total} · ${formatBytes(run.saved)} saved`)
-                  : t("Mila regarde ce qui peut s'alléger.", "Mila is looking at what can be lightened.")}
+                  : t("Milah regarde ce qui peut s'alléger.", "Milah is looking at what can be lightened.")}
               </span>
               <div className="bar live">
                 <i style={{ width: `${Math.max(3, overall)}%` }} />
@@ -130,7 +130,7 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
           <motion.div key="wait" className="set-row" {...enter}>
             <div className="grow">
               <strong>{t("Calcul…", "Measuring…")}</strong>
-              <span>{t("Mila regarde chaque vidéo et chaque son.", "Mila is looking at each video and sound.")}</span>
+              <span>{t("Milah regarde chaque vidéo et chaque son.", "Milah is looking at each video and sound.")}</span>
             </div>
           </motion.div>
         ) : usage.candidates > 0 ? (
@@ -163,7 +163,7 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
             </span>
             <div className="grow">
               <strong>{t("Tout est déjà léger", "No files to compress")}</strong>
-              <span>{t("Les prochaines vidéos et les prochains sons s'allègeront d'eux-mêmes à l'import.", "Mila applies the selected quality to new imports.")}</span>
+              <span>{t("Les prochaines vidéos et les prochains sons s'allègeront d'eux-mêmes à l'import.", "Milah applies the selected quality to new imports.")}</span>
             </div>
           </motion.div>
         )}

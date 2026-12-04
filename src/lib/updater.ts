@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-// Auto-updater is intentionally disabled for Mila local/private builds.
+// Auto-updater is intentionally disabled for Milah local/private builds.
 export const canUpdate = false;
 type Phase = "idle" | "checking" | "available" | "installing" | "ready" | "current" | "error";
 

@@ -1,4 +1,4 @@
-import { MilaButton, MilaIconButton } from "../../components/mila";
+import { MilahButton, MilahIconButton } from "../../components/milah";
 import { ExplanationParts, SentenceTutorCard, useWordTutor, WordTutorAction } from "./ReaderExplain";
 import { WordTutorDetails } from "./WordTutorDetails";
 import { displayText } from "../../lib/tokenize";
@@ -97,13 +97,13 @@ function WordHeading({ lang, word, pronunciation, grammar, reading, onClose }: {
           {reading && <bdi className="wp-pinyin" lang={`${lang}-Latn`}>{reading}</bdi>}
         </h2>
         <div className="wp-word-actions">
-          <MilaIconButton size="sm" onClick={() => void pronounce(pronunciation ?? word, lang, voice)} aria-label={t("Prononcer", "Pronounce")} title={t("Prononcer", "Pronounce")}>
+          <MilahIconButton size="sm" onClick={() => void pronounce(pronunciation ?? word, lang, voice)} aria-label={t("Prononcer", "Pronounce")} title={t("Prononcer", "Pronounce")}>
             <Icon name="speaker" size={15} />
-          </MilaIconButton>
+          </MilahIconButton>
           {onClose && (
-            <MilaIconButton size="sm" onClick={onClose} aria-label={t("Fermer", "Close")} title={t("Fermer", "Close")}>
+            <MilahIconButton size="sm" onClick={onClose} aria-label={t("Fermer", "Close")} title={t("Fermer", "Close")}>
               <Icon name="close" size={15} />
-            </MilaIconButton>
+            </MilahIconButton>
           )}
         </div>
       </div>
@@ -465,26 +465,26 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
   if (!sel) {
     return (
       <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
-        <div className="wp-scroll mila-word-empty-scroll">
-          <div className="mila-inspector-empty">
+        <div className="wp-scroll milah-word-empty-scroll">
+          <div className="milah-inspector-empty">
             <h3>{t("Sélectionnez un mot", "Select a word")}</h3>
-            <p className="mila-inspector-empty__hint">
+            <p className="milah-inspector-empty__hint">
               {t(
                 "Cliquez sur un mot pour le traduire, ou glissez sur une expression.",
                 "Click a word to translate, or drag across a phrase.",
               )}
             </p>
-            <div className="mila-inspector-legend" aria-label={t("Statuts des mots", "Word statuses")}>
-              <span className="mila-legend-item">
-                <i style={{ background: "var(--mila-word-new)" }} />
+            <div className="milah-inspector-legend" aria-label={t("Statuts des mots", "Word statuses")}>
+              <span className="milah-legend-item">
+                <i style={{ background: "var(--milah-word-new)" }} />
                 {t("Nouveau", "New")}
               </span>
-              <span className="mila-legend-item">
-                <i style={{ background: "var(--mila-word-learning)" }} />
+              <span className="milah-legend-item">
+                <i style={{ background: "var(--milah-word-learning)" }} />
                 {t("À l'étude", "Learning")}
               </span>
-              <span className="mila-legend-item">
-                <i style={{ background: "var(--mila-word-known)" }} />
+              <span className="milah-legend-item">
+                <i style={{ background: "var(--milah-word-known)" }} />
                 {t("Connu", "Known")}
               </span>
             </div>
@@ -492,14 +492,14 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
         </div>
 
         {(onCopyPage || onPreloadWhole) && (
-          <div className="mila-inspector-tools">
+          <div className="milah-inspector-tools">
             {onCopyPage && (
-              <MilaButton variant="quiet" size="sm" icon="copy" onClick={onCopyPage}>
+              <MilahButton variant="quiet" size="sm" icon="copy" onClick={onCopyPage}>
                 {t("Copier la page", "Copy page text")}
-              </MilaButton>
+              </MilahButton>
             )}
             {onPreloadWhole && (
-              <MilaButton
+              <MilahButton
                 variant="quiet"
                 size="sm"
                 icon={wholePreloadActive ? "stop" : "layers"}
@@ -509,7 +509,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
                 {wholePreloadActive
                   ? t("Arrêter le préchargement", "Stop preloading")
                   : t("Précharger toute la leçon", "Preload whole lesson")}
-              </MilaButton>
+              </MilahButton>
             )}
           </div>
         )}
@@ -535,22 +535,22 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
                 ? t("Téléchargement du modèle…", "Downloading translation model…")
                 : t("Installez un modèle local ou configurez un fournisseur.", "Install a local model or set up a provider.")}
               {!llmDownloading && (
-                <MilaButton variant="secondary" size="sm" onClick={() => openSettings("ai")}>
+                <MilahButton variant="secondary" size="sm" onClick={() => openSettings("ai")}>
                   {t("Installer un modèle", "Install model")}
-                </MilaButton>
+                </MilahButton>
               )}
             </div>
           ) : aiState === "error" ? (
             <div className="wp-note" style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
               {aiError}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <MilaButton variant="secondary" size="sm" icon="refresh" onClick={() => setRetryNonce((n) => n + 1)}>
+                <MilahButton variant="secondary" size="sm" icon="refresh" onClick={() => setRetryNonce((n) => n + 1)}>
                   {t("Réessayer", "Retry")}
-                </MilaButton>
+                </MilahButton>
                 {onlineWords && (
-                  <MilaButton variant="quiet" size="sm" onClick={() => openSettings("ai")}>
+                  <MilahButton variant="quiet" size="sm" onClick={() => openSettings("ai")}>
                     {t("Réglages IA", "AI settings")}
-                  </MilaButton>
+                  </MilahButton>
                 )}
               </div>
             </div>

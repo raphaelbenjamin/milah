@@ -50,7 +50,7 @@ export default function PrototypeHarness() {
         data-appearance={data.appearance}
         style={{ display: "grid", placeItems: "center", fontSize: 13, color: "var(--proto-fg-muted)" }}
       >
-        Loading Mila workspace…
+        Loading Milah workspace…
       </div>
     );
   }

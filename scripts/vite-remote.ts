@@ -53,7 +53,7 @@ export function remote(): Plugin {
             res.statusCode = 403;
             return res.end();
           }
-          const samplePath = "/tmp/mila-sample-profile/mila-mock-db.json";
+          const samplePath = "/tmp/milah-sample-profile/milah-mock-db.json";
           if (!existsSync(samplePath)) {
             execFileSync(process.execPath, [join(process.cwd(), "scripts", "create-sample-data.mjs")], {
               stdio: "ignore",

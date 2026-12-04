@@ -1,6 +1,6 @@
 import { BookCover, Cover } from "../components/Cover";
 import { Icon } from "../components/Icon";
-import { MilaProgressBar } from "../components/mila";
+import { MilahProgressBar } from "../components/milah";
 import { count, t } from "../lib/i18n";
 import { readBook } from "../lib/playlists";
 import { formatDuration, useApp } from "../lib/store";
@@ -44,11 +44,11 @@ export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: 
 
   return (
     <article
-      className="shelf-item mila-card"
+      className="shelf-item milah-card"
       data-selected={picked || undefined}
       onContextMenu={selecting ? undefined : onContextMenu}
     >
-      <div className="shelf-art mila-card-art">
+      <div className="shelf-art milah-card-art">
         {book ? (
           <BookCover
             lesson={book.ls[0]}
@@ -76,12 +76,12 @@ export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: 
         ) : null}
       </div>
 
-      <div className="mila-card-body">
-        <div className="mila-card-title-row">
-          <h3 className="mila-card-heading" dir="auto" title={title}>
+      <div className="milah-card-body">
+        <div className="milah-card-title-row">
+          <h3 className="milah-card-heading" dir="auto" title={title}>
             <button
               type="button"
-              className="mila-card-title"
+              className="milah-card-title"
               tabIndex={-1}
               title={title}
               onClick={(event) => open(event.shiftKey)}
@@ -92,28 +92,28 @@ export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: 
           <EntryMenu e={entry} actions={actions} open={menu} setOpen={setMenu} />
         </div>
 
-        <div className="mila-card-meta">
+        <div className="milah-card-meta">
           {book ? (
             <button
               type="button"
-              className="mila-card-meta-btn"
+              className="milah-card-meta-btn"
               onClick={actions.onChapters}
               disabled={selecting}
             >
               {secondaryLabel}
             </button>
           ) : (
-            <span className="mila-card-meta-label">{secondaryLabel}</span>
+            <span className="milah-card-meta-label">{secondaryLabel}</span>
           )}
 
           {percent >= 100 ? (
-            <span className="mila-card-done" aria-label={t("Terminé", "Finished")}>
+            <span className="milah-card-done" aria-label={t("Terminé", "Finished")}>
               <Icon name="check" size={11} stroke={2.4} />
               <span>100%</span>
             </span>
           ) : percent > 0 ? (
-            <span className="mila-card-progress" aria-label={`${percent}%`}>
-              <MilaProgressBar value={percent} max={100} className="mila-card-progress-bar" />
+            <span className="milah-card-progress" aria-label={`${percent}%`}>
+              <MilahProgressBar value={percent} max={100} className="milah-card-progress-bar" />
               <span className="num">{percent}%</span>
             </span>
           ) : null}

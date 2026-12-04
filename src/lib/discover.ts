@@ -202,11 +202,11 @@ export const useDiscover = create<DiscoverStore>((set, get) => ({
       const feed = await get().load(lang);
       if (opts.quiet) return;
       if (r.skipped) {
-        toast(t("Tout est à jour : Mila vient de regarder ces sources.", "Everything is up to date: Mila just checked these sources."));
+        toast(t("Tout est à jour : Milah vient de regarder ces sources.", "Everything is up to date: Milah just checked these sources."));
         return;
       }
       if (r.sources > 0 && r.failed.length === r.sources) {
-        toast(t("Aucune source n'a répondu. Mila a-t-il accès à Internet ?", "No source answered. Does Mila have Internet access?"), "error");
+        toast(t("Aucune source n'a répondu. Milah a-t-il accès à Internet ?", "No source answered. Does Milah have Internet access?"), "error");
         return;
       }
       const level = levelNow(lang);

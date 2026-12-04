@@ -5,15 +5,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AddToPlaylist } from "../components/AddToPlaylist";
 import { BookCover, Cover } from "../components/Cover";
 import {
-  MilaButton,
-  MilaDragBar,
-  MilaEmptyState,
-  MilaIconButton,
-  MilaPageHeader,
-  MilaSearchField,
+  MilahButton,
+  MilahDragBar,
+  MilahEmptyState,
+  MilahIconButton,
+  MilahPageHeader,
+  MilahSearchField,
   ScrollTop,
   Sheet,
-} from "../components/mila";
+} from "../components/milah";
 import { ShelfItem } from "../presentation/ShelfItem";
 import { Icon } from "../components/Icon";
 import { api, errorText } from "../lib/api";
@@ -393,54 +393,54 @@ export function Library() {
 
   return (
     <>
-      <MilaDragBar>
-        <MilaSearchField
+      <MilahDragBar>
+        <MilahSearchField
           label={t("Rechercher dans la bibliothèque", "Search library")}
           value={query}
           onChange={setQuery}
         />
-      </MilaDragBar>
+      </MilahDragBar>
       <div className="collection-scroll" ref={scroller}>
-        <div className="mila-library-wrap">
-          <MilaPageHeader
+        <div className="milah-library-wrap">
+          <MilahPageHeader
             title={t("Bibliothèque", "Library")}
             meta={`${langInfo(lang).name} · ${count(entries.length, "titre", "titres", "title", "titles")} · ${count(known, "mot connu", "mots connus", "known word", "known words")}`}
           >
             {resume && !query.trim() ? (
-              <Glass material="frosted" className="mila-resume-glass">
+              <Glass material="frosted" className="milah-resume-glass">
                 <button
                   type="button"
-                  className="mila-resume-pill"
+                  className="milah-resume-pill"
                   onClick={() => openLesson(resume.id, resumeBook ? { playlist: resumeBook.p.id } : undefined)}
                 >
-                  <span className="mila-resume-pill__thumb">
+                  <span className="milah-resume-pill__thumb">
                     {resumeBook ? (
                       <BookCover lesson={resumeBook.ls[0]} title={resumeBook.p.name} bare editorial />
                     ) : (
                       <Cover lesson={resume} bare editorial />
                     )}
                   </span>
-                  <span className="mila-resume-pill__copy">
-                    <span className="mila-resume-pill__eyebrow">
+                  <span className="milah-resume-pill__copy">
+                    <span className="milah-resume-pill__eyebrow">
                       {t("Reprendre", "Continue reading")} ·{" "}
                       {resume.position > 1 && resume.has_media
                         ? formatDuration(resume.position)
                         : t(`Page ${resumePage}`, `Page ${resumePage}`)}
                     </span>
-                    <span className="mila-resume-pill__title" dir="auto">
+                    <span className="milah-resume-pill__title" dir="auto">
                       {resumeBook?.p.name || resume.title}
                     </span>
                   </span>
-                  <Icon name="right" size={14} className="mila-resume-pill__chevron" />
+                  <Icon name="right" size={14} className="milah-resume-pill__chevron" />
                 </button>
               </Glass>
             ) : null}
-          </MilaPageHeader>
+          </MilahPageHeader>
 
           {lessons && lessons.length > 0 ? (
-            <div className="mila-lib-dock-wrap">
-              <Dock label={t("Filtres et affichage", "Library controls")} material="frosted" className="mila-lib-dock">
-                <div className="mila-lib-dock__group" role="group" aria-label={t("Filtrer", "Filter")}>
+            <div className="milah-lib-dock-wrap">
+              <Dock label={t("Filtres et affichage", "Library controls")} material="frosted" className="milah-lib-dock">
+                <div className="milah-lib-dock__group" role="group" aria-label={t("Filtrer", "Filter")}>
                   {filterOptions.map((opt) => (
                     <Button
                       key={opt.value}
@@ -456,7 +456,7 @@ export function Library() {
 
                 <div className="immersive-dock-sep" aria-hidden="true" />
 
-                <div className="mila-lib-dock__group">
+                <div className="milah-lib-dock__group">
                   <GlassMenu
                     label={t("Trier par", "Sort by")}
                     placement="end"
@@ -493,7 +493,7 @@ export function Library() {
 
                   <div className="immersive-dock-sep" aria-hidden="true" />
 
-                  <div className="mila-lib-dock__views" role="radiogroup" aria-label={t("Présentation", "View")}>
+                  <div className="milah-lib-dock__views" role="radiogroup" aria-label={t("Présentation", "View")}>
                     {galleryModes.map((m) => (
                       <IconButton
                         key={m.value}
@@ -527,7 +527,7 @@ export function Library() {
           ) : null}
 
           {lessons && lessons.length === 0 ? (
-            <MilaEmptyState
+            <MilahEmptyState
               icon="book"
               title={t("Bibliothèque vide", "Your library is empty")}
               description={t(
@@ -536,15 +536,15 @@ export function Library() {
               )}
               actions={
                 <>
-                  <MilaButton variant="primary" onClick={addStarter}>
+                  <MilahButton variant="primary" onClick={addStarter}>
                     {t(`Lire « ${STARTERS[lang].title} »`, `Read “${STARTERS[lang].title}”`)}
-                  </MilaButton>
-                  <MilaButton variant="secondary" icon="import" onClick={() => openImport()}>
+                  </MilahButton>
+                  <MilahButton variant="secondary" icon="import" onClick={() => openImport()}>
                     {t("Importer", "Import")}
-                  </MilaButton>
-                  <MilaButton variant="quiet" icon="sparkle" onClick={() => go("discover")}>
+                  </MilahButton>
+                  <MilahButton variant="quiet" icon="sparkle" onClick={() => go("discover")}>
                     {t("Découvrir", "Discover")}
-                  </MilaButton>
+                  </MilahButton>
                 </>
               }
             />
@@ -565,7 +565,7 @@ export function Library() {
               />
             )
           ) : (
-            <div className={`mila-shelf ${view === "small" ? "mila-shelf--compact" : ""}`} data-library-gallery data-searching={query.trim() ? true : undefined}>
+            <div className={`milah-shelf ${view === "small" ? "milah-shelf--compact" : ""}`} data-library-gallery data-searching={query.trim() ? true : undefined}>
               {page.map((entry) => (
                 <ShelfItem
                   key={entry.key}
@@ -582,9 +582,9 @@ export function Library() {
 
           {more > 0 ? (
             <div className="lib-more">
-              <MilaButton variant="secondary" icon="chevron" onClick={showMore}>
+              <MilahButton variant="secondary" icon="chevron" onClick={showMore}>
                 {t("Voir plus", "Show more")}
-              </MilaButton>
+              </MilahButton>
               <span className="muted num">
                 {count(more, "autre leçon", "autres leçons", "more lesson", "more lessons")}
               </span>
@@ -592,12 +592,12 @@ export function Library() {
           ) : null}
 
           {lessons && lessons.length > 0 && shown.length === 0 ? (
-            <MilaEmptyState
+            <MilahEmptyState
               icon="search"
               title={t("Aucun résultat", "No matches")}
               description={t("Essayez un autre filtre ou terme de recherche.", "Try a different filter or search term.")}
               actions={
-                <MilaButton
+                <MilahButton
                   variant="secondary"
                   size="sm"
                   onClick={() => {
@@ -606,7 +606,7 @@ export function Library() {
                   }}
                 >
                   {t("Réinitialiser", "Reset filters")}
-                </MilaButton>
+                </MilahButton>
               }
             />
           ) : null}
@@ -630,15 +630,15 @@ export function Library() {
                   ? count(pickedLessons, "sélectionnée", "sélectionnées", "selected", "selected")
                   : t("Sélectionnez des titres", "Select items")}
               </span>
-              <MilaButton variant="quiet" size="sm" onClick={pickAll} disabled={!shown.length}>
+              <MilahButton variant="quiet" size="sm" onClick={pickAll} disabled={!shown.length}>
                 {allPicked ? t("Tout désélectionner", "Deselect all") : t("Tout sélectionner", "Select all")}
-              </MilaButton>
+              </MilahButton>
               {canGroup ? (
-                <MilaButton variant="quiet" size="sm" icon="book" onClick={startGroup}>
+                <MilahButton variant="quiet" size="sm" icon="book" onClick={startGroup}>
                   {t("Créer un livre", "Group as book")}
-                </MilaButton>
+                </MilahButton>
               ) : null}
-              <MilaButton
+              <MilahButton
                 variant="quiet"
                 size="sm"
                 icon={pickedRead ? "unread" : "read"}
@@ -646,8 +646,8 @@ export function Library() {
                 disabled={!picked.size}
               >
                 {pickedRead ? t("Non lu", "Mark unread") : t("Lu", "Mark read")}
-              </MilaButton>
-              <MilaButton
+              </MilahButton>
+              <MilahButton
                 variant="danger"
                 size="sm"
                 icon="trash"
@@ -655,15 +655,15 @@ export function Library() {
                 disabled={!picked.size}
               >
                 {t("Supprimer", "Delete")}
-              </MilaButton>
-              <MilaIconButton
+              </MilahButton>
+              <MilahIconButton
                 size="sm"
                 onClick={stopSelect}
                 aria-label={t("Terminer la sélection", "Done selecting")}
                 title={t("Terminer la sélection (Échap)", "Done selecting (Esc)")}
               >
                 <Icon name="close" size={15} />
-              </MilaIconButton>
+              </MilahIconButton>
             </motion.div>
           )}
         </AnimatePresence>
@@ -675,12 +675,12 @@ export function Library() {
         width={520}
         footer={
           <>
-            <MilaButton variant="quiet" disabled={grouping} onClick={() => setBookPlan(null)}>
+            <MilahButton variant="quiet" disabled={grouping} onClick={() => setBookPlan(null)}>
               {t("Annuler", "Cancel")}
-            </MilaButton>
-            <MilaButton variant="primary" disabled={grouping || !bookTitle.trim()} onClick={() => void saveGroup()}>
+            </MilahButton>
+            <MilahButton variant="primary" disabled={grouping || !bookTitle.trim()} onClick={() => void saveGroup()}>
               {grouping ? t("Création…", "Creating…") : t("Créer le livre", "Create book")}
-            </MilaButton>
+            </MilahButton>
           </>
         }
       >
@@ -699,12 +699,12 @@ export function Library() {
         width={480}
         footer={
           <>
-            <MilaButton variant="quiet" onClick={() => setRenaming(null)}>
+            <MilahButton variant="quiet" onClick={() => setRenaming(null)}>
               {t("Annuler", "Cancel")}
-            </MilaButton>
-            <MilaButton variant="primary" onClick={saveRename} disabled={!newTitle.trim()}>
+            </MilahButton>
+            <MilahButton variant="primary" onClick={saveRename} disabled={!newTitle.trim()}>
               {t("Enregistrer", "Save")}
-            </MilaButton>
+            </MilahButton>
           </>
         }
       >

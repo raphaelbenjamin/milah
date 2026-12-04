@@ -1,5 +1,5 @@
 // Rend les visuels de design/ et les installe dans l'app :
-//   design/icon-1024.png (artwork Mila avec transparence) → src-tauri/icons/ et icônes iOS
+//   design/icon-1024.png (artwork Milah avec transparence) → src-tauri/icons/ et icônes iOS
 //   design/dmg-background.html → src-tauri/dmg/background.png (2x, 144 dpi : net sur un écran Retina)
 //   design/nsis-sidebar.html, nsis-header.html → src-tauri/nsis/*.bmp (images de l'installateur Windows)
 // Rendu par un Chromium sans fenêtre : celui de Playwright s'il est installé, sinon Google Chrome.
@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const design = join(root, "design");
 const icons = join(root, "src-tauri", "icons");
-const tmp = mkdtempSync(join(tmpdir(), "mila-design-"));
+const tmp = mkdtempSync(join(tmpdir(), "milah-design-"));
 
 function chromium() {
   const pw = join(homedir(), "Library/Caches/ms-playwright");

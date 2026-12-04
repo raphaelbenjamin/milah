@@ -63,7 +63,7 @@ export function Onboarding() {
   const restoring = useBackup((s) => s.restoring);
   const restoreError = useBackup((s) => s.restoreError);
   const [found, setFound] = useState<BackupInfo[] | null>(null);
-  // iPhone et iPad : le dossier « Mila » d'iCloud Drive se choisit d'abord dans l'app Fichiers
+  // iPhone et iPad : le dossier « Milah » d'iCloud Drive se choisit d'abord dans l'app Fichiers
   const [needFolder, setNeedFolder] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
@@ -234,7 +234,7 @@ export function Onboarding() {
       if (dir !== null) await setSetting("backup_dir", dir);
     }
     if (offerBackup) await setSetting("backup_on", saveCloud ? "1" : "0");
-    // les nouveautés de cette version ne concernent pas qui découvre Mila
+    // les nouveautés de cette version ne concernent pas qui découvre Milah
     const version = useApp.getState().info?.version.match(/\d+\.\d+\.\d+/)?.[0];
     if (version) await setSetting("seen_version", version);
     await setSetting("onboarded", "1");
@@ -275,7 +275,7 @@ export function Onboarding() {
         {n === 0 && (
           <div className="ob-step welcome">
             <img src={appIcon} width={104} height={104} alt="" />
-            <h1 className="ob-word">Mila</h1>
+            <h1 className="ob-word">Milah</h1>
             <p className="ob-sub">{t("Apprenez une langue en lisant et en écoutant.", "Learn a language by reading and listening.")}</p>
             <div className="ob-welcome-actions">
               <button className="btn primary ob-cta" onClick={() => setN(1)}>
@@ -501,14 +501,14 @@ export function Onboarding() {
                 <Icon name="cloud" size={26} />
                 <p>
                   {t(
-                    "Sur votre\u00a0Mac, Mila sauvegarde votre progression dans un dossier « Mila » : dans iCloud Drive, ou dans le nuage choisi dans ses Réglages (Google Drive, Dropbox…). Touchez « Choisir le dossier », trouvez ce dossier Mila dans l'app Fichiers, puis touchez « Ouvrir » : Mila y retrouvera tout, et pourra y revenir ensuite.",
-                    "On your\u00a0Mac, Mila backs up your progress to a “Mila” folder: in iCloud Drive, or in the cloud chosen in its Settings (Google Drive, Dropbox…). Tap “Choose the folder”, find that Mila folder in the Files app, then tap “Open”: Mila will find everything there, and can come back to it later.",
+                    "Sur votre\u00a0Mac, Milah sauvegarde votre progression dans un dossier « Milah » : dans iCloud Drive, ou dans le nuage choisi dans ses Réglages (Google Drive, Dropbox…). Touchez « Choisir le dossier », trouvez ce dossier Milah dans l'app Fichiers, puis touchez « Ouvrir » : Milah y retrouvera tout, et pourra y revenir ensuite.",
+                    "On your\u00a0Mac, Milah backs up your progress to a “Milah” folder: in iCloud Drive, or in the cloud chosen in its Settings (Google Drive, Dropbox…). Tap “Choose the folder”, find that Milah folder in the Files app, then tap “Open”: Milah will find everything there, and can come back to it later.",
                   )}
                 </p>
                 <small>
                   {t(
-                    "Google Drive ou Dropbox : leur app doit être installée sur cet appareil pour apparaître dans Fichiers. Pas de dossier Mila ? Sur le\u00a0Mac, ouvrez Mila › Réglages › Sauvegarde et activez la sauvegarde.",
-                    "Google Drive or Dropbox: their app must be installed on this device to show up in Files. No Mila folder? On the\u00a0Mac, open Mila › Settings › Backup and turn on the backup.",
+                    "Google Drive ou Dropbox : leur app doit être installée sur cet appareil pour apparaître dans Fichiers. Pas de dossier Milah ? Sur le\u00a0Mac, ouvrez Milah › Réglages › Sauvegarde et activez la sauvegarde.",
+                    "Google Drive or Dropbox: their app must be installed on this device to show up in Files. No Milah folder? On the\u00a0Mac, open Milah › Settings › Backup and turn on the backup.",
                   )}
                 </small>
               </div>
@@ -560,9 +560,9 @@ export function Onboarding() {
                 {searchError ||
                   (backup?.icloud === false
                     ? hereName
-                      ? t(`Aucune sauvegarde de Mila dans ${hereName}.`, `No Mila backup in ${hereName}.`)
-                      : t("Aucune sauvegarde de Mila dans ce dossier.", "No Mila backup in this folder.")
-                    : t("Aucune sauvegarde de Mila dans votre iCloud Drive.", "No Mila backup in your iCloud Drive."))}
+                      ? t(`Aucune sauvegarde de Milah dans ${hereName}.`, `No Milah backup in ${hereName}.`)
+                      : t("Aucune sauvegarde de Milah dans ce dossier.", "No Milah backup in this folder.")
+                    : t("Aucune sauvegarde de Milah dans votre iCloud Drive.", "No Milah backup in your iCloud Drive."))}
               </p>
             )}
             {restoreError && !restoring && <p className="ob-error">{restoreError}</p>}

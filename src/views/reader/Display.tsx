@@ -16,7 +16,7 @@ import {
   SIZE_MIN,
   type ReaderLayout,
 } from "../../lib/reading";
-import { MilaSegmented } from "../../components/mila";
+import { MilahSegmented } from "../../components/milah";
 import { useApp } from "../../lib/store";
 import { ChineseStudyOptions } from "./ChineseStudy";
 
@@ -156,7 +156,7 @@ export function PaperPicker({ value, onChange, id, font }: { value: string; onCh
           aria-checked={value === p.id}
           className={`look-paper ${value === p.id ? "on" : ""}`}
           onClick={() => onChange(p.id)}
-          title={p.id === "auto" ? t("Suit le thème de Mila", "Follows Mila's theme") : p.label}
+          title={p.id === "auto" ? t("Suit le thème de Milah", "Follows Milah's theme") : p.label}
         >
           <span className="lp-dot">
             {value === p.id && <motion.span layoutId={`${id}-paper`} className="lp-ring" transition={RING} />}
@@ -278,33 +278,33 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
         ))}
       </div>
       <section hidden={tab !== "appearance"} className="reader-preference-section">
-        <div className="mila-look-block">
-          <span className="mila-look-label">{t("Police", "Font")}</span>
-          <div className="mila-font-grid" role="radiogroup" aria-label={t("Police", "Font")}>
+        <div className="milah-look-block">
+          <span className="milah-look-label">{t("Police", "Font")}</span>
+          <div className="milah-font-grid" role="radiogroup" aria-label={t("Police", "Font")}>
             {CURATED_READ_FONTS().map((f) => (
               <button
                 key={f.id}
                 type="button"
                 role="radio"
                 aria-checked={profile.font.id === f.id}
-                className={`mila-font-card ${profile.font.id === f.id ? "on" : ""}`}
+                className={`milah-font-card ${profile.font.id === f.id ? "on" : ""}`}
                 onClick={() => set("read_font")(f.id)}
               >
-                <span className="mila-font-card__sample" style={{ fontFamily: f.stack }} lang={lang}>
+                <span className="milah-font-card__sample" style={{ fontFamily: f.stack }} lang={lang}>
                   {glyphSample(lang)}
                 </span>
-                <span className="mila-font-card__name">{f.label}</span>
+                <span className="milah-font-card__name">{f.label}</span>
               </button>
             ))}
           </div>
         </div>
 
-        <div className="mila-look-block">
-          <div className="mila-look-row-head">
-            <span className="mila-look-label">{t("Taille", "Size")}</span>
-            <span className="mila-look-value num">{profile.size} px</span>
+        <div className="milah-look-block">
+          <div className="milah-look-row-head">
+            <span className="milah-look-label">{t("Taille", "Size")}</span>
+            <span className="milah-look-value num">{profile.size} px</span>
           </div>
-          <MilaSegmented<string>
+          <MilahSegmented<string>
             label={t("Taille du texte", "Text size")}
             value={
               profile.size <= 17 ? "small" : profile.size <= 21 ? "medium" : "large"
@@ -317,9 +317,9 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
           />
         </div>
 
-        <div className="mila-look-block">
-          <span className="mila-look-label">{t("Espacement", "Spacing")}</span>
-          <MilaSegmented<string>
+        <div className="milah-look-block">
+          <span className="milah-look-label">{t("Espacement", "Spacing")}</span>
+          <MilahSegmented<string>
             label={t("Interligne", "Line spacing")}
             value={
               profile.lineHeight <= 1.65 ? "1.55" : profile.lineHeight <= 1.95 ? "1.8" : "2.1"
@@ -329,9 +329,9 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
           />
         </div>
 
-        <div className="mila-look-block">
-          <span className="mila-look-label">{t("Largeur", "Width")}</span>
-          <MilaSegmented<string>
+        <div className="milah-look-block">
+          <span className="milah-look-label">{t("Largeur", "Width")}</span>
+          <MilahSegmented<string>
             label={t("Largeur", "Width")}
             value={profile.width}
             onChange={set("read_width")}
@@ -339,14 +339,14 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
           />
         </div>
 
-        <div className="mila-look-block">
-          <span className="mila-look-label">{t("Thème", "Theme")}</span>
+        <div className="milah-look-block">
+          <span className="milah-look-label">{t("Thème", "Theme")}</span>
           <PaperPicker value={profile.paper.id} onChange={set("read_paper")} id="pop-paper" font={profile.font.stack} />
         </div>
 
         <div className="look-row">
           <span>{t("Mise en page", "Layout")}</span>
-          <MilaSegmented<ReaderLayout>
+          <MilahSegmented<ReaderLayout>
             label={t("Mise en page", "Layout")}
             value={profile.layout}
             onChange={set("reader_layout")}
@@ -362,7 +362,7 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
         {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true)}
         <div className="look-row">
           <span>{t("Style de la lanterne", "Lantern style")}</span>
-          <MilaSegmented<string>
+          <MilahSegmented<string>
             label={t("Style de la lanterne", "Lantern style")}
             value={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
             onChange={set("reader_lantern_style")}

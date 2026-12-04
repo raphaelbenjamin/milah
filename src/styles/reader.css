@@ -2523,16 +2523,16 @@ span.player-voice .icon-btn {
   pointer-events: none;
   width: min(292px, calc(100vw - 16px));
   padding: 10px 12px;
-  border: 1px solid var(--mila-hairline);
+  border: 1px solid var(--milah-hairline);
   border-radius: 10px;
-  background: var(--mila-surface);
-  color: var(--mila-ink);
-  box-shadow: var(--mila-card-shadow);
-  font: 13px/1.45 var(--mila-font, system-ui);
+  background: var(--milah-surface);
+  color: var(--milah-ink);
+  box-shadow: var(--milah-card-shadow);
+  font: 13px/1.45 var(--milah-font, system-ui);
   overflow-wrap: anywhere;
 }
 
 .timeline-margin-bubble > div + div { margin-block-start: 10px; }
-.timeline-margin-bubble p { margin: 4px 0 0; color: var(--mila-ink-secondary); }
+.timeline-margin-bubble p { margin: 4px 0 0; color: var(--milah-ink-secondary); }
 
 .wp-float-at.passive, .wp-float-at.passive .wp-float { pointer-events: none; }

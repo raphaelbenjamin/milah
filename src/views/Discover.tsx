@@ -497,12 +497,12 @@ export function Discover({ lang }: { lang: LangCode }) {
                 {autoOn ? (
                   <>
                     <h3>{t("Les sources n'ont pas répondu", "The sources didn't answer")}</h3>
-                    <p>{t("Mila a besoin d'Internet pour trouver de nouvelles leçons. Vos leçons, elles, restent toutes là.", "Mila needs the Internet to find new lessons. Your own lessons all stay right here.")}</p>
+                    <p>{t("Milah a besoin d'Internet pour trouver de nouvelles leçons. Vos leçons, elles, restent toutes là.", "Milah needs the Internet to find new lessons. Your own lessons all stay right here.")}</p>
                   </>
                 ) : (
                   <>
                     <h3>{t(`Des leçons ${inLang(lang)}, venues d'ailleurs`, `Lessons ${inLang(lang)}, from out there`)}</h3>
-                    <p>{t("La recherche en arrière-plan est coupée dans les Réglages : Mila ne cherche que lorsque vous le lui demandez.", "Background search is turned off in Settings: Mila only looks when you ask it to.")}</p>
+                    <p>{t("La recherche en arrière-plan est coupée dans les Réglages : Milah ne cherche que lorsque vous le lui demandez.", "Background search is turned off in Settings: Milah only looks when you ask it to.")}</p>
                   </>
                 )}
                 <button className="btn primary" onClick={() => void refresh(lang)}>

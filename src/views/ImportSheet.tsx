@@ -338,7 +338,7 @@ export function ImportSheet() {
         }
       }
       if (!info.media.length || hint?.kind === "text") {
-        if (!article) throw info.note || t("Mila n'a trouvé ni texte ni son à importer à cette adresse.", "Mila found no text or sound to import at this address.");
+        if (!article) throw info.note || t("Milah n'a trouvé ni texte ni son à importer à cette adresse.", "Milah found no text or sound to import at this address.");
         // le titre donné par la source est plus sûr que celui que Readability devine (« … – ANSA.it »)
         setPreview({
           title: hint ? cleanTitle(hint.title) : article.title || info.title,
@@ -734,7 +734,7 @@ export function ImportSheet() {
             <div className="import-intake">
               <button type="button" className="import-well" disabled={!isTauri} onClick={chooseDocs}>
                 <span className="import-well-icon"><Upload size={22} strokeWidth={1.5} aria-hidden /></span>
-                <strong>{isTauri ? t("Déposez des fichiers ici ou cliquez pour parcourir", "Drop files here or click to browse") : t("Les fichiers s’importent dans Mila pour ordinateur", "Open Mila on desktop to import files")}</strong>
+                <strong>{isTauri ? t("Déposez des fichiers ici ou cliquez pour parcourir", "Drop files here or click to browse") : t("Les fichiers s’importent dans Milah pour ordinateur", "Open Milah on desktop to import files")}</strong>
                 <span>EPUB, PDF, TXT, Markdown, HTML, SRT, VTT<br />{t("Fichiers audio et vidéo", "Audio and video files")}</span>
               </button>
               <div className="import-or">{t("ou", "or")}</div>
@@ -776,7 +776,7 @@ export function ImportSheet() {
               </div>
               <span className="import-hint">
                 {t("Collez un lien vers un article, une vidéo ou un podcast.", "Paste a link to an article, video or podcast.")}
-                {info && !info.ytdlp ? t(" Pour les vidéos, Mila installe la première fois ses composants (environ 40 Mo).", " For videos, Mila installs its components the first time (about 40 MB).") : ""}
+                {info && !info.ytdlp ? t(" Pour les vidéos, Milah installe la première fois ses composants (environ 40 Mo).", " For videos, Milah installs its components the first time (about 40 MB).") : ""}
               </span>
             </>
           )}
@@ -1051,8 +1051,8 @@ function LinkFound({ found, onChange, captionsAvailable, asrMissing }: { found: 
         icon: "sparkle",
         label: video ? t("La vidéo, avec le texte de la page", "The video, with the page's text") : t("Le son, avec le texte de la page", "The sound, with the page's text"),
         hint: t(
-          "Le texte de la page devient la leçon et la lanterne suit la voix. S'il ne correspond pas à ce qu'on entend, Mila transcrit le son.",
-          "The page's text becomes the lesson and the lantern follows the voice. If it doesn't match what is said, Mila transcribes the sound.",
+          "Le texte de la page devient la leçon et la lanterne suit la voix. S'il ne correspond pas à ce qu'on entend, Milah transcrit le son.",
+          "The page's text becomes the lesson and the lantern follows the voice. If it doesn't match what is said, Milah transcribes the sound.",
         ),
       });
     options.push({
@@ -1094,9 +1094,9 @@ function LinkFound({ found, onChange, captionsAvailable, asrMissing }: { found: 
           <span>
             {info.via === "rss"
               ? info.list
-                ? t("Spotify protège ses fichiers : Mila a retrouvé ce podcast dans son flux public.", "Spotify protects its files: Mila found this podcast in its public feed.")
-                : t("Spotify protège ses fichiers : Mila a retrouvé cet épisode dans le flux public du podcast.", "Spotify protects its files: Mila found this episode in the podcast's public feed.")
-              : t("Spotify protège ses fichiers : Mila prend le son du même morceau sur YouTube.", "Spotify protects its files: Mila takes the sound of the same song from YouTube.")}
+                ? t("Spotify protège ses fichiers : Milah a retrouvé ce podcast dans son flux public.", "Spotify protects its files: Milah found this podcast in its public feed.")
+                : t("Spotify protège ses fichiers : Milah a retrouvé cet épisode dans le flux public du podcast.", "Spotify protects its files: Milah found this episode in the podcast's public feed.")
+              : t("Spotify protège ses fichiers : Milah prend le son du même morceau sur YouTube.", "Spotify protects its files: Milah takes the sound of the same song from YouTube.")}
           </span>
         </p>
       )}

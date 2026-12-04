@@ -1,6 +1,6 @@
 # Third-Party Licenses and Asset Inventory
 
-Mila is distributed under the GNU General Public License v3.0 or later (`LICENSE`). All bundled and runtime third-party assets, fonts, libraries, dictionaries, and AI components remain under their respective permissive or share-alike licenses listed below.
+Milah is distributed under the GNU General Public License v3.0 or later (`LICENSE`). All bundled and runtime third-party assets, fonts, libraries, dictionaries, and AI components remain under their respective permissive or share-alike licenses listed below.
 
 ## Upstream Attribution
 

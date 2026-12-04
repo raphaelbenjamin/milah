@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../components/Icon";
 import { CountUp, Duration, Menu } from "../components/ui";
-import { MilaButton, MilaDragBar, MilaPageHeader, MilaProgressBar, MilaSegmented } from "../components/mila";
+import { MilahButton, MilahDragBar, MilahPageHeader, MilahProgressBar, MilahSegmented } from "../components/milah";
 import { api } from "../lib/api";
 import { count, formatNumber, locale, pick, t } from "../lib/i18n";
 import { MILESTONES, langInfo } from "../lib/langs";
@@ -54,14 +54,14 @@ export function Progress() {
 
   return (
     <>
-      <MilaDragBar />
+      <MilahDragBar />
       <div className="view progress-view">
-        <div className="mila-library-wrap">
-          <MilaPageHeader
+        <div className="milah-library-wrap">
+          <MilahPageHeader
             title={t("Progrès", "Progress")}
             meta={why ? `${langInfo(lang).name} · ${why}` : langInfo(lang).name}
           >
-            <MilaSegmented<Period>
+            <MilahSegmented<Period>
               label={t("Période", "Period")}
               value={period}
               onChange={setPeriod}
@@ -72,7 +72,7 @@ export function Progress() {
                 { value: "total", label: t("Total", "All time") },
               ]}
             />
-          </MilaPageHeader>
+          </MilahPageHeader>
 
           <DailyActivity st={st} onGoal={load} />
 
@@ -131,12 +131,12 @@ function DailyActivity({ st, onGoal }: { st: Stats | null; onGoal(): Promise<voi
           </strong>
           {streak.today_done && <span className="muted num">{studyTime(streak.today_secs)} {t("aujourd’hui", "today")}</span>}
         </div>
-        <MilaProgressBar value={streak.today_done ? goalSecs : streak.today_secs} max={goalSecs} accent />
+        <MilahProgressBar value={streak.today_done ? goalSecs : streak.today_secs} max={goalSecs} accent />
         <Menu
           open={menu}
           onClose={() => setMenu(false)}
           anchor={
-            <MilaButton
+            <MilahButton
               variant="quiet"
               size="sm"
               aria-haspopup="menu"
@@ -147,7 +147,7 @@ function DailyActivity({ st, onGoal }: { st: Stats | null; onGoal(): Promise<voi
             >
               {t(`Objectif · ${streak.goal_min} min`, `Goal · ${streak.goal_min} min`)}
               <Icon name="chevron" size={13} />
-            </MilaButton>
+            </MilahButton>
           }
         >
           <div className="menu-note">{t("Temps actif dans une leçon", "Active time in a lesson")}</div>
@@ -299,7 +299,7 @@ function ActivityChart({ st, period, metric, setMetric }: { st: Stats | null; pe
           <h3>{title}</h3>
           <span className="muted num">{t(`${formatValue(total, metric)} en tout`, `${formatValue(total, metric)} in total`)}</span>
         </div>
-        <MilaSegmented<Metric>
+        <MilahSegmented<Metric>
           label={t("Mesure", "Measure")}
           value={metric}
           onChange={setMetric}

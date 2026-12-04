@@ -143,11 +143,11 @@ export function WordFloat({ col, page, scroller, a, b, layout, passive, children
 
   return (
     <div
-      className={`wp-float-at mila-margin-float ${place && seen ? "" : "gone"}${passive ? " passive" : ""}`}
+      className={`wp-float-at milah-margin-float ${place && seen ? "" : "gone"}${passive ? " passive" : ""}`}
       style={place ? { left: place.left, top: place.top, width: place.width } : undefined}
     >
       <motion.div
-        className={`wp-float mila-margin-card side-${place?.side ?? "right"}`}
+        className={`wp-float milah-margin-card side-${place?.side ?? "right"}`}
         data-tour="panel"
         role={passive ? undefined : "dialog"}
         aria-label={t("Détail du mot", "Word details")}

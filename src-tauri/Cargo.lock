@@ -2711,7 +2711,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mila"
+name = "milah"
 version = "2.0.60"
 dependencies = [
  "anyhow",

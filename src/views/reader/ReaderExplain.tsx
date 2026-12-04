@@ -74,7 +74,7 @@ export function WordTutorAction({ tutor }: { tutor: ReturnType<typeof useWordTut
             : t("Obtenir une fiche", "Get word details")}
       </button>
       {tutor.error && (
-        <div className="wp-note mila-tutor-error" role="status">
+        <div className="wp-note milah-tutor-error" role="status">
           <span>{tutor.error}</span>
           <button type="button" className="btn sm ghost" onClick={() => openSettings("ai")}>
             {t("Réglages IA", "AI settings")}
@@ -144,16 +144,16 @@ export function SentenceTutorCard({
   };
 
   return (
-    <section className="mila-sentence-tutor" data-sentence-tutor="" aria-label={t("Analyse de la phrase", "Sentence breakdown")}>
-      <div className="mila-sentence-head">
+    <section className="milah-sentence-tutor" data-sentence-tutor="" aria-label={t("Analyse de la phrase", "Sentence breakdown")}>
+      <div className="milah-sentence-head">
         <span className="eyebrow">{t("Phrase en blocs", "Sentence breakdown")}</span>
-        <button type="button" className="mila-sentence-close" onClick={onClose} aria-label={t("Fermer l'analyse de phrase", "Close sentence breakdown")}>
+        <button type="button" className="milah-sentence-close" onClick={onClose} aria-label={t("Fermer l'analyse de phrase", "Close sentence breakdown")}>
           <Icon name="close" size={13} />
         </button>
       </div>
 
       {busy && !answer && (
-        <div className="mila-sentence-loading" aria-busy="true">
+        <div className="milah-sentence-loading" aria-busy="true">
           <div className="skeleton" style={{ height: 16, width: "78%" }} />
           <div className="skeleton" style={{ height: 34, width: "100%" }} />
           <div className="skeleton" style={{ height: 34, width: "92%" }} />
@@ -161,9 +161,9 @@ export function SentenceTutorCard({
       )}
 
       {error && (
-        <div className="wp-note mila-tutor-error" role="status">
+        <div className="wp-note milah-tutor-error" role="status">
           <span>{error}</span>
-          <div className="mila-tutor-error-actions">
+          <div className="milah-tutor-error-actions">
             <button type="button" className="btn sm soft" onClick={retry}>
               {t("Réessayer", "Retry")}
             </button>
@@ -175,22 +175,22 @@ export function SentenceTutorCard({
       )}
 
       {answer && (
-        <div className="mila-sentence-body" aria-live="polite">
-          {answer.translation && <p className="mila-sentence-tr">{answer.translation}</p>}
-          {answer.structure && <p className="mila-sentence-structure">{answer.structure}</p>}
+        <div className="milah-sentence-body" aria-live="polite">
+          {answer.translation && <p className="milah-sentence-tr">{answer.translation}</p>}
+          {answer.structure && <p className="milah-sentence-structure">{answer.structure}</p>}
           {answer.chunks.length > 0 && (
-            <div className="mila-sentence-chunks">
+            <div className="milah-sentence-chunks">
               {answer.chunks.map((chunk, index) => (
                 <button
                   key={index}
                   type="button"
-                  className="mila-sentence-chunk"
+                  className="milah-sentence-chunk"
                   onClick={() => onSelectChunk?.(chunk.text)}
                   title={t("Inspecter ce bloc dans le texte", "Inspect this chunk in the text")}
                 >
-                  <span className="mila-sentence-chunk-src" lang={lang} dir="auto">{chunk.text}</span>
-                  <span className="mila-sentence-chunk-gloss">{chunk.gloss}</span>
-                  {chunk.note && <span className="mila-sentence-chunk-note">{chunk.note}</span>}
+                  <span className="milah-sentence-chunk-src" lang={lang} dir="auto">{chunk.text}</span>
+                  <span className="milah-sentence-chunk-gloss">{chunk.gloss}</span>
+                  {chunk.note && <span className="milah-sentence-chunk-note">{chunk.note}</span>}
                 </button>
               ))}
             </div>

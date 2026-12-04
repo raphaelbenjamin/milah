@@ -3,15 +3,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Icon } from "../components/Icon";
 import {
   Menu,
-  MilaButton,
-  MilaDragBar,
-  MilaEmptyState,
-  MilaFilterPills,
-  MilaPageHeader,
-  MilaProgressBar,
-  MilaSegmented,
+  MilahButton,
+  MilahDragBar,
+  MilahEmptyState,
+  MilahFilterPills,
+  MilahPageHeader,
+  MilahProgressBar,
+  MilahSegmented,
   Switch,
-} from "../components/mila";
+} from "../components/milah";
 import { api, errorText, isTauri } from "../lib/api";
 import { t } from "../lib/i18n";
 import { naturalVoiceReady, pronounce, stopPronunciation } from "../lib/pronounce";
@@ -520,7 +520,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
       open={optionsMenuOpen}
       onClose={() => setOptionsMenuOpen(false)}
       anchor={
-        <MilaButton
+        <MilahButton
           variant="quiet"
           size="sm"
           icon="settings"
@@ -530,7 +530,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
           onClick={() => setOptionsMenuOpen((open) => !open)}
         >
           {t("Options", "Options")}
-        </MilaButton>
+        </MilahButton>
       }
     >
       <div className="training-options-pop" onClick={(e) => e.stopPropagation()}>
@@ -556,17 +556,17 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
 
   return (
     <>
-      <MilaDragBar>
+      <MilahDragBar>
         {!drill && (
-          <MilaButton variant="quiet" size="sm" icon="cards" onClick={onLightning}>
+          <MilahButton variant="quiet" size="sm" icon="cards" onClick={onLightning}>
             {t("Cartes éclair", "Lightning cards")}
-          </MilaButton>
+          </MilahButton>
         )}
-      </MilaDragBar>
+      </MilahDragBar>
       <div className="view training-view">
         <div className="view-inner">
           {!drill && (
-            <MilaPageHeader
+            <MilahPageHeader
               title={t("Entraînement", "Training")}
               meta={
                 words
@@ -579,7 +579,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
                 open={toolsMenuOpen}
                 onClose={() => setToolsMenuOpen(false)}
                 anchor={
-                  <MilaButton
+                  <MilahButton
                     variant="quiet"
                     size="sm"
                     icon="more"
@@ -589,20 +589,20 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
                     onClick={() => setToolsMenuOpen((open) => !open)}
                   >
                     {t("Outils", "Tools")}
-                  </MilaButton>
+                  </MilahButton>
                 }
               >
                 <button
                   type="button"
                   role="menuitem"
-                  className="mila-menu-item"
+                  className="milah-menu-item"
                   disabled={!!busy || resetting || !unsorted.length}
                   onClick={() => {
                     setToolsMenuOpen(false);
                     void generate("difficulty", unsorted);
                   }}
                 >
-                  <span className="mila-menu-item__label">
+                  <span className="milah-menu-item__label">
                     <Icon name="sparkle" size={14} />
                     <span>{labels.difficulty}</span>
                   </span>
@@ -611,14 +611,14 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
                 <button
                   type="button"
                   role="menuitem"
-                  className="mila-menu-item"
+                  className="milah-menu-item"
                   disabled={!!busy || resetting || !activeWords.some(({ term }) => !!deck[term]?.difficulty)}
                   onClick={() => {
                     setToolsMenuOpen(false);
                     void generate("difficulty", activeWords.filter(({ term }) => !!deck[term]?.difficulty));
                   }}
                 >
-                  <span className="mila-menu-item__label">
+                  <span className="milah-menu-item__label">
                     <Icon name="refresh" size={14} />
                     <span>{t("Revérifier les catégories", "Recheck categories")}</span>
                   </span>
@@ -627,33 +627,33 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
                   <button
                     type="button"
                     role="menuitem"
-                    className="mila-menu-item"
+                    className="milah-menu-item"
                     onClick={() => {
                       setToolsMenuOpen(false);
                       setShowAudioSettings((value) => !value);
                     }}
                   >
-                    <span className="mila-menu-item__label">
+                    <span className="milah-menu-item__label">
                       <Icon name="speaker" size={14} />
                       <span>{t("Réglages audio", "Audio settings")}</span>
                     </span>
                   </button>
                 )}
               </Menu>
-              <MilaButton variant="primary" icon="play" disabled={!practice.length} onClick={start}>
+              <MilahButton variant="primary" icon="play" disabled={!practice.length} onClick={start}>
                 {t("S’entraîner", "Start drill")} · {practice.length}
-              </MilaButton>
-            </MilaPageHeader>
+              </MilahButton>
+            </MilahPageHeader>
           )}
       {drill ? (
         <section className="training-drill" aria-label={t("Exercice", "Practice drill")}>
           <div className="training-drill-top">
-            <MilaButton variant="quiet" size="sm" icon="left" onClick={() => setDrill(null)}>
+            <MilahButton variant="quiet" size="sm" icon="left" onClick={() => setDrill(null)}>
               {t("Retour", "Back")}
-            </MilaButton>
+            </MilahButton>
             <div className="training-drill-progress">
               <span className="muted num">{Math.min(position + 1, drill.length)} / {drill.length}</span>
-              <MilaProgressBar value={Math.min(position, drill.length)} max={Math.max(1, drill.length)} accent />
+              <MilahProgressBar value={Math.min(position, drill.length)} max={Math.max(1, drill.length)} accent />
             </div>
             {drillOptionsMenu}
           </div>
@@ -700,14 +700,14 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
               </div>
             </>
           ) : (
-            <MilaEmptyState
+            <MilahEmptyState
               icon="check"
               title={t("Entraînement terminé.", "Drill complete.")}
               description={t("Tous les mots de cette série ont été passés en revue.", "You reviewed every card in this session.")}
               actions={
-                <MilaButton variant="primary" onClick={() => setDrill(null)}>
+                <MilahButton variant="primary" onClick={() => setDrill(null)}>
                   {t("Retour aux mots", "Back to words")}
-                </MilaButton>
+                </MilahButton>
               }
             />
           )}
@@ -746,14 +746,14 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
             </section></div>
           )}
           <div className="training-scope-bar" aria-label={t("Filtres d’exercice", "Drill filters")}>
-            <MilaFilterPills
+            <MilahFilterPills
               label={t("Difficulté", "Difficulty")}
               value={difficulty}
               onChange={(v) => { setDifficulty(v); setLimit(100); }}
               options={[{ value: "all", label: t("Toutes", "All levels") }, ...tiers]}
             />
             <div className="training-scope-bar__right">
-              <MilaSegmented
+              <MilahSegmented
                 label={t("Dernier résultat", "Last result")}
                 value={filter}
                 onChange={(v) => { setFilter(v); setLimit(100); }}
@@ -793,7 +793,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
                     open={openLevelMenu === value}
                     onClose={() => setOpenLevelMenu(null)}
                     anchor={
-                      <MilaButton
+                      <MilahButton
                         variant="quiet"
                         size="sm"
                         icon="sparkle"
@@ -803,38 +803,38 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
                       >
                         {t("Préparer", "Prepare")}
                         {hasLevelActions ? ` · ${defTargets.length + exTargets.length + untranslated.length + (canPrepareAudio && readyAudio ? missingClips.length : 0)}` : ""}
-                      </MilaButton>
+                      </MilahButton>
                     }
                   >
                     <button
                       type="button"
                       role="menuitem"
-                      className="mila-menu-item"
+                      className="milah-menu-item"
                       disabled={!!busy || resetting || !defTargets.length}
                       onClick={() => { setOpenLevelMenu(null); void generate("definition", defTargets); }}
                     >
-                      <span className="mila-menu-item__label"><span>{labels.definition}</span></span>
+                      <span className="milah-menu-item__label"><span>{labels.definition}</span></span>
                       <span className="muted num">{defTargets.length}</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      className="mila-menu-item"
+                      className="milah-menu-item"
                       disabled={!!busy || resetting || !exTargets.length}
                       onClick={() => { setOpenLevelMenu(null); void generate("example", exTargets); }}
                     >
-                      <span className="mila-menu-item__label"><span>{labels.example}</span></span>
+                      <span className="milah-menu-item__label"><span>{labels.example}</span></span>
                       <span className="muted num">{exTargets.length}</span>
                     </button>
                     {untranslated.length > 0 && (
                       <button
                         type="button"
                         role="menuitem"
-                        className="mila-menu-item"
+                        className="milah-menu-item"
                         disabled={translating || resetting}
                         onClick={() => { setOpenLevelMenu(null); void translateClips(untranslated); }}
                       >
-                        <span className="mila-menu-item__label"><span>{translating ? t("Traduction…", "Translating…") : t("Traduire les phrases", "Translate saved sentences")}</span></span>
+                        <span className="milah-menu-item__label"><span>{translating ? t("Traduction…", "Translating…") : t("Traduire les phrases", "Translate saved sentences")}</span></span>
                         <span className="muted num">{untranslated.length}</span>
                       </button>
                     )}
@@ -842,11 +842,11 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
                       <button
                         type="button"
                         role="menuitem"
-                        className="mila-menu-item"
+                        className="milah-menu-item"
                         disabled={!!audioProgress}
                         onClick={() => { setOpenLevelMenu(null); void prepareAudio(missingClips); }}
                       >
-                        <span className="mila-menu-item__label"><span>{t("Préparer l’audio manquant", "Prepare missing audio")}</span></span>
+                        <span className="milah-menu-item__label"><span>{t("Préparer l’audio manquant", "Prepare missing audio")}</span></span>
                         <span className="muted num">{missingClips.length}</span>
                       </button>
                     )}
@@ -898,7 +898,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
               </section>;
             })}
             {words && !matches.length && (
-              <MilaEmptyState
+              <MilahEmptyState
                 icon="cards"
                 title={t("Aucun mot dans cette sélection.", "No words match this selection.")}
                 description={t("Lisez une leçon et cliquez sur des mots pour les ajouter à votre entraînement.", "Read a lesson and click words to build your practice deck.")}

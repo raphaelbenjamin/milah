@@ -53,7 +53,7 @@ Open **`/Users/benjaminlevy/Documents/Mila`** as your workspace in Antigravity o
 - `node --test scripts/reader-chunks.test.mjs`: **PASSED** (5/5)
 - `npm run sidecar`: **PASSED** (`lumen-whisper-aarch64-apple-darwin` built)
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline`: **145 passed** inside sandbox; the 9 failures in sandbox were solely `Direct IP access is not allowed` on loopback `127.0.0.1` mock servers (`chatgpt`, `online`, `link`). Run outside sandbox (`BypassSandbox: true`) to verify all 155 tests pass.
-- Synthetic sample generator & 11 baseline screenshots (`1440×900` & `980×640`) captured in `docs/mila/screenshots/baseline/` via `scripts/create-sample-data.mjs` and `scripts/capture-baseline.mjs`.
+- Synthetic sample generator & 11 baseline screenshots (`1440×900` & `980×640`) captured in `docs/milah/screenshots/baseline/` via `scripts/create-sample-data.mjs` and `scripts/capture-baseline.mjs`.
 
 ---
 
@@ -96,7 +96,7 @@ Run from `/Users/benjaminlevy/Documents/Mila`:
 
 ## 5. Upcoming Milestones (2–5)
 
-Visual references: **Readwise Reader** (reading typography, contextual tools, personal collection feel), **Linear** (compact desktop navigation, density, restraint), **clean shadcn/ui** layouts (consistent controls/states). Preserve every feature and handler listed in `docs/mila/parity_inventory.md`.
+Visual references: **Readwise Reader** (reading typography, contextual tools, personal collection feel), **Linear** (compact desktop navigation, density, restraint), **clean shadcn/ui** layouts (consistent controls/states). Preserve every feature and handler listed in `docs/milah/parity_inventory.md`.
 
 - **Milestone 2:** Build visual token system + compact shell + redesigned Library (preserve cover aspect ratios, book grouping, language switcher clear of macOS traffic lights, search, filters, sorting, multi-select, import discoverability). Capture `1440×900` & `980×640` screenshots.
 - **Milestone 3:** Redesign Reader (reading surface dominant, **single coherent top toolbar** with labeled tooltips—no duplicate overflow header, collapsible Dictionary/AI/Chat panel, normal + Chunk mode, Hebrew RTL + mixed text, Chinese pinyin/glosses, synchronized audio/video, manual completion).

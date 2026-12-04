@@ -2,7 +2,7 @@ import { Glass } from "open-glass-ui";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect } from "react";
 import { Icon } from "../../components/Icon";
-import { MilaIconButton } from "../../components/mila";
+import { MilahIconButton } from "../../components/milah";
 import { useChat, type LessonRef } from "../../lib/chat";
 import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
@@ -38,7 +38,7 @@ export function AsideTabs({ value, onChange }: { value: AsideTab; onChange(v: As
   };
 
   return (
-    <Glass material="frosted" className="mila-aside-glass no-drag">
+    <Glass material="frosted" className="milah-aside-glass no-drag">
       <div
         className="aside-tabs"
         role="tablist"
@@ -98,46 +98,46 @@ export function ReaderChat({
 
   return (
     <div className="reader-chat">
-      <div className="mila-inspector-head reader-chat-head">
-        <span className="mila-inspector-head__title reader-chat-title" title={thread?.chat.title || undefined}>
+      <div className="milah-inspector-head reader-chat-head">
+        <span className="milah-inspector-head__title reader-chat-title" title={thread?.chat.title || undefined}>
           {thread?.chat.title || t("Nouvelle conversation", "New conversation")}
         </span>
-        <div className="mila-inspector-head__actions">
+        <div className="milah-inspector-head__actions">
           {onPageQuiz && (
-            <MilaIconButton
+            <MilahIconButton
               size="sm"
               onClick={onPageQuiz}
               aria-label={t("Quiz chinois de la page", "Chinese page quiz")}
               title={t("Quiz chinois de la page", "Chinese page quiz")}
             >
               <Icon name="bulb" size={14} />
-            </MilaIconButton>
+            </MilahIconButton>
           )}
-          <MilaIconButton
+          <MilahIconButton
             size="sm"
             onClick={() => fresh(lesson)}
             aria-label={t("Nouvelle conversation sur cette leçon", "New conversation about this lesson")}
             title={t("Nouvelle conversation", "New conversation")}
           >
             <Icon name="edit" size={14} />
-          </MilaIconButton>
-          <MilaIconButton
+          </MilahIconButton>
+          <MilahIconButton
             size="sm"
             onClick={() => go("chat")}
             aria-label={t("Ouvrir dans la vue Chat", "Open in Chat view")}
             title={t("Ouvrir dans la vue Chat", "Open in Chat view")}
           >
             <Icon name="expand" size={14} />
-          </MilaIconButton>
+          </MilahIconButton>
           {onClose && (
-            <MilaIconButton
+            <MilahIconButton
               size="sm"
               onClick={onClose}
               aria-label={t("Fermer le chat", "Close chat")}
               title={t("Fermer (Échap)", "Close (Esc)")}
             >
               <Icon name="close" size={14} />
-            </MilaIconButton>
+            </MilahIconButton>
           )}
         </div>
       </div>

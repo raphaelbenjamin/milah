@@ -66,7 +66,7 @@
 		56260FA16BCD40B01BDF2A0E /* vulkan.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = vulkan.rs; sourceTree = "<group>"; };
 		57EE21B189E6B45D13C448E9 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		583C82BD011E6B478A041E87 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
-		5E48EA751600C17D40301BA8 /* Umbra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Umbra.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E48EA751600C17D40301BA8 /* Milah.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Milah.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		65681C4946D0BA6F0BC96365 /* dict.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = dict.rs; sourceTree = "<group>"; };
 		65847B91993160B512D46F8F /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		68E5AD4B859FF22154786F0F /* CoreAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudio.framework; path = System/Library/Frameworks/CoreAudio.framework; sourceTree = SDKROOT; };
@@ -225,7 +225,7 @@
 		C754A016365D29C0F94D2E1D /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				5E48EA751600C17D40301BA8 /* Umbra.app */,
+				5E48EA751600C17D40301BA8 /* Milah.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -283,7 +283,7 @@
 			packageProductDependencies = (
 			);
 			productName = lumen_iOS;
-			productReference = 5E48EA751600C17D40301BA8 /* Umbra.app */;
+			productReference = 5E48EA751600C17D40301BA8 /* Milah.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -398,8 +398,8 @@
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.raphaelbenjamin.lumenhebrew;
-				PRODUCT_NAME = "Umbra";
+				PRODUCT_BUNDLE_IDENTIFIER = com.raphaelbenjamin.milah;
+				PRODUCT_NAME = "Milah";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -560,8 +560,8 @@
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.raphaelbenjamin.lumenhebrew;
-				PRODUCT_NAME = "Umbra";
+				PRODUCT_BUNDLE_IDENTIFIER = com.raphaelbenjamin.milah;
+				PRODUCT_NAME = "Milah";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

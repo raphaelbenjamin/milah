@@ -72,7 +72,7 @@
 .reading-actions button::after { content:attr(aria-label); font:400 13px/1.35 -apple-system,system-ui,sans-serif }
 .reading-actions button:hover { background:var(--chip) }
 .reading-actions .look-anchor { margin:0 }
-.folio-tools .mila-tool { display:grid; place-items:center; background:transparent; }
+.folio-tools .milah-tool { display:grid; place-items:center; background:transparent; }
 
 .app.immersive .wp-float-tip { background:var(--room-glass-strong); border-color:var(--room-rule) }
 [data-reduce-transparency="1"] .app.immersive .wp-float,

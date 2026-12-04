@@ -45,7 +45,7 @@ interface DialColor {
   mirrorReader: boolean;
 }
 
-const STORAGE_ANN_KEY = "mila-dev-annotations";
+const STORAGE_ANN_KEY = "milah-dev-annotations";
 
 const RANGE_DIALS: DialRange[] = [
   { key: "--sidebar-w", label: "--sidebar-w", min: 180, max: 300, step: 2, unit: "px", scope: "root", fallback: "244px" },
@@ -504,7 +504,7 @@ export function DesignStudio({ isTauri = false }: { isTauri?: boolean }) {
   const copyMarkdown = async () => {
     const resolvedTheme = document.documentElement.dataset.theme || theme || "light";
     const lines = [
-      "## Mila UI Feedback",
+      "## Milah UI Feedback",
       `**View:** \`${view}\` · **Theme:** \`${resolvedTheme}\` · **Lang:** \`${lang}\` · **Viewport:** \`${window.innerWidth}×${window.innerHeight}\``,
       "",
     ];
@@ -577,7 +577,7 @@ export function DesignStudio({ isTauri = false }: { isTauri?: boolean }) {
       if (!res.ok) return;
       const text = await res.text();
       if (text) {
-        localStorage.setItem("mila-mock-db", text);
+        localStorage.setItem("milah-mock-db", text);
         window.location.reload();
       }
     } catch {
@@ -681,7 +681,7 @@ export function DesignStudio({ isTauri = false }: { isTauri?: boolean }) {
       {dialsOn && (
         <aside className="mds-drawer">
           <div className="mds-drawer-head">
-            <strong>Mila Token Dials</strong>
+            <strong>Milah Token Dials</strong>
             <button type="button" className="mds-btn" onClick={() => setDialsOn(false)}>
               Close
             </button>
@@ -713,7 +713,7 @@ export function DesignStudio({ isTauri = false }: { isTauri?: boolean }) {
                 className="mds-select"
                 value={view}
                 onChange={(e) => void quickJumpView(e.target.value as View)}
-                aria-label="Jump to Mila view"
+                aria-label="Jump to Milah view"
               >
                 {QUICK_VIEWS.map((v) => (
                   <option key={v} value={v}>

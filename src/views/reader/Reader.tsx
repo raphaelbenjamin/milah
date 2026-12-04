@@ -2226,7 +2226,7 @@ ${question}` : question);
   const hasBottomPlayer = !!lesson.media_path || (settings.reader_read_aloud === "1" && ttsAvailable());
 
   const topPageControls = !hasBottomPlayer && !cinema ? (
-    <div className="mila-top-page-pill no-drag" role="group" aria-label={t("Pages de la leçon", "Lesson pages")}>
+    <div className="milah-top-page-pill no-drag" role="group" aria-label={t("Pages de la leçon", "Lesson pages")}>
       {paged && <span className="num player-page-number">{page + 1} / {pages.length}</span>}
       <button
         type="button"

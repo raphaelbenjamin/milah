@@ -1844,7 +1844,7 @@ pub async fn chat_send(
     {
         let mut dl = state.downloads.lock();
         if dl.contains_key(&key) {
-            return Err(t("Mila répond déjà dans cette conversation.", "Mila is already answering in this conversation.").into());
+            return Err(t("Milah répond déjà dans cette conversation.", "Milah is already answering in this conversation.").into());
         }
         dl.insert(key.clone(), cancel.clone());
     }
@@ -2493,7 +2493,7 @@ pub async fn azure_speech_clip(state: State<'_, AppState>, lang: String, text: S
         .header("Ocp-Apim-Subscription-Key", creds.key)
         .header("Content-Type", "application/ssml+xml")
         .header("X-Microsoft-OutputFormat", "audio-24khz-48kbitrate-mono-mp3")
-        .header("User-Agent", "Mila")
+        .header("User-Agent", "Milah")
         .body(ssml).send().await.map_err(err)?;
     if !response.status().is_success() {
         return Err(format!("Azure Speech HTTP {}. {}", response.status().as_u16(),
@@ -3602,8 +3602,8 @@ pub async fn import_song(state: State<'_, AppState>, lang: String, song: SongIte
         }
     };
     let words = found.as_ref().ok_or(t(
-        "Mila n'a pas trouvé les paroles de cette chanson. Vous pouvez l'importer comme une vidéo : elle sera transcrite.",
-        "Mila couldn't find the lyrics of this song. You can import it as a video: it will be transcribed.",
+        "Milah n'a pas trouvé les paroles de cette chanson. Vous pouvez l'importer comme une vidéo : elle sera transcrite.",
+        "Milah couldn't find the lyrics of this song. You can import it as a video: it will be transcribed.",
     ))?;
     let (text, lrc) = lyrics::layout(words, &lang, song.duration);
     if crate::text::word_keys(&text, &lang).len() < 8 {

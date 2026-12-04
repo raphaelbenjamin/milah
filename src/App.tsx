@@ -165,7 +165,7 @@ export function App() {
       <>
         <div className="empty drag" data-tauri-drag-region style={{ height: "100%", justifyContent: "center" }}>
           <Orb size={40} />
-          <h3>{t("Mila n'a pas pu démarrer", "Mila couldn't start")}</h3>
+          <h3>{t("Milah n'a pas pu démarrer", "Milah couldn't start")}</h3>
           <p>{failed}</p>
         </div>
         <WindowControls />
@@ -191,7 +191,7 @@ export function App() {
     body = (
       <div key={ui} className={`app immersive ${compact ? "compact" : ""}`}>
         <main className="main immersive-main">
-          <div className="mila-route" data-view={view}>
+          <div className="milah-route" data-view={view}>
               {view === "library" && <Library />}
               {view === "discover" && <DiscoverView />}
               {view === "playlists" && <Playlists />}

@@ -75,7 +75,7 @@ export const useLingq = create<LingqState>((set, get) => ({
     try {
       const account = await api().lingqScan(key);
       if (!account.length) {
-        set({ phase: "idle", error: t("Ce compte LingQ ne contient rien dans les langues que Mila propose.", "This LingQ account has nothing in the languages Mila offers.") });
+        set({ phase: "idle", error: t("Ce compte LingQ ne contient rien dans les langues que Milah propose.", "This LingQ account has nothing in the languages Milah offers.") });
         return;
       }
       // par défaut, seulement les langues déjà étudiées dans Umbra (les autres se cochent à la main)
@@ -118,7 +118,7 @@ export const useLingq = create<LingqState>((set, get) => ({
       app.bumpLibrary();
       await app.refreshKnown();
       const s = summary(report);
-      const fallback = report.skipped ? t("Tout était déjà dans Mila", "Everything was already in Mila") : t("Rien de nouveau à importer", "Nothing new to import");
+      const fallback = report.skipped ? t("Tout était déjà dans Milah", "Everything was already in Milah") : t("Rien de nouveau à importer", "Nothing new to import");
       app.toast(report.cancelled ? t(`Import interrompu${s ? ` : ${s}` : ""}`, `Import stopped${s ? `: ${s}` : ""}`) : s || fallback, "light");
     } catch (e) {
       set({ phase: "ready", error: errorText(e), stage: null });

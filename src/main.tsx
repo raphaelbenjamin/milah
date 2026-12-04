@@ -21,7 +21,7 @@ import "./styles/immersive.css";
 import "./presentation/collection.css";
 import "./presentation/reader.css";
 import "./presentation/surfaces.css";
-import "./styles/mila-system.css";
+import "./styles/milah-system.css";
 
 import React from "react";
 import ReactDOM from "react-dom/client";

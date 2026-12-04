@@ -1,10 +1,10 @@
-# Mila UI migration
+# Milah UI migration
 
-Baseline `37077d7` on `codex/mila-reading-room`. Antigravity added shared Reading Room tokens, selective glass, and window bars across the secondary routes. This pass reviews the actual controls and layouts beneath that first pass. The dock sets the reference for shape, color, icon weight, spacing, focus and press feedback. Apply Apple's material separation to floating chrome and opaque content. [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/materials)
+Baseline `37077d7` on `codex/milah-reading-room`. Antigravity added shared Reading Room tokens, selective glass, and window bars across the secondary routes. This pass reviews the actual controls and layouts beneath that first pass. The dock sets the reference for shape, color, icon weight, spacing, focus and press feedback. Apply Apple's material separation to floating chrome and opaque content. [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/materials)
 
 ## Status and evidence
 
-**Not migrated** means this surface retains its inherited presentation. **Partially migrated** means it already uses Mila's primitives while controls or layout still need work. **Implemented** means the revision is in source. **Visually verified** requires inspecting the rendered native window. **Functionally verified** requires exercising the named control or route with synthetic data. Visual and functional evidence applies only to the controls listed in the verification notes.
+**Not migrated** means this surface retains its inherited presentation. **Partially migrated** means it already uses Milah's primitives while controls or layout still need work. **Implemented** means the revision is in source. **Visually verified** requires inspecting the rendered native window. **Functionally verified** requires exercising the named control or route with synthetic data. Visual and functional evidence applies only to the controls listed in the verification notes.
 
 | Surface | Status | Controls and states to verify |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ Baseline `37077d7` on `codex/mila-reading-room`. Antigravity added shared Readin
 
 ## Native baseline
 
-The bundled `Mila.app` opened on macOS 27.0 with `MILA_GLASS_MODE=liquid` and a fresh fixture from `npm run sample-data` containing eight lessons and 18 terms. Navigated the Library, Vocabulary, Training, Lightning cards, Progress, Playlists, Discover, Chat, Settings and Import through the rendered dock and controls. Captures and accessibility trees are under `/tmp/mila-migration.PZ18E5/`. Existing repository captures have a separate history. Confirmed inherited illustration tiles in General, a large decorative streak hero, promotional Chat empty-state copy and glow, and lingering decorative treatment in Discover.
+The bundled `Milah.app` opened on macOS 27.0 with `MILAH_GLASS_MODE=liquid` and a fresh fixture from `npm run sample-data` containing eight lessons and 18 terms. Navigated the Library, Vocabulary, Training, Lightning cards, Progress, Playlists, Discover, Chat, Settings and Import through the rendered dock and controls. Captures and accessibility trees are under `/tmp/milah-migration.PZ18E5/`. Existing repository captures have a separate history. Confirmed inherited illustration tiles in General, a large decorative streak hero, promotional Chat empty-state copy and glow, and lingering decorative treatment in Discover.
 
 ## Settings and artwork batch
 
@@ -61,11 +61,11 @@ The full onboarding path reached the first lesson using a synthetic French profi
 
 ## Packaged build and captures
 
-The final local bundle is `src-tauri/target/release/bundle/macos/Mila.app`. `codesign --verify --deep --strict` passed. The bundle identifier is `com.raphaelbenjamin.mila` and the packaged ICNS matches the tracked asset.
+The final local bundle is `src-tauri/target/release/bundle/macos/Milah.app`. `codesign --verify --deep --strict` passed. The bundle identifier is `com.raphaelbenjamin.milah` and the packaged ICNS matches the tracked asset.
 
-- [Native before-and-after comparison](docs/mila/screenshots/migration/native-comparison.jpg)
-- [Native Reader, lookup and playback](docs/mila/screenshots/migration/native-reader.jpg)
-- [Finder icon](docs/mila/screenshots/migration/finder-icon.png) and [Dock icon](docs/mila/screenshots/migration/dock-icon.png)
+- [Native before-and-after comparison](docs/milah/screenshots/migration/native-comparison.jpg)
+- [Native Reader, lookup and playback](docs/milah/screenshots/migration/native-reader.jpg)
+- [Finder icon](docs/milah/screenshots/migration/finder-icon.png) and [Dock icon](docs/milah/screenshots/migration/dock-icon.png)
 
 Native Chat returned a local reply to “Translate carnet.” The Import sheet rendered all five sources in WKWebView. The browser workflow verified creating a text lesson and reopening it at the saved page. The native text-entry automation did not create its fixture, so native creation remains open. The browser preview also captured 16 views on the final source revision. Source preview, the guided tour, completed backup restore, account and provider operations, and the remaining per-control checks are open.
 

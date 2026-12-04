@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * End-to-end headless Chromium verification of Mila's core Immersive workflow:
+ * End-to-end headless Chromium verification of Milah's core Immersive workflow:
  * 1. Open Library (real seeded mock DB)
  * 2. Import a foreign-language multi-page book/lesson via Import sheet UI
  * 3. Open the imported lesson in Immersive Reader
@@ -14,9 +14,9 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const PORT = Number(process.env.MILA_TEST_PORT || 1429);
+const PORT = Number(process.env.MILAH_TEST_PORT || 1429);
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const SAMPLE_DB = "/tmp/mila-sample-profile/mila-mock-db.json";
+const SAMPLE_DB = "/tmp/milah-sample-profile/milah-mock-db.json";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class CDPClient {
@@ -79,7 +79,7 @@ async function main() {
   const up = await isHttpUp(`http://127.0.0.1:${PORT}/`);
   assert.ok(up, `Dev server expected on http://127.0.0.1:${PORT}/`);
 
-  const profileDir = mkdtempSync("/tmp/mila-cdp-e2e-");
+  const profileDir = mkdtempSync("/tmp/milah-cdp-e2e-");
 
   const chrome = spawn(
     CHROME,
@@ -126,7 +126,7 @@ async function main() {
     });
 
     await client.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `if (!localStorage.getItem("mila-mock-db")) localStorage.setItem("mila-mock-db", ${JSON.stringify(dbJson)})`,
+      source: `if (!localStorage.getItem("milah-mock-db")) localStorage.setItem("milah-mock-db", ${JSON.stringify(dbJson)})`,
     });
     await client.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
 
@@ -288,7 +288,7 @@ async function main() {
     }
 
     const foundInLibrary = await client.eval(`(() => {
-      const titles = [...document.querySelectorAll('.mila-card-title, .shelf-caption h3')].map((n) => n.textContent?.trim());
+      const titles = [...document.querySelectorAll('.milah-card-title, .shelf-caption h3')].map((n) => n.textContent?.trim());
       return titles.includes("E2E Immersion Book");
     })()`);
     assert.equal(foundInLibrary, true, "Imported book persists in Library after reload");
@@ -308,7 +308,7 @@ async function main() {
     assert.ok(resumedPage.startsWith("2 /"), `Expected resumed page 2 / ..., got "${resumedPage}"`);
 
     const savedInDb = await client.eval(`(() => {
-      const raw = localStorage.getItem("mila-mock-db");
+      const raw = localStorage.getItem("milah-mock-db");
       const db = JSON.parse(raw);
       const clean = ${JSON.stringify(finalClicked.text)}.replace(/[.,'’!?]/g, "").toLowerCase();
       return db.terms["fr|" + clean]?.status ?? 0;

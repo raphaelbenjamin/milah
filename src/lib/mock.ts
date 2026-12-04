@@ -47,7 +47,7 @@ interface Db {
   backup?: { last_at: number | null; size: number };
 }
 
-const KEY = "mila-mock-db";
+const KEY = "milah-mock-db";
 
 function load(): Db {
   try {
@@ -383,7 +383,7 @@ export function createMockApi(): Api {
     return {
       enabled: db.settings.backup_on === "1",
       decided: !!db.settings.backup_on,
-      dir: custom ? `${custom}/Mila` : "~/Library/Mobile Documents/com~apple~CloudDocs/Mila",
+      dir: custom ? `${custom}/Milah` : "~/Library/Mobile Documents/com~apple~CloudDocs/Milah",
       icloud: !custom,
       icloud_available: true,
       place: placeOf(custom),
@@ -741,7 +741,7 @@ export function createMockApi(): Api {
       commit();
       return added;
     },
-    async trainingGenerate() { throw new Error("Training generation requires the Mila desktop app."); },
+    async trainingGenerate() { throw new Error("Training generation requires the Milah desktop app."); },
     async termsList(q) {
       let items = Object.entries(db.terms)
         .filter(([k]) => k.startsWith(q.lang + "|"))
@@ -957,7 +957,7 @@ export function createMockApi(): Api {
     async learningPhraseGlosses(_lang, phrases) { return phrases.map(() => null); },
     async chunkBreakdown(_lang, _text, cachedOnly) {
       if (cachedOnly) return null;
-      throw new Error(t("Le découpage avec ChatGPT nécessite l’application Mila.", "Chunk breakdown with ChatGPT requires the Mila desktop app."));
+      throw new Error(t("Le découpage avec ChatGPT nécessite l’application Milah.", "Chunk breakdown with ChatGPT requires the Milah desktop app."));
     },
     async aiSimplify(_lang, text, _level, onPiece) {
       online("chat");
@@ -1012,7 +1012,7 @@ export function createMockApi(): Api {
       db.chats = chats().filter((c) => c.id !== id);
       commit();
     },
-    async lessonTimeline() { throw new Error(t("La chronologie nécessite l’application Mila.", "Timeline requires the Mila desktop app.")); },
+    async lessonTimeline() { throw new Error(t("La chronologie nécessite l’application Milah.", "Timeline requires the Milah desktop app.")); },
     async chatSend(id, text, options, onEvent) {
       if (!online("chat") && !db.installed.some((m) => m.startsWith("qwen"))) throw t("NO_MODEL:Aucun modèle de traduction n'est installé. Ouvrez Réglages › IA.", "NO_MODEL:No translation model is installed. Open Settings › AI.");
       const c = chats().find((x) => x.id === id);
@@ -1107,7 +1107,7 @@ export function createMockApi(): Api {
       throw t("La lecture de fichiers fonctionne dans l'application Mac.", "Reading files works in the Mac app.");
     },
     async listImportFolder() { return []; },
-    async importSubtitledMedia() { throw new Error("This import requires the Mila desktop app."); },
+    async importSubtitledMedia() { throw new Error("This import requires the Milah desktop app."); },
     async importMedia() {
       throw t("La transcription fonctionne dans l'application Mac.", "Transcription works in the Mac app.");
     },
@@ -1390,7 +1390,7 @@ export function createMockApi(): Api {
     },
     async backupPickFolder() {
       await sleep(400);
-      const dir = "/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/Mila";
+      const dir = "/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/Milah";
       db.settings.backup_dir = dir;
       db.settings.backup_bookmark = "mock";
       commit();
@@ -1614,5 +1614,5 @@ export function createMockApi(): Api {
   return mock;
 }
 
-// Pour réinitialiser l'aperçu : localStorage.removeItem("mila-mock-db")
+// Pour réinitialiser l'aperçu : localStorage.removeItem("milah-mock-db")
 export const MOCK_LANG_DEFAULT: LangCode = "en";

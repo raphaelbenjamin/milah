@@ -1,8 +1,8 @@
 /**
- * Headless Chromium visual verification for Mila's reconstructed Reader:
+ * Headless Chromium visual verification for Milah's reconstructed Reader:
  * - Inter Small (16px) Ink/Dark reading room with auto-hiding bottom Liquid Glass pill
  * - Aa Display popover (3 fonts, 3 sizes, 3 spacings, 3 widths, paper themes)
- * - Mila-native docked inspector (empty state + word lookup)
+ * - Milah-native docked inspector (empty state + word lookup)
  * - Readable non-clipping inline translations
  */
 import assert from "node:assert/strict";
@@ -11,11 +11,11 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
-const OUT_DIR = path.resolve("/tmp/mila-reader-verify");
+const OUT_DIR = path.resolve("/tmp/milah-reader-verify");
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const PORT = Number(process.env.MILA_TEST_PORT || 1442);
+const PORT = Number(process.env.MILAH_TEST_PORT || 1442);
 const BASE_URL = `http://127.0.0.1:${PORT}/`;
 
 function buildReaderDb(overrides = {}) {
@@ -138,7 +138,7 @@ async function waitForUrl(url, timeoutMs = 15000) {
 const server = spawn("npm", ["run", "dev", "--", "--port", String(PORT), "--strictPort", "--host", "127.0.0.1"], {
   stdio: "ignore",
 });
-const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "mila-reader-chrome-"));
+const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "milah-reader-chrome-"));
 const chrome = spawn(
   CHROME,
   ["--headless=new", "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0", `--user-data-dir=${profileDir}`, "about:blank"],
@@ -173,7 +173,7 @@ try {
     await cdp.send("Page.navigate", { url: BASE_URL });
     await new Promise((r) => setTimeout(r, 500));
     const db = buildReaderDb(overrides);
-    await cdp.eval(`localStorage.setItem("mila-mock-db", ${JSON.stringify(JSON.stringify(db))}); location.reload();`);
+    await cdp.eval(`localStorage.setItem("milah-mock-db", ${JSON.stringify(JSON.stringify(db))}); location.reload();`);
     await new Promise((r) => setTimeout(r, 900));
     await cdp.eval(`window.__lumen.useApp.getState().openLesson(1);`);
     await new Promise((r) => setTimeout(r, 900));

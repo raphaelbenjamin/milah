@@ -1,6 +1,6 @@
-# Mila Design System — Approved Immersive Liquid Glass Identity
+# Milah Design System — Approved Immersive Liquid Glass Identity
 
-The user approved the Immersive navigation architecture and asked to extend the dock’s design language across Mila. The shell, Library, Reader and lookup under `src/presentation/` form the production reference. See [UI_MIGRATION.md](UI_MIGRATION.md) for per-surface evidence.
+The user approved the Immersive navigation architecture and asked to extend the dock’s design language across Milah. The shell, Library, Reader and lookup under `src/presentation/` form the production reference. See [UI_MIGRATION.md](UI_MIGRATION.md) for per-surface evidence.
 
 ## Current design register · 2 December 2026
 
@@ -9,10 +9,10 @@ This register takes precedence over historical prototype dimensions below. Appro
 | Status | Surface | Decision and reference |
 | --- | --- | --- |
 | Approved architecture | Shell | Full-bleed canvas, streamlined floating bottom dock (`Library`, `Reader`, `Vocabulary`, `Training`, `⋯` [Playlists, Discover, Chat], dropdown language picker, appearance, `+ Import`), persistent top-right `Progress` & `Settings` icons (left of Search when present), and clear traffic-light area. Glass belongs on functional controls. Content and prose stay opaque. |
-| User-designated starting baseline | Library | The supplied dark Spanish Library has the heading and compact resume card above a full-width glass filter toolbar, uniform 3:4 containers, contained original artwork, waveform fallbacks and aligned captions. Preserve these while iterating. Compare the [canonical capture](docs/mila/screenshots/verified-baseline/finder-library.jpg) and [independent rebuild](docs/mila/screenshots/verified-baseline/rebuilt-library.jpg). |
+| User-designated starting baseline | Library | The supplied dark Spanish Library has the heading and compact resume card above a full-width glass filter toolbar, uniform 3:4 containers, contained original artwork, waveform fallbacks and aligned captions. Preserve these while iterating. Compare the [canonical capture](docs/milah/screenshots/verified-baseline/finder-library.jpg) and [independent rebuild](docs/milah/screenshots/verified-baseline/rebuilt-library.jpg). |
 | Implemented, pending review | Reader and inspector | Cool-blue New (`#8FA8FF` dark / `#536AC8` light), warm-gold Learning (`#E2A23A` / `#A66D10`), violet AI translation (`#B9A7FF` / `#7457BF`), green Known (`#63B67A` / `#287D48`, zero Reader underline), unified Liquid Glass inspector navigation (`Word · Timeline · Chat`), Timeline length pill, Liquid Glass Chat composer (`9f6d64e`), text-only top-bar page pill & non-overlapping audio/video bottom lane (`46c6598`), and in-text AI Tutor Harness (all-language preloaded Word Tutor Snippets + on-demand Sentence Tutor with in-place spotlight; legacy Chunk Mode removed, `bf63f84`). |
-| Implemented, pending review | Import dialog | Unified intake (drop/browse well → `or` → paste text/URL → pill-shaped `Audio & video` / `Podcast` source chips + primary `Import` pill) packaged in canonical `Mila.app` (`9f6d64e`). |
-| Implemented, pending review | Library search | A query presents compact results with chapter links next to the thumbnail. Clearing search returns to the original gallery. [Native search comparison](docs/mila/screenshots/library-search/after.jpg). |
+| Implemented, pending review | Import dialog | Unified intake (drop/browse well → `or` → paste text/URL → pill-shaped `Audio & video` / `Podcast` source chips + primary `Import` pill) packaged in canonical `Milah.app` (`9f6d64e`). |
+| Implemented, pending review | Library search | A query presents compact results with chapter links next to the thumbnail. Clearing search returns to the original gallery. [Native search comparison](docs/milah/screenshots/library-search/after.jpg). |
 | Experimental | Library | The light French proposal moved Library to the title strip and introduced a featured book, recently opened column and mixed-ratio gallery. Preserved at ccf3a7f on codex/library-reconstruction-paused. It has no production approval. |
 | Unfinished | Training, Vocabulary, Progress, Playlists, Discover, Import, Chat, Settings and other views | Existing functionality and earlier migration evidence remain. Follow the page order and acceptance workflow in UI_MIGRATION.md. |
 
@@ -64,7 +64,7 @@ When rules conflict, resolve in strict order:
 
 ## 3. Liquid Glass Material & WebKit Contract
 
-- **Native Window (`window-vibrancy 0.8.1`):** `NSGlassEffectViewStyle::Regular` with automatic fallback to `NSVisualEffectMaterial::Sidebar` (`MILA_GLASS_MODE=liquid|vibrancy|off` override). Conflicting `tauri.conf.json` `windowEffects` removed.
+- **Native Window (`window-vibrancy 0.8.1`):** `NSGlassEffectViewStyle::Regular` with automatic fallback to `NSVisualEffectMaterial::Sidebar` (`MILAH_GLASS_MODE=liquid|vibrancy|off` override). Conflicting `tauri.conf.json` `windowEffects` removed.
 - **WebKit Components (`open-glass-ui 0.5.1`):** `<GlassSystemProvider renderer="css" motion={reduceTransparency ? "off" : "system"} theme={{ appearance, theme: { preset: "cobalt", contrast: "standard", glass: "clear" } }}>` — WebKit-safe `-webkit-backdrop-filter` only; **zero** Chromium-only SVG `backdrop-filter: url(#...)`.
 - **Strict Layer Separation:** Liquid Glass belongs **strictly** on floating chrome (bottom dock, top-right capsule, floating word popover, `Aa`/Language menus, audio bar, modal sheets). Reading text, covers/artwork, vocabulary tables, settings forms, and training cards stay crisp and opaque/paper-tinted.
 - **Reduce Transparency Accessibility:** `WKWebView` ignores CSS `@media (prefers-reduced-transparency: reduce)`. Production startup must read Phase 1's `appInfo.reduce_transparency` (`macos_accessibility_state` / `NSWorkspace`) onto `<html data-reduce-transparency="1|0">`, disabling blur filters and using solid `--surface-solid` surfaces.
@@ -119,8 +119,8 @@ When rules conflict, resolve in strict order:
   - Podcasts / Audio / Songs: `1 / 1` (`Headphones` fallback icon)
   - Video / YouTube: `16 / 9` (`Video` fallback icon)
   - Plain articles: `16 / 9` (`FileText` fallback icon)
-- **Icons (`src/components/Icon.tsx`):** Backed by `lucide-react` (`1.5px` stroke default), preserving Mila's `<Icon>` API while assigning distinct icons to every route (`Training` vs `Vocabulary` no longer share `cards`).
-- **Controls (`docs/mila/ux-audit.md` Matrix):** Use `open-glass-ui` (`Dock`, `Glass`, `Button`, `IconButton`, `SearchField`, `Menu`, `Popover`, `Slider`), `@base-ui/react` where unstyled accessibility primitives are needed, `sonner` (or compact glass toast) for transient feedback, `motion` 14 selectively, and plain semantic `<span>` tokens inside `Reader` for zero popover virtualization overhead. Evaluate list virtualization (`react-virtuoso` or `@tanstack/react-table`) for large Vocabulary lists in Phase 5 Pass 3.
+- **Icons (`src/components/Icon.tsx`):** Backed by `lucide-react` (`1.5px` stroke default), preserving Milah's `<Icon>` API while assigning distinct icons to every route (`Training` vs `Vocabulary` no longer share `cards`).
+- **Controls (`docs/milah/ux-audit.md` Matrix):** Use `open-glass-ui` (`Dock`, `Glass`, `Button`, `IconButton`, `SearchField`, `Menu`, `Popover`, `Slider`), `@base-ui/react` where unstyled accessibility primitives are needed, `sonner` (or compact glass toast) for transient feedback, `motion` 14 selectively, and plain semantic `<span>` tokens inside `Reader` for zero popover virtualization overhead. Evaluate list virtualization (`react-virtuoso` or `@tanstack/react-table`) for large Vocabulary lists in Phase 5 Pass 3.
 
 ---
 

@@ -12,7 +12,7 @@ function DevAppShell({ AppComponent, isTauri }: { AppComponent: React.ComponentT
       setRevision(`${info.branch} · ${info.commit}${info.modified ? " · local edits" : ""}`)).catch(() => {});
     void refresh();
     window.addEventListener("focus", refresh);
-    document.title = "Mila · Development preview";
+    document.title = "Milah · Development preview";
     return () => window.removeEventListener("focus", refresh);
   }, []);
   const params = new URLSearchParams(window.location.search);
@@ -85,12 +85,12 @@ export async function renderDevApp(
   const isTauri = Boolean(opts.isTauri);
   const params = new URLSearchParams(window.location.search);
 
-  if (!isTauri && params.get("onboarding") !== "1" && mockDbNeedsSeed(localStorage.getItem("mila-mock-db"))) {
+  if (!isTauri && params.get("onboarding") !== "1" && mockDbNeedsSeed(localStorage.getItem("milah-mock-db"))) {
     try {
       const res = await fetch("/__dev/sample-db.json");
       if (res.ok) {
         const text = await res.text();
-        if (text) localStorage.setItem("mila-mock-db", text);
+        if (text) localStorage.setItem("milah-mock-db", text);
       }
     } catch {
       /* continue with default mock db if offline/unavailable */

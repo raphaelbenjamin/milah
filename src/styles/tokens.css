@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Mila Design System — Centralized Immersive Liquid Glass Tokens
+   Milah Design System — Centralized Immersive Liquid Glass Tokens
    ========================================================================== */
 
 :root {
@@ -44,11 +44,11 @@
   --chip: rgba(15, 23, 42, 0.05);
   --chip-hover: rgba(15, 23, 42, 0.09);
   --raised: #ffffff;
-  --mila-word-new: #536ac8;
-  --mila-word-learning: #a66d10;
-  --mila-word-translation: #7457bf;
-  --mila-word-known: #287d48;
-  --ok: var(--mila-word-known);
+  --milah-word-new: #536ac8;
+  --milah-word-learning: #a66d10;
+  --milah-word-translation: #7457bf;
+  --milah-word-known: #287d48;
+  --ok: var(--milah-word-known);
   --danger: #dc2626;
 
   --glass-bg: rgba(255, 255, 255, 0.78);
@@ -56,16 +56,16 @@
   --glass-border: rgba(15, 23, 42, 0.1);
   --glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
 
-  --w-new: color-mix(in srgb, var(--mila-word-new) 13%, transparent);
-  --w-new-line: var(--mila-word-new);
-  --w-l1: color-mix(in srgb, var(--mila-word-learning) 18%, transparent);
-  --w-l2: color-mix(in srgb, var(--mila-word-learning) 14%, transparent);
-  --w-l3: color-mix(in srgb, var(--mila-word-learning) 11%, transparent);
-  --w-ln1: var(--mila-word-learning);
-  --w-ln2: color-mix(in srgb, var(--mila-word-learning) 88%, transparent);
-  --w-ln3: color-mix(in srgb, var(--mila-word-learning) 78%, transparent);
-  --w-phrase: color-mix(in srgb, var(--mila-word-new) 65%, transparent);
-  --w-sel: color-mix(in srgb, var(--mila-word-translation) 20%, var(--bg));
+  --w-new: color-mix(in srgb, var(--milah-word-new) 13%, transparent);
+  --w-new-line: var(--milah-word-new);
+  --w-l1: color-mix(in srgb, var(--milah-word-learning) 18%, transparent);
+  --w-l2: color-mix(in srgb, var(--milah-word-learning) 14%, transparent);
+  --w-l3: color-mix(in srgb, var(--milah-word-learning) 11%, transparent);
+  --w-ln1: var(--milah-word-learning);
+  --w-ln2: color-mix(in srgb, var(--milah-word-learning) 88%, transparent);
+  --w-ln3: color-mix(in srgb, var(--milah-word-learning) 78%, transparent);
+  --w-phrase: color-mix(in srgb, var(--milah-word-new) 65%, transparent);
+  --w-sel: color-mix(in srgb, var(--milah-word-translation) 20%, var(--bg));
 
   --shadow-s: 0 1px 2px rgba(15, 23, 42, 0.05);
   --shadow-m: 0 8px 24px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
@@ -94,11 +94,11 @@
   --chip: rgba(255, 255, 255, 0.06);
   --chip-hover: rgba(255, 255, 255, 0.1);
   --raised: #1f222a;
-  --mila-word-new: #8fa8ff;
-  --mila-word-learning: #e2a23a;
-  --mila-word-translation: #b9a7ff;
-  --mila-word-known: #63b67a;
-  --ok: var(--mila-word-known);
+  --milah-word-new: #8fa8ff;
+  --milah-word-learning: #e2a23a;
+  --milah-word-translation: #b9a7ff;
+  --milah-word-known: #63b67a;
+  --ok: var(--milah-word-known);
   --danger: #f87171;
 
   --glass-bg: rgba(28, 30, 36, 0.78);
@@ -106,16 +106,16 @@
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.25);
 
-  --w-new: color-mix(in srgb, var(--mila-word-new) 15%, transparent);
-  --w-new-line: var(--mila-word-new);
-  --w-l1: color-mix(in srgb, var(--mila-word-learning) 20%, transparent);
-  --w-l2: color-mix(in srgb, var(--mila-word-learning) 16%, transparent);
-  --w-l3: color-mix(in srgb, var(--mila-word-learning) 13%, transparent);
-  --w-ln1: var(--mila-word-learning);
-  --w-ln2: color-mix(in srgb, var(--mila-word-learning) 90%, transparent);
-  --w-ln3: color-mix(in srgb, var(--mila-word-learning) 82%, transparent);
-  --w-phrase: color-mix(in srgb, var(--mila-word-new) 70%, transparent);
-  --w-sel: color-mix(in srgb, var(--mila-word-translation) 24%, var(--bg));
+  --w-new: color-mix(in srgb, var(--milah-word-new) 15%, transparent);
+  --w-new-line: var(--milah-word-new);
+  --w-l1: color-mix(in srgb, var(--milah-word-learning) 20%, transparent);
+  --w-l2: color-mix(in srgb, var(--milah-word-learning) 16%, transparent);
+  --w-l3: color-mix(in srgb, var(--milah-word-learning) 13%, transparent);
+  --w-ln1: var(--milah-word-learning);
+  --w-ln2: color-mix(in srgb, var(--milah-word-learning) 90%, transparent);
+  --w-ln3: color-mix(in srgb, var(--milah-word-learning) 82%, transparent);
+  --w-phrase: color-mix(in srgb, var(--milah-word-new) 70%, transparent);
+  --w-sel: color-mix(in srgb, var(--milah-word-translation) 24%, var(--bg));
 
   --shadow-s: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-m: 0 10px 28px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.25);
@@ -126,7 +126,7 @@
 
 /* macOS Reduce Transparency accessibility fallback (driven via Rust NSWorkspace bridge) */
 [data-reduce-transparency="1"] .ogui-glass,
-[data-reduce-transparency="1"] .mila-glass,
+[data-reduce-transparency="1"] .milah-glass,
 [data-reduce-transparency="1"] .immersive-dock,
 [data-reduce-transparency="1"] .immersive-capsule,
 [data-reduce-transparency="1"] .wp-float,

@@ -8,7 +8,7 @@ import type { LangCode, ModelRow } from "../lib/types";
 import { Icon, type IconName } from "./Icon";
 import { Sheet } from "./ui";
 
-/* Le petit guide : quatre cartes illustrées pour comprendre Mila en une minute
+/* Le petit guide : quatre cartes illustrées pour comprendre Milah en une minute
    (le principe, toucher puis tourner la page, la lanterne, les modèles d'IA). */
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -349,8 +349,8 @@ const cards = (): Card[] => [
   {
     title: t("Écoutez, la lanterne suit", "Listen, the lantern follows"),
     body: t(
-      "Un halo glisse sur chaque mot prononcé : vous lisez et vous entendez en même temps. Importez un livre, un article, un podcast ou une vidéo YouTube, Mila en fait une leçon.",
-      "A halo glides over each spoken word, so you read and hear at the same time. Import a book, an article, a podcast or a YouTube video, and Mila turns it into a lesson.",
+      "Un halo glisse sur chaque mot prononcé : vous lisez et vous entendez en même temps. Importez un livre, un article, un podcast ou une vidéo YouTube, Milah en fait une leçon.",
+      "A halo glides over each spoken word, so you read and hear at the same time. Import a book, an article, a podcast or a YouTube video, and Milah turns it into a lesson.",
     ),
   },
   {
@@ -434,7 +434,7 @@ export function Guide() {
   );
 
   return (
-    <Sheet open={open !== null} onClose={close} title={t("Guide de Mila", "Mila guide")} width={640} footer={footer}>
+    <Sheet open={open !== null} onClose={close} title={t("Guide de Milah", "Milah guide")} width={640} footer={footer}>
       <div className="guide-stage">
         <div key={card} className="guide-scene-wrap">
           {card === 0 && <SceneLight sample={sample} lang={sampleLang} still={still} />}

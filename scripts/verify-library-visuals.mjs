@@ -1,5 +1,5 @@
 /**
- * Headless Chromium runtime visual & geometry verification for Mila's Library.
+ * Headless Chromium runtime visual & geometry verification for Milah's Library.
  * Tests Light & Dark modes across 1440x900, 1280x800, 980x640 with real-world
  * stress cases: long multi-line titles, missing artwork (book/audio/video/text),
  * real cover images, and empty state.
@@ -11,11 +11,11 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 const PHASE = process.argv[2] || "before";
-const OUT_DIR = path.resolve(`/tmp/mila-lib-verify/${PHASE}`);
+const OUT_DIR = path.resolve(`/tmp/milah-lib-verify/${PHASE}`);
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const PORT = Number(process.env.MILA_TEST_PORT || 1441);
+const PORT = Number(process.env.MILAH_TEST_PORT || 1441);
 const BASE_URL = `http://127.0.0.1:${PORT}/`;
 
 // Realistic SVG data-URI book cover (portrait 2:3) to test real cover preservation without stretching
@@ -225,7 +225,7 @@ const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--port
   detached: false,
 });
 
-const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "mila-lib-chrome-"));
+const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "milah-lib-chrome-"));
 const chrome = spawn(
   CHROME,
   [
@@ -287,7 +287,7 @@ try {
       db.lessons = [];
       db.playlists = [];
     }
-    await cdp.eval(`localStorage.setItem("mila-mock-db", ${JSON.stringify(JSON.stringify(db))})`);
+    await cdp.eval(`localStorage.setItem("milah-mock-db", ${JSON.stringify(JSON.stringify(db))})`);
     await cdp.send("Page.reload");
     const deadline = Date.now() + 20000;
     while (Date.now() < deadline) {
@@ -303,10 +303,10 @@ try {
       const dock = document.querySelector('.immersive-dock-wrap')?.getBoundingClientRect();
       const defects = [];
       const cards = items.map((el) => {
-        const art = el.querySelector('.shelf-art .cover, .mila-cover')?.getBoundingClientRect();
-        const titleBtn = el.querySelector('.lesson-title button, .shelf-title, .mila-card-title');
+        const art = el.querySelector('.shelf-art .cover, .milah-cover')?.getBoundingClientRect();
+        const titleBtn = el.querySelector('.lesson-title button, .shelf-title, .milah-card-title');
         const titleRect = titleBtn?.getBoundingClientRect();
-        const info = el.querySelector('.shelf-info, .mila-card-meta')?.getBoundingClientRect();
+        const info = el.querySelector('.shelf-info, .milah-card-meta')?.getBoundingClientRect();
         const titleCs = titleBtn ? getComputedStyle(titleBtn) : null;
         const lh = titleCs ? parseFloat(titleCs.lineHeight) || 18 : 18;
         const ratio = art && art.height > 0 ? +(art.width / art.height).toFixed(3) : 0;

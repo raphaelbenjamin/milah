@@ -14,7 +14,7 @@ export { Menu, Segmented, Sheet, Switch, Toasts, ScrollTop } from "../ui";
 
 /* ---------- Window Drag Bar (Borderless, Traffic-Light Safe) ---------- */
 
-export function MilaDragBar({
+export function MilahDragBar({
   title,
   leading,
   hideUtils = false,
@@ -31,21 +31,21 @@ export function MilaDragBar({
   const streak = useApp((s) => s.streak);
 
   return (
-    <header className="mila-drag-bar drag" data-tauri-drag-region>
-      <div className="mila-drag-bar__leading" data-tauri-drag-region>
+    <header className="milah-drag-bar drag" data-tauri-drag-region>
+      <div className="milah-drag-bar__leading" data-tauri-drag-region>
         {leading}
         {title ? (
-          <span className="mila-drag-bar__title" data-tauri-drag-region>
+          <span className="milah-drag-bar__title" data-tauri-drag-region>
             {title}
           </span>
         ) : null}
       </div>
-      <div className="mila-drag-bar__actions no-drag">
+      <div className="milah-drag-bar__actions no-drag">
         {!hideUtils ? (
-          <div className="mila-top-utils" role="group" aria-label={t("Utilitaires", "Utilities")}>
+          <div className="milah-top-utils" role="group" aria-label={t("Utilitaires", "Utilities")}>
             <button
               type="button"
-              className={`mila-icon-btn mila-top-util-btn ${streak && streak.current > 0 ? "has-badge" : ""}`}
+              className={`milah-icon-btn milah-top-util-btn ${streak && streak.current > 0 ? "has-badge" : ""}`}
               aria-current={view === "progress" ? "page" : undefined}
               aria-label={t("Progrès", "Progress")}
               title={t("Progrès", "Progress")}
@@ -53,12 +53,12 @@ export function MilaDragBar({
             >
               <TrendingUp size={15} strokeWidth={1.6} />
               {streak && streak.current > 0 ? (
-                <span className="mila-top-util-badge num">{formatNumber(streak.current)}</span>
+                <span className="milah-top-util-badge num">{formatNumber(streak.current)}</span>
               ) : null}
             </button>
             <button
               type="button"
-              className="mila-icon-btn mila-top-util-btn"
+              className="milah-icon-btn milah-top-util-btn"
               aria-current={view === "settings" ? "page" : undefined}
               aria-label={t("Réglages", "Settings")}
               title={t("Réglages", "Settings")}
@@ -76,7 +76,7 @@ export function MilaDragBar({
 
 /* ---------- Single Page Header (Things / Apple Books Rhythm) ---------- */
 
-export function MilaPageHeader({
+export function MilahPageHeader({
   title,
   meta,
   children,
@@ -86,28 +86,28 @@ export function MilaPageHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="mila-page-head">
-      <div className="mila-page-head__left">
-        <h1 className="mila-page-head__title">{title}</h1>
-        {meta ? <p className="mila-page-head__meta">{meta}</p> : null}
+    <div className="milah-page-head">
+      <div className="milah-page-head__left">
+        <h1 className="milah-page-head__title">{title}</h1>
+        {meta ? <p className="milah-page-head__meta">{meta}</p> : null}
       </div>
-      {children ? <div className="mila-page-head__right">{children}</div> : null}
+      {children ? <div className="milah-page-head__right">{children}</div> : null}
     </div>
   );
 }
 
 /* ---------- Unified Buttons ---------- */
 
-export type MilaButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+export type MilahButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 
-export interface MilaButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: MilaButtonVariant;
+export interface MilahButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: MilahButtonVariant;
   size?: "sm" | "md";
   pill?: boolean;
   icon?: IconName;
 }
 
-export function MilaButton({
+export function MilahButton({
   variant = "secondary",
   size = "md",
   pill = false,
@@ -115,12 +115,12 @@ export function MilaButton({
   className = "",
   children,
   ...props
-}: MilaButtonProps) {
+}: MilahButtonProps) {
   const classes = [
-    "mila-btn",
-    `mila-btn--${variant}`,
-    size === "sm" ? "mila-btn--sm" : "",
-    pill ? "mila-btn--pill" : "",
+    "milah-btn",
+    `milah-btn--${variant}`,
+    size === "sm" ? "milah-btn--sm" : "",
+    pill ? "milah-btn--pill" : "",
     className,
   ]
     .filter(Boolean)
@@ -134,21 +134,21 @@ export function MilaButton({
   );
 }
 
-export interface MilaIconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface MilahIconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: "sm" | "md";
   pill?: boolean;
 }
 
-export function MilaIconButton({
+export function MilahIconButton({
   size = "md",
   pill = false,
   className = "",
   ...props
-}: MilaIconButtonProps) {
+}: MilahIconButtonProps) {
   const classes = [
-    "mila-icon-btn",
-    size === "sm" ? "mila-icon-btn--sm" : "",
-    pill ? "mila-icon-btn--pill" : "",
+    "milah-icon-btn",
+    size === "sm" ? "milah-icon-btn--sm" : "",
+    pill ? "milah-icon-btn--pill" : "",
     className,
   ]
     .filter(Boolean)
@@ -159,7 +159,7 @@ export function MilaIconButton({
 
 /* ---------- Unified Search Field ---------- */
 
-export type MilaSearchFieldProps = Omit<
+export type MilahSearchFieldProps = Omit<
   ComponentPropsWithRef<"input">,
   "type" | "value" | "onChange" | "aria-label"
 > & {
@@ -169,7 +169,7 @@ export type MilaSearchFieldProps = Omit<
   onChange(value: string): void;
 };
 
-export function MilaSearchField({
+export function MilahSearchField({
   label,
   placeholder = label,
   icon = "search",
@@ -177,9 +177,9 @@ export function MilaSearchField({
   onChange,
   className = "",
   ...inputProps
-}: MilaSearchFieldProps) {
+}: MilahSearchFieldProps) {
   return (
-    <label className={`mila-search-field ${className}`.trim()}>
+    <label className={`milah-search-field ${className}`.trim()}>
       <Icon name={icon} size={14} />
       <input
         {...inputProps}
@@ -194,7 +194,7 @@ export function MilaSearchField({
       {value ? (
         <button
           type="button"
-          className="mila-search-clear"
+          className="milah-search-clear"
           aria-label={t("Effacer la recherche", "Clear search")}
           onClick={() => onChange("")}
         >
@@ -207,13 +207,13 @@ export function MilaSearchField({
 
 /* ---------- Custom macOS Frosted Dropdown Select ---------- */
 
-export interface MilaSelectOption<T extends string> {
+export interface MilahSelectOption<T extends string> {
   value: T;
   label: string;
   icon?: IconName;
 }
 
-export function MilaSelect<T extends string>({
+export function MilahSelect<T extends string>({
   value,
   options,
   onChange,
@@ -222,7 +222,7 @@ export function MilaSelect<T extends string>({
   align = "left",
 }: {
   value: T;
-  options: MilaSelectOption<T>[];
+  options: MilahSelectOption<T>[];
   onChange(value: T): void;
   label: string;
   variant?: "quiet" | "bordered";
@@ -239,7 +239,7 @@ export function MilaSelect<T extends string>({
       anchor={
         <button
           type="button"
-          className={`mila-select-trigger mila-select-trigger--${variant}`}
+          className={`milah-select-trigger milah-select-trigger--${variant}`}
           aria-label={label}
           aria-haspopup="menu"
           aria-expanded={open}
@@ -247,7 +247,7 @@ export function MilaSelect<T extends string>({
         >
           {current?.icon ? <Icon name={current.icon} size={14} /> : null}
           <span>{current?.label}</span>
-          <ChevronDown size={13} strokeWidth={1.75} className="mila-select-chevron" />
+          <ChevronDown size={13} strokeWidth={1.75} className="milah-select-chevron" />
         </button>
       }
     >
@@ -259,17 +259,17 @@ export function MilaSelect<T extends string>({
             type="button"
             role="menuitemradio"
             aria-checked={selected}
-            className="mila-menu-item"
+            className="milah-menu-item"
             onClick={() => {
               onChange(option.value);
               setOpen(false);
             }}
           >
-            <span className="mila-menu-item__label">
+            <span className="milah-menu-item__label">
               {option.icon ? <Icon name={option.icon} size={14} /> : null}
               <span>{option.label}</span>
             </span>
-            {selected ? <Check size={13} strokeWidth={2} className="mila-menu-item__check" /> : null}
+            {selected ? <Check size={13} strokeWidth={2} className="milah-menu-item__check" /> : null}
           </button>
         );
       })}
@@ -279,7 +279,7 @@ export function MilaSelect<T extends string>({
 
 /* ---------- Unified Filter Pills ---------- */
 
-export function MilaFilterPills<T extends string>({
+export function MilahFilterPills<T extends string>({
   value,
   options,
   onChange,
@@ -291,12 +291,12 @@ export function MilaFilterPills<T extends string>({
   label: string;
 }) {
   return (
-    <div className="mila-filter-pills" role="group" aria-label={label}>
+    <div className="milah-filter-pills" role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
-          className="mila-filter-pill"
+          className="milah-filter-pill"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
         >
@@ -314,7 +314,7 @@ export function MilaFilterPills<T extends string>({
 
 /* ---------- Unified Segmented Control ---------- */
 
-export function MilaSegmented<T extends string>({
+export function MilahSegmented<T extends string>({
   value,
   options,
   onChange,
@@ -331,7 +331,7 @@ export function MilaSegmented<T extends string>({
 
   return (
     <div
-      className={`mila-segmented ${iconsOnly ? "mila-segmented--icons" : ""}`.trim()}
+      className={`milah-segmented ${iconsOnly ? "milah-segmented--icons" : ""}`.trim()}
       role="radiogroup"
       aria-label={label}
       onKeyDown={(event) => {
@@ -371,7 +371,7 @@ export function MilaSegmented<T extends string>({
 
 /* ---------- Unified Progress Bar ---------- */
 
-export function MilaProgressBar({
+export function MilahProgressBar({
   value,
   max = 100,
   accent = false,
@@ -385,20 +385,20 @@ export function MilaProgressBar({
   const pct = Math.max(0, Math.min(100, max > 0 ? (value / max) * 100 : 0));
   return (
     <div
-      className={`mila-progress ${accent ? "mila-progress--accent" : ""} ${className}`.trim()}
+      className={`milah-progress ${accent ? "milah-progress--accent" : ""} ${className}`.trim()}
       role="progressbar"
       aria-valuenow={Math.round(pct)}
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      <div className="mila-progress__fill" style={{ width: `${pct}%` }} />
+      <div className="milah-progress__fill" style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
 /* ---------- Unified Empty State ---------- */
 
-export function MilaEmptyState({
+export function MilahEmptyState({
   icon,
   title,
   description,
@@ -410,13 +410,13 @@ export function MilaEmptyState({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mila-empty">
-      <div className="mila-empty__icon" aria-hidden="true">
+    <div className="milah-empty">
+      <div className="milah-empty__icon" aria-hidden="true">
         <Icon name={icon} size={20} />
       </div>
-      <h2 className="mila-empty__title">{title}</h2>
-      {description ? <p className="mila-empty__desc">{description}</p> : null}
-      {actions ? <div className="mila-empty__actions">{actions}</div> : null}
+      <h2 className="milah-empty__title">{title}</h2>
+      {description ? <p className="milah-empty__desc">{description}</p> : null}
+      {actions ? <div className="milah-empty__actions">{actions}</div> : null}
     </div>
   );
 }

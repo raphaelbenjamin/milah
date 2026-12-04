@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
 import {
-  MilaButton,
-  MilaDragBar,
-  MilaEmptyState,
-  MilaIconButton,
-  MilaPageHeader,
-  MilaSearchField,
-  MilaSegmented,
-} from "../components/mila";
+  MilahButton,
+  MilahDragBar,
+  MilahEmptyState,
+  MilahIconButton,
+  MilahPageHeader,
+  MilahSearchField,
+  MilahSegmented,
+} from "../components/milah";
 import { api, errorText, isTauri } from "../lib/api";
 import { exportVocabulary } from "../lib/menu";
 import { count, t } from "../lib/i18n";
@@ -67,25 +67,25 @@ export function Vocabulary() {
 
   return (
     <>
-      <MilaDragBar>
-        <MilaSearchField
+      <MilahDragBar>
+        <MilahSearchField
           label={t("Chercher un mot ou un sens", "Search vocabulary")}
           value={search}
           onChange={setSearch}
         />
         {isTauri ? (
-          <MilaButton variant="quiet" size="sm" icon="export" onClick={exportCsv} title={t("Exporter en CSV", "Export CSV")}>
+          <MilahButton variant="quiet" size="sm" icon="export" onClick={exportCsv} title={t("Exporter en CSV", "Export CSV")}>
             {t("Exporter", "Export")}
-          </MilaButton>
+          </MilahButton>
         ) : null}
-      </MilaDragBar>
+      </MilahDragBar>
       <div className="view">
-        <div className="mila-library-wrap">
-          <MilaPageHeader
+        <div className="milah-library-wrap">
+          <MilahPageHeader
             title={t("Vocabulaire", "Vocabulary")}
             meta={`${langInfo(lang).name} · ${count(total, "terme", "termes", "term", "terms")}`}
           >
-            <MilaSegmented<TermQuery["filter"]>
+            <MilahSegmented<TermQuery["filter"]>
               label={t("Filtrer", "Filter")}
               value={filter}
               onChange={setFilter}
@@ -97,10 +97,10 @@ export function Vocabulary() {
                 { value: "all", label: t("Tous", "All") },
               ]}
             />
-          </MilaPageHeader>
+          </MilahPageHeader>
 
           {!loading && items.length === 0 ? (
-            <MilaEmptyState
+            <MilahEmptyState
               icon="vocab"
               title={search.trim() ? t("Aucun résultat", "No matches") : t("Aucun terme", "No terms yet")}
               description={
@@ -110,9 +110,9 @@ export function Vocabulary() {
               }
               actions={
                 search.trim() ? (
-                  <MilaButton variant="secondary" size="sm" onClick={() => setSearch("")}>
+                  <MilahButton variant="secondary" size="sm" onClick={() => setSearch("")}>
                     {t("Effacer", "Clear search")}
-                  </MilaButton>
+                  </MilahButton>
                 ) : undefined
               }
             />
@@ -128,14 +128,14 @@ export function Vocabulary() {
                 <div key={tm.term} className="vocab-row" role="row">
                   <span className="vocab-term" role="cell" lang={lang} dir="auto">
                     <span>{tm.term}</span>
-                    <MilaIconButton
+                    <MilahIconButton
                       size="sm"
                       onClick={() => void pronounce(tm.term, lang, settings[`voice_${lang}`])}
                       aria-label={t(`Prononcer ${tm.term}`, `Pronounce ${tm.term}`)}
                       title={t(`Prononcer ${tm.term}`, `Pronounce ${tm.term}`)}
                     >
                       <Icon name="speaker" size={14} />
-                    </MilaIconButton>
+                    </MilahIconButton>
                   </span>
                   <span className="vocab-tr" role="cell" dir="auto">
                     {tm.translation || <span className="muted">·</span>}
@@ -167,9 +167,9 @@ export function Vocabulary() {
 
           {items.length < total ? (
             <div style={{ display: "flex", justifyContent: "center", padding: 20 }}>
-              <MilaButton variant="secondary" onClick={() => void load(items.length)} disabled={loading}>
+              <MilahButton variant="secondary" onClick={() => void load(items.length)} disabled={loading}>
                 {t("Afficher plus", "Show more")}
-              </MilaButton>
+              </MilahButton>
             </div>
           ) : null}
         </div>

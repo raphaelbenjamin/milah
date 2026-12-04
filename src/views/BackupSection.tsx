@@ -120,7 +120,7 @@ function BackupRow({ info }: { info: BackupInfo }) {
             <i style={{ width: `${pct}%` }} />
           </div>
         )}
-        {info.newer && <span className="backup-warn">{t("Faite par une version plus récente de Mila : mettez Mila à jour pour la restaurer.", "Made by a newer version of Mila: update Mila to restore it.")}</span>}
+        {info.newer && <span className="backup-warn">{t("Faite par une version plus récente de Milah : mettez Milah à jour pour la restaurer.", "Made by a newer version of Milah: update Milah to restore it.")}</span>}
       </div>
       {info.versions.length > 0 && !progress && (
         <select className="select" value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("Version à restaurer", "Version to restore")}>
@@ -254,8 +254,8 @@ function PlacePicker({ s, onPick }: { s: BackupStatus; onPick(dir: string): Prom
           >
             <p>
               {t(
-                `${missing.name} n'est pas installé sur ce Mac. Installez l'app ${missing.name} et connectez-vous : il apparaîtra ici, prêt à recevoir la sauvegarde. Mila n'a besoin d'aucun mot de passe.`,
-                `${missing.name} isn't installed on this Mac. Install the ${missing.name} app and sign in: it will show up here, ready to receive the backup. Mila needs no password.`,
+                `${missing.name} n'est pas installé sur ce Mac. Installez l'app ${missing.name} et connectez-vous : il apparaîtra ici, prêt à recevoir la sauvegarde. Milah n'a besoin d'aucun mot de passe.`,
+                `${missing.name} isn't installed on this Mac. Install the ${missing.name} app and sign in: it will show up here, ready to receive the backup. Milah needs no password.`,
               )}
             </p>
             {isTauri && (
@@ -271,7 +271,7 @@ function PlacePicker({ s, onPick }: { s: BackupStatus; onPick(dir: string): Prom
 }
 
 /**
- * iPhone et iPad : un seul emplacement, le dossier « Mila » d'iCloud Drive choisi dans
+ * iPhone et iPad : un seul emplacement, le dossier « Milah » d'iCloud Drive choisi dans
  * l'app Fichiers (celui où le Mac sauvegarde déjà ; chaque appareil y a son dossier).
  */
 function IosPlace({ s, onPick }: { s: BackupStatus; onPick(dir: string): Promise<void> }) {
@@ -294,7 +294,7 @@ function IosPlace({ s, onPick }: { s: BackupStatus; onPick(dir: string): Promise
     <div className="ios-place">
       <span className="place-glyph">{busy ? <Orb size={16} /> : <Icon name="cloud" size={20} />}</span>
       <div className="grow">
-        <strong>{s.dir ? placeLabel(s) : t("Le dossier « Mila » de votre sauvegarde", "The “Mila” folder of your backup")}</strong>
+        <strong>{s.dir ? placeLabel(s) : t("Le dossier « Milah » de votre sauvegarde", "The “Milah” folder of your backup")}</strong>
         <span>
           {s.dir
             ? t("Choisi dans l'app Fichiers. Vos autres appareils y sauvegardent aussi.", "Chosen in the Files app. Your other devices back up there too.")
@@ -369,9 +369,9 @@ export function BackupSection() {
     setImportingOriginal(true);
     try {
       if (!await confirmAsk(
-        t("Copier les leçons, le vocabulaire et la progression de Lumen vers Mila ? Les deux bibliothèques restent séparées.",
-          "Copy lessons, vocabulary and progress from Lumen into Mila? The two libraries will remain separate."),
-        "Mila", t("Copier", "Copy"),
+        t("Copier les leçons, le vocabulaire et la progression de Lumen vers Milah ? Les deux bibliothèques restent séparées.",
+          "Copy lessons, vocabulary and progress from Lumen into Milah? The two libraries will remain separate."),
+        "Milah", t("Copier", "Copy"),
       )) return;
       const result = await api().backupImportOriginal(copyMedia);
       await reloadProgress();
@@ -434,7 +434,7 @@ export function BackupSection() {
           <div className="set-row">
             <div className="grow">
               <strong>{t("Importer depuis Lumen", "Import from Lumen")}</strong>
-              <span>{t("Fusionne vos bibliothèques dans Mila.", "Adds your original library to Mila.")}</span>
+              <span>{t("Fusionne vos bibliothèques dans Milah.", "Adds your original library to Milah.")}</span>
               <label>
                 <input type="checkbox" checked={copyMedia} disabled={importingOriginal} onChange={(e) => setCopyMedia(e.target.checked)} />
                 {" "}{t("Copier aussi les fichiers audio, vidéos et couvertures", "Also copy audio, video and covers")}
@@ -492,7 +492,7 @@ export function BackupSection() {
               {s.dir
                 ? placeLabel(s)
                 : isIOS
-                  ? t("Choisissez ci-dessous le dossier « Mila » où votre\u00a0Mac sauvegarde.", "Choose below the “Mila” folder your\u00a0Mac backs up to.")
+                  ? t("Choisissez ci-dessous le dossier « Milah » où votre\u00a0Mac sauvegarde.", "Choose below the “Milah” folder your\u00a0Mac backs up to.")
                   : isWindows
                   ? t("Choisissez où sauvegarder : OneDrive, un autre nuage ou un dossier.", "Choose where to back up: OneDrive, another cloud or a folder.")
                   : t(
@@ -512,7 +512,7 @@ export function BackupSection() {
         <div className="set-row backup-foot">
           <span className="backup-note">
             {t(
-              "Toutes les 10 minutes pendant que vous lisez, et en quittant Mila. Les versions des 14 derniers jours restent disponibles.",
+              "Toutes les 10 minutes pendant que vous lisez, et en quittant Milah. Les versions des 14 derniers jours restent disponibles.",
               "Backs up every 10 minutes while you read and when you quit. Keeps 14 days of versions.",
             )}
           </span>
@@ -545,8 +545,8 @@ export function BackupSection() {
               <div className="grow">
                 <span>
                   {isIOS
-                    ? t("Votre progression est sur votre\u00a0Mac ? Choisissez d'abord le dossier « Mila » de sa sauvegarde.", "Your progress is on your\u00a0Mac? First choose the “Mila” folder of its backup.")
-                    : t("Vous avez déjà utilisé Mila sur un autre Mac ?", "Have you used Mila on another Mac before?")}
+                    ? t("Votre progression est sur votre\u00a0Mac ? Choisissez d'abord le dossier « Milah » de sa sauvegarde.", "Your progress is on your\u00a0Mac? First choose the “Milah” folder of its backup.")
+                    : t("Vous avez déjà utilisé Milah sur un autre Mac ?", "Have you used Milah on another Mac before?")}
                 </span>
               </div>
               <button className="btn sm soft" disabled={listing || !s.dir} onClick={() => void load()}>

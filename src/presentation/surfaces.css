@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Mila Shared Liquid Glass & Reading Room Surface System
+   Milah Shared Liquid Glass & Reading Room Surface System
    Extends Codex's src/presentation/ palette and controls across all views.
    ========================================================================== */
 
@@ -59,13 +59,13 @@
   background: var(--room-paper);
 }
 
-.app.immersive .mila-route {
+.app.immersive .milah-route {
   background: var(--room-paper);
   color: var(--room-ink);
   font-family: var(--room-font);
 }
 
-.app.immersive:not(.compact) .mila-route:not([data-view="reader"]) {
+.app.immersive:not(.compact) .milah-route:not([data-view="reader"]) {
   padding-block-end: var(--dock-clearance);
 }
 
@@ -97,18 +97,18 @@
 
 /* ---------- Window Bar & Unified Page Headings ---------- */
 
-.mila-window-bar {
+.milah-window-bar {
   background: var(--room-paper);
   color: var(--room-ink);
   font-family: var(--room-font);
 }
 
-.mila-window-bar strong {
+.milah-window-bar strong {
   font-weight: 600;
   letter-spacing: -0.015em;
 }
 
-.mila-window-actions {
+.milah-window-actions {
   gap: 8px;
 }
 
@@ -209,13 +209,13 @@
 :is(.app.immersive, .ob) .btn:active:not(:disabled),
 .sheet .btn:active:not(:disabled),
 .app.immersive .icon-btn:active:not(:disabled),
-.mila-tool:active:not(:disabled) {
+.milah-tool:active:not(:disabled) {
   transform: scale(0.97);
 }
 
 :is(.app.immersive, .ob) .btn:disabled,
 .sheet .btn:disabled,
-.mila-tool:disabled,
+.milah-tool:disabled,
 .app.immersive .icon-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
@@ -224,8 +224,8 @@
 :is(.app.immersive, .ob) .btn:focus-visible,
 .sheet .btn:focus-visible,
 .app.immersive .icon-btn:focus-visible,
-.mila-tool:focus-visible,
-.mila-picker:focus-visible,
+.milah-tool:focus-visible,
+.milah-picker:focus-visible,
 .pl-open:focus-visible,
 .ob :is(.ob-card, .ob-flag, .ob-me-opt):focus-visible,
 .sheet .segmented button:focus-visible,
@@ -595,12 +595,12 @@
   display: none;
 }
 
-.set-nav > .mila-search {
+.set-nav > .milah-search {
   min-height: 32px;
   margin-block-end: 10px;
 }
 
-.set-nav > .mila-search input {
+.set-nav > .milah-search input {
   width: 100%;
   min-width: 0;
 }
@@ -679,13 +679,13 @@
   :is(.app.immersive, .ob) .btn,
   .sheet .btn,
   .app.immersive .icon-btn,
-  .mila-tool {
+  .milah-tool {
     transition: none;
   }
   :is(.app.immersive, .ob) .btn:active:not(:disabled),
   .sheet .btn:active:not(:disabled),
   .app.immersive .icon-btn:active:not(:disabled),
-  .mila-tool:active:not(:disabled) {
+  .milah-tool:active:not(:disabled) {
     transform: none;
   }
 }

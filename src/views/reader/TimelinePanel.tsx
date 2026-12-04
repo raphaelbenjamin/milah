@@ -1,6 +1,6 @@
 import { Glass } from "open-glass-ui";
 import { Icon } from "../../components/Icon";
-import { MilaButton, MilaIconButton } from "../../components/mila";
+import { MilahButton, MilahIconButton } from "../../components/milah";
 import { t } from "../../lib/i18n";
 import type { TimelineEvent, TimelineLength } from "../../lib/types";
 
@@ -36,40 +36,40 @@ export function TimelinePanel({
 
   return (
     <section className="reader-timeline" aria-label={t("Chronologie", "Timeline")}>
-      <div className="mila-inspector-head">
-        <div className="mila-inspector-head__meta">
-          <span className="mila-inspector-head__title">{t("Chronologie", "Timeline")}</span>
-          <span className="mila-inspector-page-pill num">
+      <div className="milah-inspector-head">
+        <div className="milah-inspector-head__meta">
+          <span className="milah-inspector-head__title">{t("Chronologie", "Timeline")}</span>
+          <span className="milah-inspector-page-pill num">
             {t("Page", "Page")} {page + 1} / {pageStarts.length}
           </span>
         </div>
-        <div className="mila-inspector-head__actions">
+        <div className="milah-inspector-head__actions">
           {length && current && (
-            <MilaIconButton
+            <MilahIconButton
               size="sm"
               onClick={onRegenerate}
               aria-label={t("Régénérer la chronologie", "Regenerate timeline")}
               title={t("Régénérer", "Regenerate")}
             >
               <Icon name="refresh" size={14} />
-            </MilaIconButton>
+            </MilahIconButton>
           )}
           {onClose && (
-            <MilaIconButton
+            <MilahIconButton
               size="sm"
               onClick={onClose}
               aria-label={t("Fermer la chronologie", "Close timeline")}
               title={t("Fermer", "Close")}
             >
               <Icon name="close" size={14} />
-            </MilaIconButton>
+            </MilahIconButton>
           )}
         </div>
       </div>
 
-      <div className="mila-timeline-controls">
-        <Glass material="frosted" className="mila-timeline-glass">
-          <div className="mila-timeline-seg" role="radiogroup" aria-label={t("Longueur du résumé", "Summary length")}>
+      <div className="milah-timeline-controls">
+        <Glass material="frosted" className="milah-timeline-glass">
+          <div className="milah-timeline-seg" role="radiogroup" aria-label={t("Longueur du résumé", "Summary length")}>
             {lengths.map((opt) => {
               const active = length === opt.value;
               return (
@@ -88,7 +88,7 @@ export function TimelinePanel({
             })}
           </div>
         </Glass>
-        <details className="mila-timeline-settings">
+        <details className="milah-timeline-settings">
           <summary>{t("Réglages de la chronologie", "Timeline settings")}</summary>
           <label>
             <input type="checkbox" checked={showPreviews} onChange={(event) => {
@@ -99,17 +99,17 @@ export function TimelinePanel({
         </details>
       </div>
 
-      <div className="mila-timeline-body">
+      <div className="milah-timeline-body">
         {!length && (
-          <div className="mila-inspector-empty mila-inspector-empty--compact">
-            <p className="mila-inspector-empty__hint">
+          <div className="milah-inspector-empty milah-inspector-empty--compact">
+            <p className="milah-inspector-empty__hint">
               {t("Choisissez une longueur pour résumer cette leçon.", "Choose a summary length for this lesson.")}
             </p>
           </div>
         )}
 
         {length && !current && (
-          <div className="mila-timeline-loading" role="status">
+          <div className="milah-timeline-loading" role="status">
             <div className="skeleton" style={{ height: 14, width: "78%" }} />
             <div className="skeleton" style={{ height: 14, width: "92%" }} />
             <div className="skeleton" style={{ height: 14, width: "64%" }} />
@@ -118,16 +118,16 @@ export function TimelinePanel({
         )}
 
         {current?.error && (
-          <div className="mila-timeline-error" role="status">
+          <div className="milah-timeline-error" role="status">
             <p>{current.error}</p>
-            <MilaButton variant="secondary" size="sm" icon="refresh" onClick={onRegenerate}>
+            <MilahButton variant="secondary" size="sm" icon="refresh" onClick={onRegenerate}>
               {t("Réessayer", "Retry")}
-            </MilaButton>
+            </MilahButton>
           </div>
         )}
 
         {current?.events && (
-          <ol className="mila-timeline-list" aria-label={t("Événements de la leçon", "Lesson events")}>
+          <ol className="milah-timeline-list" aria-label={t("Événements de la leçon", "Lesson events")}>
             {current.events.map((event, index) => {
               const first = pageOf(event.start);
               const last = pageOf(event.end - 1);

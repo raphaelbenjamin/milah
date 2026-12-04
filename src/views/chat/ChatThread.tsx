@@ -136,7 +136,7 @@ interface PracticeRow {
 }
 
 function parsePractice(content: string): PracticeRow[] | null {
-  const block = /^```(?:mila|umbra)-practice\n(.+)\n```$/s.exec(content);
+  const block = /^```(?:milah?|umbra)-practice\n(.+)\n```$/s.exec(content);
   if (!block) return null;
   try {
     const rows: unknown = JSON.parse(block[1]);
@@ -240,7 +240,7 @@ function Live({ p, withLesson }: { p: Pending; withLesson: boolean }) {
             transition={{ duration: 0.12 }}
           >
             <span className="ember" />
-            <span className="shimmer">{withLesson ? t("Mila relit la leçon…", "Mila is rereading the lesson…") : t("Mila prépare sa réponse…", "Mila is preparing an answer…")}</span>
+            <span className="shimmer">{withLesson ? t("Milah relit la leçon…", "Milah is rereading the lesson…") : t("Milah prépare sa réponse…", "Milah is preparing an answer…")}</span>
           </motion.div>
         )}
         {p.phase !== "read" && p.think && <Thought text={p.thought} secs={p.thoughtSecs} live={p.phase === "think"} since={p.since} />}

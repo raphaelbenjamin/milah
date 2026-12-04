@@ -1,4 +1,4 @@
-# Mila Design Rules & Calibration Log
+# Milah Design Rules & Calibration Log
 
 This document encodes **Part A (deterministic De-sloppify checks)** and **Part B (calibrated taste rules)** so every visual pass stays cohesive without repeating the same visual feedback.
 
@@ -34,7 +34,7 @@ Run these checks before handing off any UI milestone or view:
 ### 6. Motion & Accessibility
 - **Purposeful speed:** Standard UI transitions ≤ `220ms` (`--ease-out`); springs stay crisp with minimal overshoot (`stiffness: 420–500`, `damping: 32–38`).
 - **Reduced motion:** Respect `prefers-reduced-motion: reduce` for transitions and animations.
-- **Keyboard & tooltips:** Every icon-only button requires a labeled tooltip (`title`) and `aria-label`. Visible `:focus-visible` rings must remain clear on all interactive controls, and every keyboard shortcut in [`mila/parity_inventory.md`](mila/parity_inventory.md) must remain active.
+- **Keyboard & tooltips:** Every icon-only button requires a labeled tooltip (`title`) and `aria-label`. Visible `:focus-visible` rings must remain clear on all interactive controls, and every keyboard shortcut in [`milah/parity_inventory.md`](milah/parity_inventory.md) must remain active.
 
 ---
 

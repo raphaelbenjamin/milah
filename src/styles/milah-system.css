@@ -1,147 +1,147 @@
 /* ==========================================================================
-   Mila Design System — Unified macOS / Liquid Glass Component Architecture
+   Milah Design System — Unified macOS / Liquid Glass Component Architecture
    Single visual language aligned with ImmersiveDock across all views.
    ========================================================================== */
 
 :root {
-  --mila-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
-  --mila-font-read: "Literata Variable", "Newsreader Variable", Georgia, serif;
+  --milah-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  --milah-font-read: "Literata Variable", "Newsreader Variable", Georgia, serif;
 
   /* Calm, paper-warm light palette (Things / Apple Books inspired) */
-  --mila-canvas: #f7f7f5;
-  --mila-surface: #ffffff;
-  --mila-surface-subtle: rgba(28, 30, 26, 0.04);
-  --mila-surface-hover: rgba(28, 30, 26, 0.075);
-  --mila-surface-active: rgba(28, 30, 26, 0.11);
+  --milah-canvas: #f7f7f5;
+  --milah-surface: #ffffff;
+  --milah-surface-subtle: rgba(28, 30, 26, 0.04);
+  --milah-surface-hover: rgba(28, 30, 26, 0.075);
+  --milah-surface-active: rgba(28, 30, 26, 0.11);
 
-  --mila-ink: #1b1d1a;
-  --mila-ink-secondary: #5c605a;
-  --mila-ink-tertiary: #8c9089;
+  --milah-ink: #1b1d1a;
+  --milah-ink-secondary: #5c605a;
+  --milah-ink-tertiary: #8c9089;
 
-  --mila-hairline: rgba(28, 30, 26, 0.09);
-  --mila-hairline-strong: rgba(28, 30, 26, 0.16);
+  --milah-hairline: rgba(28, 30, 26, 0.09);
+  --milah-hairline-strong: rgba(28, 30, 26, 0.16);
 
   /* Accent & selection aligned with ImmersiveDock's serene tone */
-  --mila-accent: #1d4ed8;
-  --mila-accent-hover: #1e40af;
-  --mila-accent-soft: rgba(29, 78, 216, 0.1);
-  --mila-accent-ink: #ffffff;
-  --mila-selected-pill: rgba(28, 30, 26, 0.085);
+  --milah-accent: #1d4ed8;
+  --milah-accent-hover: #1e40af;
+  --milah-accent-soft: rgba(29, 78, 216, 0.1);
+  --milah-accent-ink: #ffffff;
+  --milah-selected-pill: rgba(28, 30, 26, 0.085);
 
   /* Liquid Glass — strictly for floating chrome, popovers, sheets, bars */
-  --mila-glass: rgba(252, 252, 250, 0.8);
-  --mila-glass-strong: rgba(254, 254, 252, 0.92);
-  --mila-glass-border: rgba(255, 255, 255, 0.65);
-  --mila-glass-ring: rgba(28, 30, 26, 0.1);
-  --mila-glass-shadow:
+  --milah-glass: rgba(252, 252, 250, 0.8);
+  --milah-glass-strong: rgba(254, 254, 252, 0.92);
+  --milah-glass-border: rgba(255, 255, 255, 0.65);
+  --milah-glass-ring: rgba(28, 30, 26, 0.1);
+  --milah-glass-shadow:
     0 12px 32px rgba(20, 22, 18, 0.1),
     0 2px 6px rgba(20, 22, 18, 0.05),
     inset 0 0.5px 0 rgba(255, 255, 255, 0.8);
 
-  --mila-card-shadow:
+  --milah-card-shadow:
     0 1px 2px rgba(20, 22, 18, 0.04),
-    0 0 0 1px var(--mila-hairline);
-  --mila-cover-shadow:
+    0 0 0 1px var(--milah-hairline);
+  --milah-cover-shadow:
     0 4px 14px rgba(20, 22, 18, 0.08),
     0 1px 3px rgba(20, 22, 18, 0.06);
-  --mila-cover-shadow-hover:
+  --milah-cover-shadow-hover:
     0 12px 28px rgba(20, 22, 18, 0.13),
     0 2px 6px rgba(20, 22, 18, 0.07);
 
-  --mila-radius-xs: 6px;
-  --mila-radius-sm: 8px;
-  --mila-radius-md: 12px;
-  --mila-radius-lg: 16px;
-  --mila-radius-pill: 999px;
+  --milah-radius-xs: 6px;
+  --milah-radius-sm: 8px;
+  --milah-radius-md: 12px;
+  --milah-radius-lg: 16px;
+  --milah-radius-pill: 999px;
 
-  --mila-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --mila-dock-clearance: 88px;
+  --milah-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --milah-dock-clearance: 88px;
 }
 
 :root[data-theme="dark"] {
-  --mila-canvas: #181918;
-  --mila-surface: #222321;
-  --mila-surface-subtle: rgba(244, 244, 238, 0.06);
-  --mila-surface-hover: rgba(244, 244, 238, 0.105);
-  --mila-surface-active: rgba(244, 244, 238, 0.15);
+  --milah-canvas: #181918;
+  --milah-surface: #222321;
+  --milah-surface-subtle: rgba(244, 244, 238, 0.06);
+  --milah-surface-hover: rgba(244, 244, 238, 0.105);
+  --milah-surface-active: rgba(244, 244, 238, 0.15);
 
-  --mila-ink: #f2f2ec;
-  --mila-ink-secondary: #a7a9a2;
-  --mila-ink-tertiary: #767871;
+  --milah-ink: #f2f2ec;
+  --milah-ink-secondary: #a7a9a2;
+  --milah-ink-tertiary: #767871;
 
-  --mila-hairline: rgba(244, 244, 238, 0.1);
-  --mila-hairline-strong: rgba(244, 244, 238, 0.18);
+  --milah-hairline: rgba(244, 244, 238, 0.1);
+  --milah-hairline-strong: rgba(244, 244, 238, 0.18);
 
-  --mila-accent: #60a5fa;
-  --mila-accent-hover: #93c5fd;
-  --mila-accent-soft: rgba(96, 165, 250, 0.16);
-  --mila-accent-ink: #0c1220;
-  --mila-selected-pill: rgba(244, 244, 238, 0.12);
+  --milah-accent: #60a5fa;
+  --milah-accent-hover: #93c5fd;
+  --milah-accent-soft: rgba(96, 165, 250, 0.16);
+  --milah-accent-ink: #0c1220;
+  --milah-selected-pill: rgba(244, 244, 238, 0.12);
 
-  --mila-glass: rgba(34, 35, 33, 0.8);
-  --mila-glass-strong: rgba(38, 39, 36, 0.92);
-  --mila-glass-border: rgba(255, 255, 255, 0.12);
-  --mila-glass-ring: rgba(0, 0, 0, 0.36);
-  --mila-glass-shadow:
+  --milah-glass: rgba(34, 35, 33, 0.8);
+  --milah-glass-strong: rgba(38, 39, 36, 0.92);
+  --milah-glass-border: rgba(255, 255, 255, 0.12);
+  --milah-glass-ring: rgba(0, 0, 0, 0.36);
+  --milah-glass-shadow:
     0 16px 40px rgba(0, 0, 0, 0.45),
     0 2px 8px rgba(0, 0, 0, 0.28),
     inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
 
-  --mila-card-shadow:
+  --milah-card-shadow:
     0 1px 2px rgba(0, 0, 0, 0.25),
-    0 0 0 1px var(--mila-hairline);
-  --mila-cover-shadow:
+    0 0 0 1px var(--milah-hairline);
+  --milah-cover-shadow:
     0 6px 18px rgba(0, 0, 0, 0.34),
     0 1px 3px rgba(0, 0, 0, 0.22);
-  --mila-cover-shadow-hover:
+  --milah-cover-shadow-hover:
     0 14px 32px rgba(0, 0, 0, 0.48),
     0 3px 8px rgba(0, 0, 0, 0.28);
 }
 
 /* Bridge into legacy custom properties so every untouched subsystem harmonizes */
 :is(.app.immersive, .ob) {
-  --room-paper: var(--mila-canvas);
-  --room-elev: var(--mila-surface);
-  --room-ink: var(--mila-ink);
-  --room-muted: var(--mila-ink-secondary);
-  --room-rule: var(--mila-hairline);
-  --room-rule-strong: var(--mila-hairline-strong);
-  --room-fill: var(--mila-surface-subtle);
-  --room-fill-hover: var(--mila-surface-hover);
-  --room-glass: var(--mila-glass);
-  --room-glass-strong: var(--mila-glass-strong);
-  --room-selected: var(--mila-selected-pill);
-  --room-shadow: var(--mila-glass-shadow);
-  --room-font: var(--mila-font);
+  --room-paper: var(--milah-canvas);
+  --room-elev: var(--milah-surface);
+  --room-ink: var(--milah-ink);
+  --room-muted: var(--milah-ink-secondary);
+  --room-rule: var(--milah-hairline);
+  --room-rule-strong: var(--milah-hairline-strong);
+  --room-fill: var(--milah-surface-subtle);
+  --room-fill-hover: var(--milah-surface-hover);
+  --room-glass: var(--milah-glass);
+  --room-glass-strong: var(--milah-glass-strong);
+  --room-selected: var(--milah-selected-pill);
+  --room-shadow: var(--milah-glass-shadow);
+  --room-font: var(--milah-font);
 
-  --bg: var(--mila-canvas);
-  --bg-elev: var(--mila-surface);
-  --panel: var(--mila-surface);
-  --raised: var(--mila-surface);
-  --text: var(--mila-ink);
-  --muted: var(--mila-ink-secondary);
-  --faint: var(--mila-ink-tertiary);
-  --border: var(--mila-hairline);
-  --border-strong: var(--mila-hairline-strong);
-  --chip: var(--mila-surface-subtle);
-  --chip-hover: var(--mila-surface-hover);
-  --accent: var(--mila-accent);
-  --accent-hover: var(--mila-accent-hover);
-  --accent-soft: var(--mila-accent-soft);
-  --on-accent: var(--mila-accent-ink);
-  --dock-clearance: var(--mila-dock-clearance);
-  --font-ui: var(--mila-font);
-  --font-display: var(--mila-font);
-  font-family: var(--mila-font);
-  color: var(--mila-ink);
-  background: var(--mila-canvas);
+  --bg: var(--milah-canvas);
+  --bg-elev: var(--milah-surface);
+  --panel: var(--milah-surface);
+  --raised: var(--milah-surface);
+  --text: var(--milah-ink);
+  --muted: var(--milah-ink-secondary);
+  --faint: var(--milah-ink-tertiary);
+  --border: var(--milah-hairline);
+  --border-strong: var(--milah-hairline-strong);
+  --chip: var(--milah-surface-subtle);
+  --chip-hover: var(--milah-surface-hover);
+  --accent: var(--milah-accent);
+  --accent-hover: var(--milah-accent-hover);
+  --accent-soft: var(--milah-accent-soft);
+  --on-accent: var(--milah-accent-ink);
+  --dock-clearance: var(--milah-dock-clearance);
+  --font-ui: var(--milah-font);
+  --font-display: var(--milah-font);
+  font-family: var(--milah-font);
+  color: var(--milah-ink);
+  background: var(--milah-canvas);
 }
 
 /* ==========================================================================
    1. Unified Window Drag Strip & Single Page Header (Zero Double-Headers)
    ========================================================================== */
 
-.mila-drag-bar {
+.milah-drag-bar {
   height: 44px;
   flex: none;
   display: flex;
@@ -154,24 +154,24 @@
   -webkit-user-select: none;
 }
 
-.mila-drag-bar__leading {
+.milah-drag-bar__leading {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.mila-drag-bar__title {
+.milah-drag-bar__title {
   font-size: 13px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mila-drag-bar__actions {
+.milah-drag-bar__actions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -179,38 +179,38 @@
 }
 
 /* Persistent Top-Right Utilities (Progress & Settings) */
-.mila-top-utils {
+.milah-top-utils {
   display: inline-flex;
   align-items: center;
   gap: 2px;
 }
 
-.mila-top-util-btn {
+.milah-top-util-btn {
   width: auto;
   min-width: 30px;
   padding: 0 7px;
   gap: 4px;
-  border-radius: var(--mila-radius-pill);
+  border-radius: var(--milah-radius-pill);
 }
 
-.mila-top-util-btn[aria-current="page"] {
-  background: var(--mila-selected-pill);
-  color: var(--mila-ink);
+.milah-top-util-btn[aria-current="page"] {
+  background: var(--milah-selected-pill);
+  color: var(--milah-ink);
 }
 
-.mila-top-util-badge {
+.milah-top-util-badge {
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-top-util-btn[aria-current="page"] .mila-top-util-badge {
-  color: var(--mila-ink);
+.milah-top-util-btn[aria-current="page"] .milah-top-util-badge {
+  color: var(--milah-ink);
 }
 
 /* Clean, borderless Things-style page header inside scroll container */
-.mila-page-head {
+.milah-page-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -218,29 +218,29 @@
   margin-bottom: 24px;
 }
 
-.mila-page-head__left {
+.milah-page-head__left {
   min-width: 0;
 }
 
-.mila-page-head__title {
+.milah-page-head__title {
   margin: 0;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: clamp(26px, 2.5vw, 32px);
   font-weight: 680;
   line-height: 1.12;
   letter-spacing: -0.032em;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
-.mila-page-head__meta {
+.milah-page-head__meta {
   margin: 6px 0 0;
   font-size: 13px;
   line-height: 1.4;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   font-variant-numeric: tabular-nums;
 }
 
-.mila-page-head__right {
+.milah-page-head__right {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -251,197 +251,197 @@
    2. Shared Interactive Primitives (Buttons, IconButtons, Search, Select)
    ========================================================================== */
 
-.mila-btn {
+.milah-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: 32px;
   padding: 0 12px;
-  border-radius: var(--mila-radius-sm);
+  border-radius: var(--milah-radius-sm);
   border: 1px solid transparent;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
   -webkit-user-select: none;
   transition:
-    background-color 130ms var(--mila-ease),
-    border-color 130ms var(--mila-ease),
-    color 130ms var(--mila-ease),
-    transform 110ms var(--mila-ease),
-    opacity 130ms var(--mila-ease);
+    background-color 130ms var(--milah-ease),
+    border-color 130ms var(--milah-ease),
+    color 130ms var(--milah-ease),
+    transform 110ms var(--milah-ease),
+    opacity 130ms var(--milah-ease);
 }
 
-.mila-btn--sm {
+.milah-btn--sm {
   height: 28px;
   padding: 0 10px;
   font-size: 12.5px;
   border-radius: 7px;
 }
 
-.mila-btn--pill {
-  border-radius: var(--mila-radius-pill);
+.milah-btn--pill {
+  border-radius: var(--milah-radius-pill);
 }
 
-.mila-btn--primary {
-  background: var(--mila-ink);
-  color: var(--mila-canvas);
+.milah-btn--primary {
+  background: var(--milah-ink);
+  color: var(--milah-canvas);
 }
 
-.mila-btn--primary:hover:not(:disabled) {
+.milah-btn--primary:hover:not(:disabled) {
   opacity: 0.9;
 }
 
-.mila-btn--secondary {
-  background: var(--mila-surface);
-  border-color: var(--mila-hairline-strong);
-  color: var(--mila-ink);
+.milah-btn--secondary {
+  background: var(--milah-surface);
+  border-color: var(--milah-hairline-strong);
+  color: var(--milah-ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
-.mila-btn--secondary:hover:not(:disabled) {
-  background: var(--mila-surface-hover);
-  border-color: var(--mila-hairline-strong);
+.milah-btn--secondary:hover:not(:disabled) {
+  background: var(--milah-surface-hover);
+  border-color: var(--milah-hairline-strong);
 }
 
-.mila-btn--quiet {
+.milah-btn--quiet {
   background: transparent;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-btn--quiet:hover:not(:disabled) {
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+.milah-btn--quiet:hover:not(:disabled) {
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
 }
 
-.mila-btn--quiet[aria-pressed="true"] {
-  background: var(--mila-selected-pill);
-  color: var(--mila-ink);
+.milah-btn--quiet[aria-pressed="true"] {
+  background: var(--milah-selected-pill);
+  color: var(--milah-ink);
 }
 
-.mila-btn--danger {
+.milah-btn--danger {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
 }
 
-.mila-btn--danger:hover:not(:disabled) {
+.milah-btn--danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--danger) 18%, transparent);
 }
 
-.mila-btn:active:not(:disabled),
-.mila-icon-btn:active:not(:disabled),
-.mila-select-trigger:active:not(:disabled) {
+.milah-btn:active:not(:disabled),
+.milah-icon-btn:active:not(:disabled),
+.milah-select-trigger:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-.mila-btn:disabled,
-.mila-icon-btn:disabled,
-.mila-select-trigger:disabled {
+.milah-btn:disabled,
+.milah-icon-btn:disabled,
+.milah-select-trigger:disabled {
   opacity: 0.42;
   cursor: default;
 }
 
-.mila-btn:focus-visible,
-.mila-icon-btn:focus-visible,
-.mila-select-trigger:focus-visible,
-.mila-segmented button:focus-visible {
-  outline: 2px solid var(--mila-accent);
+.milah-btn:focus-visible,
+.milah-icon-btn:focus-visible,
+.milah-select-trigger:focus-visible,
+.milah-segmented button:focus-visible {
+  outline: 2px solid var(--milah-accent);
   outline-offset: 2px;
 }
 
-.mila-icon-btn {
+.milah-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 30px;
   height: 30px;
   padding: 0;
-  border-radius: var(--mila-radius-sm);
+  border-radius: var(--milah-radius-sm);
   border: 0;
   background: transparent;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
   flex: none;
   transition:
-    background-color 130ms var(--mila-ease),
-    color 130ms var(--mila-ease),
-    transform 110ms var(--mila-ease);
+    background-color 130ms var(--milah-ease),
+    color 130ms var(--milah-ease),
+    transform 110ms var(--milah-ease);
 }
 
-.mila-icon-btn--sm {
+.milah-icon-btn--sm {
   width: 26px;
   height: 26px;
   border-radius: 6px;
 }
 
-.mila-icon-btn--pill {
-  border-radius: var(--mila-radius-pill);
+.milah-icon-btn--pill {
+  border-radius: var(--milah-radius-pill);
 }
 
-.mila-icon-btn:hover:not(:disabled) {
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+.milah-icon-btn:hover:not(:disabled) {
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
 }
 
-.mila-icon-btn[aria-pressed="true"] {
-  background: var(--mila-selected-pill);
-  color: var(--mila-ink);
+.milah-icon-btn[aria-pressed="true"] {
+  background: var(--milah-selected-pill);
+  color: var(--milah-ink);
 }
 
 /* Unified Pill Search Field matching Dock geometry */
-.mila-search-field {
+.milah-search-field {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   height: 32px;
   padding: 0 10px 0 11px;
-  border-radius: var(--mila-radius-pill);
-  background: var(--mila-surface-subtle);
+  border-radius: var(--milah-radius-pill);
+  background: var(--milah-surface-subtle);
   border: 1px solid transparent;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   transition:
-    background-color 140ms var(--mila-ease),
-    border-color 140ms var(--mila-ease),
-    box-shadow 140ms var(--mila-ease);
+    background-color 140ms var(--milah-ease),
+    border-color 140ms var(--milah-ease),
+    box-shadow 140ms var(--milah-ease);
 }
 
-.mila-search-field:hover {
-  background: var(--mila-surface-hover);
+.milah-search-field:hover {
+  background: var(--milah-surface-hover);
 }
 
-.mila-search-field:focus-within {
-  background: var(--mila-surface);
-  border-color: var(--mila-hairline-strong);
-  box-shadow: 0 0 0 3px var(--mila-accent-soft);
-  color: var(--mila-ink-secondary);
+.milah-search-field:focus-within {
+  background: var(--milah-surface);
+  border-color: var(--milah-hairline-strong);
+  box-shadow: 0 0 0 3px var(--milah-accent-soft);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-search-field input {
+.milah-search-field input {
   width: clamp(130px, 16vw, 220px);
   border: 0;
   background: transparent;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13px;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   outline: none;
 }
 
-.mila-search-field input::placeholder {
-  color: var(--mila-ink-tertiary);
+.milah-search-field input::placeholder {
+  color: var(--milah-ink-tertiary);
 }
 
-.mila-search-field input::-webkit-search-cancel-button {
+.milah-search-field input::-webkit-search-cancel-button {
   -webkit-appearance: none;
   appearance: none;
 }
 
-.mila-search-clear {
+.milah-search-clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -450,66 +450,66 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--mila-surface-hover);
-  color: var(--mila-ink-secondary);
+  background: var(--milah-surface-hover);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
 }
 
-.mila-search-clear:hover {
-  background: var(--mila-surface-active);
-  color: var(--mila-ink);
+.milah-search-clear:hover {
+  background: var(--milah-surface-active);
+  color: var(--milah-ink);
 }
 
 /* Custom macOS Select Dropdown (replaces raw <select>) */
-.mila-select-trigger {
+.milah-select-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border-radius: var(--mila-radius-sm);
+  border-radius: var(--milah-radius-sm);
   border: 1px solid transparent;
   background: transparent;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13px;
   font-weight: 500;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background-color 130ms var(--mila-ease),
-    border-color 130ms var(--mila-ease),
-    transform 110ms var(--mila-ease);
+    background-color 130ms var(--milah-ease),
+    border-color 130ms var(--milah-ease),
+    transform 110ms var(--milah-ease);
 }
 
-.mila-select-trigger:hover:not(:disabled) {
-  background: var(--mila-surface-subtle);
+.milah-select-trigger:hover:not(:disabled) {
+  background: var(--milah-surface-subtle);
 }
 
-.mila-select-trigger--bordered {
-  background: var(--mila-surface);
-  border-color: var(--mila-hairline-strong);
+.milah-select-trigger--bordered {
+  background: var(--milah-surface);
+  border-color: var(--milah-hairline-strong);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
-.mila-select-trigger--bordered:hover:not(:disabled) {
-  background: var(--mila-surface-hover);
+.milah-select-trigger--bordered:hover:not(:disabled) {
+  background: var(--milah-surface-hover);
 }
 
-.mila-select-trigger--quiet {
-  color: var(--mila-ink-secondary);
+.milah-select-trigger--quiet {
+  color: var(--milah-ink-secondary);
 }
 
-.mila-select-trigger--quiet:hover:not(:disabled) {
-  color: var(--mila-ink);
+.milah-select-trigger--quiet:hover:not(:disabled) {
+  color: var(--milah-ink);
 }
 
-.mila-select-chevron {
-  color: var(--mila-ink-tertiary);
+.milah-select-chevron {
+  color: var(--milah-ink-tertiary);
   flex: none;
 }
 
-.mila-menu-item {
+.milah-menu-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -520,48 +520,48 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13px;
   font-weight: 450;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   text-align: start;
   cursor: pointer;
-  transition: background-color 100ms var(--mila-ease);
+  transition: background-color 100ms var(--milah-ease);
 }
 
-.mila-menu-item:hover,
-.mila-menu-item:focus-visible {
-  background: var(--mila-surface-hover);
+.milah-menu-item:hover,
+.milah-menu-item:focus-visible {
+  background: var(--milah-surface-hover);
   outline: none;
 }
 
-.mila-menu-item[aria-checked="true"] {
+.milah-menu-item[aria-checked="true"] {
   font-weight: 550;
 }
 
-.mila-menu-item__label {
+.milah-menu-item__label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.mila-menu-item__check {
-  color: var(--mila-accent);
+.milah-menu-item__check {
+  color: var(--milah-accent);
   flex: none;
 }
 
 /* Unified Segmented Control */
-.mila-segmented {
+.milah-segmented {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   padding: 3px;
   border-radius: 9px;
-  background: var(--mila-surface-subtle);
+  background: var(--milah-surface-subtle);
 }
 
-.mila-segmented button {
+.milah-segmented button {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -572,54 +572,54 @@
   border: 0;
   border-radius: 6.5px;
   background: transparent;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
   white-space: nowrap;
-  transition: color 130ms var(--mila-ease), background-color 130ms var(--mila-ease);
+  transition: color 130ms var(--milah-ease), background-color 130ms var(--milah-ease);
 }
 
-.mila-segmented button:hover:not([aria-checked="true"]) {
-  color: var(--mila-ink);
+.milah-segmented button:hover:not([aria-checked="true"]) {
+  color: var(--milah-ink);
 }
 
-.mila-segmented button[aria-checked="true"] {
-  background: var(--mila-surface);
-  color: var(--mila-ink);
+.milah-segmented button[aria-checked="true"] {
+  background: var(--milah-surface);
+  color: var(--milah-ink);
   box-shadow:
     0 1px 2.5px rgba(0, 0, 0, 0.08),
-    0 0 0 0.5px var(--mila-hairline);
+    0 0 0 0.5px var(--milah-hairline);
 }
 
-.mila-segmented--icons button {
+.milah-segmented--icons button {
   width: 28px;
   padding: 0;
 }
 
 /* Unified Progress Bar */
-.mila-progress {
+.milah-progress {
   position: relative;
   height: 3px;
   border-radius: 999px;
-  background: var(--mila-hairline);
+  background: var(--milah-hairline);
   overflow: hidden;
 }
 
-.mila-progress__fill {
+.milah-progress__fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--mila-ink-secondary);
-  transition: width 200ms var(--mila-ease);
+  background: var(--milah-ink-secondary);
+  transition: width 200ms var(--milah-ease);
 }
 
-.mila-progress--accent .mila-progress__fill {
-  background: var(--mila-accent);
+.milah-progress--accent .milah-progress__fill {
+  background: var(--milah-accent);
 }
 
 /* Unified Empty State */
-.mila-empty {
+.milah-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -629,34 +629,34 @@
   gap: 10px;
 }
 
-.mila-empty__icon {
+.milah-empty__icon {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink-secondary);
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink-secondary);
   margin-bottom: 4px;
 }
 
-.mila-empty__title {
+.milah-empty__title {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
-.mila-empty__desc {
+.milah-empty__desc {
   margin: 0;
   max-width: 340px;
   font-size: 13px;
   line-height: 1.48;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-empty__actions {
+.milah-empty__actions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -669,168 +669,168 @@
 
 .app.immersive .menu,
 .menu {
-  background: var(--mila-glass-strong);
+  background: var(--milah-glass-strong);
   backdrop-filter: blur(24px) saturate(170%);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
-  border: 1px solid var(--mila-hairline);
+  border: 1px solid var(--milah-hairline);
   border-radius: 12px;
   padding: 5px;
-  box-shadow: var(--mila-glass-shadow);
+  box-shadow: var(--milah-glass-shadow);
 }
 
-.mila-glass-pill {
+.milah-glass-pill {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   padding: 3px 5px;
-  border-radius: var(--mila-radius-pill);
-  background: var(--mila-glass);
+  border-radius: var(--milah-radius-pill);
+  background: var(--milah-glass);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid var(--mila-hairline);
+  border: 1px solid var(--milah-hairline);
   box-shadow:
     0 4px 16px rgba(20, 22, 18, 0.07),
     0 1px 2px rgba(20, 22, 18, 0.04);
 }
 
-:root[data-theme="dark"] .mila-glass-pill {
+:root[data-theme="dark"] .milah-glass-pill {
   box-shadow:
     0 8px 24px rgba(0, 0, 0, 0.34),
     0 1px 2px rgba(0, 0, 0, 0.22);
 }
 
-[data-reduce-transparency="1"] .mila-glass-pill,
+[data-reduce-transparency="1"] .milah-glass-pill,
 [data-reduce-transparency="1"] .menu,
 [data-reduce-transparency="1"] .app.immersive .menu {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  background: var(--mila-surface) !important;
+  background: var(--milah-surface) !important;
 }
 
 /* ==========================================================================
    4. Library Reconstruction (Things / Apple Books Calm Artwork Shelf)
    ========================================================================== */
 
-.mila-library-wrap {
+.milah-library-wrap {
   width: min(100%, 1120px);
   margin: 0 auto;
   padding: 8px clamp(24px, 4.5vw, 56px) 116px;
 }
 
-.mila-resume-pill {
+.milah-resume-pill {
   display: inline-flex;
   align-items: center;
   gap: 11px;
   max-width: 340px;
   padding: 6px 12px 6px 7px;
   border-radius: 12px;
-  border: 1px solid var(--mila-hairline);
-  background: var(--mila-surface);
-  color: var(--mila-ink);
+  border: 1px solid var(--milah-hairline);
+  background: var(--milah-surface);
+  color: var(--milah-ink);
   text-align: start;
   cursor: pointer;
   box-shadow: 0 1px 3px rgba(20, 22, 18, 0.04);
   transition:
-    transform 130ms var(--mila-ease),
-    box-shadow 160ms var(--mila-ease),
-    border-color 140ms var(--mila-ease);
+    transform 130ms var(--milah-ease),
+    box-shadow 160ms var(--milah-ease),
+    border-color 140ms var(--milah-ease);
 }
 
-.mila-resume-pill:hover {
-  border-color: var(--mila-hairline-strong);
+.milah-resume-pill:hover {
+  border-color: var(--milah-hairline-strong);
   box-shadow: 0 6px 18px rgba(20, 22, 18, 0.08);
   transform: translateY(-1px);
 }
 
-.mila-resume-pill:active {
+.milah-resume-pill:active {
   transform: scale(0.985);
 }
 
-.mila-resume-pill:focus-visible {
-  outline: 2px solid var(--mila-accent);
+.milah-resume-pill:focus-visible {
+  outline: 2px solid var(--milah-accent);
   outline-offset: 2px;
 }
 
-.mila-resume-pill__thumb {
+.milah-resume-pill__thumb {
   width: 30px;
   flex: none;
   border-radius: 5px;
   overflow: hidden;
 }
 
-.mila-resume-pill__thumb .cover {
+.milah-resume-pill__thumb .cover {
   border-radius: 5px;
   border: 0;
   box-shadow: none;
 }
 
-.mila-resume-pill__copy {
+.milah-resume-pill__copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.mila-resume-pill__eyebrow {
+.milah-resume-pill__eyebrow {
   font-size: 11px;
   font-weight: 500;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
-.mila-resume-pill__title {
+.milah-resume-pill__title {
   font-size: 13px;
   font-weight: 580;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mila-resume-pill__chevron {
-  color: var(--mila-ink-tertiary);
+.milah-resume-pill__chevron {
+  color: var(--milah-ink-tertiary);
   flex: none;
   margin-inline-start: 2px;
 }
 
 /* Library Top Liquid Glass Bar (same open-glass-ui Dock framework as bottom dock) */
-.mila-lib-dock-wrap {
+.milah-lib-dock-wrap {
   display: flex;
   align-items: center;
   margin-bottom: 28px;
 }
 
-.mila-lib-dock {
+.milah-lib-dock {
   width: 100%;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   box-shadow: var(--glass-shadow);
 }
 
-.mila-lib-dock__group,
-.mila-lib-dock__views {
+.milah-lib-dock__group,
+.milah-lib-dock__views {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   flex-wrap: wrap;
 }
 
-.mila-lib-dock button[aria-pressed="true"],
-.mila-lib-dock button[aria-checked="true"] {
-  background: var(--mila-selected-pill);
-  color: var(--mila-ink);
+.milah-lib-dock button[aria-pressed="true"],
+.milah-lib-dock button[aria-checked="true"] {
+  background: var(--milah-selected-pill);
+  color: var(--milah-ink);
   box-shadow: none;
 }
 
-.mila-resume-glass {
+.milah-resume-glass {
   border-radius: 16px;
   padding: 0;
   box-shadow: var(--glass-shadow);
 }
 
-.mila-resume-glass .mila-resume-pill {
+.milah-resume-glass .milah-resume-pill {
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -838,14 +838,14 @@
   padding: 7px 14px 7px 8px;
 }
 
-.mila-resume-glass .mila-resume-pill:hover {
+.milah-resume-glass .milah-resume-pill:hover {
   transform: none;
   box-shadow: none;
-  background: var(--mila-surface-subtle);
+  background: var(--milah-surface-subtle);
 }
 
 /* Library Filter & Control Toolbar — Calm, Borderless Pills */
-.mila-toolbar {
+.milah-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -853,126 +853,126 @@
   flex-wrap: wrap;
   padding-bottom: 18px;
   margin-bottom: 24px;
-  border-bottom: 1px solid var(--mila-hairline);
+  border-bottom: 1px solid var(--milah-hairline);
 }
 
-.mila-toolbar__group {
+.milah-toolbar__group {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 
-.mila-filter-pills {
+.milah-filter-pills {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
 }
 
-.mila-filter-pill {
+.milah-filter-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 28px;
   padding: 0 11px;
-  border-radius: var(--mila-radius-pill);
+  border-radius: var(--milah-radius-pill);
   border: 0;
   background: transparent;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
-  transition: background-color 130ms var(--mila-ease), color 130ms var(--mila-ease), transform 110ms var(--mila-ease);
+  transition: background-color 130ms var(--milah-ease), color 130ms var(--milah-ease), transform 110ms var(--milah-ease);
 }
 
-.mila-filter-pill:hover {
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+.milah-filter-pill:hover {
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
 }
 
-.mila-filter-pill[aria-pressed="true"] {
-  background: var(--mila-selected-pill);
-  color: var(--mila-ink);
+.milah-filter-pill[aria-pressed="true"] {
+  background: var(--milah-selected-pill);
+  color: var(--milah-ink);
   font-weight: 560;
 }
 
-.mila-filter-pill:active {
+.milah-filter-pill:active {
   transform: scale(0.97);
 }
 
-.mila-filter-pill:focus-visible {
-  outline: 2px solid var(--mila-accent);
+.milah-filter-pill:focus-visible {
+  outline: 2px solid var(--milah-accent);
   outline-offset: 2px;
 }
 
 /* Editorial 3:4 Artwork Gallery */
-.mila-shelf {
+.milah-shelf {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(182px, 100%), 1fr));
   gap: 34px 26px;
   align-items: start;
 }
 
-.mila-shelf--compact {
+.milah-shelf--compact {
   grid-template-columns: repeat(auto-fill, minmax(min(136px, 100%), 1fr));
   gap: 26px 18px;
 }
 
-.mila-card {
+.milah-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
   position: relative;
 }
 
-.mila-card-art {
+.milah-card-art {
   position: relative;
   isolation: isolate;
   width: 100%;
   border-radius: 12px;
-  transition: transform 180ms var(--mila-ease);
+  transition: transform 180ms var(--milah-ease);
 }
 
-.mila-card:hover .mila-card-art {
+.milah-card:hover .milah-card-art {
   transform: translateY(-3px);
 }
 
-.app.immersive .cover.mila-cover-editorial {
+.app.immersive .cover.milah-cover-editorial {
   aspect-ratio: 3 / 4;
   width: 100%;
   border-radius: 12px;
   background: #ecece6;
-  border: 1px solid var(--mila-hairline);
-  box-shadow: var(--mila-cover-shadow);
+  border: 1px solid var(--milah-hairline);
+  box-shadow: var(--milah-cover-shadow);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: box-shadow 180ms var(--mila-ease), border-color 160ms var(--mila-ease);
+  transition: box-shadow 180ms var(--milah-ease), border-color 160ms var(--milah-ease);
 }
 
-:root[data-theme="dark"] .app.immersive .cover.mila-cover-editorial {
+:root[data-theme="dark"] .app.immersive .cover.milah-cover-editorial {
   background: #222422;
 }
 
-.mila-card:hover .cover.mila-cover-editorial {
-  box-shadow: var(--mila-cover-shadow-hover);
-  border-color: var(--mila-hairline-strong);
+.milah-card:hover .cover.milah-cover-editorial {
+  box-shadow: var(--milah-cover-shadow-hover);
+  border-color: var(--milah-hairline-strong);
 }
 
 /* Preserve real cover artwork inside 3:4 museum-mat frame without stretching or destructive cropping */
-.app.immersive .cover.mila-cover-editorial.has-artwork {
+.app.immersive .cover.milah-cover-editorial.has-artwork {
   padding: 10px;
   background: #eaeae4;
 }
 
-:root[data-theme="dark"] .app.immersive .cover.mila-cover-editorial.has-artwork {
+:root[data-theme="dark"] .app.immersive .cover.milah-cover-editorial.has-artwork {
   background: #1f211f;
 }
 
-.app.immersive .cover.mila-cover-editorial .cover-img {
+.app.immersive .cover.milah-cover-editorial .cover-img {
   position: relative;
   width: 100%;
   height: 100%;
@@ -981,84 +981,84 @@
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
 }
 
-:root[data-theme="dark"] .app.immersive .cover.mila-cover-editorial .cover-img {
+:root[data-theme="dark"] .app.immersive .cover.milah-cover-editorial .cover-img {
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
 }
 
 /* Tiny 3:4 resume thumbnail has no inner padding */
-.app.immersive .mila-resume-pill__thumb .cover.mila-cover-editorial,
-.app.immersive .mila-resume-pill__thumb .cover.mila-cover-editorial.has-artwork {
+.app.immersive .milah-resume-pill__thumb .cover.milah-cover-editorial,
+.app.immersive .milah-resume-pill__thumb .cover.milah-cover-editorial.has-artwork {
   padding: 0;
   border-radius: 5px;
   box-shadow: none;
 }
 
-.app.immersive .mila-resume-pill__thumb .cover.mila-cover-editorial .cover-img {
+.app.immersive .milah-resume-pill__thumb .cover.milah-cover-editorial .cover-img {
   border-radius: 5px;
   filter: none;
   object-fit: cover;
 }
 
 /* Restrained Editorial Coverless Placeholders (Zero Garish Gradients) */
-.mila-cover-placeholder {
+.milah-cover-placeholder {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-cover-placeholder--book {
+.milah-cover-placeholder--book {
   background: linear-gradient(180deg, rgba(128, 128, 120, 0.04) 0%, rgba(128, 128, 120, 0.1) 100%);
 }
 
-.mila-cover-spine {
+.milah-cover-spine {
   position: absolute;
   top: 0;
   bottom: 0;
   inset-inline-start: 14%;
   width: 1px;
-  background: var(--mila-hairline-strong);
+  background: var(--milah-hairline-strong);
 }
 
-.mila-cover-placeholder--audio {
+.milah-cover-placeholder--audio {
   background: linear-gradient(180deg, rgba(100, 116, 139, 0.05) 0%, rgba(100, 116, 139, 0.11) 100%);
 }
 
-.mila-cover-waveform {
+.milah-cover-waveform {
   width: 58%;
   height: auto;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-cover-placeholder--video {
+.milah-cover-placeholder--video {
   background: linear-gradient(180deg, rgba(100, 116, 139, 0.06) 0%, rgba(100, 116, 139, 0.13) 100%);
 }
 
-.mila-cover-video-frame {
+.milah-cover-video-frame {
   width: 56%;
   aspect-ratio: 16 / 10;
   border-radius: 10px;
-  border: 1.5px solid var(--mila-hairline-strong);
-  background: var(--mila-surface-subtle);
+  border: 1.5px solid var(--milah-hairline-strong);
+  background: var(--milah-surface-subtle);
   display: grid;
   place-items: center;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-cover-placeholder--text {
+.milah-cover-placeholder--text {
   background: linear-gradient(180deg, rgba(140, 136, 124, 0.04) 0%, rgba(140, 136, 124, 0.09) 100%);
 }
 
-.mila-cover-lines {
+.milah-cover-lines {
   width: 48%;
   height: auto;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
 /* Fixed, Strictly Non-Overlapping Card Metadata Area */
-.mila-card-body {
+.milah-card-body {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1066,7 +1066,7 @@
   min-width: 0;
 }
 
-.mila-card-title-row {
+.milah-card-title-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1074,7 +1074,7 @@
   min-width: 0;
 }
 
-.mila-card-heading {
+.milah-card-heading {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -1082,19 +1082,19 @@
   overflow: hidden;
 }
 
-.mila-card-title {
+.milah-card-title {
   appearance: none;
   border: 0;
   background: transparent;
   padding: 0;
   margin: 0;
   width: 100%;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13.5px;
   font-weight: 560;
   line-height: 1.35;
   letter-spacing: -0.012em;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   text-align: start;
   cursor: pointer;
   display: -webkit-box;
@@ -1105,22 +1105,22 @@
   word-break: break-word;
 }
 
-.mila-card-title-row .icon-btn {
+.milah-card-title-row .icon-btn {
   width: 24px;
   height: 24px;
   flex: none;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   opacity: 0;
-  transition: opacity 120ms var(--mila-ease), background-color 120ms var(--mila-ease);
+  transition: opacity 120ms var(--milah-ease), background-color 120ms var(--milah-ease);
 }
 
-.mila-card:hover .mila-card-title-row .icon-btn,
-.mila-card:focus-within .mila-card-title-row .icon-btn,
-.mila-card-title-row .menu-anchor.open .icon-btn {
+.milah-card:hover .milah-card-title-row .icon-btn,
+.milah-card:focus-within .milah-card-title-row .icon-btn,
+.milah-card-title-row .menu-anchor.open .icon-btn {
   opacity: 1;
 }
 
-.mila-card-meta {
+.milah-card-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1128,49 +1128,49 @@
   min-height: 18px;
   font-size: 12px;
   line-height: 1.3;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
-.mila-card-meta-btn {
+.milah-card-meta-btn {
   appearance: none;
   border: 0;
   background: transparent;
   padding: 0;
   font: inherit;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.mila-card-meta-btn:hover:not(:disabled) {
-  color: var(--mila-ink);
+.milah-card-meta-btn:hover:not(:disabled) {
+  color: var(--milah-ink);
   text-decoration: underline;
 }
 
-.mila-card-meta-label {
+.milah-card-meta-label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.mila-card-progress {
+.milah-card-progress {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex: none;
   font-size: 11.5px;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
 }
 
-.mila-card-progress-bar {
+.milah-card-progress-bar {
   width: 30px;
   height: 3px;
 }
 
-.mila-card-done {
+.milah-card-done {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1181,24 +1181,24 @@
 }
 
 /* Results expose chapter links beside a thumbnail, including on short windows. */
-.mila-shelf[data-searching] {
+.milah-shelf[data-searching] {
   grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr));
   align-items: start;
 }
-.mila-shelf[data-searching] .mila-card {
+.milah-shelf[data-searching] .milah-card {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
-.mila-shelf--compact[data-searching] .mila-card { grid-template-columns: 56px minmax(0, 1fr); }
-.mila-shelf[data-searching] .mila-card-body { margin-top: 0; }
-.mila-shelf[data-searching] .mila-card-heading { height: auto; }
+.milah-shelf--compact[data-searching] .milah-card { grid-template-columns: 56px minmax(0, 1fr); }
+.milah-shelf[data-searching] .milah-card-body { margin-top: 0; }
+.milah-shelf[data-searching] .milah-card-heading { height: auto; }
 .chapter-match {
-  border-top: 1px solid var(--mila-hairline);
+  border-top: 1px solid var(--milah-hairline);
   padding-top: 5px;
-  color: var(--mila-ink-secondary);
-  font: 500 12px/1.5 var(--mila-font);
+  color: var(--milah-ink-secondary);
+  font: 500 12px/1.5 var(--milah-font);
 }
 .chapter-match button {
   display: flex;
@@ -1207,7 +1207,7 @@
   width: 100%;
   padding: 5px 2px;
   font: inherit;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   text-align: start;
   background: transparent;
   border: 0;
@@ -1217,10 +1217,10 @@
 .chapter-match svg { flex: none; align-self: center; }
 .chapter-match button:hover bdi { text-decoration: underline; }
 .chapter-match summary { padding: 4px 2px; cursor: pointer; }
-.chapter-match :is(button, summary):focus-visible { outline: 2px solid var(--mila-accent); }
+.chapter-match :is(button, summary):focus-visible { outline: 2px solid var(--milah-accent); }
 
-.mila-card[data-selected] .mila-card-art {
-  outline: 2.5px solid var(--mila-accent);
+.milah-card[data-selected] .milah-card-art {
+  outline: 2.5px solid var(--milah-accent);
   outline-offset: 3px;
 }
 
@@ -1231,42 +1231,42 @@
 /* Centralized Semantic Learning Palette (cool blue New · warm gold Learning · violet AI · green Known) */
 .app.immersive .reader,
 .app.immersive .reader.paper-light {
-  --mila-word-new: #536ac8;
-  --mila-word-learning: #a66d10;
-  --mila-word-translation: #7457bf;
-  --mila-word-known: #287d48;
-  --ok: var(--mila-word-known);
-  --mila-tr-color: var(--mila-word-translation);
-  --w-new: color-mix(in srgb, var(--mila-word-new) 13%, transparent);
-  --w-new-line: var(--mila-word-new);
-  --w-l1: color-mix(in srgb, var(--mila-word-learning) 18%, transparent);
-  --w-l2: color-mix(in srgb, var(--mila-word-learning) 14%, transparent);
-  --w-l3: color-mix(in srgb, var(--mila-word-learning) 11%, transparent);
-  --w-ln1: var(--mila-word-learning);
-  --w-ln2: color-mix(in srgb, var(--mila-word-learning) 88%, transparent);
-  --w-ln3: color-mix(in srgb, var(--mila-word-learning) 78%, transparent);
+  --milah-word-new: #536ac8;
+  --milah-word-learning: #a66d10;
+  --milah-word-translation: #7457bf;
+  --milah-word-known: #287d48;
+  --ok: var(--milah-word-known);
+  --milah-tr-color: var(--milah-word-translation);
+  --w-new: color-mix(in srgb, var(--milah-word-new) 13%, transparent);
+  --w-new-line: var(--milah-word-new);
+  --w-l1: color-mix(in srgb, var(--milah-word-learning) 18%, transparent);
+  --w-l2: color-mix(in srgb, var(--milah-word-learning) 14%, transparent);
+  --w-l3: color-mix(in srgb, var(--milah-word-learning) 11%, transparent);
+  --w-ln1: var(--milah-word-learning);
+  --w-ln2: color-mix(in srgb, var(--milah-word-learning) 88%, transparent);
+  --w-ln3: color-mix(in srgb, var(--milah-word-learning) 78%, transparent);
 }
 
 :root[data-theme="dark"] .app.immersive .reader:not(.paper-light),
 .app.immersive .reader.paper-dark {
-  --mila-word-new: #8fa8ff;
-  --mila-word-learning: #e2a23a;
-  --mila-word-translation: #b9a7ff;
-  --mila-word-known: #63b67a;
-  --ok: var(--mila-word-known);
-  --mila-tr-color: var(--mila-word-translation);
-  --w-new: color-mix(in srgb, var(--mila-word-new) 15%, transparent);
-  --w-new-line: var(--mila-word-new);
-  --w-l1: color-mix(in srgb, var(--mila-word-learning) 20%, transparent);
-  --w-l2: color-mix(in srgb, var(--mila-word-learning) 16%, transparent);
-  --w-l3: color-mix(in srgb, var(--mila-word-learning) 13%, transparent);
-  --w-ln1: var(--mila-word-learning);
-  --w-ln2: color-mix(in srgb, var(--mila-word-learning) 90%, transparent);
-  --w-ln3: color-mix(in srgb, var(--mila-word-learning) 82%, transparent);
+  --milah-word-new: #8fa8ff;
+  --milah-word-learning: #e2a23a;
+  --milah-word-translation: #b9a7ff;
+  --milah-word-known: #63b67a;
+  --ok: var(--milah-word-known);
+  --milah-tr-color: var(--milah-word-translation);
+  --w-new: color-mix(in srgb, var(--milah-word-new) 15%, transparent);
+  --w-new-line: var(--milah-word-new);
+  --w-l1: color-mix(in srgb, var(--milah-word-learning) 20%, transparent);
+  --w-l2: color-mix(in srgb, var(--milah-word-learning) 16%, transparent);
+  --w-l3: color-mix(in srgb, var(--milah-word-learning) 13%, transparent);
+  --w-ln1: var(--milah-word-learning);
+  --w-ln2: color-mix(in srgb, var(--milah-word-learning) 90%, transparent);
+  --w-ln3: color-mix(in srgb, var(--milah-word-learning) 82%, transparent);
 }
 
 .app.immersive .reader .w {
-  --mila-ul: clamp(1.5px, 0.095em, 2.15px);
+  --milah-ul: clamp(1.5px, 0.095em, 2.15px);
 }
 
 .app.immersive .reader .w.s0,
@@ -1274,21 +1274,21 @@
 .app.immersive .reader .w.s2,
 .app.immersive .reader .w.s3 {
   border-radius: 4px;
-  transition: background-color 110ms var(--mila-ease), box-shadow 110ms var(--mila-ease);
+  transition: background-color 110ms var(--milah-ease), box-shadow 110ms var(--milah-ease);
 }
 
 /* Use weight as well as color to distinguish vocabulary status. */
 .app.immersive .reader .mark-line .w.s0 {
-  box-shadow: inset 0 calc(-0.94 * var(--mila-ul)) 0 var(--w-new-line);
+  box-shadow: inset 0 calc(-0.94 * var(--milah-ul)) 0 var(--w-new-line);
 }
 .app.immersive .reader .mark-line .w.s1 {
-  box-shadow: inset 0 calc(-1.06 * var(--mila-ul)) 0 var(--w-ln1);
+  box-shadow: inset 0 calc(-1.06 * var(--milah-ul)) 0 var(--w-ln1);
 }
 .app.immersive .reader .mark-line .w.s2 {
-  box-shadow: inset 0 calc(-1.06 * var(--mila-ul)) 0 var(--w-ln2);
+  box-shadow: inset 0 calc(-1.06 * var(--milah-ul)) 0 var(--w-ln2);
 }
 .app.immersive .reader .mark-line .w.s3 {
-  box-shadow: inset 0 calc(-1.06 * var(--mila-ul)) 0 var(--w-ln3);
+  box-shadow: inset 0 calc(-1.06 * var(--milah-ul)) 0 var(--w-ln3);
 }
 
 /* Known & ignored words strictly never carry underlines in Reader */
@@ -1299,12 +1299,12 @@
 }
 
 .app.immersive .reader .w:hover {
-  background: var(--mila-surface-subtle);
+  background: var(--milah-surface-subtle);
 }
 
 .app.immersive .reader .w.sel {
-  background: color-mix(in srgb, var(--mila-word-translation) 20%, transparent);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mila-word-translation) 58%, transparent);
+  background: color-mix(in srgb, var(--milah-word-translation) 20%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--milah-word-translation) 58%, transparent);
   border-radius: 5px;
 }
 
@@ -1324,11 +1324,11 @@
 }
 
 .app.immersive .reader .pl-strip {
-  background: var(--mila-glass);
+  background: var(--milah-glass);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid var(--mila-hairline);
-  border-radius: var(--mila-radius-pill);
+  border: 1px solid var(--milah-hairline);
+  border-radius: var(--milah-radius-pill);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
 }
 
@@ -1339,9 +1339,9 @@
   background: rgba(252, 252, 250, 0.94);
   backdrop-filter: blur(36px) saturate(180%);
   -webkit-backdrop-filter: blur(36px) saturate(180%);
-  border: 1px solid var(--mila-hairline-strong);
+  border: 1px solid var(--milah-hairline-strong);
   border-radius: 16px;
-  box-shadow: var(--mila-glass-shadow);
+  box-shadow: var(--milah-glass-shadow);
 }
 
 :root[data-theme="dark"] .app.immersive .look-pop.reader-preferences,
@@ -1349,60 +1349,60 @@
   background: rgba(26, 27, 26, 0.93);
 }
 
-.app.immersive .mila-ai-pop {
+.app.immersive .milah-ai-pop {
   width: min(340px, calc(100vw - 32px));
   padding: 12px 14px;
   gap: 8px;
 }
 
-.mila-ai-preload-row {
+.milah-ai-preload-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.mila-ai-engine-row {
+.milah-ai-engine-row {
   display: flex;
   align-items: center;
   gap: 8px;
   padding-inline-start: 22px;
 }
 
-.mila-ai-engine-select {
+.milah-ai-engine-select {
   height: 26px;
   padding: 0 8px;
   border-radius: 7px;
-  border: 1px solid var(--mila-hairline-strong);
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
-  font-family: var(--mila-font);
+  border: 1px solid var(--milah-hairline-strong);
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
+  font-family: var(--milah-font);
   font-size: 12px;
 }
 
-.mila-ai-model-btn {
+.milah-ai-model-btn {
   appearance: none;
   border: 0;
   background: transparent;
   padding: 2px 6px;
   border-radius: 6px;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 12px;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
 }
 
-.mila-ai-model-btn:hover {
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+.milah-ai-model-btn:hover {
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
 }
 
-.mila-ai-preload-row--sep {
-  border-top: 1px solid var(--mila-hairline);
+.milah-ai-preload-row--sep {
+  border-top: 1px solid var(--milah-hairline);
   padding-top: 10px;
   margin-top: 2px;
 }
 
-.mila-ai-auto-row {
+.milah-ai-auto-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1410,29 +1410,29 @@
   padding-inline-start: 22px;
   padding-top: 2px;
   font-size: 12px;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
 }
 
 .app.immersive .reader .folio-tools {
-  background: var(--mila-glass);
+  background: var(--milah-glass);
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid var(--mila-hairline);
-  border-radius: var(--mila-radius-pill);
+  border: 1px solid var(--milah-hairline);
+  border-radius: var(--milah-radius-pill);
   padding: 3px 5px;
   gap: 2px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
 }
 
 .app.immersive .folio-heading {
-  border-bottom: 1px solid var(--mila-hairline);
+  border-bottom: 1px solid var(--milah-hairline);
   padding-block: clamp(10px, 2.5vh, 26px) 16px;
   margin-bottom: 24px;
 }
 
 .app.immersive .folio-heading h1 {
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-weight: 640;
   letter-spacing: -0.03em;
 }
@@ -1443,10 +1443,10 @@
    ========================================================================== */
 
 .app.immersive .reader .word-panel {
-  background: var(--mila-canvas);
+  background: var(--milah-canvas);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border-inline-start: 1px solid var(--mila-hairline);
+  border-inline-start: 1px solid var(--milah-hairline);
 }
 
 .app.immersive .reader .wp-dock {
@@ -1467,11 +1467,11 @@
 }
 
 /* Shared Liquid Glass Segmented Inspector Navigation (mirrors ImmersiveDock) */
-.app.immersive .mila-aside-glass {
+.app.immersive .milah-aside-glass {
   width: 100%;
-  border-radius: var(--mila-radius-pill);
+  border-radius: var(--milah-radius-pill);
   padding: 3px;
-  box-shadow: var(--mila-card-shadow);
+  box-shadow: var(--milah-card-shadow);
 }
 
 .app.immersive .aside-tabs {
@@ -1483,7 +1483,7 @@
   padding: 0;
   background: transparent;
   border: 0;
-  border-radius: var(--mila-radius-pill);
+  border-radius: var(--milah-radius-pill);
 }
 
 .app.immersive .aside-tabs button {
@@ -1495,28 +1495,28 @@
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: var(--mila-radius-pill);
+  border-radius: var(--milah-radius-pill);
   background: transparent;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 12.5px;
   font-weight: 520;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
   white-space: nowrap;
   z-index: 1;
-  transition: color 120ms var(--mila-ease);
+  transition: color 120ms var(--milah-ease);
 }
 
 .app.immersive .aside-tabs button:hover:not(.on) {
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 .app.immersive .aside-tabs button.on {
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 .app.immersive .aside-tabs button:focus-visible {
-  outline: 2px solid var(--mila-accent);
+  outline: 2px solid var(--milah-accent);
   outline-offset: 1px;
 }
 
@@ -1524,11 +1524,11 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: var(--mila-radius-pill);
-  background: var(--mila-surface);
+  border-radius: var(--milah-radius-pill);
+  background: var(--milah-surface);
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.14),
-    0 0 0 0.5px var(--mila-hairline);
+    0 0 0 0.5px var(--milah-hairline);
 }
 
 .app.immersive .reader .aside-body {
@@ -1543,7 +1543,7 @@
 }
 
 /* Shared Inspector Sub-Header (identical 16px inset & rhythm across Timeline and Chat) */
-.mila-inspector-head {
+.milah-inspector-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1553,35 +1553,35 @@
   flex: none;
 }
 
-.mila-inspector-head__meta {
+.milah-inspector-head__meta {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.mila-inspector-head__title {
-  font-family: var(--mila-font);
+.milah-inspector-head__title {
+  font-family: var(--milah-font);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mila-inspector-page-pill {
+.milah-inspector-page-pill {
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   padding: 2px 7px;
-  border-radius: var(--mila-radius-pill);
-  background: var(--mila-surface-subtle);
+  border-radius: var(--milah-radius-pill);
+  background: var(--milah-surface-subtle);
   flex: none;
 }
 
-.mila-inspector-head__actions {
+.milah-inspector-head__actions {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -1595,11 +1595,11 @@
   background: rgba(252, 252, 250, 0.92);
   backdrop-filter: blur(28px) saturate(175%);
   -webkit-backdrop-filter: blur(28px) saturate(175%);
-  border: 1px solid var(--mila-hairline-strong);
-  box-shadow: var(--mila-glass-shadow);
+  border: 1px solid var(--milah-hairline-strong);
+  box-shadow: var(--milah-glass-shadow);
 }
 
-.app.immersive .wp-float.mila-margin-card {
+.app.immersive .wp-float.milah-margin-card {
   top: 0;
   bottom: auto;
   overflow: hidden;
@@ -1659,9 +1659,9 @@
 }
 
 .app.immersive .word-heading .wp-word h2 {
-  font: 645 23px/1.16 var(--mila-font);
+  font: 645 23px/1.16 var(--milah-font);
   letter-spacing: -0.024em;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 .app.immersive .word-heading .wp-word h2.long {
@@ -1670,15 +1670,15 @@
 }
 
 .word-grammar {
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   font-size: 12.5px;
   line-height: 1.45;
 }
 
 .app.immersive .word-entry .wp-ai {
   margin: 0;
-  color: var(--mila-word-translation);
-  font: 600 19px/1.3 var(--mila-font);
+  color: var(--milah-word-translation);
+  font: 600 19px/1.3 var(--milah-font);
   letter-spacing: -0.018em;
 }
 
@@ -1688,7 +1688,7 @@
   gap: 5px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--mila-surface-subtle);
+  background: var(--milah-surface-subtle);
   font-size: 13px;
   line-height: 1.45;
 }
@@ -1701,7 +1701,7 @@
 }
 
 .word-context-source {
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   white-space: pre-wrap;
 }
 
@@ -1717,11 +1717,11 @@
 
 .word-context-translation,
 .word-tutor-gloss {
-  color: var(--mila-word-translation);
+  color: var(--milah-word-translation);
 }
 
 .word-context-usage {
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -1735,10 +1735,10 @@
   min-height: 27px;
   padding: 3px 6px;
   border: 0;
-  border-radius: var(--mila-radius-pill);
+  border-radius: var(--milah-radius-pill);
   background: transparent;
-  color: var(--mila-ink-secondary);
-  font: 560 12.5px/1.35 var(--mila-font);
+  color: var(--milah-ink-secondary);
+  font: 560 12.5px/1.35 var(--milah-font);
   text-align: start;
 }
 
@@ -1753,13 +1753,13 @@
 
 .word-tutor-action:hover:not(:disabled),
 .word-relative-row:hover {
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
 }
 
 .word-tutor-action[aria-expanded="true"],
 .word-tutor-request > button {
-  color: var(--mila-word-translation);
+  color: var(--milah-word-translation);
 }
 
 .word-tutor-action:disabled {
@@ -1768,7 +1768,7 @@
 }
 
 .word-entry :is(button, summary):focus-visible {
-  outline: 2px solid var(--mila-word-translation);
+  outline: 2px solid var(--milah-word-translation);
   outline-offset: -2px;
 }
 
@@ -1776,13 +1776,13 @@
   display: flex;
   gap: 3px;
   padding: 3px;
-  border-radius: var(--mila-radius-pill);
-  background: var(--mila-surface-subtle);
+  border-radius: var(--milah-radius-pill);
+  background: var(--milah-surface-subtle);
 }
 
-.word-entry [data-status="new"] { --word-state: var(--mila-word-new); }
-.word-entry [data-status="learning"] { --word-state: var(--mila-word-learning); }
-.word-entry [data-status="known"] { --word-state: var(--mila-word-known); }
+.word-entry [data-status="new"] { --word-state: var(--milah-word-new); }
+.word-entry [data-status="learning"] { --word-state: var(--milah-word-learning); }
+.word-entry [data-status="known"] { --word-state: var(--milah-word-known); }
 
 .word-status button {
   flex: 1;
@@ -1793,16 +1793,16 @@
   border-radius: inherit;
   background: transparent;
   color: var(--word-state);
-  font: 560 12.5px/1.25 var(--mila-font);
+  font: 560 12.5px/1.25 var(--milah-font);
 }
 
 .word-status button:hover {
-  background: var(--mila-surface-subtle);
+  background: var(--milah-surface-subtle);
 }
 
 /* Keep the semantic fill in light appearance and improve small label contrast. */
 :root[data-theme="light"] :is(.word-status button, .word-related-learning) {
-  color: color-mix(in srgb, var(--word-state) 70%, var(--mila-ink));
+  color: color-mix(in srgb, var(--word-state) 70%, var(--milah-ink));
 }
 
 .word-status button[aria-checked="true"] {
@@ -1823,8 +1823,8 @@
 }
 .word-tutor-section h3 {
   margin: 0;
-  color: var(--mila-ink);
-  font: 640 13.5px/1.4 var(--mila-font);
+  color: var(--milah-ink);
+  font: 640 13.5px/1.4 var(--milah-font);
 }
 .word-tutor-details > .word-tutor-section {
   margin-block-start: 3px;
@@ -1858,7 +1858,7 @@
 }
 
 .word-chunk-actions [data-saved] {
-  color: var(--mila-word-known);
+  color: var(--milah-word-known);
 }
 
 .word-tutor-line {
@@ -1867,7 +1867,7 @@
   min-width: 0;
   font-size: 13.5px;
   line-height: 1.42;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 .word-tutor-gloss,
@@ -1876,7 +1876,7 @@
 }
 
 .word-tutor-reading {
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
 .word-forms-list > div {
@@ -1886,7 +1886,7 @@
   gap: 8px;
   padding-block: 6px;
   font-size: 12.5px;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
 .word-forms-list dd {
@@ -1896,7 +1896,7 @@
 
 .word-relative-group h4 {
   margin: 9px 0 2px;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -1931,20 +1931,20 @@
 }
 
 .word-relative-row bdi:last-of-type {
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   font-size: 12.5px;
   text-align: end;
 }
 
 .word-relative-row > svg {
   align-self: center;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
 .word-tutor-insight p,
 .word-tutor-legacy {
   margin: 6px 0 0;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -1980,7 +1980,7 @@
   overflow: hidden;
 }
 
-.mila-tutor-error {
+.milah-tutor-error {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1988,30 +1988,30 @@
   font-size: 12.5px;
 }
 
-.mila-tutor-error-actions {
+.milah-tutor-error-actions {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
 }
 
 /* On-Demand Sentence Tutor Breakdown (flat separated section — zero card-in-card nesting) */
-.mila-sentence-tutor {
+.milah-sentence-tutor {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 11px 0 2px;
-  border-top: 1px solid var(--mila-hairline);
+  border-top: 1px solid var(--milah-hairline);
   background: transparent;
 }
 
-.mila-sentence-head {
+.milah-sentence-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.mila-sentence-close {
+.milah-sentence-close {
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -2021,50 +2021,50 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   cursor: pointer;
-  transition: background-color 110ms var(--mila-ease), color 110ms var(--mila-ease);
+  transition: background-color 110ms var(--milah-ease), color 110ms var(--milah-ease);
 }
 
-.mila-sentence-close:hover {
-  background: var(--mila-surface-hover);
-  color: var(--mila-ink);
+.milah-sentence-close:hover {
+  background: var(--milah-surface-hover);
+  color: var(--milah-ink);
 }
 
-.mila-sentence-loading {
+.milah-sentence-loading {
   display: flex;
   flex-direction: column;
   gap: 7px;
 }
 
-.mila-sentence-body {
+.milah-sentence-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.mila-sentence-tr {
+.milah-sentence-tr {
   margin: 0;
   font-size: 13.5px;
   font-weight: 560;
   line-height: 1.42;
-  color: var(--mila-word-translation);
+  color: var(--milah-word-translation);
 }
 
-.mila-sentence-structure {
+.milah-sentence-structure {
   margin: 0;
   font-size: 12.5px;
   line-height: 1.46;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-sentence-chunks {
+.milah-sentence-chunks {
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-.mila-sentence-chunk {
+.milah-sentence-chunk {
   appearance: none;
   display: flex;
   flex-direction: column;
@@ -2074,44 +2074,44 @@
   padding: 8px 10px;
   border-radius: 9px;
   border: 0;
-  background: var(--mila-surface-subtle);
+  background: var(--milah-surface-subtle);
   text-align: start;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   cursor: pointer;
-  transition: background-color 120ms var(--mila-ease);
+  transition: background-color 120ms var(--milah-ease);
 }
 
-.mila-sentence-chunk:hover {
-  background: var(--mila-surface-hover);
+.milah-sentence-chunk:hover {
+  background: var(--milah-surface-hover);
 }
 
-.mila-sentence-chunk-src {
+.milah-sentence-chunk-src {
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
-.mila-sentence-chunk-gloss {
+.milah-sentence-chunk-gloss {
   font-size: 12.5px;
   line-height: 1.38;
-  color: var(--mila-word-translation);
+  color: var(--milah-word-translation);
 }
 
-.mila-sentence-chunk-note {
+.milah-sentence-chunk-note {
   font-size: 11.5px;
   line-height: 1.38;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
 /* Soft in-place sentence spotlight when Sentence Tutor is open (zero layout shift) */
 .app.immersive .reader .w.tutor-sent {
-  background: color-mix(in srgb, var(--mila-word-translation) 12%, transparent);
+  background: color-mix(in srgb, var(--milah-word-translation) 12%, transparent);
   border-radius: 4px;
 }
 
 :root[data-theme="dark"] .app.immersive .reader .w.tutor-sent {
-  background: color-mix(in srgb, var(--mila-word-translation) 15%, transparent);
+  background: color-mix(in srgb, var(--milah-word-translation) 15%, transparent);
 }
 
 .app.immersive .wp-lookup .wp-block {
@@ -2121,7 +2121,7 @@
 }
 
 .app.immersive .wp-lookup .lookup-details {
-  border-top: 1px solid var(--mila-hairline);
+  border-top: 1px solid var(--milah-hairline);
   padding-top: 10px;
   margin-top: 4px;
 }
@@ -2129,7 +2129,7 @@
 .app.immersive .wp-lookup .lookup-details > summary {
   font-size: 12.5px;
   font-weight: 550;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
 }
 
@@ -2139,9 +2139,9 @@
   display: block !important;
   overflow: visible !important;
   -webkit-line-clamp: unset !important;
-  font: 540 max(13px, 0.76em) / 1.38 var(--mila-font) !important;
+  font: 540 max(13px, 0.76em) / 1.38 var(--milah-font) !important;
   padding-bottom: 3px;
-  color: var(--mila-word-translation) !important;
+  color: var(--milah-word-translation) !important;
   max-width: 14em;
   white-space: nowrap;
 }
@@ -2150,34 +2150,34 @@
 .app.immersive .reader[data-lantern-style="underline"] .lantern {
   background: transparent !important;
   box-shadow: none !important;
-  border-bottom: 2.5px solid var(--mila-word-translation);
+  border-bottom: 2.5px solid var(--milah-word-translation);
   border-radius: 0 !important;
 }
 
 /* Reader Top-Bar Compact Page Pill (text-only books & articles — zero bottom obstruction) */
-.app.immersive .reader .mila-top-page-pill {
+.app.immersive .reader .milah-top-page-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   height: 36px;
   padding: 0 5px 0 12px;
-  border-radius: var(--mila-radius-pill);
-  background: var(--mila-glass);
+  border-radius: var(--milah-radius-pill);
+  background: var(--milah-glass);
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid var(--mila-hairline);
+  border: 1px solid var(--milah-hairline);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
   flex: none;
 }
 
-.app.immersive .reader .mila-top-page-pill .player-page-number {
+.app.immersive .reader .milah-top-page-pill .player-page-number {
   font-size: 12.5px;
   font-weight: 520;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   white-space: nowrap;
 }
 
-.app.immersive .reader .mila-top-page-pill .page-finish {
+.app.immersive .reader .milah-top-page-pill .page-finish {
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -2192,7 +2192,7 @@
   padding-bottom: 24px;
 }
 
-.mila-reader-pill-lane {
+.milah-reader-pill-lane {
   position: relative;
   flex: none;
   width: 100%;
@@ -2205,36 +2205,36 @@
   pointer-events: auto;
 }
 
-.app.immersive .reader .mila-reader-pill-lane .mila-reader-pill {
+.app.immersive .reader .milah-reader-pill-lane .milah-reader-pill {
   max-width: calc(100% - 16px);
   box-shadow: var(--glass-shadow);
 }
 
-.mila-reader-pill-lane .follow-pill {
+.milah-reader-pill-lane .follow-pill {
   position: static;
   flex: none;
   margin: 0;
   height: 36px;
   padding: 0 13px;
-  border-radius: var(--mila-radius-pill);
-  background: var(--mila-glass-strong);
+  border-radius: var(--milah-radius-pill);
+  background: var(--milah-glass-strong);
   backdrop-filter: blur(20px) saturate(165%);
   -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1px solid var(--mila-hairline-strong);
-  box-shadow: var(--mila-card-shadow);
-  color: var(--mila-ink);
+  border: 1px solid var(--milah-hairline-strong);
+  box-shadow: var(--milah-card-shadow);
+  color: var(--milah-ink);
   font-size: 12.5px;
   font-weight: 520;
 }
 
-[data-reduce-transparency="1"] .app.immersive .reader .mila-top-page-pill,
-[data-reduce-transparency="1"] .mila-reader-pill-lane .follow-pill {
+[data-reduce-transparency="1"] .app.immersive .reader .milah-top-page-pill,
+[data-reduce-transparency="1"] .milah-reader-pill-lane .follow-pill {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  background: var(--mila-surface) !important;
+  background: var(--milah-surface) !important;
 }
 
-.app.immersive .reader .player.mila-reader-pill-inner {
+.app.immersive .reader .player.milah-reader-pill-inner {
   container-type: normal;
   display: inline-flex;
   align-items: center;
@@ -2253,96 +2253,96 @@
   flex-wrap: nowrap;
 }
 
-.mila-reader-pill .timeline {
+.milah-reader-pill .timeline {
   width: clamp(140px, 24vw, 280px);
   flex: none;
 }
 
-.mila-pill-skip {
+.milah-pill-skip {
   width: 28px;
   height: 28px;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-pill-skip:hover {
-  color: var(--mila-ink);
+.milah-pill-skip:hover {
+  color: var(--milah-ink);
 }
 
 /* Apple Books-style 3-Font & 3-Option Display Menu */
-.mila-look-block {
+.milah-look-block {
   display: flex;
   flex-direction: column;
   gap: 7px;
 }
 
-.mila-look-row-head {
+.milah-look-row-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.mila-look-label {
+.milah-look-label {
   font-size: 12px;
   font-weight: 550;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-look-value {
+.milah-look-value {
   font-size: 12px;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
 }
 
-.mila-font-grid {
+.milah-font-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
-.mila-font-card {
+.milah-font-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
   padding: 9px 6px;
   border-radius: 9px;
-  border: 1px solid var(--mila-hairline);
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+  border: 1px solid var(--milah-hairline);
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
   cursor: pointer;
-  transition: background-color 130ms var(--mila-ease), border-color 130ms var(--mila-ease);
+  transition: background-color 130ms var(--milah-ease), border-color 130ms var(--milah-ease);
 }
 
-.mila-font-card:hover {
-  background: var(--mila-surface-hover);
+.milah-font-card:hover {
+  background: var(--milah-surface-hover);
 }
 
-.mila-font-card.on {
-  background: var(--mila-surface);
-  border-color: var(--mila-accent);
-  box-shadow: 0 0 0 1px var(--mila-accent);
+.milah-font-card.on {
+  background: var(--milah-surface);
+  border-color: var(--milah-accent);
+  box-shadow: 0 0 0 1px var(--milah-accent);
 }
 
-.mila-font-card__sample {
+.milah-font-card__sample {
   font-size: 19px;
   font-weight: 500;
   line-height: 1.15;
 }
 
-.mila-font-card__name {
+.milah-font-card__name {
   font-size: 11px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-/* Mila-Native Reader Inspector Empty State, Timeline & Embedded Chat */
-.mila-word-empty-scroll {
+/* Milah-Native Reader Inspector Empty State, Timeline & Embedded Chat */
+.milah-word-empty-scroll {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
 
-.mila-inspector-empty {
+.milah-inspector-empty {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2350,26 +2350,26 @@
   padding: 12px 0;
 }
 
-.mila-inspector-empty--compact {
+.milah-inspector-empty--compact {
   padding: 16px 0 8px;
 }
 
-.mila-inspector-empty h3 {
+.milah-inspector-empty h3 {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
-.mila-inspector-empty__hint {
+.milah-inspector-empty__hint {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-inspector-legend {
+.milah-inspector-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2377,16 +2377,16 @@
   margin-top: 10px;
 }
 
-.mila-legend-item {
+.milah-legend-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-legend-item i {
+.milah-legend-item i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -2394,17 +2394,17 @@
   flex: none;
 }
 
-.mila-inspector-tools {
+.milah-inspector-tools {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
   padding: 10px 12px 14px;
-  border-top: 1px solid var(--mila-hairline);
+  border-top: 1px solid var(--milah-hairline);
   flex: none;
 }
 
-.mila-inspector-tools .mila-btn {
+.milah-inspector-tools .milah-btn {
   justify-content: flex-start;
   width: 100%;
   height: 30px;
@@ -2420,19 +2420,19 @@
   gap: 0;
 }
 
-.mila-timeline-controls {
+.milah-timeline-controls {
   padding: 4px 16px 12px;
   flex: none;
 }
 
-.mila-timeline-settings {
+.milah-timeline-settings {
   margin-top: 10px;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   font-size: 12px;
 }
 
-.mila-timeline-settings summary { cursor: pointer; }
-.mila-timeline-settings label {
+.milah-timeline-settings summary { cursor: pointer; }
+.milah-timeline-settings label {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -2440,80 +2440,80 @@
   cursor: pointer;
 }
 
-.mila-timeline-glass {
+.milah-timeline-glass {
   width: 100%;
-  border-radius: var(--mila-radius-pill);
+  border-radius: var(--milah-radius-pill);
   padding: 3px;
-  box-shadow: var(--mila-card-shadow);
+  box-shadow: var(--milah-card-shadow);
 }
 
-.mila-timeline-seg {
+.milah-timeline-seg {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
   width: 100%;
 }
 
-.mila-timeline-seg button {
+.milah-timeline-seg button {
   height: 27px;
   padding: 0 8px;
   border: 0;
-  border-radius: var(--mila-radius-pill);
+  border-radius: var(--milah-radius-pill);
   background: transparent;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 12.5px;
   font-weight: 520;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   cursor: pointer;
-  transition: background-color 120ms var(--mila-ease), color 120ms var(--mila-ease);
+  transition: background-color 120ms var(--milah-ease), color 120ms var(--milah-ease);
 }
 
-.mila-timeline-seg button:hover:not([aria-checked="true"]) {
-  color: var(--mila-ink);
+.milah-timeline-seg button:hover:not([aria-checked="true"]) {
+  color: var(--milah-ink);
 }
 
-.mila-timeline-seg button[aria-checked="true"] {
-  background: var(--mila-surface);
-  color: var(--mila-ink);
+.milah-timeline-seg button[aria-checked="true"] {
+  background: var(--milah-surface);
+  color: var(--milah-ink);
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.12),
-    0 0 0 0.5px var(--mila-hairline);
+    0 0 0 0.5px var(--milah-hairline);
 }
 
-.mila-timeline-seg button:focus-visible {
-  outline: 2px solid var(--mila-accent);
+.milah-timeline-seg button:focus-visible {
+  outline: 2px solid var(--milah-accent);
   outline-offset: 1px;
 }
 
-.mila-timeline-body {
+.milah-timeline-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 0 16px 20px;
 }
 
-.mila-timeline-loading {
+.milah-timeline-loading {
   display: grid;
   gap: 10px;
   padding-top: 12px;
   font-size: 12.5px;
 }
 
-.mila-timeline-error {
+.milah-timeline-error {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
   padding-top: 8px;
   font-size: 13px;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-timeline-error p {
+.milah-timeline-error p {
   margin: 0;
 }
 
-.mila-timeline-list {
+.milah-timeline-list {
   list-style: none;
   margin: 4px 0 0;
   padding: 0;
@@ -2521,7 +2521,7 @@
   gap: 4px;
 }
 
-.mila-timeline-list li {
+.milah-timeline-list li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
@@ -2530,31 +2530,31 @@
   border-radius: 10px;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--mila-ink-secondary);
-  transition: background-color 120ms var(--mila-ease), color 120ms var(--mila-ease);
+  color: var(--milah-ink-secondary);
+  transition: background-color 120ms var(--milah-ease), color 120ms var(--milah-ease);
 }
 
-.mila-timeline-list li.on {
-  background: var(--mila-surface);
-  color: var(--mila-ink);
-  box-shadow: var(--mila-card-shadow);
+.milah-timeline-list li.on {
+  background: var(--milah-surface);
+  color: var(--milah-ink);
+  box-shadow: var(--milah-card-shadow);
 }
 
-.mila-timeline-list .timeline-page {
+.milah-timeline-list .timeline-page {
   min-width: 28px;
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--mila-surface-subtle);
+  background: var(--milah-surface-subtle);
   font-size: 11px;
   font-weight: 560;
   text-align: center;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   margin-top: 2px;
 }
 
-.mila-timeline-list li.on .timeline-page {
-  background: var(--mila-accent-soft);
-  color: var(--mila-accent);
+.milah-timeline-list li.on .timeline-page {
+  background: var(--milah-accent-soft);
+  color: var(--milah-accent);
 }
 
 .timeline-jump {
@@ -2568,10 +2568,10 @@
   cursor: pointer;
 }
 
-.timeline-jump:hover { color: var(--mila-ink); }
+.timeline-jump:hover { color: var(--milah-ink); }
 .timeline-next {
   margin-inline-start: 7px;
-  color: var(--mila-accent);
+  color: var(--milah-accent);
   font-size: 11px;
 }
 
@@ -2599,17 +2599,17 @@
 }
 
 .app.immersive .reader-chat .chat-welcome h2 {
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 .app.immersive .reader-chat .chat-welcome-sub {
   margin: 0;
   font-size: 12.5px;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2630,18 +2630,18 @@
   padding: 8px 11px;
   border: 0;
   border-radius: 10px;
-  background: var(--mila-surface-subtle);
-  font-family: var(--mila-font);
+  background: var(--milah-surface-subtle);
+  font-family: var(--milah-font);
   font-size: 13px;
   font-weight: 460;
   line-height: 1.38;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   cursor: pointer;
-  transition: background-color 120ms var(--mila-ease), transform 110ms var(--mila-ease);
+  transition: background-color 120ms var(--milah-ease), transform 110ms var(--milah-ease);
 }
 
 .app.immersive .reader-chat .chat-suggest button:hover:not(:disabled) {
-  background: var(--mila-surface-hover);
+  background: var(--milah-surface-hover);
 }
 
 .app.immersive .reader-chat .chat-suggest button:active:not(:disabled) {
@@ -2649,10 +2649,10 @@
 }
 
 .app.immersive .reader-chat .chat-suggest button .chat-suggest-arrow {
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   opacity: 0.55;
   flex: none;
-  transition: opacity 120ms var(--mila-ease), transform 120ms var(--mila-ease);
+  transition: opacity 120ms var(--milah-ease), transform 120ms var(--milah-ease);
 }
 
 .app.immersive .reader-chat .chat-suggest button:hover .chat-suggest-arrow {
@@ -2664,16 +2664,16 @@
   margin-top: 12px;
   font-size: 11.5px;
   line-height: 1.45;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   gap: 7px;
 }
 
 .app.immersive .chat-private .dot.ok {
-  background: var(--mila-word-known);
+  background: var(--milah-word-known);
 }
 
 .app.immersive .chat-private .dot.online {
-  background: var(--mila-word-new);
+  background: var(--milah-word-new);
 }
 
 /* Liquid Glass Chat Composer (Cohesive Floating Control Surface) */
@@ -2685,20 +2685,20 @@
   gap: 6px;
   padding: 9px 10px 8px 12px;
   border-radius: 16px;
-  border: 1px solid var(--mila-hairline-strong);
-  background: var(--mila-glass-strong);
+  border: 1px solid var(--milah-hairline-strong);
+  background: var(--milah-glass-strong);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
   box-shadow:
     0 6px 20px rgba(0, 0, 0, 0.12),
-    inset 0 0.5px 0 var(--mila-glass-border);
-  transition: border-color 140ms var(--mila-ease), box-shadow 140ms var(--mila-ease);
+    inset 0 0.5px 0 var(--milah-glass-border);
+  transition: border-color 140ms var(--milah-ease), box-shadow 140ms var(--milah-ease);
 }
 
 .app.immersive .reader-chat .composer:focus-within {
-  border-color: color-mix(in srgb, var(--mila-accent) 60%, var(--mila-hairline-strong));
+  border-color: color-mix(in srgb, var(--milah-accent) 60%, var(--milah-hairline-strong));
   box-shadow:
-    0 0 0 3px var(--mila-accent-soft),
+    0 0 0 3px var(--milah-accent-soft),
     0 8px 24px rgba(0, 0, 0, 0.14);
 }
 
@@ -2711,43 +2711,43 @@
   max-width: 175px;
   height: 24px;
   padding: 0 7px 0 8px;
-  border-radius: var(--mila-radius-pill);
-  background: var(--mila-surface-subtle);
-  border: 1px solid var(--mila-hairline);
+  border-radius: var(--milah-radius-pill);
+  background: var(--milah-surface-subtle);
+  border: 1px solid var(--milah-hairline);
   font-size: 11.5px;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 .app.immersive .reader-chat .composer .ctx-btn {
   height: 24px;
   padding: 0 9px;
-  border-radius: var(--mila-radius-pill);
-  border: 1px solid var(--mila-hairline);
+  border-radius: var(--milah-radius-pill);
+  border: 1px solid var(--milah-hairline);
   border-style: solid;
-  background: var(--mila-surface-subtle);
-  font-family: var(--mila-font);
+  background: var(--milah-surface-subtle);
+  font-family: var(--milah-font);
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
 .app.immersive .reader-chat .composer .ctx-btn:hover:not(:disabled) {
-  background: var(--mila-surface-hover);
-  color: var(--mila-ink);
+  background: var(--milah-surface-hover);
+  color: var(--milah-ink);
 }
 
 .app.immersive .reader-chat .composer-input {
   min-height: 24px;
   padding: 2px 2px;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13.5px;
   line-height: 1.45;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   overflow-x: hidden;
 }
 
 .app.immersive .reader-chat .composer-input::placeholder {
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
 }
 
 .app.immersive .reader-chat .composer-tools {
@@ -2757,33 +2757,33 @@
 .app.immersive .reader-chat .think-toggle {
   height: 26px;
   padding: 0 10px;
-  border-radius: var(--mila-radius-pill);
-  border: 1px solid var(--mila-hairline);
-  background: var(--mila-surface-subtle);
-  font-family: var(--mila-font);
+  border-radius: var(--milah-radius-pill);
+  border: 1px solid var(--milah-hairline);
+  background: var(--milah-surface-subtle);
+  font-family: var(--milah-font);
   font-size: 12px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
 .app.immersive .reader-chat .think-toggle.on {
-  background: var(--mila-accent-soft);
-  border-color: color-mix(in srgb, var(--mila-accent) 45%, transparent);
-  color: var(--mila-accent);
+  background: var(--milah-accent-soft);
+  border-color: color-mix(in srgb, var(--milah-accent) 45%, transparent);
+  color: var(--milah-accent);
 }
 
 .app.immersive .reader-chat .composer .send {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--mila-ink);
-  color: var(--mila-canvas);
-  transition: opacity 120ms var(--mila-ease), transform 110ms var(--mila-ease);
+  background: var(--milah-ink);
+  color: var(--milah-canvas);
+  transition: opacity 120ms var(--milah-ease), transform 110ms var(--milah-ease);
 }
 
 .app.immersive .reader-chat .composer .send:disabled {
-  background: var(--mila-surface-hover);
-  color: var(--mila-ink-tertiary);
+  background: var(--milah-surface-hover);
+  color: var(--milah-ink-tertiary);
   opacity: 0.7;
 }
 
@@ -2791,80 +2791,80 @@
 [data-reduce-transparency="1"] .app.immersive .chat-float {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  background: var(--mila-surface) !important;
+  background: var(--milah-surface) !important;
 }
 
 /* ==========================================================================
    6. Secondary Views — Clean Tables, Cards & Progress Restraint
    ========================================================================== */
 
-.mila-surface-card {
-  background: var(--mila-surface);
-  border-radius: var(--mila-radius-md);
-  box-shadow: var(--mila-card-shadow);
+.milah-surface-card {
+  background: var(--milah-surface);
+  border-radius: var(--milah-radius-md);
+  box-shadow: var(--milah-card-shadow);
 }
 
-.mila-stat-strip {
+.milah-stat-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 24px;
 }
 
-.mila-stat-tile {
+.milah-stat-tile {
   padding: 16px 18px;
-  border-radius: var(--mila-radius-md);
-  background: var(--mila-surface);
-  box-shadow: var(--mila-card-shadow);
+  border-radius: var(--milah-radius-md);
+  background: var(--milah-surface);
+  box-shadow: var(--milah-card-shadow);
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.mila-stat-tile__label {
+.milah-stat-tile__label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
-.mila-stat-tile__value {
+.milah-stat-tile__value {
   font-size: 26px;
   font-weight: 660;
   letter-spacing: -0.03em;
   line-height: 1.1;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
   font-variant-numeric: tabular-nums;
 }
 
-.mila-stat-tile__sub {
+.milah-stat-tile__sub {
   font-size: 12px;
-  color: var(--mila-ink-tertiary);
+  color: var(--milah-ink-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 780px) {
-  .mila-stat-strip {
+  .milah-stat-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .mila-drag-bar {
+  .milah-drag-bar {
     padding-inline: 16px;
   }
-  .mila-page-head {
+  .milah-page-head {
     flex-direction: column;
     align-items: flex-start;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mila-btn,
-  .mila-icon-btn,
-  .mila-select-trigger,
-  .mila-resume-pill,
-  .mila-shelf .shelf-art,
-  .mila-shelf .shelf-art .cover {
+  .milah-btn,
+  .milah-icon-btn,
+  .milah-select-trigger,
+  .milah-resume-pill,
+  .milah-shelf .shelf-art,
+  .milah-shelf .shelf-art .cover {
     transition: none !important;
     transform: none !important;
   }
@@ -2872,16 +2872,16 @@
 
 /* ==========================================================================
    7. Global Component Foundation Consolidation (Workstream A)
-      Harmonizes shared legacy controls across all screens with Mila tokens
+      Harmonizes shared legacy controls across all screens with Milah tokens
       and ImmersiveDock's Liquid Glass material discipline.
    ========================================================================== */
 
 /* Sheets & Dialogs: Liquid Glass floating surface, zero outer :focus box */
 .sheet {
   border-radius: 18px;
-  background: var(--mila-glass-strong);
-  border: 1px solid var(--mila-hairline);
-  box-shadow: var(--mila-glass-shadow);
+  background: var(--milah-glass-strong);
+  border: 1px solid var(--milah-hairline);
+  box-shadow: var(--milah-glass-shadow);
   backdrop-filter: blur(28px) saturate(175%);
   -webkit-backdrop-filter: blur(28px) saturate(175%);
 }
@@ -2891,18 +2891,18 @@
 }
 
 .sheet-head {
-  border-bottom: 1px solid var(--mila-hairline);
+  border-bottom: 1px solid var(--milah-hairline);
   padding: 16px 20px;
 }
 
 .sheet-head h2 {
-  font: 620 17px / 1.25 var(--mila-font);
+  font: 620 17px / 1.25 var(--milah-font);
   letter-spacing: -0.02em;
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 .sheet-foot {
-  border-top: 1px solid var(--mila-hairline);
+  border-top: 1px solid var(--milah-hairline);
   padding: 12px 20px;
   gap: 8px;
 }
@@ -2915,17 +2915,17 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 12px;
-  border-radius: var(--mila-radius-sm);
-  font-family: var(--mila-font);
+  border-radius: var(--milah-radius-sm);
+  font-family: var(--milah-font);
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
   transition:
-    background-color 130ms var(--mila-ease),
-    border-color 130ms var(--mila-ease),
-    color 130ms var(--mila-ease),
-    transform 110ms var(--mila-ease),
-    opacity 130ms var(--mila-ease);
+    background-color 130ms var(--milah-ease),
+    border-color 130ms var(--milah-ease),
+    color 130ms var(--milah-ease),
+    transform 110ms var(--milah-ease),
+    opacity 130ms var(--milah-ease);
 }
 
 :is(.app.immersive, .ob, .sheet, .menu) .btn.sm {
@@ -2936,8 +2936,8 @@
 }
 
 :is(.app.immersive, .ob, .sheet) .btn.primary {
-  background: var(--mila-ink);
-  color: var(--mila-canvas);
+  background: var(--milah-ink);
+  color: var(--milah-canvas);
   border: 1px solid transparent;
   box-shadow: none;
 }
@@ -2947,55 +2947,55 @@
 }
 
 :is(.app.immersive, .ob, .sheet) .btn.soft {
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
   border: 1px solid transparent;
 }
 
 :is(.app.immersive, .ob, .sheet) .btn.soft:hover:not(:disabled) {
-  background: var(--mila-surface-hover);
+  background: var(--milah-surface-hover);
 }
 
 :is(.app.immersive, .ob, .sheet) .btn.outline {
-  background: var(--mila-surface);
-  color: var(--mila-ink);
-  border: 1px solid var(--mila-hairline-strong);
+  background: var(--milah-surface);
+  color: var(--milah-ink);
+  border: 1px solid var(--milah-hairline-strong);
 }
 
 :is(.app.immersive, .ob, .sheet) .btn.outline:hover:not(:disabled) {
-  background: var(--mila-surface-hover);
+  background: var(--milah-surface-hover);
 }
 
 :is(.app.immersive, .ob, .sheet) .btn.ghost {
   background: transparent;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
   border: 1px solid transparent;
 }
 
 :is(.app.immersive, .ob, .sheet) .btn.ghost:hover:not(:disabled) {
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
 }
 
 :is(.app.immersive, .ob, .sheet) .icon-btn {
   width: 30px;
   height: 30px;
-  border-radius: var(--mila-radius-sm);
-  color: var(--mila-ink-secondary);
+  border-radius: var(--milah-radius-sm);
+  color: var(--milah-ink-secondary);
   transition:
-    background-color 130ms var(--mila-ease),
-    color 130ms var(--mila-ease),
-    transform 110ms var(--mila-ease);
+    background-color 130ms var(--milah-ease),
+    color 130ms var(--milah-ease),
+    transform 110ms var(--milah-ease);
 }
 
 :is(.app.immersive, .ob, .sheet) .icon-btn:hover:not(:disabled) {
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink);
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink);
 }
 
-/* Unified Segmented Controls (match .mila-segmented across all views) */
+/* Unified Segmented Controls (match .milah-segmented across all views) */
 :is(.app.immersive, .ob, .sheet) .segmented {
-  background: var(--mila-surface-subtle);
+  background: var(--milah-surface-subtle);
   border: 0;
   border-radius: 9px;
   padding: 3px;
@@ -3006,27 +3006,27 @@
   height: 26px;
   padding: 0 10px;
   border-radius: 6.5px;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--mila-ink-secondary);
+  color: var(--milah-ink-secondary);
 }
 
 :is(.app.immersive, .ob, .sheet) .segmented button:hover:not(.on) {
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 :is(.app.immersive, .ob, .sheet) .segmented button.on {
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 :is(.app.immersive, .ob, .sheet) .segmented .seg-pill {
-  background: var(--mila-surface);
+  background: var(--milah-surface);
   border: 0;
   border-radius: 6.5px;
   box-shadow:
     0 1px 2.5px rgba(0, 0, 0, 0.08),
-    0 0 0 0.5px var(--mila-hairline);
+    0 0 0 0.5px var(--milah-hairline);
 }
 
 /* Unified Native <select> Controls (crisp macOS chevron, uniform height) */
@@ -3035,20 +3035,20 @@
   -webkit-appearance: none;
   height: 30px;
   padding: 0 28px 0 10px;
-  border-radius: var(--mila-radius-sm);
-  border: 1px solid var(--mila-hairline-strong);
-  background-color: var(--mila-surface);
+  border-radius: var(--milah-radius-sm);
+  border: 1px solid var(--milah-hairline-strong);
+  background-color: var(--milah-surface);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   background-size: 12px 12px;
-  color: var(--mila-ink);
-  font-family: var(--mila-font);
+  color: var(--milah-ink);
+  font-family: var(--milah-font);
   font-size: 13px;
   font-weight: 450;
   line-height: 1.2;
   cursor: pointer;
-  transition: background-color 130ms var(--mila-ease), border-color 130ms var(--mila-ease);
+  transition: background-color 130ms var(--milah-ease), border-color 130ms var(--milah-ease);
 }
 
 :root[data-theme="dark"] :is(.app.immersive, .ob, .sheet) select:is(.select, .input) {
@@ -3056,7 +3056,7 @@
 }
 
 :is(.app.immersive, .ob, .sheet) select:is(.select, .input):hover:not(:disabled) {
-  background-color: var(--mila-surface-hover);
+  background-color: var(--milah-surface-hover);
 }
 
 /* Use the platform indicator for AI settings selectors. */
@@ -3073,19 +3073,19 @@
 
 /* Unified Text Inputs & Textareas */
 :is(.app.immersive, .ob, .sheet) :is(input.input, textarea.input, .textarea) {
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13.5px;
-  background: var(--mila-surface);
-  color: var(--mila-ink);
-  border: 1px solid var(--mila-hairline-strong);
-  border-radius: var(--mila-radius-sm);
-  transition: border-color 140ms var(--mila-ease), box-shadow 140ms var(--mila-ease);
+  background: var(--milah-surface);
+  color: var(--milah-ink);
+  border: 1px solid var(--milah-hairline-strong);
+  border-radius: var(--milah-radius-sm);
+  transition: border-color 140ms var(--milah-ease), box-shadow 140ms var(--milah-ease);
 }
 
 :is(.app.immersive, .ob, .sheet) :is(input.input, textarea.input):focus {
   outline: none;
-  border-color: var(--mila-accent);
-  box-shadow: 0 0 0 3px var(--mila-accent-soft);
+  border-color: var(--milah-accent);
+  box-shadow: 0 0 0 3px var(--milah-accent-soft);
 }
 
 /* Unified Switches (exact 36×20 macOS geometry + 16px knob) */
@@ -3093,9 +3093,9 @@
   width: 36px;
   height: 20px;
   border-radius: 999px;
-  background: var(--mila-hairline-strong);
+  background: var(--milah-hairline-strong);
   border: 0;
-  transition: background-color 160ms var(--mila-ease);
+  transition: background-color 160ms var(--milah-ease);
 }
 
 :is(.app.immersive, .ob, .sheet) .switch::after {
@@ -3103,77 +3103,77 @@
   left: 2px;
   width: 16px;
   height: 16px;
-  transition: transform 180ms var(--mila-ease);
+  transition: transform 180ms var(--milah-ease);
 }
 
 :is(.app.immersive, .ob, .sheet) .switch.on {
-  background: var(--mila-accent);
+  background: var(--milah-accent);
 }
 
 :is(.app.immersive, .ob, .sheet) .switch.on::after {
   transform: translateX(16px);
 }
 
-/* Unified Progress Bars (.bar matches .mila-progress) */
+/* Unified Progress Bars (.bar matches .milah-progress) */
 :is(.app.immersive, .ob, .sheet) .bar {
   height: 4px;
   border-radius: 999px;
-  background: var(--mila-hairline);
+  background: var(--milah-hairline);
   overflow: hidden;
 }
 
 :is(.app.immersive, .ob, .sheet) .bar > i {
   border-radius: inherit;
-  background: var(--mila-accent);
+  background: var(--milah-accent);
 }
 
 /* Unified File Drop Wells inside Secondary Import Tabs */
 .sheet .file-drop {
   border-radius: 14px;
-  border: 1px dashed var(--mila-hairline-strong);
-  background: var(--mila-surface-subtle);
-  color: var(--mila-ink-secondary);
-  transition: background-color 140ms var(--mila-ease), border-color 140ms var(--mila-ease);
+  border: 1px dashed var(--milah-hairline-strong);
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink-secondary);
+  transition: background-color 140ms var(--milah-ease), border-color 140ms var(--milah-ease);
 }
 
 .sheet .file-drop:hover:not(:disabled) {
-  background: var(--mila-surface-hover);
-  border-color: var(--mila-ink-tertiary);
+  background: var(--milah-surface-hover);
+  border-color: var(--milah-ink-tertiary);
 }
 
 /* Unified Menus & Toasts */
 .menu-item {
   border-radius: 7px;
-  font-family: var(--mila-font);
+  font-family: var(--milah-font);
   font-size: 13px;
-  color: var(--mila-ink);
-  transition: background-color 100ms var(--mila-ease);
+  color: var(--milah-ink);
+  transition: background-color 100ms var(--milah-ease);
 }
 
 .menu-item:hover,
 .menu-item:focus-visible {
-  background: var(--mila-surface-hover);
+  background: var(--milah-surface-hover);
   outline: none;
 }
 
 .toast {
-  background: var(--mila-glass-strong);
-  border: 1px solid var(--mila-hairline);
-  box-shadow: var(--mila-glass-shadow);
+  background: var(--milah-glass-strong);
+  border: 1px solid var(--milah-hairline);
+  box-shadow: var(--milah-glass-shadow);
   backdrop-filter: blur(24px) saturate(170%);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
-  color: var(--mila-ink);
+  color: var(--milah-ink);
 }
 
 /* Unified Focus Rings */
 :is(.app.immersive, .ob, .sheet) :is(.btn, .icon-btn, .switch, .segmented button, select.select, select.input):focus-visible {
-  outline: 2px solid var(--mila-accent);
+  outline: 2px solid var(--milah-accent);
   outline-offset: 2px;
 }
 
 /* Strict Reduce Transparency Fallbacks */
-[data-reduce-transparency="1"] :is(.sheet, .menu, .toast, .mila-glass-pill, .app.immersive .lib-selbar, .app.immersive .import-queue-toggle, .app.immersive .import-queue-panel) {
+[data-reduce-transparency="1"] :is(.sheet, .menu, .toast, .milah-glass-pill, .app.immersive .lib-selbar, .app.immersive .import-queue-toggle, .app.immersive .import-queue-panel) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  background: var(--mila-surface) !important;
+  background: var(--milah-surface) !important;
 }
