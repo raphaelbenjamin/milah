@@ -77,9 +77,9 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     try {
       const ready = prepared?.[pageWordKey(word, sentence, offset)];
       const answer = (compactWordGloss(ready?.translation) ? ready : undefined)
-        ?? await readPreloadedWord(lang, word, sentence, localOnly && prepared ? offset : undefined, offset)
+        ?? await readPreloadedWord(lang, word, sentence, localOnly && prepared ? offset : undefined)
         ?? await requestWordPreload(lang, word, sentence, {
-          localOnly, batchOffset: localOnly && prepared ? offset : undefined, wordOffset: offset,
+          localOnly, batchOffset: localOnly && prepared ? offset : undefined, shortGloss: true,
         });
       if (pending.current.get(position) !== request || !compactWordGloss(answer.translation)) return;
       const latest = readPins(useApp.getState().settings[setting]);

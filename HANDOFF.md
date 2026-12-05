@@ -1,11 +1,15 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Reader word translation scope
+## Current handoff · Reader word lookup fix
 
-- Single-word lookup now sends the clicked occurrence in bounded context. Live and batch prompts ask for the smallest meaningful gloss and allow uncertainty in noisy subtitles. Single-word lookup rejects oversized live, cached, and pinned answers. Valid preloads stay reusable and stored vocabulary stays intact. The details prompt scopes grammar to the selected form.
-- `npm run build` reported `✓ built in 668ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline word_` reported `3 passed; 0 failed; 0 ignored; 200 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`.
-- `node /tmp/milah-word-lookup-scope-check.mjs` passed two synthetic Hebrew Reader checks. The final output was `PASS valid replacement appears inline and in the inspector, and the original saved vocabulary is retained`. `git diff --check` passed. Live model accuracy remains unverified.
+- Single-word lookup rejects oversized live, cached, and pinned answers. Valid preloaded glosses remain reusable. The original translation and Tutor prompts, preload jobs, 300-word batching, and controls match source `42364f8`.
+- `npm run build` reported `✓ built in 658ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline word_lookup_` reported `1 passed; 0 failed; 0 ignored; 201 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`. Preload parity check reported `PASS original translation and Tutor prompts, preload jobs and controls`. `git diff --check` passed.
 - The running canonical bundle still packages source `91b5c78`. It must be closed before this fix and the i+1 removal can be packaged together.
+
+### Later · Tutor levels
+
+- **Level 1 · Translation** keeps the existing translation and preload. **Level 2 · Quick note** gives one useful form, phrase, short example, or related word. **Level 3 · Deep explanation** teaches the selected form intuitively with language-specific detail, such as a Mandarin compound's character breakdown.
+- Use the same names in the Word sidebar and AI tools. Give both Tutor levels their own model, preload scope, and auto-preload preference. Reuse the compact 300-word job for Quick notes. Start Deep explanations on demand and offer explicit preload. Keep general Chat under its own action.
 
 ## Source milestone · i+1 removal
 

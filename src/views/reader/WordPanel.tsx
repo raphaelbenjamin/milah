@@ -281,7 +281,6 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
   const surface = sel?.surface ?? "";
   const after = sel?.after ?? "";
   const singleWord = sel?.words === 1;
-  const wordOffset = sel?.before.length;
   const localOnly = !!localWordLookup && singleWord;
   const batchOffset = batchLookup ? sel?.before.length : undefined;
   const batchModel = batchLookup ? settings.online_model_chatgpt_preload || settings.online_model_chatgpt : undefined;
@@ -363,7 +362,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
       surface: sel.surface,
       sentence: sel.sentence,
       engineKey: engineCacheKey,
-      batchOffset: batchOffset ?? (sentence.indexOf(surface) !== sentence.lastIndexOf(surface) ? wordOffset : undefined),
+      batchOffset,
     });
 
     if (isPassage) {
@@ -418,7 +417,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
           }
           return;
         }
-        const lookupOptions = { localOnly, batchOffset, wordOffset };
+        const lookupOptions = { localOnly, batchOffset, shortGloss: singleWord };
         const translateWord = () =>
           api().aiWord(
             lang,
@@ -437,7 +436,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
           );
         const res = await readerTranslationCache.dedupeWord(wordKey, async () => {
           const pending = pendingTranslation(lang, sel.surface, sel.sentence, lookupOptions);
-          const cached = !pending && singleWord ? await readPreloadedWord(lang, sel.surface, sel.sentence, batchOffset, wordOffset) : undefined;
+          const cached = !pending && singleWord ? await readPreloadedWord(lang, sel.surface, sel.sentence, batchOffset) : undefined;
           const answer = cached ?? await (pending ?? (shareWordRequest
             ? requestWordPreload(lang, sel.surface, sel.sentence, lookupOptions)
             : translateWord()));
@@ -461,7 +460,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
       window.clearTimeout(slowTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, singleWord, localOnly, batchOffset, wordOffset, batchModel, retryNonce]);
+  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, singleWord, localOnly, batchOffset, batchModel, retryNonce]);
 
   // la prononciation se prépare dès le toucher : le haut-parleur répond aussitôt
   useEffect(() => {
