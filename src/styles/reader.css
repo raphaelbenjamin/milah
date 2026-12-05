@@ -270,7 +270,7 @@
   font: 13px/1.45 var(--font-ui, system-ui);
   color: var(--muted);
 }
-:is(.page, .chat-study) .w {
+.page .w {
   border-radius: 0.24em;
   padding: 0.04em 0.1em;
   margin: 0 -0.07em;
@@ -279,7 +279,7 @@
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-:is(.page, .chat-study) .has-inline-translation {
+.page .has-inline-translation {
   position: relative;
 }
 .reader-inline-translation {
@@ -349,25 +349,25 @@
   box-shadow: inset 0 -2px 0 var(--w-ln3);
 }
 
-:is(.page, .chat-study) .w.sel {
+.page .w.sel {
   box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent-soft);
 }
 /* plusieurs mots surlignés : une seule bande continue, espaces compris */
-:is(.page, .chat-study) .w.sel-range,
-:is(.page, .chat-study) .sel-gap {
+.page .w.sel-range,
+.page .sel-gap {
   background: var(--w-sel);
   box-shadow: none;
 }
-:is(.page, .chat-study) .w.sel-range {
+.page .w.sel-range {
   border-radius: 0;
 }
-:is(.page, .chat-study) .w.sel-range.sel-a {
+.page .w.sel-range.sel-a {
   border-radius: 0.24em 0 0 0.24em;
 }
-:is(.page, .chat-study) .w.sel-range.sel-b {
+.page .w.sel-range.sel-b {
   border-radius: 0 0.24em 0.24em 0;
 }
-:is(.page, .chat-study) .sel-gap {
+.page .sel-gap {
   padding: 0.04em 0;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;

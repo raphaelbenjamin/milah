@@ -1,14 +1,4 @@
-import type { LangCode, Term } from "./types";
-
-const azureVoices: Partial<Record<LangCode, string>> = {
-  he: "he-IL-HilaNeural", de: "de-DE-KatjaNeural", en: "en-US-JennyNeural",
-  es: "es-ES-ElviraNeural", it: "it-IT-ElsaNeural", fr: "fr-FR-DeniseNeural",
-  zh: "zh-CN-XiaoxiaoNeural", ja: "ja-JP-NanamiNeural",
-};
-
-export function trainingAzureVoice(lang: LangCode, configured?: string) {
-  return (configured ?? azureVoices[lang] ?? "").trim();
-}
+import type { Term } from "./types";
 
 export type Difficulty = "beginner" | "intermediate" | "advanced" | "misc";
 export type TrainingTask = "difficulty" | "definition" | "example";

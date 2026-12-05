@@ -9,7 +9,6 @@ pub enum Preset {
     SpoilBook,
     Timeline,
     Tutor,
-    IPlusOne,
 }
 
 /// Convert the reader’s UTF-16 page offsets to UTF-8 slice boundaries.

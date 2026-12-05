@@ -1265,29 +1265,29 @@
   --w-ln3: color-mix(in srgb, var(--milah-word-learning) 82%, transparent);
 }
 
-.app.immersive :is(.reader, .chat-study) .w {
+.app.immersive .reader .w {
   --milah-ul: clamp(1.5px, 0.095em, 2.15px);
 }
 
-.app.immersive :is(.reader, .chat-study) .w.s0,
-.app.immersive :is(.reader, .chat-study) .w.s1,
-.app.immersive :is(.reader, .chat-study) .w.s2,
-.app.immersive :is(.reader, .chat-study) .w.s3 {
+.app.immersive .reader .w.s0,
+.app.immersive .reader .w.s1,
+.app.immersive .reader .w.s2,
+.app.immersive .reader .w.s3 {
   border-radius: 4px;
   transition: background-color 110ms var(--milah-ease), box-shadow 110ms var(--milah-ease);
 }
 
 /* Use weight as well as color to distinguish vocabulary status. */
-.app.immersive :is(.reader .mark-line, .chat-study.mark-line) .w.s0 {
+.app.immersive .reader .mark-line .w.s0 {
   box-shadow: inset 0 calc(-0.94 * var(--milah-ul)) 0 var(--w-new-line);
 }
-.app.immersive :is(.reader .mark-line, .chat-study.mark-line) .w.s1 {
+.app.immersive .reader .mark-line .w.s1 {
   box-shadow: inset 0 calc(-1.06 * var(--milah-ul)) 0 var(--w-ln1);
 }
-.app.immersive :is(.reader .mark-line, .chat-study.mark-line) .w.s2 {
+.app.immersive .reader .mark-line .w.s2 {
   box-shadow: inset 0 calc(-1.06 * var(--milah-ul)) 0 var(--w-ln2);
 }
-.app.immersive :is(.reader .mark-line, .chat-study.mark-line) .w.s3 {
+.app.immersive .reader .mark-line .w.s3 {
   box-shadow: inset 0 calc(-1.06 * var(--milah-ul)) 0 var(--w-ln3);
 }
 
@@ -1302,7 +1302,7 @@
   background: var(--milah-surface-subtle);
 }
 
-.app.immersive :is(.reader, .chat-study) .w.sel {
+.app.immersive .reader .w.sel {
   background: color-mix(in srgb, var(--milah-word-translation) 20%, transparent);
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--milah-word-translation) 58%, transparent);
   border-radius: 5px;

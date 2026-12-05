@@ -17,7 +17,7 @@ import { t } from "../lib/i18n";
 import { naturalVoiceReady, pronounce, stopPronunciation } from "../lib/pronounce";
 import { speak, ttsAvailable } from "../lib/tts";
 import { useApp } from "../lib/store";
-import { lessonClipId, lessonClips, needsTraining, readTrainingDeck, trainingAzureVoice, type Difficulty, type LessonClip, type TrainingCard, type TrainingTask } from "../lib/training";
+import { lessonClipId, lessonClips, needsTraining, readTrainingDeck, type Difficulty, type LessonClip, type TrainingCard, type TrainingTask } from "../lib/training";
 import type { LangCode, Term } from "../lib/types";
 import "../styles/training.css";
 import { LightningCards } from "./training/LightningCards";
@@ -86,8 +86,10 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
   const [openLevelMenu, setOpenLevelMenu] = useState<string | null>(null);
   const azureEnabled = useApp((s) => s.settings.training_audio_provider === "azure");
   const configuredVoice = useApp((s) => s.settings[`training_azure_voice_${lang}`]);
-  const defaultVoice = trainingAzureVoice(lang);
-  const voice = trainingAzureVoice(lang, configuredVoice);
+  const defaultVoice = ({ he: "he-IL-HilaNeural", de: "de-DE-KatjaNeural", en: "en-US-JennyNeural",
+    es: "es-ES-ElviraNeural", it: "it-IT-ElsaNeural", fr: "fr-FR-DeniseNeural",
+    zh: "zh-CN-XiaoxiaoNeural", ja: "ja-JP-NanamiNeural" } as Partial<Record<LangCode, string>>)[lang] || "";
+  const voice = (configuredVoice ?? defaultVoice).trim();
   const player = useRef<HTMLAudioElement | null>(null);
   const playback = useRef<AbortController | null>(null);
   const [audioError, setAudioError] = useState<string>();

@@ -1,6 +1,12 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · i+1 in Reader Chat
+## Current handoff · i+1 removal
+
+- Removed the i+1 prompt, generation commands, verification code, and interactive reply. Reader, Chat, and Training source match the pre-feature baseline. The chat loader hides saved i+1 exchanges and omits them from AI context. SQLite retains the original records.
+- `npm run build` reported `✓ built in 528ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline db::tests::chats_` reported `2 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 7`, `pass 7`, and `fail 0`. `git diff --check` passed.
+- The canonical bundle still packages Reader Chat i+1 at source `91b5c78`. Milah must be closed before the bundle can be replaced.
+
+## Packaged baseline · i+1 in Reader Chat
 
 - **Reader Chat → i+1 sentences** fills an editable prompt with the count selected. Verified lines from the current page come first, and GPT-6.2 Sol supplies new examples in batches. The one-word check uses current SQLite word forms and the Reader tokenizer. Short sets show how many passed. Replies persist in the existing chat history.
 - Replies use the Reader's typeface at chat size, vocabulary highlighting, word and phrase lookup, inline translations and status controls. Words marked Known in the reply update the chapter. Sentence playback uses Training audio settings. The old AI tools practice sheet is removed.

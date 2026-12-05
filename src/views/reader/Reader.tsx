@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Duration, Orb, Sheet } from "../../components/ui";
-import { api, errorText, isNoModel } from "../../lib/api";
+import { api, errorText, isNoModel, type TermUpdate } from "../../lib/api";
 import { count, t } from "../../lib/i18n";
 import { LEVELS, langInfo } from "../../lib/langs";
 import { isBook, nextIn } from "../../lib/playlists";
@@ -33,8 +33,6 @@ import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
 import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreloadCount, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
-import { StudyWord, studySelection } from "./StudyWord";
-import { saveReaderTerm, watchStudyTerms, withStudyTerm, publishStudyTerm, statusShortcuts } from "../../lib/studyTerms";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
 import { useInlineTranslations, useRetainedHoverTranslations } from "./inlineTranslations";
@@ -54,6 +52,22 @@ import { nextStudyWord } from "./studyNavigation";
 interface Range {
   a: number;
   b: number;
+}
+
+const termWrites = new Map<string, Promise<void>>();
+const statusShortcuts = new Map([["0", 0], ["1", 1], ["2", 2], ["3", 3], ["4", 4], ["k", 4], ["x", 5]]);
+
+function saveReaderTerm(update: TermUpdate) {
+  const key = `${update.lang}|${update.term}`;
+  const previous = termWrites.get(key);
+  const write = () => api().termSet(update);
+  const saved = previous ? previous.then(write, write) : write();
+  termWrites.set(key, saved);
+  const clear = () => {
+    if (termWrites.get(key) === saved) termWrites.delete(key);
+  };
+  void saved.then(clear, clear);
+  return saved;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -322,9 +336,6 @@ export function Reader() {
 
   const lesson = data?.lesson;
   const tokens = useMemo(() => data?.tokens ?? [], [data]);
-  useEffect(() => watchStudyTerms((update) => {
-    if (update.lang === lesson?.lang) setTerms((previous) => withStudyTerm(previous, update));
-  }), [lesson?.lang, setTerms]);
   // texte reponctué (« Ponctuer le texte ») : de nouveaux jetons pour les mêmes mots ;
   // le mot à l'écran et les mots déjà lus se retrouvent par leur rang
   const retext = (id: number) => {
@@ -769,12 +780,24 @@ export function Reader() {
   const selection: Selection | null = useMemo(() => {
     if (!range || !lesson) return null;
     const { a, b } = range;
-    const selected = studySelection(lesson.text, tokens, a, b);
-    if (!selected) return null;
-    const ph = !selected.isPhrase ? phraseCover.get(a) : null;
-    const phSurface = ph ? lesson.text.slice(tokens[ph.a].s, tokens[ph.b].e).replace(/\s+/g, " ") : "";
+    const { sentenceStart: sentStart, sentenceEnd: sentEnd, sentence } = selectionContext(lesson.text, tokens, a, b);
+    const selStart = tokens[a].s;
+    const selEnd = tokens[b].e;
+    const clean = (s: string) => s.replace(/\s+/g, " ");
+    const words = [];
+    for (let i = a; i <= b; i++) if (tokens[i].w) words.push(tokens[i].k);
+    const isPhrase = words.length > 1;
+    const ph = !isPhrase ? phraseCover.get(a) : null;
+    const phSurface = ph ? clean(lesson.text.slice(tokens[ph.a].s, tokens[ph.b].e)) : "";
     return {
-      ...selected,
+      surface: clean(lesson.text.slice(selStart, selEnd)),
+      key: words.join(" "),
+      sentence,
+      before: clean(lesson.text.slice(sentStart, selStart)).trimStart(),
+      after: clean(lesson.text.slice(selEnd, sentEnd)).trimEnd(),
+      isPhrase,
+      words: words.length,
+      tokenIndex: a,
       phrase: ph ? { key: ph.key, a: ph.a, b: ph.b, surface: phSurface, translation: terms[ph.key]?.translation ?? "" } : null,
     };
   }, [range, tokens, lesson, phraseCover, terms]);
@@ -783,13 +806,26 @@ export function Reader() {
     (key: string, status: number, extra?: Partial<Term>, glow = true) => {
       if (!lesson || !key) return;
       const wasKnown = termsRef.current[key]?.status === 4;
-      const update = { lang: lesson.lang, term: key, status, translation: extra?.translation, note: extra?.note, context: extra?.context };
-      setTerms((previous) => withStudyTerm(previous, update));
+      setTerms((prev) => {
+        const next = { ...prev };
+        if (status === 0) delete next[key];
+        else
+          next[key] = {
+            term: key,
+            status: status as Term["status"],
+            translation: extra?.translation ?? prev[key]?.translation ?? "",
+            note: extra?.note ?? prev[key]?.note ?? "",
+            lemma: prev[key]?.lemma ?? "",
+            context: prev[key]?.context ?? extra?.context ?? "",
+            updated_at: Date.now() / 1000,
+          };
+        return next;
+      });
       if (status === 4 && glow) {
         setGlowKeys(new Set([key]));
         window.setTimeout(() => setGlowKeys(new Set()), 1000);
       }
-      void saveReaderTerm(update)
+      void saveReaderTerm({ lang: lesson.lang, term: key, status, translation: extra?.translation, note: extra?.note, context: extra?.context })
         .then(() => (status === 4 || status === 0 || wasKnown ? refreshKnown() : undefined))
         .catch((e) => toast(errorText(e), "error"));
     },
@@ -1232,7 +1268,6 @@ export function Reader() {
           for (const k of keys) if (!next[k]) next[k] = { term: k, status: 4, translation: "", note: "", lemma: "", context: "", updated_at: Date.now() / 1000 };
           return next;
         });
-        for (const term of keys) publishStudyTerm({ lang: lesson.lang, term, status: 4 });
         setIllum(false);
       } else if (words) {
         await api().activityAdd(lesson.lang, words, 0);
@@ -1418,7 +1453,7 @@ export function Reader() {
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.defaultPrevented || t.closest('input, textarea, select, [contenteditable], [data-page-ai], [data-study-passage], [aria-modal="true"]') || e.metaKey || e.ctrlKey) return;
+      if (e.defaultPrevented || t.closest('input, textarea, select, [contenteditable], [data-page-ai], [aria-modal="true"]') || e.metaKey || e.ctrlKey) return;
       if (e.key !== "Escape" && t.closest(".word-related-entry")) return;
       if ((e.key === " " || e.key === "Enter") &&
           t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button, .reader-timeline button, .reader-timeline summary, .timeline-margin-marker")) return;
@@ -1849,11 +1884,14 @@ export function Reader() {
     const retained = keepHoverTranslations && hoverWordEligible(st) && retainedHover[t.s]?.word === t.t
       ? retainedHover[t.s].translation : undefined;
     const translation = pin || (i === hoverIndex ? hoverMeaning : undefined) || retained;
+    if (translation) cls += " has-inline-translation";
     return {
       known: blurKnown && !translation && !selected && i !== studyFocus && !(highlightWord && i === cursor) && (st === 4 || blurLiteral(visible)),
-      node: <StudyWord key={i} className={cls} data-i={i} translation={translation} pinAt={pin ? t.s : undefined} title={[pinyin, gloss].filter(Boolean).join(" · ") || undefined} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
+      node: <span key={i} className={cls} data-i={i} title={[pinyin, gloss].filter(Boolean).join(" · ") || undefined} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
         {chineseStudy ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} /> : visible}
-      </StudyWord>,
+        {translation && <span className={`reader-inline-translation${pin ? "" : " transient"}`}
+          data-inline-position={pin ? t.s : undefined} dir="auto" title={pin}>{translation}</span>}
+      </span>,
     };
   };
   const renderParagraphs = (first: number, last: number) => {
@@ -2504,7 +2542,7 @@ ${question}` : question);
                 if (e.key === "Escape" && !e.defaultPrevented) setAside("word");
               }}
             >
-              {aside === "timeline" ? timelinePanel() : <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onPageQuiz={openPageQuiz} onPracticeAudio={() => playerRef.current?.pause()} onClose={() => setAside("word")} />}
+              {aside === "timeline" ? timelinePanel() : <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onPageQuiz={openPageQuiz} onClose={() => setAside("word")} />}
             </motion.div>
           )}
         </AnimatePresence>
@@ -2664,7 +2702,7 @@ ${question}` : question);
             )}
             {(visitedTabs.chat || aside === "chat") && (
               <div className="aside-body" hidden={aside !== "chat"}>
-                <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onPageQuiz={openPageQuiz} onPracticeAudio={() => playerRef.current?.pause()} />
+                <ReaderChat lesson={{ id: lesson.id, title: lesson.title, lang }} onPageQuiz={openPageQuiz} />
               </div>
             )}
           </motion.div>

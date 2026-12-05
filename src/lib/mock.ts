@@ -3,10 +3,9 @@
 // par le backend Rust.
 import type { Api, TermUpdate } from "./api";
 import { t } from "./i18n";
-import { DEFAULT_PRACTICE_COUNT, formatIPlusOneReply, iPlusOneReply } from "./iPlusOne";
 import pkg from "../../package.json";
 import { LANGS, STARTERS, bundledDict } from "./langs";
-import { RUN_ON_WORDS, longestRun, normalize, sentenceBounds, tokenize } from "./tokenize";
+import { RUN_ON_WORDS, longestRun, normalize, tokenize } from "./tokenize";
 import { roughEstimate } from "./level";
 import { onlineState } from "./online";
 import type {
@@ -743,12 +742,6 @@ export function createMockApi(): Api {
       return added;
     },
     async trainingGenerate() { throw new Error("Training generation requires the Milah desktop app."); },
-    async studyPassage(lang, sentences) {
-      const tokens = sentences.map((sentence) => tokenize(sentence, lang));
-      const terms = Object.fromEntries(Object.entries(db.terms)
-        .filter(([key]) => key.startsWith(`${lang}|`)).map(([, term]) => [term.term, term]));
-      return { tokens, terms };
-    },
     async termsList(q) {
       let items = Object.entries(db.terms)
         .filter(([k]) => k.startsWith(q.lang + "|"))
@@ -1021,8 +1014,7 @@ export function createMockApi(): Api {
     },
     async lessonTimeline() { throw new Error(t("La chronologie nécessite l’application Milah.", "Timeline requires the Milah desktop app.")); },
     async chatSend(id, text, options, onEvent) {
-      const practice = options.preset === "iPlusOne";
-      if (!practice && !online("chat") && !db.installed.some((m) => m.startsWith("qwen"))) throw t("NO_MODEL:Aucun modèle de traduction n'est installé. Ouvrez Réglages › IA.", "NO_MODEL:No translation model is installed. Open Settings › AI.");
+      if (!online("chat") && !db.installed.some((m) => m.startsWith("qwen"))) throw t("NO_MODEL:Aucun modèle de traduction n'est installé. Ouvrez Réglages › IA.", "NO_MODEL:No translation model is installed. Open Settings › AI.");
       const c = chats().find((x) => x.id === id);
       if (!c) throw t("Cette conversation n'existe plus.", "This conversation no longer exists.");
       chatStops.set(id, false);
@@ -1050,29 +1042,7 @@ export function createMockApi(): Api {
         );
         thoughtSecs = (Date.now() - t0) / 1000;
       }
-      const answer = practice ? (() => {
-        if (!lesson?.text.trim()) throw new Error(t("Joignez une leçon contenant du texte.", "Attach a lesson with text."));
-        const starts = options.pageStarts ?? [0];
-        const page = Math.max(0, starts.findLastIndex((start) => start <= (options.focus ?? 0)));
-        const source = lesson.text.slice(starts[page], starts[page + 1]);
-        const tokens = tokenize(source, c.lang);
-        const requested = options.practiceCount ?? DEFAULT_PRACTICE_COUNT;
-        const sentences: string[] = [];
-        const seen = new Set(c.messages.flatMap((message) => iPlusOneReply(message.content)?.sentences ?? []));
-        for (let index = 0; index < tokens.length && sentences.length < requested;) {
-          if (!tokens[index].w) { index += 1; continue; }
-          const [a, b] = sentenceBounds(tokens, index);
-          index = b;
-          const words = tokens.slice(a, b).filter((token) => token.w);
-          const novel = words.map((token) => db.terms[`${c.lang}|${token.k}`]?.status ?? 0).filter((status) => status !== 4);
-          const sentence = source.slice(tokens[a].s, tokens[b - 1].e).trim();
-          if (words.length >= 2 && novel.length === 1 && novel[0] < 4 && !seen.has(sentence) && sentence.length <= 200) {
-            sentences.push(sentence);
-            seen.add(sentence);
-          }
-        }
-        return formatIPlusOneReply({ requested, sentences });
-      })() : await stream(
+      const answer = await stream(
         t(
           `Voici ce que l'on peut dire${lesson ? ` à partir de « ${lesson.title} »` : ""} :\n\n- **Sens** : réponse simulée à « ${text.slice(0, 80)} ».\n- **Grammaire** : dans l'application, Qwen répond ici, calculé sur votre Mac.\n\n| Personne | Forme |\n| --- | --- |\n| io | salivo |\n| tu | salivi |\n\n*Exemple* : *Marta saliva le scale.* (Marta montait l'escalier.)`,
           `Here is what we can say${lesson ? ` based on “${lesson.title}”` : ""}:\n\n- **Meaning**: simulated answer to “${text.slice(0, 80)}”.\n- **Grammar**: in the app, Qwen answers here, computed on your Mac.\n\n| Person | Form |\n| --- | --- |\n| io | salivo |\n| tu | salivi |\n\n*Example*: *Marta saliva le scale.* (Marta was climbing the stairs.)`,

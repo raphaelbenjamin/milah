@@ -7,7 +7,6 @@ import { api, isTauri } from "./api";
 import { t } from "./i18n";
 import { useApp } from "./store";
 import { sayWord } from "./tts";
-import { trainingAzureVoice } from "./training";
 import type { LangCode } from "./types";
 
 /** Les 10 voix de Supertonic (identifiant = numéro du locuteur), pour toutes les langues. */
@@ -78,27 +77,6 @@ export function stopPronunciation() {
   turn++;
   player?.pause();
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-}
-
-export async function pronouncePracticeSentence(text: string, lang: LangCode) {
-  stopPronunciation();
-  const current = turn;
-  const settings = useApp.getState().settings;
-  const voice = trainingAzureVoice(lang, settings[`training_azure_voice_${lang}`]);
-  if (settings.training_audio_provider === "azure" && voice) {
-    try {
-      const path = await api().azureSpeechClip(lang, text, voice, false);
-      if (turn !== current) return;
-      if (path) {
-        player = new Audio(api().mediaUrl(path));
-        await player.play();
-        return;
-      }
-    } catch {
-      if (turn !== current) return;
-    }
-  }
-  await pronounce(text, lang);
 }
 
 /**

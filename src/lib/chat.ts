@@ -4,10 +4,8 @@
 import { create } from "zustand";
 import { api, errorText, isNoModel } from "./api";
 import { t } from "./i18n";
-import { iPlusOneCount, iPlusOnePrompt, MAX_PRACTICE_COUNT } from "./iPlusOne";
 import { inLang, langInfo } from "./langs";
 import { useApp } from "./store";
-import { settleStudyTerms } from "./studyTerms";
 import { paginate } from "./tokenize";
 import type { ChatEffort, ChatMessage, ChatOptions, ChatSummary, ChatThread, LangCode, LessonPrompt } from "./types";
 
@@ -102,7 +100,6 @@ export function suggestions(lang: LangCode, withLesson: boolean): Suggestion[] {
       { preset: "primer", text: t("Prépare-moi à lire la leçon", "Prime me for this lesson"), label: t("Avant de lire", "Before you read") },
       { preset: "context", text: t("Explique le contexte plus large de cette leçon", "Explain the wider context of this lesson"), label: t("Actualité et contexte", "What’s the bigger story?") },
       { preset: "tutor", text: t("Fais-moi pratiquer les mots que j’apprends", "Help me practice the words I’m learning"), label: t("Tuteur de vocabulaire", "Vocabulary tutor") },
-      { preset: "iPlusOne", text: iPlusOnePrompt(), label: t("Phrases i+1", "i+1 sentences"), draft: true },
     ];
   return [
     {
@@ -203,11 +200,6 @@ export const useChat = create<ChatState>((set, get) => ({
   async send(text, preset) {
     const question = text.trim();
     if (!question || get().pending) return;
-    const practiceCount = preset ? undefined : iPlusOneCount(question);
-    if (practiceCount !== undefined && (practiceCount < 1 || practiceCount > MAX_PRACTICE_COUNT)) {
-      set({ error: { text: t("Choisissez entre 1 et 50 phrases.", "Choose between 1 and 50 sentences."), noModel: false } });
-      return;
-    }
     const app = useApp.getState();
     const lang = get().lang ?? app.lang();
     set({ error: null, draft: "" });
@@ -227,15 +219,9 @@ export const useChat = create<ChatState>((set, get) => ({
     const effort = (app.setting("chat_effort") || "medium") as ChatEffort;
     const reading = get().reading;
     const focus = reading && reading.lesson === thread.chat.lesson_id ? reading.offset : null;
-    if (practiceCount !== undefined) {
-      await settleStudyTerms(lang);
-      if (get().pending || get().thread?.chat.id !== id) return;
-    }
     set({ pending: { chatId: id, question, thought: "", answer: "", phase: "read", think, since: 0, thoughtSecs: 0 } });
     try {
-      const options: ChatOptions = practiceCount !== undefined
-        ? { think: false, effort, focus, preset: "iPlusOne", practiceCount }
-        : { think, effort, focus, ...preset };
+      const options: ChatOptions = { think, effort, focus, ...preset };
       if (preset?.preset === "primer" && thread.chat.lesson_id) {
         if (reading?.lesson === thread.chat.lesson_id) options.pageStarts = reading.pageStarts;
         else {
@@ -245,9 +231,6 @@ export const useChat = create<ChatState>((set, get) => ({
       }
       if (preset?.preset === "timeline" && reading && reading.lesson === thread.chat.lesson_id) {
         options.pageStarts = reading.pageStarts;
-      }
-      if (options.preset === "iPlusOne") {
-        if (reading?.lesson === thread.chat.lesson_id) options.pageStarts = reading?.pageStarts;
       }
       const reply = await api().chatSend(id, question, options, (e) => {
         const p = get().pending;

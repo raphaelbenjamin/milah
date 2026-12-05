@@ -974,12 +974,23 @@ pub fn chat_get(c: &Connection, id: i64) -> Result<ChatSummary> {
 
 pub fn chat_messages(c: &Connection, id: i64) -> Result<Vec<ChatMessage>> {
     let mut st = c.prepare("SELECT id,role,content,thought,thought_secs,created_at FROM chat_messages WHERE chat_id=?1 ORDER BY id")?;
-    let out = st
-        .query_map([id], |r| {
-            Ok(ChatMessage { id: r.get(0)?, role: r.get(1)?, content: r.get(2)?, thought: r.get(3)?, thought_secs: r.get(4)?, created_at: r.get(5)? })
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(out)
+    let rows = st.query_map([id], |r| {
+        Ok(ChatMessage { id: r.get(0)?, role: r.get(1)?, content: r.get(2)?, thought: r.get(3)?, thought_secs: r.get(4)?, created_at: r.get(5)? })
+    })?;
+    let mut visible: Vec<ChatMessage> = Vec::new();
+    for row in rows {
+        let message = row?;
+        // Keep old generated exchanges in SQLite while omitting them from Chat and its AI context.
+        if message.role == "assistant" && message.content.starts_with("```milah-i-plus-one-v1\n")
+            && message.content.ends_with("\n```") {
+            if visible.last().is_some_and(|prior| prior.role == "user" && prior.id.checked_add(1) == Some(message.id)) {
+                visible.pop();
+            }
+        } else {
+            visible.push(message);
+        }
+    }
+    Ok(visible)
 }
 
 /// Nouvelle conversation (une leçon d'une autre langue n'y est pas jointe).
@@ -1039,12 +1050,6 @@ pub fn lesson_brief(c: &Connection, id: i64) -> Result<Option<(String, String)>>
 /// Mots connus (sans les expressions) : le chat s'adapte au niveau de l'apprenant.
 pub fn known_words(c: &Connection, lang: &str) -> Result<i64> {
     Ok(c.query_row("SELECT COUNT(*) FROM terms WHERE lang=?1 AND status=4 AND instr(term,' ')=0", [lang], |r| r.get(0))?)
-}
-
-pub fn word_statuses(c: &Connection, lang: &str) -> Result<HashMap<String, i64>> {
-    let mut st = c.prepare_cached("SELECT term, status FROM terms WHERE lang=?1 AND instr(term,' ')=0")?;
-    let rows = st.query_map([lang], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 /// Mots connus (sans les expressions), avec le lemme enregistré s'il y en a un.
@@ -2114,6 +2119,18 @@ mod tests {
         assert_eq!(known_words(&c, "it").unwrap(), 0);
         drop(c);
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn chats_hide_retired_practice_exchanges_from_history() {
+        let mut c = open(std::path::Path::new(":memory:")).unwrap();
+        let id = chat_create(&c, "de", None).unwrap();
+        chat_append(&mut c, id, "Was heißt genug?", "It means enough.", "", 0.0, "Genug").unwrap();
+        chat_append(&mut c, id, "Give me eight sentences", "```milah-i-plus-one-v1\n{\"requested\":8,\"sentences\":[\"Ich habe genug.\"]}\n```", "", 0.0, "").unwrap();
+        chat_append(&mut c, id, "Und zu viel?", "It means too much.", "", 0.0, "").unwrap();
+        let contents: Vec<_> = chat_messages(&c, id).unwrap().into_iter().map(|message| message.content).collect();
+        assert_eq!(contents, ["Was heißt genug?", "It means enough.", "Und zu viel?", "It means too much."]);
+        assert_eq!(chat_get(&c, id).unwrap().count, 6);
     }
 
     #[test]
