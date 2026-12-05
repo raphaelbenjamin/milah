@@ -5,6 +5,7 @@ import { onlineState } from "../../lib/online";
 import { useApp } from "../../lib/store";
 import { sentenceBounds } from "../../lib/tokenize";
 import type { Explanation, LangCode, SentenceTutor, Term, Token, WordAnswer } from "../../lib/types";
+import { compactWordGloss } from "./wordGloss";
 
 export function pageWordKey(selection: string, sentence: string, offset?: number) {
   return JSON.stringify(offset === undefined ? [selection.trim(), sentence] : [selection.trim(), sentence, offset]);
@@ -25,7 +26,7 @@ const explanationCache = new Map<string, Explanation>();
 const pendingSentence = new Map<string, Promise<SentenceTutor>>();
 const sentenceCache = new Map<string, SentenceTutor>();
 type Target = { selection: string; sentence: string; offset: number; requireReading?: boolean };
-export type WordLookupOptions = { localOnly?: boolean; batchOffset?: number };
+export type WordLookupOptions = { localOnly?: boolean; batchOffset?: number; wordOffset?: number };
 export type TranslationPreloadEngine = "local" | "chatgpt";
 
 export function translationPreloadCount(settings: Record<string, string>) {
@@ -151,13 +152,14 @@ function translationKey(lang: LangCode, word: string, sentence: string, options:
   const engine = local ? [settings.ui_lang, settings.llm_model] : translationSettingsKey(settings);
   const model = options.batchOffset === undefined ? undefined
     : settings.online_model_chatgpt_preload || settings.online_model_chatgpt;
-  return JSON.stringify([lang, pageWordKey(word, sentence, options.batchOffset), engine, model]);
+  const repeated = sentence.indexOf(word) !== sentence.lastIndexOf(word);
+  return JSON.stringify([lang, pageWordKey(word, sentence, options.batchOffset ?? (repeated ? options.wordOffset : undefined)), engine, model]);
 }
 
 export function pendingTranslation(lang: LangCode, word: string, sentence: string, options: WordLookupOptions = {}) {
   return pendingTranslations.get(translationKey(lang, word, sentence, options))
     ?? (options.localOnly && options.batchOffset !== undefined
-      ? pendingTranslations.get(translationKey(lang, word, sentence, { localOnly: true })) : undefined);
+      ? pendingTranslations.get(translationKey(lang, word, sentence, { localOnly: true, wordOffset: options.wordOffset })) : undefined);
 }
 
 export function requestWordPreload(lang: LangCode, word: string, sentence: string, options: WordLookupOptions = {}) {
@@ -169,11 +171,11 @@ export function requestWordPreload(lang: LangCode, word: string, sentence: strin
   return request;
 }
 
-export async function readPreloadedWord(lang: LangCode, word: string, sentence: string, batchOffset?: number) {
+export async function readPreloadedWord(lang: LangCode, word: string, sentence: string, batchOffset?: number, wordOffset?: number) {
   const answer = await api().aiWord(lang, word, sentence, () => {}, true, {
-    localOnly: true, batchOffset, cachedOnly: true,
+    localOnly: true, batchOffset, wordOffset, cachedOnly: true,
   }).catch(() => undefined);
-  return answer?.translation.trim() ? answer : undefined;
+  return compactWordGloss(answer?.translation) ? answer : undefined;
 }
 
 const requestLocalPreload = (lang: LangCode, word: string, sentence: string) =>
@@ -218,12 +220,12 @@ export async function preloadChapterTranslations(lessonId: number, engine: Trans
     const group = targets.slice(start, start + batchSize);
     const results = engine === "chatgpt" ? await requestChatGptPreload(lesson.lang, group)
       : [await requestLocalPreload(lesson.lang, group[0].selection, group[0].sentence)];
-    done += results.filter((result) => result?.translation.trim()).length;
+    done += results.filter((result) => compactWordGloss(result?.translation)).length;
   }
   return { done, total: targets.length };
 }
 
-export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T>,
+export function usePagePreload<T extends object>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T>,
   loadBatch?: (lang: LangCode, targets: Target[]) => Promise<(T | null)[]>, translation = false) {
   const active = useRef<AbortController | null>(null);
   const cached = useRef(new Set<string>());
@@ -270,7 +272,7 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
         const ready: Record<string, T> = {};
         group.forEach(([key], slot) => {
           const answer = results[slot];
-          if (answer == null) return;
+          if (answer == null || (translation && !("translation" in answer && compactWordGloss(answer.translation)))) return;
           done++;
           cached.current.add(key);
           ready[key] = answer;

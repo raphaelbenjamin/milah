@@ -3,6 +3,7 @@ import { errorText, isNoModel } from "../../lib/api";
 import { useApp } from "../../lib/store";
 import type { LangCode, Token, WordAnswer } from "../../lib/types";
 import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext } from "./pagePreload";
+import { compactWordGloss } from "./wordGloss";
 
 type Pin = { word: string; translation: string; pinnedAt?: number };
 type Pins = Record<number, Pin>;
@@ -17,14 +18,19 @@ function readPins(saved?: string): Pins {
   }
 }
 
+function visiblePins(saved?: string): Pins {
+  return Object.fromEntries(Object.entries(readPins(saved))
+    .filter(([, pin]) => typeof pin?.word === "string" && compactWordGloss(pin.translation)));
+}
+
 export function useRetainedHoverTranslations(lessonId: number | null) {
   const setting = `lesson_hover_translations_${lessonId}`;
   const saved = useApp((state) => state.settings[setting]);
-  const retained = useMemo(() => readPins(saved), [saved]);
+  const retained = useMemo(() => visiblePins(saved), [saved]);
 
   const retain = useCallback((token: Token, translation: string) => {
     const state = useApp.getState();
-    if (lessonId === null || state.lessonId !== lessonId || state.settings.reader_hover_translation !== "1" ||
+    if (!compactWordGloss(translation) || lessonId === null || state.lessonId !== lessonId || state.settings.reader_hover_translation !== "1" ||
         state.settings.reader_keep_hover_translations !== "1") return;
     const latest = readPins(state.settings[setting]);
     const existing = latest[token.s];
@@ -39,7 +45,7 @@ export function useRetainedHoverTranslations(lessonId: number | null) {
 export function useInlineTranslations(enabled: boolean, lessonId: number | null) {
   const setting = `lesson_inline_translations_${lessonId}`;
   const saved = useApp((state) => state.settings[setting]);
-  const pins = useMemo(() => readPins(saved), [saved]);
+  const pins = useMemo(() => visiblePins(saved), [saved]);
   const pending = useRef(new Map<number, number>());
   const lastPin = useRef(0);
 
@@ -56,7 +62,7 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     const position = token.s;
     const state = useApp.getState();
     const current = readPins(state.settings[setting]);
-    if (current[position]?.word === token.t) {
+    if (current[position]?.word === token.t && compactWordGloss(current[position].translation)) {
       delete current[position];
       await state.setSetting(setting, JSON.stringify(current)).catch((error) => state.toast(errorText(error), "error"));
       return;
@@ -69,12 +75,13 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     const { sentence, offset } = selectionContext(text, tokens, index, index);
     const word = token.t.replace(/\s+/g, " ");
     try {
-      const answer = prepared?.[pageWordKey(word, sentence, offset)]
-        ?? await readPreloadedWord(lang, word, sentence, localOnly && prepared ? offset : undefined)
+      const ready = prepared?.[pageWordKey(word, sentence, offset)];
+      const answer = (compactWordGloss(ready?.translation) ? ready : undefined)
+        ?? await readPreloadedWord(lang, word, sentence, localOnly && prepared ? offset : undefined, offset)
         ?? await requestWordPreload(lang, word, sentence, {
-          localOnly, batchOffset: localOnly && prepared ? offset : undefined,
+          localOnly, batchOffset: localOnly && prepared ? offset : undefined, wordOffset: offset,
         });
-      if (pending.current.get(position) !== request || !answer.translation.trim()) return;
+      if (pending.current.get(position) !== request || !compactWordGloss(answer.translation)) return;
       const latest = readPins(useApp.getState().settings[setting]);
       latest[position] = { word: token.t, translation: answer.translation.trim(), pinnedAt: request };
       await state.setSetting(setting, JSON.stringify(latest));

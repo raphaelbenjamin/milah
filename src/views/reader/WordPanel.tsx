@@ -12,6 +12,7 @@ import { useApp } from "../../lib/store";
 import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Term, TutorRelative, WordAnswer } from "../../lib/types";
 import { pendingTranslation, readPreloadedWord, requestWordPreload, tutorSettingsKey } from "./pagePreload";
 import { loadReaderDictionary } from "./dictionaryLookup";
+import { compactWordGloss } from "./wordGloss";
 import {
   buildSentenceCacheKey,
   buildWordCacheKey,
@@ -279,11 +280,15 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
   const sentence = sel?.sentence ?? "";
   const surface = sel?.surface ?? "";
   const after = sel?.after ?? "";
-  const localOnly = !!localWordLookup && sel?.words === 1;
+  const singleWord = sel?.words === 1;
+  const wordOffset = sel?.before.length;
+  const localOnly = !!localWordLookup && singleWord;
   const batchOffset = batchLookup ? sel?.before.length : undefined;
   const batchModel = batchLookup ? settings.online_model_chatgpt_preload || settings.online_model_chatgpt : undefined;
   const canLookUp = !!sel && dictLookable(lang, sel);
-  const contextualTranslation = aiState === "done" ? ai : preparedTranslation?.translation;
+  const preparedGloss = preparedTranslation?.translation;
+  const contextualTranslation = aiState === "done" ? ai
+    : !singleWord || compactWordGloss(preparedGloss) ? preparedGloss : undefined;
   const tutor = useWordTutor(lang, sel && sel.words <= SENSE_MAX_WORDS ? surface : "", sentence, preparedExplanation, contextualTranslation);
   const sentenceScope = JSON.stringify([lang, sentence, tutorSettingsKey(settings, lang)]);
   const rootScope = JSON.stringify([lang, sel?.tokenIndex, surface, sentence]);
@@ -330,15 +335,21 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
     if (!sel) return;
     const id = ++reqId.current;
     const showWord = (answer: WordAnswer) => {
-      setAi(answer.translation);
-      setAiNote(answer.note);
+      const translation = !singleWord || compactWordGloss(answer.translation) ? answer.translation : "";
+      setAi(translation);
+      setAiNote(translation ? answer.note : "");
       setAiPreloaded(!!answer.preloaded);
+      if (singleWord && !translation) {
+        setAiError(t("Aucune traduction brève trouvée pour ce mot.", "No short translation found for this word."));
+        setAiState("error");
+        return;
+      }
       setAiState("done");
-      if (answer.translation && !termRef.current?.translation && (!sel.isPhrase || termRef.current)) {
-        onTranslation(sel.key, answer.translation, answer.note, sel.sentence, true);
+      if (translation && !termRef.current?.translation && (!sel.isPhrase || termRef.current)) {
+        onTranslation(sel.key, translation, answer.note, sel.sentence, true);
       }
     };
-    if (preparedTranslation?.translation) {
+    if (preparedTranslation?.translation && (!singleWord || compactWordGloss(preparedTranslation.translation))) {
       setAiError("");
       setSlow(false);
       showWord(preparedTranslation);
@@ -352,7 +363,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
       surface: sel.surface,
       sentence: sel.sentence,
       engineKey: engineCacheKey,
-      batchOffset,
+      batchOffset: batchOffset ?? (sentence.indexOf(surface) !== sentence.lastIndexOf(surface) ? wordOffset : undefined),
     });
 
     if (isPassage) {
@@ -368,7 +379,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
       }
     } else {
       const hit = readerTranslationCache.getCachedWord(wordKey);
-      if (hit) {
+      if (hit && (!singleWord || compactWordGloss(hit.translation))) {
         setAiError("");
         setSlow(false);
         showWord(hit);
@@ -385,7 +396,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
     const slowTimer = window.setTimeout(() => id === reqId.current && setSlow(true), 2500);
 
     const delayMs = onlineWords && online.provider.id === "chatgpt" ? 0 : 30;
-    const t = window.setTimeout(async () => {
+    const lookupTimer = window.setTimeout(async () => {
       let raw = "";
       try {
         // passage de plus de quelques mots : une traduction globale
@@ -407,14 +418,14 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
           }
           return;
         }
-        const lookupOptions = { localOnly, batchOffset };
+        const lookupOptions = { localOnly, batchOffset, wordOffset };
         const translateWord = () =>
           api().aiWord(
             lang,
             sel.surface,
             sel.sentence,
             (piece) => {
-              if (id !== reqId.current) return;
+              if (id !== reqId.current || singleWord) return;
               raw += piece;
               // « Sens : … » (français) ou « Meaning: … » (anglais)
               const line = raw.split("\n").find((l) => /^\s*(sens|meaning)/i.test(l)) ?? raw.split("\n")[0];
@@ -426,14 +437,11 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
           );
         const res = await readerTranslationCache.dedupeWord(wordKey, async () => {
           const pending = pendingTranslation(lang, sel.surface, sel.sentence, lookupOptions);
-          if (pending) return pending;
-          if (sel.words === 1) {
-            const cached = await readPreloadedWord(lang, sel.surface, sel.sentence, batchOffset);
-            if (cached) return cached;
-          }
-          return shareWordRequest
+          const cached = !pending && singleWord ? await readPreloadedWord(lang, sel.surface, sel.sentence, batchOffset, wordOffset) : undefined;
+          const answer = cached ?? await (pending ?? (shareWordRequest
             ? requestWordPreload(lang, sel.surface, sel.sentence, lookupOptions)
-            : translateWord();
+            : translateWord()));
+          return singleWord && !compactWordGloss(answer.translation) ? { ...answer, translation: "", note: "" } : answer;
         });
         if (id !== reqId.current) return;
         showWord(res);
@@ -449,11 +457,11 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
     }, delayMs);
     return () => {
       reqId.current++;
-      window.clearTimeout(t);
+      window.clearTimeout(lookupTimer);
       window.clearTimeout(slowTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, localOnly, batchOffset, batchModel, retryNonce]);
+  }, [key, surface, sentence, lang, llmReady, onlineKey, preparedTranslation, shareWordRequest, singleWord, localOnly, batchOffset, wordOffset, batchModel, retryNonce]);
 
   // la prononciation se prépare dès le toucher : le haut-parleur répond aussitôt
   useEffect(() => {
@@ -518,7 +526,8 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
   }
 
   const dictionaryGloss = dict?.breakdown ? "" : dict?.entries[0]?.glosses.find(Boolean);
-  const meaning = ai || term?.translation || dictionaryGloss || "";
+  const savedGloss = term?.translation;
+  const meaning = ai || (!singleWord || compactWordGloss(savedGloss) ? savedGloss : undefined) || dictionaryGloss || "";
   const source = ai && aiPreloaded
       ? t("Préchargé avec ChatGPT", "Preloaded with ChatGPT")
       : ai && onlineWords

@@ -1,6 +1,13 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · i+1 removal
+## Current handoff · Reader word translation scope
+
+- Single-word lookup now sends the clicked occurrence in bounded context. Live and batch prompts ask for the smallest meaningful gloss and allow uncertainty in noisy subtitles. Single-word lookup rejects oversized live, cached, and pinned answers. Valid preloads stay reusable and stored vocabulary stays intact. The details prompt scopes grammar to the selected form.
+- `npm run build` reported `✓ built in 668ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline word_` reported `3 passed; 0 failed; 0 ignored; 200 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`.
+- `node /tmp/milah-word-lookup-scope-check.mjs` passed two synthetic Hebrew Reader checks. The final output was `PASS valid replacement appears inline and in the inspector, and the original saved vocabulary is retained`. `git diff --check` passed. Live model accuracy remains unverified.
+- The running canonical bundle still packages source `91b5c78`. It must be closed before this fix and the i+1 removal can be packaged together.
+
+## Source milestone · i+1 removal
 
 - Removed the i+1 prompt, generation commands, verification code, and interactive reply. Reader, Chat, and Training source match the pre-feature baseline. The chat loader hides saved i+1 exchanges and omits them from AI context. SQLite retains the original records.
 - `npm run build` reported `✓ built in 528ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline db::tests::chats_` reported `2 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 7`, `pass 7`, and `fail 0`. `git diff --check` passed.

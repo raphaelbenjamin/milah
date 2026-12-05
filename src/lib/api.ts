@@ -136,7 +136,7 @@ export interface Api {
   dictStatus(lang: LangCode): Promise<DictStatus>;
   /** un dictionnaire vient d'arriver (ou son téléchargement a échoué) */
   dictListen(onChange: (lang: string) => void): Promise<() => void>;
-  aiWord(lang: LangCode, word: string, sentence: string, onPiece: (t: string) => void, preload?: boolean, options?: { localOnly?: boolean; batchOffset?: number; cachedOnly?: boolean }): Promise<WordAnswer>;
+  aiWord(lang: LangCode, word: string, sentence: string, onPiece: (t: string) => void, preload?: boolean, options?: { localOnly?: boolean; batchOffset?: number; wordOffset?: number; cachedOnly?: boolean }): Promise<WordAnswer>;
   preloadWordBatch(lang: LangCode, targets: { selection: string; sentence: string; offset: number }[]): Promise<(WordAnswer | null)[]>;
   aiSentence(lang: LangCode, sentence: string, onPiece: (t: string) => void): Promise<string>;
   aiSimplify(lang: LangCode, text: string, level: string, onPiece: (t: string) => void): Promise<string>;
