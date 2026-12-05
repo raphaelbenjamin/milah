@@ -28,14 +28,9 @@ export interface Term {
   updated_at: number;
 }
 
-export interface ChapterPracticeCard {
-  term: string;
-  sentence: string;
-  translation: string;
-  meaning: string;
-  reading: string;
-  start: number;
-  end: number;
+export interface StudyPassage {
+  tokens: Token[][];
+  terms: Record<string, Term>;
 }
 
 export interface LessonSummary {
@@ -408,7 +403,7 @@ export interface TimelineEvent {
   blurb?: string;
 }
 
-export type LessonPrompt = "summary" | "primer" | "context" | "timeline" | "tutor";
+export type LessonPrompt = "summary" | "primer" | "context" | "timeline" | "tutor" | "iPlusOne";
 
 export interface ChatOptions {
   think: boolean;
@@ -420,6 +415,7 @@ export interface ChatOptions {
   topic?: string;
   primerPages?: number;
   difficulty?: "easier" | "harder";
+  practiceCount?: number;
 }
 
 export type ChatEvent = { type: "thought"; text: string } | { type: "answer"; text: string };

@@ -50,8 +50,6 @@ export function PagePreloadMenu({
   translations,
   tutor,
   hasText,
-  hasChapterText,
-  practice,
   simplify,
   paged,
   translationEngine,
@@ -67,9 +65,7 @@ export function PagePreloadMenu({
   translations: PageJob;
   tutor: PageJob;
   hasText: boolean;
-  hasChapterText: boolean;
   paged: boolean;
-  practice(): void;
   simplify(): void;
   translationEngine: TranslationPreloadEngine;
   onTranslationEngine(engine: TranslationPreloadEngine): void;
@@ -132,15 +128,6 @@ export function PagePreloadMenu({
           <div className="page-ai-heading" aria-hidden="true">
             <span>{t("Outils IA", "AI tools")}</span>
             <span>{countLabel}</span>
-          </div>
-
-          <div className="page-ai-row">
-            <span className="page-ai-label"><Icon name="training" size={15} /> {t("Pratique i+1", "i+1 practice")}</span>
-            <span />
-            <button type="button" className="btn sm soft" disabled={!hasChapterText}
-              onClick={() => runAction(practice)} aria-label={t("Ouvrir la pratique i+1", "Open i+1 practice")}>
-              {t("Ouvrir", "Open")}
-            </button>
           </div>
 
           <div className="milah-ai-preload-row">

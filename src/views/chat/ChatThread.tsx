@@ -5,10 +5,12 @@ import { Markdown, frenchSpaces, plainText } from "../../components/Markdown";
 import { api } from "../../lib/api";
 import { attachedLesson, efforts, suggestions, useChat, type LessonRef, type Pending, type Suggestion } from "../../lib/chat";
 import { count, t } from "../../lib/i18n";
+import { DEFAULT_PRACTICE_COUNT, iPlusOneCount, iPlusOnePrompt, iPlusOneReply } from "../../lib/iPlusOne";
 import { inLang } from "../../lib/langs";
 import { useOnline } from "../../lib/online";
 import { useApp } from "../../lib/store";
 import type { ChatEffort, ChatMessage, LangCode, LessonSummary } from "../../lib/types";
+import { ChatStudyPassage } from "./ChatStudyPassage";
 
 /**
  * Conversation avec l'IA (sur ce Mac ou en ligne) : messages, réponse qui s'écrit, réflexion,
@@ -16,7 +18,11 @@ import type { ChatEffort, ChatMessage, LangCode, LessonSummary } from "../../lib
  * côté du texte dans le lecteur. `lessonNow` : la leçon ouverte, que `/leçon`
  * joint d'un coup.
  */
-export function ChatThread({ compact = false, lessonNow = null }: { compact?: boolean; lessonNow?: LessonRef | null }) {
+export function ChatThread({ compact = false, lessonNow = null, onPracticeAudio }: {
+  compact?: boolean;
+  lessonNow?: LessonRef | null;
+  onPracticeAudio?(): void;
+}) {
   const thread = useChat((s) => s.thread);
   const pending = useChat((s) => s.pending);
   const error = useChat((s) => s.error);
@@ -52,12 +58,12 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
           {empty ? (
             <Welcome key={thread?.chat.id ?? "new"} lang={lang} lesson={lesson} compact={compact} />
           ) : (
-            messages.map((m) => <Message key={m.id} m={m} lang={lang} />)
+            messages.map((m) => <Message key={m.id} m={m} lang={lang} onPracticeAudio={onPracticeAudio} />)
           )}
           {!empty && !pending && lesson && (
             <div className="chat-suggest chat-suggest-reply" aria-label={t("Prompts de la leçon", "Lesson prompts")}>
               {suggestions(lang, true).map((q) => (
-                <button type="button" key={q.preset} onClick={() => void useChat.getState().send(q.text, { preset: q.preset })}>
+                <button type="button" key={q.preset} onClick={() => chooseSuggestion(q)}>
                   {q.label ?? q.text}
                 </button>
               ))}
@@ -83,17 +89,20 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
 
 // ---------- messages ----------
 
+function chooseSuggestion(suggestion: Suggestion) {
+  const chat = useChat.getState();
+  if (suggestion.draft) {
+    chat.setDraft(suggestion.text);
+    chat.focus();
+  } else {
+    void chat.send(suggestion.text, suggestion.preset ? { preset: suggestion.preset } : undefined);
+  }
+}
+
 function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef | null; compact: boolean }) {
   const online = useOnline();
-  const send = useChat((s) => s.send);
   const busy = useChat((s) => !!s.pending);
   const items = suggestions(lang, !!lesson);
-  const use = (q: Suggestion) => {
-    if (!q.draft) return void send(q.text, q.preset ? { preset: q.preset } : undefined);
-    // à compléter : le curseur attend le sujet au bout de la phrase
-    useChat.getState().setDraft(q.text);
-    useChat.getState().focus();
-  };
   return (
     <section className="chat-welcome">
       <h2>
@@ -104,7 +113,7 @@ function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef 
       {lesson && <p className="chat-welcome-sub">{lesson.title}</p>}
       <div className="chat-suggest">
         {items.map((q) => (
-          <button key={q.text} className={q.draft ? "draft" : undefined} disabled={busy} onClick={() => use(q)}>
+          <button key={q.text} className={q.draft ? "draft" : undefined} disabled={busy} onClick={() => chooseSuggestion(q)}>
             <span>{frenchSpaces(q.label ?? q.text)}</span>
             <Icon name="right" size={13} className="chat-suggest-arrow" />
           </button>
@@ -194,7 +203,8 @@ function PracticeTable({ rows, lang }: { rows: PracticeRow[]; lang: LangCode }) 
   );
 }
 
-function Message({ m, lang }: { m: ChatMessage; lang: LangCode }) {
+function Message({ m, lang, onPracticeAudio }: { m: ChatMessage; lang: LangCode; onPracticeAudio?(): void }) {
+  const study = useMemo(() => m.role === "assistant" ? iPlusOneReply(m.content) : undefined, [m.content, m.role]);
   if (m.role === "user") {
     return (
       <div className="msg user">
@@ -208,9 +218,10 @@ function Message({ m, lang }: { m: ChatMessage; lang: LangCode }) {
   return (
     <div className="msg ai">
       {m.thought && <Thought text={m.thought} secs={m.thought_secs} />}
-      {practice ? <PracticeTable rows={practice} lang={lang} /> : <Markdown text={m.content} />}
+      {study ? <ChatStudyPassage reply={study} id={m.id} lang={lang} onAudio={onPracticeAudio} />
+        : practice ? <PracticeTable rows={practice} lang={lang} /> : <Markdown text={m.content} />}
       <div className="msg-actions">
-        <CopyButton text={practice ? practice.map((row) => `${row.sentence} — ${row.meaning}`).join("\n") : m.content} />
+        <CopyButton text={study ? study.sentences.join("\n") : practice ? practice.map((row) => `${row.sentence} — ${row.meaning}`).join("\n") : m.content} />
       </div>
     </div>
   );
@@ -219,6 +230,7 @@ function Message({ m, lang }: { m: ChatMessage; lang: LangCode }) {
 /** Question qui vient d'être posée, et la réponse qui s'écrit. */
 function Live({ p, withLesson }: { p: Pending; withLesson: boolean }) {
   const reduceMotion = useReducedMotion();
+  const practice = withLesson && iPlusOneCount(p.question) !== undefined;
   return (
     <>
       <motion.div
@@ -240,7 +252,7 @@ function Live({ p, withLesson }: { p: Pending; withLesson: boolean }) {
             transition={{ duration: 0.12 }}
           >
             <span className="ember" />
-            <span className="shimmer">{withLesson ? t("Milah relit la leçon…", "Milah is rereading the lesson…") : t("Milah prépare sa réponse…", "Milah is preparing an answer…")}</span>
+            <span className="shimmer">{practice ? t("Milah vérifie les phrases i+1…", "Milah is checking i+1 sentences…") : withLesson ? t("Milah relit la leçon…", "Milah is rereading the lesson…") : t("Milah prépare sa réponse…", "Milah is preparing an answer…")}</span>
           </motion.div>
         )}
         {p.phase !== "read" && p.think && <Thought text={p.thought} secs={p.thoughtSecs} live={p.phase === "think"} since={p.since} />}
@@ -377,6 +389,12 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
     const el = ref.current;
     if (!focusTick || !el) return;
     el.focus();
+    if (el.value === iPlusOnePrompt()) {
+      const count = String(DEFAULT_PRACTICE_COUNT);
+      const at = el.value.indexOf(count);
+      el.setSelectionRange(at, at + count.length);
+      return;
+    }
     // le curseur au bout du texte déjà écrit (question à compléter)
     el.setSelectionRange(el.value.length, el.value.length);
   }, [focusTick]);
@@ -485,6 +503,10 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
               {suggestions(lang, true).map((q) => (
                 <button type="button" disabled={busy} key={q.preset} onClick={() => {
                   setPromptMenu(false);
+                  if (q.draft) {
+                    chooseSuggestion(q);
+                    return;
+                  }
                   const context = q.preset === "context";
                   const query = context ? topic.trim() : "";
                   const prompt = query ? `${q.text} — ${query}` : q.text;

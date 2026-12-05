@@ -375,7 +375,7 @@ pub fn run() {
             commands::ai_chunk_breakdown,
             commands::learning_phrase_glosses,
             commands::training_generate,
-            commands::chapter_practice_generate,
+            commands::study_passage,
             commands::explain_selection,
             commands::explain_page_batch,
             commands::tutor_sentence,

@@ -1,6 +1,14 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Reader i+1 practice
+## Current handoff · i+1 in Reader Chat
+
+- **Reader Chat → i+1 sentences** fills an editable prompt with the count selected. Verified lines from the current page come first, and GPT-6.2 Sol supplies new examples in batches. The one-word check uses current SQLite word forms and the Reader tokenizer. Short sets show how many passed. Replies persist in the existing chat history.
+- Replies use the Reader's typeface at chat size, vocabulary highlighting, word and phrase lookup, inline translations and status controls. Words marked Known in the reply update the chapter. Sentence playback uses Training audio settings. The old AI tools practice sheet is removed.
+- `npm run build` reported `✓ 2781 modules transformed.` and `✓ built in 433ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline chapter_practice` reported `5 passed; 0 failed; 0 ignored; 200 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 7`, `pass 7`, and `fail 0`.
+- `node /tmp/milah-chat-i-plus-one-check.mjs` passed four mocked browser checks, including a 12-sentence reply, Reader status parity, phrase selection, persisted chat replies, and Mandarin hover and audio routing at 980 × 640. The final output was `PASS Mandarin segmentation, compact geometry, Azure audio, and hover-to-Learning`. `git diff --check` passed.
+- Source milestone only. The canonical bundle still packages the practice sheet at source `062a4d5`. Native interaction and live provider output are unverified.
+
+## Packaged baseline · Reader i+1 practice
 
 - **Reader → AI tools → i+1 practice** uses ChatGPT GPT-6.2 Sol to write everyday sentences around New and Learning chapter words. Milah ranks chapter frequency with a Learning bonus, verifies one target and all other word forms against SQLite and the Reader tokenizer, and returns up to 10 accepted sentences. German forms must be individually Known. The next set reads fresh statuses and skips recent sentences from the current Reader session.
 - The practice sheet offers sentence playback, meaning and Mandarin pinyin on reveal, and **Mark Known** through the Reader's serialized vocabulary writes. It uses the Training audio provider and voice settings. Closing it returns to the chapter.

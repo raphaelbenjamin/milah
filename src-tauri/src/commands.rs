@@ -1330,67 +1330,21 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
     Ok(results)
 }
 
+#[derive(Serialize)]
+pub struct StudyPassage {
+    tokens: Vec<Vec<text::Token>>,
+    terms: HashMap<String, db::Term>,
+}
+
 #[tauri::command]
-pub async fn chapter_practice_generate(
-    state: State<'_, AppState>, id: i64, mut previous: Vec<String>,
-) -> R<Vec<chapter_practice::Card>> {
-    const MODEL: &str = "gpt-6.2-sol";
-    previous.truncate(100);
-    for sentence in &mut previous {
-        *sentence = sentence.chars().take(200).collect();
+pub async fn study_passage(state: State<'_, AppState>, lang: String, sentences: Vec<String>) -> R<StudyPassage> {
+    if sentences.len() > chapter_practice::MAX_COUNT || sentences.iter().any(|sentence| sentence.chars().count() > 200) {
+        return Err(t("Le passage est trop long.", "The passage is too long.").into());
     }
-
-    let (lesson, statuses) = {
-        let conn = state.db.lock();
-        let lesson = db::lesson_get(&conn, id).map_err(err)?;
-        let statuses = db::word_statuses(&conn, &lesson.lang).map_err(err)?;
-        (lesson, statuses)
-    };
-    let lang = &lesson.lang;
-    let tokens = text::tokenize(&lesson.text, lang);
-    let mut targets = chapter_practice::targets(&tokens, &statuses);
-    let known = |statuses: HashMap<String, i64>| -> std::collections::HashSet<String> {
-        statuses.into_iter().filter_map(|(term, status)| (status == 4).then_some(term)).collect()
-    };
-    let initial_known = known(statuses);
-    if targets.is_empty() || initial_known.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let mut cfg = online::config(&state.db.lock(), online::Role::Chunks)
-        .ok_or_else(|| t("Connectez-vous à ChatGPT dans Réglages › IA.", "Sign in to ChatGPT in Settings › AI.").to_string())??;
-    cfg.model = MODEL.into();
-    let known_words = chapter_practice::known_prompt_words(&tokens, &initial_known);
-    let request = async |batch: Vec<&chapter_practice::Target>, retry: bool| {
-        let input = serde_json::json!({
-            "language": ai::lang_name_en(lang),
-            "translation_language": ai::lang_name_en(i18n::native()),
-            "known_words": known_words,
-            "targets": batch,
-            "previous_sentences": previous.iter().take(30).collect::<Vec<_>>(),
-            "retry": if retry { "Try a different, simpler construction. Check every non-target word against known_words." } else { "" },
-        });
-        let messages = [("system", chapter_practice::PROMPT.to_owned()), ("user", input.to_string())];
-        let ask = online::Ask { messages: &messages, max_tokens: 4300, think: None, exact: true };
-        let raw = online::run(&cfg, ask, online::halter(&state.ai, &Priority::Background), |_| true).await.map_err(err)?.answer;
-        Ok::<_, String>(parse_json_rows::<chapter_practice::Draft>(&raw))
-    };
-    let mut drafts = request(targets.iter().collect(), false).await?;
-    // Make one repair pass for targets the first pass missed.
-    let first = chapter_practice::verify(lang, &tokens, &targets, &initial_known, &previous, &drafts);
-    if first.len() < chapter_practice::SET_SIZE.min(targets.len()) {
-        let missing: Vec<_> = targets.iter().filter(|target| !first.iter().any(|card| card.term == target.term)).collect();
-        match request(missing, true).await {
-            Ok(retry) => drafts.extend(retry),
-            Err(error) if first.is_empty() => return Err(error),
-            Err(_) => {}
-        }
-    }
-
-    // Vocabulary can change elsewhere while generation runs.
-    let current = db::word_statuses(&state.db.lock(), lang).map_err(err)?;
-    targets.retain(|target| (0..=3).contains(&current.get(&target.term).copied().unwrap_or(0)));
-    Ok(chapter_practice::verify(lang, &tokens, &targets, &known(current), &previous, &drafts))
+    let tokens: Vec<_> = sentences.iter().map(|sentence| text::tokenize(sentence, &lang)).collect();
+    let keys: Vec<_> = tokens.iter().flatten().filter(|token| token.w).map(|token| token.k.clone()).collect();
+    let terms = db::terms_for_keys(&state.db.lock(), &lang, &keys).map_err(err)?;
+    Ok(StudyPassage { tokens, terms })
 }
 
 #[derive(serde::Deserialize, Serialize)]
@@ -1803,6 +1757,8 @@ pub struct ChatOptions {
     #[serde(rename = "primerPages")]
     primer_pages: Option<usize>,
     difficulty: Option<String>,
+    #[serde(rename = "practiceCount")]
+    practice_count: Option<usize>,
 }
 
 #[derive(Serialize, Clone)]
@@ -1867,6 +1823,9 @@ pub async fn chat_send(
     if text.is_empty() {
         return Err(t("Écrivez d'abord votre question.", "Write your question first.").into());
     }
+    if options.preset == Some(Preset::IPlusOne) {
+        return chat_i_plus_one(state.inner(), id, &text, &options).await;
+    }
     let brain = brain(&state, online::Role::Chat)?;
     let online = matches!(brain, Brain::Online(_));
     // tout est lu d'un coup : aucun verrou n'est tenu pendant la génération
@@ -1877,7 +1836,14 @@ pub async fn chat_send(
             .map_err(err)?
             .into_iter()
             .filter(|m| !m.content.trim().is_empty())
-            .map(|m| (m.role, m.content))
+            .map(|m| {
+                let content = if m.role == "assistant" {
+                    chapter_practice::Reply::from_message(&m.content).map_or(m.content, |reply| reply.sentences.join("\n"))
+                } else {
+                    m.content
+                };
+                (m.role, content)
+            })
             .collect();
         let lesson = match chat.lesson_id {
             Some(l) => db::lesson_brief(&c, l).map_err(err)?,
@@ -2066,6 +2032,9 @@ pub async fn chat_send(
     if let Some(since) = thinking_since {
         thought_secs = since.elapsed().as_secs_f64();
     }
+    if let Some(escaped) = chapter_practice::escape_reserved_message(out.answer.trim()) {
+        out.answer = escaped;
+    }
     let answer = out.answer.trim();
     if answer.is_empty() {
         if out.stopped {
@@ -2077,6 +2046,105 @@ pub async fn chat_send(
     let (user, assistant) = db::chat_append(&mut state.db.lock(), id, &text, answer, &out.thought, thought_secs, &ai::chat_title(&text)).map_err(err)?;
     let chat = db::chat_get(&state.db.lock(), id).map_err(err)?;
     Ok(ChatReply { chat, user: Some(user), assistant: Some(assistant), stopped: out.stopped })
+}
+
+async fn chat_i_plus_one(state: &AppState, id: i64, question: &str, options: &ChatOptions) -> R<ChatReply> {
+    let count = options.practice_count.unwrap_or(chapter_practice::DEFAULT_COUNT);
+    if !(1..=chapter_practice::MAX_COUNT).contains(&count) {
+        return Err(t("Choisissez entre 1 et 50 phrases.", "Choose between 1 and 50 sentences.").into());
+    }
+    let (chat, source, statuses, prior) = {
+        let c = state.db.lock();
+        let chat = db::chat_get(&c, id).map_err(err)?;
+        let missing = || t("Joignez une leçon contenant du texte.", "Attach a lesson with text.").to_string();
+        let lesson_id = chat.lesson_id.ok_or_else(missing)?;
+        let (_, source) = db::lesson_brief(&c, lesson_id).map_err(err)?
+            .filter(|(_, source)| !source.trim().is_empty()).ok_or_else(missing)?;
+        let statuses = db::word_statuses(&c, &chat.lang).map_err(err)?;
+        let prior = db::chat_messages(&c, id).map_err(err)?.into_iter().rev()
+            .filter(|message| message.role == "assistant")
+            .filter_map(|message| chapter_practice::Reply::from_message(&message.content))
+            .flat_map(|reply| reply.sentences)
+            .take(200).collect::<Vec<_>>();
+        (chat, source, statuses, prior)
+    };
+    let lang = &chat.lang;
+    let key = format!("chat:{id}");
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut jobs = state.downloads.lock();
+        if jobs.contains_key(&key) {
+            return Err(t("Milah répond déjà dans cette conversation.", "Milah is already answering in this conversation.").into());
+        }
+        jobs.insert(key.clone(), cancel.clone());
+    }
+
+    let excerpt = chapter_practice::passage(&source, &options.page_starts, options.focus.unwrap_or(0));
+    let tokens = text::tokenize(excerpt, lang);
+    let mut seen: std::collections::HashSet<_> = prior.iter()
+        .map(|sentence| chapter_practice::sentence_key(&text::tokenize(sentence, lang)))
+        .collect();
+    let mut accepted = chapter_practice::original(lang, &tokens, &statuses, &mut seen, count);
+    let result = async {
+        if accepted.len() >= count || cancel.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        let targets = chapter_practice::targets(&text::tokenize(&source, lang), &tokens, &statuses);
+        let known_words = chapter_practice::known_prompt_words(&tokens, &statuses);
+        if targets.is_empty() || known_words.is_empty() {
+            return Ok(());
+        }
+        let mut cfg = online::config(&state.db.lock(), online::Role::Chunks)
+            .ok_or_else(|| t("Connectez-vous à ChatGPT dans Réglages › IA.", "Sign in to ChatGPT in Settings › AI.").to_string())??;
+        cfg.model = "gpt-6.2-sol".into();
+        let priority = Priority::Stoppable(cancel.clone());
+        let rounds = (count - accepted.len()).div_ceil(chapter_practice::BATCH_SIZE) + 1;
+        let mut empty_rounds = 0;
+        for _ in 0..rounds {
+            if accepted.len() >= count || empty_rounds == 2 || cancel.load(Ordering::Relaxed) {
+                break;
+            }
+            let batch = chapter_practice::next_targets(&targets, &accepted);
+            let remaining = (count - accepted.len()).min(chapter_practice::BATCH_SIZE);
+            let input = serde_json::json!({
+                "language": ai::lang_name_en(lang),
+                "count": (remaining * 2).min(20),
+                "passage": excerpt.chars().take(1800).collect::<String>(),
+                "known_words": known_words,
+                "targets": batch,
+                "previous_sentences": accepted.iter().rev().map(|row| row.text.as_str())
+                    .chain(prior.iter().map(String::as_str)).take(40).collect::<Vec<_>>(),
+                "request": question.chars().take(300).collect::<String>(),
+            });
+            let messages = [("system", chapter_practice::PROMPT.to_owned()), ("user", input.to_string())];
+            let ask = online::Ask { messages: &messages, max_tokens: 3000, think: None, exact: true };
+            let output = online::run(&cfg, ask, online::halter(&state.ai, &priority), |_| true).await.map_err(err)?;
+            if output.stopped {
+                break;
+            }
+            let drafts = parse_json_rows::<chapter_practice::Draft>(&output.answer);
+            let more = chapter_practice::generated(lang, drafts, &batch, &statuses, &mut seen, remaining);
+            empty_rounds = if more.is_empty() { empty_rounds + 1 } else { 0 };
+            accepted.extend(more);
+        }
+        Ok::<(), String>(())
+    }.await;
+    state.downloads.lock().remove(&key);
+    if cancel.load(Ordering::Relaxed) {
+        return Ok(ChatReply { chat, user: None, assistant: None, stopped: true });
+    }
+    if accepted.is_empty() {
+        result?;
+    }
+
+    let mut c = state.db.lock();
+    let current = db::word_statuses(&c, lang).map_err(err)?;
+    let sentences = accepted.into_iter().filter(|row| chapter_practice::verify(lang, &row.text, &current).is_some())
+        .map(|row| row.text).collect();
+    let answer = chapter_practice::Reply { requested: count, sentences }.message().map_err(err)?;
+    let (user, assistant) = db::chat_append(&mut c, id, question, &answer, "", 0.0, &ai::chat_title(question)).map_err(err)?;
+    let chat = db::chat_get(&c, id).map_err(err)?;
+    Ok(ChatReply { chat, user: Some(user), assistant: Some(assistant), stopped: false })
 }
 
 #[derive(serde::Deserialize)]

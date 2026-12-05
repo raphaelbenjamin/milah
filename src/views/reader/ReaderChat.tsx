@@ -81,10 +81,12 @@ export function ReaderChat({
   lesson,
   onClose,
   onPageQuiz,
+  onPracticeAudio,
 }: {
   lesson: LessonRef & { lang: LangCode };
   onClose?(): void;
   onPageQuiz?(): void;
+  onPracticeAudio?(): void;
 }) {
   const forLesson = useChat((s) => s.forLesson);
   const thread = useChat((s) => s.thread);
@@ -141,7 +143,7 @@ export function ReaderChat({
           )}
         </div>
       </div>
-      <ChatThread compact lessonNow={lesson} />
+      <ChatThread compact lessonNow={lesson} onPracticeAudio={onPracticeAudio} />
     </div>
   );
 }
