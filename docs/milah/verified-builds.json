@@ -210,5 +210,16 @@
       "index-BeMDkUaU.css"
     ],
     "evidence": "Canonical Milah.app v2.0.60 includes Reader i+1 practice. Verified strict deep ad-hoc signature, bundle identity, executable timestamp, exact source revision, embedded production assets, native generation command and byte-for-byte icon match. Four focused Rust tests, seven Reader JS tests and four mocked German and Mandarin headless flow checks passed before packaging. Native interaction and live provider output await review."
+  },
+  {
+    "revision": "91b5c782f447067841bcb56ca2a5d4f3ce11fc4c",
+    "sha256": "90bf9c22714169cf0ebb32e22f35d19c7dbf2047f4d779f2b1805f99b2340290",
+    "executableModifiedAt": "2026-12-05T17:16:58.733811+00:00",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-Bu1u3W2q.js",
+      "index-jJohyT-E.css"
+    ],
+    "evidence": "Canonical Milah.app v2.0.60 includes interactive i+1 replies in Reader Chat. Verified strict deep signature, bundle identity, executable timestamp, source revision, embedded frontend assets, native study passage command and byte-for-byte icon match. Five focused Rust tests, seven Reader JS tests and four mocked German and Mandarin browser checks passed before packaging. Native interaction and live provider output await review."
   }
 ]
