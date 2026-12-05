@@ -6,9 +6,11 @@
 - The practice sheet offers sentence playback, meaning and Mandarin pinyin on reveal, and **Mark Known** through the Reader's serialized vocabulary writes. It uses the Training audio provider and voice settings. Closing it returns to the chapter.
 - `npm run build` reported `✓ 2779 modules transformed.` and `✓ built in 471ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline chapter_practice` reported `4 passed; 0 failed; 0 ignored; 200 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 7`, `pass 7`, and `fail 0`.
 - `node /tmp/milah-chapter-practice-check.mjs` passed four mocked headless flow checks. The final output was `PASS original reading state, Mandarin pinyin and Azure routing, and 980×640 sheet fit`. `git diff --check` passed.
-- Source milestone only. The canonical bundle still packages the Milah rename below. Native interaction and live provider output are unverified.
+- Canonical [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) packages source `062a4d542f41228eb0b5d52438ff851c5bcdb719`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` reported `✓ built in 472ms`, `Finished \`release\` profile [optimized] target(s) in 2m 02s`, and `Milah.app (110.18 MiB)`.
+- Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Plist validation, byte-for-byte icon match, embedded frontend assets and native i+1 command checks passed. The app stayed closed. Native interaction and live provider output are unverified.
+- Executable SHA-256 `48ecdc7c345cd5896bed522ae472c25bb16e08d169d9c70f7dc5e5b1fcabd1c8`, modified `2026-12-05T16:39:28.177098+00:00`. Production assets `index-C-MoWoeB.js` and `index-BeMDkUaU.css`. [Build receipt](docs/milah/verified-builds.json)
 
-## Packaged baseline · Milah rename
+## Historical handoff · Milah rename
 
 - GitHub repository and default branch renamed to `raphaelbenjamin/milah` and `codex/milah-reading-room`. Source adopts the Milah app, bundle and executable identities. The desktop profile migrates on first launch, and existing backup roots remain readable through the transition.
 - Canonical [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) packages source `093af7911ba8d2766ab2c4f8d8d01c5a79d5e587`. The checkout is now `/Users/benjaminlevy/Documents/Milah`. A hidden compatibility link keeps older workspace paths usable. The previous bundle is archived under the release target.

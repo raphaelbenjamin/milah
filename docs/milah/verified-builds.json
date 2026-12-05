@@ -199,5 +199,16 @@
       "index-BObiy0bW.css"
     ],
     "evidence": "Canonical Milah.app v2.0.60, executable milah. Strict deep ad-hoc signature, macOS bundle identity and display name, embedded frontend assets and source icon match passed. 162 Rust tests passed (38 ignored), including synthetic data and backup migrations. Seven Reader JS tests passed. App stayed closed."
+  },
+  {
+    "revision": "062a4d542f41228eb0b5d52438ff851c5bcdb719",
+    "sha256": "48ecdc7c345cd5896bed522ae472c25bb16e08d169d9c70f7dc5e5b1fcabd1c8",
+    "executableModifiedAt": "2026-12-05T16:39:28.177098+00:00",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-C-MoWoeB.js",
+      "index-BeMDkUaU.css"
+    ],
+    "evidence": "Canonical Milah.app v2.0.60 includes Reader i+1 practice. Verified strict deep ad-hoc signature, bundle identity, executable timestamp, exact source revision, embedded production assets, native generation command and byte-for-byte icon match. Four focused Rust tests, seven Reader JS tests and four mocked German and Mandarin headless flow checks passed before packaging. Native interaction and live provider output await review."
   }
 ]
