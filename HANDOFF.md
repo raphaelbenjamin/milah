@@ -1,6 +1,14 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Milah rename
+## Current handoff · Reader i+1 practice
+
+- **Reader → AI tools → i+1 practice** uses ChatGPT GPT-6.2 Sol to write everyday sentences around New and Learning chapter words. Milah ranks chapter frequency with a Learning bonus, verifies one target and all other word forms against SQLite and the Reader tokenizer, and returns up to 10 accepted sentences. German forms must be individually Known. The next set reads fresh statuses and skips recent sentences from the current Reader session.
+- The practice sheet offers sentence playback, meaning and Mandarin pinyin on reveal, and **Mark Known** through the Reader's serialized vocabulary writes. It uses the Training audio provider and voice settings. Closing it returns to the chapter.
+- `npm run build` reported `✓ 2779 modules transformed.` and `✓ built in 471ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline chapter_practice` reported `4 passed; 0 failed; 0 ignored; 200 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 7`, `pass 7`, and `fail 0`.
+- `node /tmp/milah-chapter-practice-check.mjs` passed four mocked headless flow checks. The final output was `PASS original reading state, Mandarin pinyin and Azure routing, and 980×640 sheet fit`. `git diff --check` passed.
+- Source milestone only. The canonical bundle still packages the Milah rename below. Native interaction and live provider output are unverified.
+
+## Packaged baseline · Milah rename
 
 - GitHub repository and default branch renamed to `raphaelbenjamin/milah` and `codex/milah-reading-room`. Source adopts the Milah app, bundle and executable identities. The desktop profile migrates on first launch, and existing backup roots remain readable through the transition.
 - Canonical [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) packages source `093af7911ba8d2766ab2c4f8d8d01c5a79d5e587`. The checkout is now `/Users/benjaminlevy/Documents/Milah`. A hidden compatibility link keeps older workspace paths usable. The previous bundle is archived under the release target.

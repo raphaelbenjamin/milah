@@ -1,0 +1,77 @@
+.chapter-practice-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-practice-meta > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapter-practice-meta > [role="status"] {
+  flex: none;
+}
+
+.chapter-practice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.chapter-practice-sentence {
+  margin: 24px 0 12px;
+  max-width: 100%;
+  font-size: clamp(24px, 4vw, 36px);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.chapter-practice-sentence mark {
+  color: inherit;
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--mila-word-learning);
+  text-underline-offset: 0.18em;
+}
+
+.chapter-practice-answer {
+  min-height: 104px;
+  padding-top: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.chapter-practice-answer p {
+  margin: 0 0 4px;
+}
+
+.chapter-practice-reading,
+.chapter-practice-gloss,
+.chapter-practice-card small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.chapter-practice-status,
+.chapter-practice-error {
+  margin: 14px 0 0;
+  line-height: 1.5;
+}
+
+.chapter-practice-error {
+  color: var(--danger);
+}
+
+@media (max-width: 520px) {
+  .sheet:has(.chapter-practice) .sheet-foot {
+    flex-wrap: wrap;
+  }
+}

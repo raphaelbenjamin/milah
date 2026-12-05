@@ -12,6 +12,7 @@ import type {
   ChatReply,
   ChatSummary,
   ChatThread,
+  ChapterPracticeCard,
   CreatedBook,
   DeviceInfo,
   ChineseAnnotation,
@@ -124,6 +125,7 @@ export interface Api {
   saveTutorExpression(lang: LangCode, expression: string, translation: string): Promise<Term>;
   termsMarkKnown(lang: LangCode, keys: string[], wordsRead: number): Promise<number>;
   trainingGenerate(lang: LangCode, task: "difficulty" | "definition" | "example" | "review" | "frequency", words: { term: string; context: string }[]): Promise<{ index: number; value: string; literal: string; note: string; highlight: string; frequency?: number }[]>;
+  chapterPracticeGenerate(id: number, previous: string[]): Promise<ChapterPracticeCard[]>;
   termsList(query: TermQuery): Promise<{ items: Term[]; total: number }>;
   stats(lang: LangCode): Promise<Stats>;
   /** mots lus, écoute et temps actif dans une leçon ; renvoie la série si l'objectif du jour vient d'être atteint */
@@ -296,6 +298,7 @@ async function createTauriApi(): Promise<Api> {
     saveTutorExpression: (lang, expression, translation) => invoke("save_tutor_expression", { lang, expression, translation }),
     termsMarkKnown: (lang, keys, wordsRead) => invoke("terms_mark_known", { lang, keys, wordsRead }),
     trainingGenerate: (lang, task, words) => invoke("training_generate", { lang, task, words }),
+    chapterPracticeGenerate: (id, previous) => invoke("chapter_practice_generate", { id, previous }),
     termsList: (query) => invoke("terms_list", { query }),
     stats: (lang) => invoke("stats", { lang }),
     activityAdd: (lang, wordsRead, listenSecs, learnSecs = 0) => invoke("activity_add", { lang, wordsRead, listenSecs, learnSecs }),

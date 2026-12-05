@@ -28,6 +28,16 @@ export interface Term {
   updated_at: number;
 }
 
+export interface ChapterPracticeCard {
+  term: string;
+  sentence: string;
+  translation: string;
+  meaning: string;
+  reading: string;
+  start: number;
+  end: number;
+}
+
 export interface LessonSummary {
   id: number;
   lang: LangCode;

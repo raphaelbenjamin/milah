@@ -1041,6 +1041,12 @@ pub fn known_words(c: &Connection, lang: &str) -> Result<i64> {
     Ok(c.query_row("SELECT COUNT(*) FROM terms WHERE lang=?1 AND status=4 AND instr(term,' ')=0", [lang], |r| r.get(0))?)
 }
 
+pub fn word_statuses(c: &Connection, lang: &str) -> Result<HashMap<String, i64>> {
+    let mut st = c.prepare_cached("SELECT term, status FROM terms WHERE lang=?1 AND instr(term,' ')=0")?;
+    let rows = st.query_map([lang], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 /// Mots connus (sans les expressions), avec le lemme enregistré s'il y en a un.
 pub fn known_terms(c: &Connection, lang: &str) -> Result<Vec<(String, String)>> {
     let mut st = c.prepare("SELECT term, lemma FROM terms WHERE lang=?1 AND status=4 AND instr(term,' ')=0")?;

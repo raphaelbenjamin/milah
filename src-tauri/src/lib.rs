@@ -8,6 +8,7 @@ mod asr;
 mod backup;
 mod chatgpt;
 mod chat_prompts;
+mod chapter_practice;
 #[cfg(not(target_os = "ios"))]
 mod timing_range;
 mod commands;
@@ -374,6 +375,7 @@ pub fn run() {
             commands::ai_chunk_breakdown,
             commands::learning_phrase_glosses,
             commands::training_generate,
+            commands::chapter_practice_generate,
             commands::explain_selection,
             commands::explain_page_batch,
             commands::tutor_sentence,

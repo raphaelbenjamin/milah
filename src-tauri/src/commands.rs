@@ -13,6 +13,7 @@ use tauri::{Emitter, State};
 
 use crate::ai::{self, Priority};
 use crate::backup;
+use crate::chapter_practice;
 use crate::chat_prompts::{self, Preset};
 use crate::compress;
 use crate::db::{self, LessonPatch, NewLesson, PlaylistPatch, TermQuery, TermUpdate};
@@ -1327,6 +1328,69 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         }
     }
     Ok(results)
+}
+
+#[tauri::command]
+pub async fn chapter_practice_generate(
+    state: State<'_, AppState>, id: i64, mut previous: Vec<String>,
+) -> R<Vec<chapter_practice::Card>> {
+    const MODEL: &str = "gpt-6.2-sol";
+    previous.truncate(100);
+    for sentence in &mut previous {
+        *sentence = sentence.chars().take(200).collect();
+    }
+
+    let (lesson, statuses) = {
+        let conn = state.db.lock();
+        let lesson = db::lesson_get(&conn, id).map_err(err)?;
+        let statuses = db::word_statuses(&conn, &lesson.lang).map_err(err)?;
+        (lesson, statuses)
+    };
+    let lang = &lesson.lang;
+    let tokens = text::tokenize(&lesson.text, lang);
+    let mut targets = chapter_practice::targets(&tokens, &statuses);
+    let known = |statuses: HashMap<String, i64>| -> std::collections::HashSet<String> {
+        statuses.into_iter().filter_map(|(term, status)| (status == 4).then_some(term)).collect()
+    };
+    let initial_known = known(statuses);
+    if targets.is_empty() || initial_known.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut cfg = online::config(&state.db.lock(), online::Role::Chunks)
+        .ok_or_else(|| t("Connectez-vous à ChatGPT dans Réglages › IA.", "Sign in to ChatGPT in Settings › AI.").to_string())??;
+    cfg.model = MODEL.into();
+    let known_words = chapter_practice::known_prompt_words(&tokens, &initial_known);
+    let request = async |batch: Vec<&chapter_practice::Target>, retry: bool| {
+        let input = serde_json::json!({
+            "language": ai::lang_name_en(lang),
+            "translation_language": ai::lang_name_en(i18n::native()),
+            "known_words": known_words,
+            "targets": batch,
+            "previous_sentences": previous.iter().take(30).collect::<Vec<_>>(),
+            "retry": if retry { "Try a different, simpler construction. Check every non-target word against known_words." } else { "" },
+        });
+        let messages = [("system", chapter_practice::PROMPT.to_owned()), ("user", input.to_string())];
+        let ask = online::Ask { messages: &messages, max_tokens: 4300, think: None, exact: true };
+        let raw = online::run(&cfg, ask, online::halter(&state.ai, &Priority::Background), |_| true).await.map_err(err)?.answer;
+        Ok::<_, String>(parse_json_rows::<chapter_practice::Draft>(&raw))
+    };
+    let mut drafts = request(targets.iter().collect(), false).await?;
+    // Make one repair pass for targets the first pass missed.
+    let first = chapter_practice::verify(lang, &tokens, &targets, &initial_known, &previous, &drafts);
+    if first.len() < chapter_practice::SET_SIZE.min(targets.len()) {
+        let missing: Vec<_> = targets.iter().filter(|target| !first.iter().any(|card| card.term == target.term)).collect();
+        match request(missing, true).await {
+            Ok(retry) => drafts.extend(retry),
+            Err(error) if first.is_empty() => return Err(error),
+            Err(_) => {}
+        }
+    }
+
+    // Vocabulary can change elsewhere while generation runs.
+    let current = db::word_statuses(&state.db.lock(), lang).map_err(err)?;
+    targets.retain(|target| (0..=3).contains(&current.get(&target.term).copied().unwrap_or(0)));
+    Ok(chapter_practice::verify(lang, &tokens, &targets, &known(current), &previous, &drafts))
 }
 
 #[derive(serde::Deserialize, Serialize)]

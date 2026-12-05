@@ -742,6 +742,7 @@ export function createMockApi(): Api {
       return added;
     },
     async trainingGenerate() { throw new Error("Training generation requires the Milah desktop app."); },
+    async chapterPracticeGenerate() { throw new Error(t("La pratique i+1 nécessite l’application Milah.", "i+1 practice requires the Milah desktop app.")); },
     async termsList(q) {
       let items = Object.entries(db.terms)
         .filter(([k]) => k.startsWith(q.lang + "|"))

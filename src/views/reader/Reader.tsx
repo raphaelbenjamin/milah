@@ -6,7 +6,7 @@ import { api, errorText, isNoModel, type TermUpdate } from "../../lib/api";
 import { count, t } from "../../lib/i18n";
 import { LEVELS, langInfo } from "../../lib/langs";
 import { isBook, nextIn } from "../../lib/playlists";
-import { pronounce } from "../../lib/pronounce";
+import { pronounce, stopPronunciation } from "../../lib/pronounce";
 import { studyTime, useStudyClock } from "../../lib/progress";
 import { formatNumber, useApp } from "../../lib/store";
 import { fitPages, pageOfToken } from "../../lib/pagefit";
@@ -33,6 +33,7 @@ import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
 import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreloadCount, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
+import { ChapterPractice } from "./ChapterPractice";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
 import { useInlineTranslations, useRetainedHoverTranslations } from "./inlineTranslations";
@@ -174,6 +175,7 @@ export function Reader() {
   const [reviewWords, setReviewWords] = useState<ReturnType<typeof lessonReviewWords> | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [simplify, setSimplify] = useState(false);
+  const [chapterPractice, setChapterPractice] = useState<number>();
   const [pageQuiz, setPageQuiz] = useState(false);
   const autoSaveClip = useRef<(index: number) => void>(() => {});
   const [glowKeys, setGlowKeys] = useState<Set<string>>(new Set());
@@ -296,6 +298,7 @@ export function Reader() {
     chunkScrollAnchor.current = null;
     setComplete(null);
     setReviewWords(null);
+    setChapterPractice(undefined);
     reviewedTerms.current.clear();
     setUpNext(null);
     setCinema(false);
@@ -1457,7 +1460,7 @@ export function Reader() {
       if (e.key !== "Escape" && t.closest(".word-related-entry")) return;
       if ((e.key === " " || e.key === "Enter") &&
           t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button, .reader-timeline button, .reader-timeline summary, .timeline-margin-marker")) return;
-      if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || pageQuiz || complete || lookOpen || adding) return;
+      if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || (chapterPractice !== undefined && chapterPractice === lessonId) || pageQuiz || complete || lookOpen || adding) return;
       if (e.key.toLowerCase() === "r" && !e.altKey && !e.shiftKey && lesson?.media_path) {
         e.preventDefault();
         if (!e.repeat) replayCurrentPhrase();
@@ -2360,6 +2363,13 @@ ${question}` : question);
           <PagePreloadMenu
             key={lesson.id}
             hasText={!!pageText.trim()}
+            hasChapterText={lesson.word_count > 0}
+            practice={() => {
+              window.clearTimeout(hearTimer.current);
+              playerRef.current?.pause();
+              stopPronunciation();
+              setChapterPractice(lesson.id);
+            }}
             simplify={() => setSimplify(true)}
             translationEngine={translationEngine}
             onTranslationEngine={chooseTranslationEngine}
@@ -2711,6 +2721,33 @@ ${question}` : question);
 
       {pageQuiz && lang === "zh" && <ChinesePageQuiz key={pageKey} text={lesson.text} tokens={tokens}
         start={pr.start} end={pr.end} terms={terms} onClose={() => setPageQuiz(false)} />}
+      <ChapterPractice
+        key={lesson.id}
+        open={chapterPractice === lesson.id}
+        lesson={lesson}
+        onClose={() => setChapterPractice(undefined)}
+        generate={async (previous) => {
+          // A recent Reader click may still be committing when the trainer opens.
+          const writes = [...termWrites].filter(([key]) => key.startsWith(`${lang}|`));
+          await Promise.allSettled(writes.map(([, write]) => write));
+          return api().chapterPracticeGenerate(lesson.id, previous);
+        }}
+        isKnown={(term) => terms[term]?.status === 4}
+        markKnown={async (term) => {
+          await saveReaderTerm({ lang, term, status: 4 });
+          if (useApp.getState().lessonId === lesson.id) {
+            setTerms((previous) => ({
+              ...previous,
+              [term]: {
+                ...(previous[term] ?? { term, translation: "", note: "", lemma: "", context: "" }),
+                status: 4,
+                updated_at: Date.now() / 1000,
+              },
+            }));
+          }
+          void refreshKnown();
+        }}
+      />
       <SimplifySheet open={simplify} onClose={() => setSimplify(false)} lessonTitle={lesson.title} text={lesson.text} lang={lang} />
       <AddToPlaylist lesson={adding?.lesson ?? null} all={adding?.all ?? []} onClose={() => setAdding(null)} />
     </div>
