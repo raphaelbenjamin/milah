@@ -580,6 +580,14 @@ pub struct WordAnswer {
     preloaded: bool,
 }
 
+fn compact_word_gloss(gloss: &str) -> bool {
+    let gloss = gloss.trim();
+    gloss.chars().count() <= 64
+        && !gloss.contains(['\n', '\r', '\u{2028}', '\u{2029}'])
+        && gloss.chars().any(char::is_alphanumeric)
+        && gloss.split_whitespace().count() <= 5
+}
+
 #[tauri::command]
 pub async fn ai_word(
     state: State<'_, AppState>,
@@ -591,13 +599,16 @@ pub async fn ai_word(
     local_only: Option<bool>,
     batch_offset: Option<usize>,
     cached_only: Option<bool>,
+    short_gloss: Option<bool>,
 ) -> R<WordAnswer> {
     let native = i18n::native();
+    // Word lookup opts in. Existing preload jobs retain their generation and cache behavior.
+    let accepts = |gloss: &str| short_gloss != Some(true) || compact_word_gloss(gloss);
     if let Some(offset) = batch_offset {
         let conn = state.db.lock();
         let model = online::word_preload_model(&conn);
         let key = word_preload_key(&model, &lang, native, &word, &sentence, offset);
-        if let Some(translation) = db::cache_get(&conn, &key) {
+        if let Some(translation) = db::cache_get(&conn, &key).filter(|gloss| accepts(gloss)) {
             return Ok(WordAnswer { translation, note: String::new(), cached: true, preloaded: true });
         }
     }
@@ -610,7 +621,9 @@ pub async fn ai_word(
     let key_of = |b: &Brain| contextual_word_key(native, b, &lang, &word, &sentence);
     if let Some(v) = db::cache_get(&state.db.lock(), &key_of(&brain)) {
         let (t, n) = v.split_once('\u{1f}').unwrap_or((&v, ""));
-        return Ok(WordAnswer { translation: t.to_string(), note: n.to_string(), cached: true, preloaded: false });
+        if accepts(t) {
+            return Ok(WordAnswer { translation: t.to_string(), note: n.to_string(), cached: true, preloaded: false });
+        }
     }
     if cached_only.unwrap_or(false) {
         return Ok(WordAnswer { translation: String::new(), note: String::new(), cached: false, preloaded: false });
@@ -633,10 +646,23 @@ pub async fn ai_word(
     let messages = ai::word_messages(native, &lang, &word, &sentence, &hint);
     let (raw, by) = translate(state.inner(), brain, &messages, 72, epoch, &on_event).await?;
     let (translation, note) = ai::parse_word_answer(&raw);
+    if !accepts(&translation) {
+        return Ok(WordAnswer { translation: String::new(), note: String::new(), cached: false, preloaded: false });
+    }
     if !translation.is_empty() {
         db::cache_put(&state.db.lock(), &key_of(&by), &format!("{translation}\u{1f}{note}"));
     }
     Ok(WordAnswer { translation, note, cached: false, preloaded: false })
+}
+
+#[test]
+fn word_lookup_rejects_complete_sentences_in_short_gloss_mode() {
+    let (meaning, _) = ai::parse_word_answer("Meaning: I can't believe how much more the pigs ate from a piece of wood");
+    assert!(!compact_word_gloss(&meaning));
+    assert!(compact_word_gloss("nerve-racking"));
+    assert!(compact_word_gloss("I got used to it"));
+    assert!(!compact_word_gloss("horse\nwhole translation"));
+    assert!(!compact_word_gloss("-"));
 }
 
 #[derive(serde::Deserialize)]

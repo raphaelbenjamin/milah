@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { WordAnswer } from "../../lib/types";
+import { compactWordGloss } from "./wordGloss";
 
 const WORD_HOVER_DELAY = 65;
 const SCROLL_SETTLE_MS = 220;
@@ -87,12 +88,12 @@ export function useWordHover(scope: string, source?: string) {
     };
 
     const immediate = target.prepared ?? cache.get(target.index);
-    if (immediate?.translation) {
+    if (immediate && compactWordGloss(immediate.translation)) {
       show(immediate.translation, immediate);
       return;
     }
     const cached = target.cached().then((answer) => {
-      if (!answer?.translation.trim()) return false;
+      if (!answer || !compactWordGloss(answer.translation)) return false;
       show(answer.translation, answer);
       return true;
     }, () => false);
@@ -102,14 +103,14 @@ export function useWordHover(scope: string, source?: string) {
       show(undefined, undefined, true);
       const fallback = async () => {
         if (current.current !== entry) return;
-        const meaning = target.saved || await target.dictionary().catch(() => undefined);
-        show(meaning);
+        const meaning = compactWordGloss(target.saved) ? target.saved : await target.dictionary().catch(() => undefined);
+        if (current.current === entry) show(compactWordGloss(meaning) ? meaning : undefined);
       };
       const translate = () => {
         if (current.current !== entry) return;
         busy.current = true;
         void target.translate().then((answer) => {
-          if (answer.translation.trim()) show(answer.translation, answer);
+          if (compactWordGloss(answer.translation)) show(answer.translation, answer);
           else return fallback();
         }, fallback).finally(() => {
           busy.current = false;

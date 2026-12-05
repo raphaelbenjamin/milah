@@ -5,6 +5,7 @@ import { onlineState } from "../../lib/online";
 import { useApp } from "../../lib/store";
 import { sentenceBounds } from "../../lib/tokenize";
 import type { Explanation, LangCode, SentenceTutor, Term, Token, WordAnswer } from "../../lib/types";
+import { compactWordGloss } from "./wordGloss";
 
 export function pageWordKey(selection: string, sentence: string, offset?: number) {
   return JSON.stringify(offset === undefined ? [selection.trim(), sentence] : [selection.trim(), sentence, offset]);
@@ -25,7 +26,7 @@ const explanationCache = new Map<string, Explanation>();
 const pendingSentence = new Map<string, Promise<SentenceTutor>>();
 const sentenceCache = new Map<string, SentenceTutor>();
 type Target = { selection: string; sentence: string; offset: number; requireReading?: boolean };
-export type WordLookupOptions = { localOnly?: boolean; batchOffset?: number };
+export type WordLookupOptions = { localOnly?: boolean; batchOffset?: number; shortGloss?: boolean };
 export type TranslationPreloadEngine = "local" | "chatgpt";
 
 export function translationPreloadCount(settings: Record<string, string>) {
@@ -151,13 +152,13 @@ function translationKey(lang: LangCode, word: string, sentence: string, options:
   const engine = local ? [settings.ui_lang, settings.llm_model] : translationSettingsKey(settings);
   const model = options.batchOffset === undefined ? undefined
     : settings.online_model_chatgpt_preload || settings.online_model_chatgpt;
-  return JSON.stringify([lang, pageWordKey(word, sentence, options.batchOffset), engine, model]);
+  return JSON.stringify([lang, pageWordKey(word, sentence, options.batchOffset), engine, model, options.shortGloss === true]);
 }
 
 export function pendingTranslation(lang: LangCode, word: string, sentence: string, options: WordLookupOptions = {}) {
   return pendingTranslations.get(translationKey(lang, word, sentence, options))
     ?? (options.localOnly && options.batchOffset !== undefined
-      ? pendingTranslations.get(translationKey(lang, word, sentence, { localOnly: true })) : undefined);
+      ? pendingTranslations.get(translationKey(lang, word, sentence, { localOnly: true, shortGloss: options.shortGloss })) : undefined);
 }
 
 export function requestWordPreload(lang: LangCode, word: string, sentence: string, options: WordLookupOptions = {}) {
@@ -171,9 +172,9 @@ export function requestWordPreload(lang: LangCode, word: string, sentence: strin
 
 export async function readPreloadedWord(lang: LangCode, word: string, sentence: string, batchOffset?: number) {
   const answer = await api().aiWord(lang, word, sentence, () => {}, true, {
-    localOnly: true, batchOffset, cachedOnly: true,
+    localOnly: true, batchOffset, cachedOnly: true, shortGloss: true,
   }).catch(() => undefined);
-  return answer?.translation.trim() ? answer : undefined;
+  return compactWordGloss(answer?.translation) ? answer : undefined;
 }
 
 const requestLocalPreload = (lang: LangCode, word: string, sentence: string) =>

@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadReaderDictionary } from "../src/views/reader/dictionaryLookup.ts";
+import { compactWordGloss } from "../src/views/reader/wordGloss.ts";
+
+test("single-word glosses reject sentences, empty placeholders, and multiline text", () => {
+  assert.equal(compactWordGloss("nerve-racking"), true);
+  assert.equal(compactWordGloss("I got used to it"), true);
+  assert.equal(compactWordGloss("I can't believe how much more the pigs ate from a piece of wood"), false);
+  assert.equal(compactWordGloss("word\nwhole translation"), false);
+  assert.equal(compactWordGloss("–"), false);
+  assert.equal(compactWordGloss({}), false);
+});
 
 const entry = (word) => ({ entries: [{ word, pos: "", ipa: "", glosses: [word] }] });
 const noListener = async () => () => {};

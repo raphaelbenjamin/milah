@@ -892,7 +892,7 @@ export function Reader() {
     const { sentence, offset } = selectionContext(lesson.text, tokens, index, index);
     const word = token.t.replace(/\s+/g, " ");
     const localOnly = translationEngine === "chatgpt";
-    const options = { localOnly, batchOffset: localOnly ? offset : undefined };
+    const options = { localOnly, batchOffset: localOnly ? offset : undefined, shortGloss: true };
     const retained = keepHoverTranslations && retainedHover[token.s]?.word === token.t
       ? retainedHover[token.s].translation : undefined;
     moveHover({
@@ -900,7 +900,7 @@ export function Reader() {
       prepared: translations.answers[pageWordKey(word, sentence, offset)]
         ?? (retained ? { translation: retained, note: "", cached: true } : undefined),
       cached: async () => await readPreloadedWord(lang, word, sentence, options.batchOffset)
-        ?? (localOnly ? undefined : await api().aiWord(lang, word, sentence, () => {}, true, { cachedOnly: true })),
+        ?? (localOnly ? undefined : await api().aiWord(lang, word, sentence, () => {}, true, { cachedOnly: true, shortGloss: true })),
       dictionary: async () => {
         const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
         return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
