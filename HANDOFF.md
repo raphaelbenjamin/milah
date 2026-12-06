@@ -6,7 +6,9 @@
 - Explore preload batches Learning words in groups of up to four online or three locally. Stop reaches the active native request and can retain completed rows. Both Tutor caches are versioned independently. The 300-word translation preload, contextual lookup and vocabulary data keep their existing paths.
 - `npx --no-install tsc -b` passed. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor` reported `5 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`. `git diff --check` passed. Source parity check reported `PASS contextual word lookup and 300-word translation preload parity`.
 - `node /tmp/milah-tutor-refinement-check.mjs` reported `PASS Explore batches Learning words and Stop cancels the in-flight batch without starting another`, `PASS compariva keeps its translation and lemma, and Explore adds a distinct form and a related word`, and `PASS 看不懂 keeps the productive pattern and adds its positive counterpart with pinyin`.
-- Canonical Milah.app packages previous source `b3ca3e0` pending the milestone build.
+- Canonical [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) packages source `cfc1843f1229286c0ec0c822fa6feb35b47d9130`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` reported `✓ built in 462ms`, ``Finished `release` profile [optimized] target(s) in 1m 54s``, and `Milah.app (110.07 MiB)`.
+- Strict signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Plist, icon, asset, source revision, Tutor command and executable timestamp checks passed. SHA-256 `6f686f5f7cf4fef3ab1179ba1107c4a0f2f10bed7f8be09f8777c6a78529f7b4`. Production assets `index-CKv_cJog.js` and `index-Dzim9Zlk.css`. [Build receipt](docs/milah/verified-builds.json)
+- Milah stayed closed. The previous app is archived under `src-tauri/target/.milah-previous.eGvSj1/`. Native interaction and live provider output await review.
 
 ## Source milestone · i+1 removal
 

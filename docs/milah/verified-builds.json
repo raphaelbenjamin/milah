@@ -232,5 +232,16 @@
       "index-Cn4Oaex1.css"
     ],
     "evidence": "Verified ad-hoc-signed macOS build with Quick note and Deep explanation, preserved translation preload, single-word lookup guard and i+1 removal. Strict deep signature, plist validation, icon match, exact source revision, embedded assets and native Tutor command checks passed. Five Rust tests, eight Reader tests, and synthetic Chromium flows passed. Native interaction and live provider output await review. Packaged separately while the canonical bundle was running. Installed at the canonical path after Milah closed and reverified the signature and executable checksum."
+  },
+  {
+    "revision": "cfc1843f1229286c0ec0c822fa6feb35b47d9130",
+    "sha256": "6f686f5f7cf4fef3ab1179ba1107c4a0f2f10bed7f8be09f8777c6a78529f7b4",
+    "executableModifiedAt": "2026-12-06T05:43:11.247651+00:00",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-CKv_cJog.js",
+      "index-Dzim9Zlk.css"
+    ],
+    "evidence": "Canonical Milah.app includes Insight and additive Explore, language-aware prompts, and cancellable Explore preload for Learning words. Strict deep signature, bundle identity, executable timestamp, exact source revision, embedded assets and approved icon verified. Five Rust tests, eight Reader tests, translation parity, and mocked compariva, 看不懂, and batch cancellation checks passed. Native interaction and live provider output await review."
   }
 ]
