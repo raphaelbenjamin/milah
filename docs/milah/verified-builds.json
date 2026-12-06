@@ -231,6 +231,6 @@
       "index-B-V4YJnH.js",
       "index-Cn4Oaex1.css"
     ],
-    "evidence": "Verified ad-hoc-signed macOS build with Quick note and Deep explanation, preserved translation preload, single-word lookup guard and i+1 removal. Strict deep signature, plist validation, icon match, exact source revision, embedded assets and native Tutor command checks passed. Five Rust tests, eight Reader tests, and synthetic Chromium flows passed. Native interaction and live provider output await review. Packaged separately while the canonical bundle was running."
+    "evidence": "Verified ad-hoc-signed macOS build with Quick note and Deep explanation, preserved translation preload, single-word lookup guard and i+1 removal. Strict deep signature, plist validation, icon match, exact source revision, embedded assets and native Tutor command checks passed. Five Rust tests, eight Reader tests, and synthetic Chromium flows passed. Native interaction and live provider output await review. Packaged separately while the canonical bundle was running. Installed at the canonical path after Milah closed and reverified the signature and executable checksum."
   }
 ]

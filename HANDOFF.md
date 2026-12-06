@@ -6,15 +6,14 @@
 - The translation preload keeps its original engine, prompt, batch size, scopes and controls. Includes the scoped single-word lookup fix and source removal of i+1.
 - `npm run build` reported `✓ built in 859ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor` reported `5 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`. `git diff --check` passed.
 - `node /tmp/milah-tutor-levels-check.mjs` reported `PASS Tutor preload uses Quick batch and retains independent depth settings` and `PASS Word panel switches from the preloaded Quick note to an on-demand Mandarin character breakdown and back`. `node /tmp/milah-word-lookup-current-check.mjs` reported `PASS legacy pinned and saved sentence, cached sentence, and streamed sentence kept out of word lookup` and `PASS valid replacement appears inline and in the inspector, and the original saved vocabulary is retained`.
-- [Staged Milah.app](src-tauri/target/tutor-build.lX2nRG/release/bundle/macos/Milah.app) packages source `b3ca3e05ee952af81bf12dd9d534b170c01324db`. While the canonical app was running, `CARGO_NET_OFFLINE=true npm run sidecar` and staged `npx --no-install tauri build --bundles app` reported `✓ built in 680ms`, `Finished \`release\` profile [optimized] target(s) in 2m 04s`, and `Milah.app (110.07 MiB)`.
+- [Canonical Milah.app](src-tauri/target/release/bundle/macos/Milah.app) packages source `b3ca3e05ee952af81bf12dd9d534b170c01324db`. While the canonical app was running, `CARGO_NET_OFFLINE=true npm run sidecar` and staged `npx --no-install tauri build --bundles app` reported `✓ built in 680ms`, `Finished \`release\` profile [optimized] target(s) in 2m 04s`, and `Milah.app (110.07 MiB)`.
 - Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Plist, icon, asset, source revision and Tutor command checks passed. The executable SHA-256 is `6e531f4816eb80039b6ea605e61f4cf9087f4f7b65698d635ac590ae6e0ed764`. [Build receipt](docs/milah/verified-builds.json)
-- The canonical bundle still packages `91b5c78`. After Milah closes, install the staged build at the canonical path and verify it again. Native interaction and live provider output await review.
+- Installed the staged build after Milah closed. At the canonical path, strict signature verification again reported `valid on disk` and `satisfies its Designated Requirement`. The plist, embedded assets and executable SHA-256 match the build receipt. The previous bundle is archived under `src-tauri/target/.milah-previous.qms5ray4/`. Native interaction and live provider output await review.
 
 ## Source milestone · i+1 removal
 
 - Removed the i+1 prompt, generation commands, verification code, and interactive reply. Reader, Chat, and Training source match the pre-feature baseline. The chat loader hides saved i+1 exchanges and omits them from AI context. SQLite retains the original records.
 - `npm run build` reported `✓ built in 528ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline db::tests::chats_` reported `2 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 7`, `pass 7`, and `fail 0`. `git diff --check` passed.
-- The canonical bundle still packages Reader Chat i+1 at source `91b5c78`. Milah must be closed before the bundle can be replaced.
 
 ## Packaged baseline · i+1 in Reader Chat
 
