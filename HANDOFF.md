@@ -1,6 +1,14 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Transferable Tutor notes
+## Current handoff · Compact Tutor vocabulary rows
+
+- The Word header shows the selected word, pinyin where applicable, the contextual gloss and status controls. Insight and Explore present optional base forms, related words, distinct expressions, inflections and meaningful compound parts as compact vocabulary rows. Short violet glosses sit alongside neutral source words. Long glosses sit directly below their words. Status dots, audio, saving and related-word navigation remain available.
+- Insight and Explore prompts use compact optional vocabulary fields and short usage notes when needed. Both Tutor cache namespaces are versioned to v3 without deleting prior entries. Contextual translation, model routing, preload scope, batch sizes and cancellation retain their existing code paths.
+- `npx --no-install tsc -b` and `git diff --check` passed. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor` reported `5 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`. Source parity check reported `PASS contextual translation commands, Tutor batching and model routing parity`.
+- Mocked checks at 1440 × 900 and 980 × 640 reported `PASS compariva shows word-first associations, aligned short and stacked long glosses, colored status dots, controls and additive Explore without repetition`, `PASS 看不懂 keeps the productive pattern and adds its positive counterpart with pinyin`, and `PASS Explore batches Learning words and Stop cancels the in-flight batch without starting another`.
+- The canonical app packages `fdb36ab` pending the milestone build.
+
+## Previous milestone · Transferable Tutor notes
 
 - **Insight** teaches a meaning boundary, productive construction or useful form connection that stands on its own. **Explore** adds separate form rows, distinct constructions and related vocabulary where useful. Italian guidance covers `comparire`, `compare`, `compariva`, `è comparso`, `scomparire` and `apparire`. The stable header condenses the dictionary form note to `comparire · imperfetto`. The Word inspector layout and translation path are unchanged.
 - Word Tutor cache keys use `tutor-insight-v2` and `tutor-explore-v2`. Old cache records remain in SQLite. Translation preload, Tutor batching, cancellation and model routing use their existing paths.

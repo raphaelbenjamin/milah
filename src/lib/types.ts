@@ -199,6 +199,7 @@ export interface TutorVocabulary {
 export type TutorDepth = "quick" | "deep";
 
 export interface Explanation {
+  base?: ExplanationLine;
   meaning: string;
   form?: string;
   usage?: string;

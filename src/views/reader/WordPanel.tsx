@@ -78,26 +78,8 @@ function WordStatus({ status, onChange }: { status: number; onChange(status: num
   );
 }
 
-function dictionaryGrammar(dict: DictResult | null, surface: string, lang: LangCode) {
-  if (!dict || dict.breakdown) return;
-  const entry = dict.entries[0];
-  const lemma = dict.lemma || entry?.word;
-  const headword = lemma && lemma.toLowerCase() !== surface.toLowerCase() ? lemma : undefined;
-  const note = dict.form_note?.trim();
-  const suffix = lemma && [" of ", " de "].map((prefix) => prefix + lemma)
-    .find((ending) => note?.toLowerCase().endsWith(ending.toLowerCase()));
-  const form = (suffix ? note?.slice(0, -suffix.length) : note)
-    ?.replace(/^(?:first|second|third)[ -]person (?:singular|plural)\s+/iu, "")
-    .replace(/\s+indicative$/iu, "");
-  const label = lang === "it" && /^(?:imperfect|imparfait)$/iu.test(form ?? "")
-    ? "imperfetto"
-    : form || entry?.pos;
-  const shortLabel = label && label.length <= 24 && (!lemma || !label.toLowerCase().includes(lemma.toLowerCase()));
-  return [headword, shortLabel ? label : undefined].filter(Boolean).join(" · ");
-}
-
-function WordHeading({ lang, word, pronunciation, grammar, reading, onClose }: {
-  lang: LangCode; word: string; pronunciation?: string; grammar?: string; reading?: string; onClose?: () => void;
+function WordHeading({ lang, word, pronunciation, reading, onClose }: {
+  lang: LangCode; word: string; pronunciation?: string; reading?: string; onClose?: () => void;
 }) {
   const voice = useApp((state) => state.settings[`voice_${lang}`]);
   return (
@@ -118,7 +100,6 @@ function WordHeading({ lang, word, pronunciation, grammar, reading, onClose }: {
           )}
         </div>
       </div>
-      {grammar && <bdi className="word-grammar">{grammar}</bdi>}
     </div>
   );
 }
@@ -142,6 +123,7 @@ function RelatedWord({ entry, lang, terms, onBack, onClose, onSaved, onRelated, 
   }, [lang, lookup]);
   const term = record ? terms[record.term] ?? record : undefined;
   const status = term && statusOpts().find(({ value }) => value === (term.status <= 3 ? 1 : term.status));
+  const meaning = tutor.answer?.meaning || dict?.entries[0]?.glosses[0] || term?.translation || relative.translation;
 
   return (
     <div className="word-entry word-related-entry" onKeyDown={(event) => {
@@ -150,13 +132,13 @@ function RelatedWord({ entry, lang, terms, onBack, onClose, onSaved, onRelated, 
       <button ref={back} type="button" className="word-tutor-action word-related-back" onClick={onBack}>
         <Icon name="back" size={14} /> {t("Retour", "Back")}
       </button>
-      <WordHeading lang={lang} word={relative.text} pronunciation={lookup} grammar={dictionaryGrammar(dict, lookup, lang)}
+      <WordHeading lang={lang} word={relative.text} pronunciation={lookup}
         reading={dict?.pinyin || tutor.answer?.reading || relative.reading} onClose={onClose} />
-      <p className="wp-ai" dir="auto">{tutor.answer?.meaning || dict?.entries[0]?.glosses[0] || term?.translation || relative.translation}</p>
+      <p className="wp-ai" dir="auto">{meaning}</p>
       {status && <span className="word-related-learning" data-status={status.name}>{status.label}</span>}
       {!tutor.answer && <WordTutorAction tutor={tutor} selected onSelect={() => {}} />}
       {tutor.answer && (
-        <WordTutorDetails key={tutor.scope} answer={tutor.answer} lang={lang} terms={terms} onSaved={onSaved} onRelated={onRelated} />
+        <WordTutorDetails key={tutor.scope} answer={tutor.answer} selected={lookup} gloss={meaning} lang={lang} terms={terms} onSaved={onSaved} onRelated={onRelated} />
       )}
       {onExplore && (
         <button type="button" className="word-tutor-action word-explore" onClick={() => onExplore(lookup)}>
@@ -600,7 +582,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             onBack={goBack} onClose={onClose} onSaved={onSavedExpression} onRelated={openRelated} onExplore={onExplore} />
         )}
         <div hidden={!!related} className="word-entry">
-          <WordHeading lang={lang} word={surface} grammar={dictionaryGrammar(dict, surface, lang)}
+          <WordHeading lang={lang} word={surface}
             reading={dict?.pinyin || quickTutor.answer?.reading || deepTutor.answer?.reading} onClose={onClose} />
           {meaning ? <p className={`wp-ai${aiState === "stream" ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
 
@@ -632,11 +614,11 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             )}
           </div>
           {quickTutor.answer && (
-            <WordTutorDetails key={quickTutor.scope} answer={quickTutor.answer} lang={lang} terms={terms}
+            <WordTutorDetails key={quickTutor.scope} answer={quickTutor.answer} selected={surface} gloss={meaning} lang={lang} terms={terms}
               onSaved={onSavedExpression} onRelated={openRelated} />
           )}
           {tutor === deepTutor && deepTutor.answer && (
-            <WordTutorDetails key={deepTutor.scope} answer={deepTutor.answer} prior={quickTutor.answer} lang={lang} terms={terms}
+            <WordTutorDetails key={deepTutor.scope} answer={deepTutor.answer} prior={quickTutor.answer} selected={surface} gloss={meaning} lang={lang} terms={terms}
               onSaved={onSavedExpression} onRelated={openRelated} />
           )}
 

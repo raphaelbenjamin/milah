@@ -136,9 +136,9 @@ When rules conflict, resolve in strict order:
 
 ### Word inspector
 
-Show the selected form and concise grammar, the existing contextual translation, and learning status in that order. Treat the contextual translation as authoritative. Keep the Reader sentence on the page. Put sentence breakdown under Dictionary and tools as an optional action.
+Show the selected word with pinyin when relevant, the contextual translation, and learning status in that order. Treat the contextual translation as authoritative. Keep the Reader sentence on the page and put sentence breakdown under Dictionary and tools.
 
-In the docked inspector, show only useful enrichment directly beneath the status controls. Favor a short usage distinction, a few distinct expressions, useful forms or related words. Label probable transcription corrections without editing lesson text. Preserve pronunciation and vocabulary save actions. Related words open without moving the Reader selection. The floating view stays compact and offers access to the docked inspector. Exploring with AI prepares an editable question in Reader Chat.
+Beneath the status controls, show useful word and gloss pairs with short glosses alongside their words and long glosses directly below. Keep optional usage notes short. Label probable transcription corrections without editing lesson text. Preserve pronunciation and vocabulary save actions. Related words open without moving the Reader selection. The floating view stays compact and offers access to the docked inspector. Exploring with AI prepares an editable question in Reader Chat.
 
 
 ## 7. Calibrated Taste Log (Living Section — Updated in Phase 9 via `learn-taste`)

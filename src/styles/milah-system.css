@@ -1670,12 +1670,6 @@
   line-height: 1.35;
 }
 
-.word-grammar {
-  color: var(--milah-ink-secondary);
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
 .app.immersive .word-entry .wp-ai {
   margin: 0;
   color: var(--milah-word-translation);
@@ -1820,30 +1814,21 @@
 
 .word-tutor-details {
   display: grid;
-  gap: 8px;
-}
-.word-tutor-section h3 {
-  margin: 0;
-  color: var(--milah-ink);
-  font: 640 13.5px/1.4 var(--milah-font);
-}
-.word-tutor-details > .word-tutor-section {
-  margin-block-start: 3px;
+  gap: 4px;
 }
 
-.word-tutor-list,
-.word-forms-list {
+.word-tutor-list {
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
-.word-chunk-row {
+.word-tutor-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
-  align-items: center;
-  padding-block: 6px;
+  gap: 5px;
+  align-items: start;
+  padding-block: 3px;
 }
 
 .word-chunk-actions,
@@ -1863,12 +1848,27 @@
 }
 
 .word-tutor-line {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 1px;
   min-width: 0;
+  padding-inline-start: 11px;
+  text-align: start;
   font-size: 13.5px;
   line-height: 1.42;
   color: var(--milah-ink);
+}
+
+.word-tutor-source {
+  position: relative;
+  flex: 0 1 7.25rem;
+  min-width: 0;
+}
+
+.word-tutor-line[data-stacked] .word-tutor-source {
+  flex-basis: 100%;
 }
 
 .word-tutor-gloss,
@@ -1876,69 +1876,36 @@
   font-size: 12.5px;
 }
 
+.word-tutor-gloss {
+  max-width: 100%;
+}
+
 .word-tutor-reading {
   color: var(--milah-ink-secondary);
 }
 
-.word-forms-list > div {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  align-items: baseline;
-  gap: 8px;
-  padding-block: 6px;
-  font-size: 12.5px;
-  color: var(--milah-ink-secondary);
-}
-
-.word-forms-list dd {
-  margin: 0;
-  text-align: end;
-}
-
-.word-relative-group h4 {
-  margin: 9px 0 2px;
-  color: var(--milah-ink-secondary);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
 .word-relative-row {
-  display: grid;
-  grid-template-columns: 6px minmax(0, 1fr) minmax(0, 0.85fr) 13px;
-  align-items: baseline;
-  gap: 7px;
   width: 100%;
-  min-height: 32px;
-  padding: 5px 3px;
+  min-height: 25px;
+  padding-inline: 0;
   border: 0;
   border-radius: 7px;
   background: transparent;
   text-align: start;
-  font-size: 13px;
-  line-height: 1.42;
 }
 
 .word-relative-status {
-  grid-column: 1;
+  position: absolute;
+  inset-inline-start: -11px;
+  inset-block-start: calc(.71em - 2.5px);
   width: 5px;
   height: 5px;
-  align-self: center;
   border-radius: 50%;
   background: var(--word-state);
 }
 
-.word-relative-row > span {
-  grid-column: 2;
-}
-
-.word-relative-row > bdi:last-of-type {
-  color: var(--milah-ink-secondary);
-  font-size: 12.5px;
-  text-align: end;
-}
-
 .word-relative-row > svg {
-  align-self: center;
+  margin-block-start: 3px;
   color: var(--milah-ink-secondary);
 }
 
@@ -1948,10 +1915,6 @@
   color: var(--milah-ink-secondary);
   font-size: 12.5px;
   line-height: 1.5;
-}
-
-.word-tutor-section > .word-tutor-line {
-  padding-block: 4px;
 }
 
 .word-related-back {
