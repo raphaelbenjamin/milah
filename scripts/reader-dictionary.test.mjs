@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resolveClickKnownCycle } from "../src/views/reader/clickKnownCycle.ts";
 import { loadReaderDictionary } from "../src/views/reader/dictionaryLookup.ts";
 import { compactWordGloss } from "../src/views/reader/wordGloss.ts";
 
@@ -57,4 +58,18 @@ test("a download retry is scoped to the active word and language", async () => {
   await retry.promise;
   assert.deepEqual(results, [pending]);
   assert.equal(unsubscribed, true);
+});
+
+test("click-to-known cycle promotes pinned Learning words and only reverts lesson-promoted Known words", () => {
+  // New -> Learning + show translation
+  assert.deepEqual(resolveClickKnownCycle(0, false, false), { nextStatus: 1, inline: "show" });
+  // Learning without translation -> stay Learning + show translation
+  assert.deepEqual(resolveClickKnownCycle(1, false, false), { inline: "show" });
+  assert.deepEqual(resolveClickKnownCycle(3, false, false), { inline: "show" });
+  // Learning with translation -> Known + hide translation + mark promoted
+  assert.deepEqual(resolveClickKnownCycle(1, true, false), { nextStatus: 4, inline: "hide", markPromoted: true });
+  // Promoted Known -> back to Learning + automatically show translation
+  assert.deepEqual(resolveClickKnownCycle(4, false, true), { nextStatus: 1, inline: "show" });
+  // Ordinary Known (never promoted in this lesson, e.g. accidental click on "un") -> stays Known, no translation
+  assert.deepEqual(resolveClickKnownCycle(4, false, false), { inline: "none" });
 });

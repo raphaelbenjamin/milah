@@ -35,6 +35,7 @@ import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, t
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
+import { resolveClickKnownCycle } from "./clickKnownCycle";
 import { useInlineTranslations, useRetainedHoverTranslations } from "./inlineTranslations";
 import { HoverTranslationPanel } from "./HoverTranslation";
 import { hoverClickStatus, hoverWordEligible, useWordHover } from "./wordHover";
@@ -196,7 +197,12 @@ export function Reader() {
   // « Ajouter à une playlist… » du menu Leçon : la leçon et celles de sa langue
   const [adding, setAdding] = useState<{ lesson: LessonSummary; all: LessonSummary[] } | null>(null);
 
-  const inlineEnabled = settings.reader_inline_translations === "1";
+  const clickKnownCycle = settings.reader_click_known_cycle === "1";
+  const inlineEnabled = settings.reader_inline_translations === "1" || clickKnownCycle;
+  const lessonPromotedKnown = useRef(new Set<string>());
+  useEffect(() => {
+    lessonPromotedKnown.current.clear();
+  }, [lessonId]);
   const annotationSpacing = readerAnnotationSpacing(settings);
   const inline = useInlineTranslations(inlineEnabled, lessonId);
   const look = readerLook(settings, data?.lesson.lang ?? settings.lang);
@@ -419,6 +425,12 @@ export function Reader() {
     count: deepPreferences.scope === "lesson" ? null : Number(deepPreferences.scope) || 0,
     blocked: !!translations.progress?.running || activeTutor === "quick",
   });
+  const showInlineTranslation = useCallback((index: number, forcePrepared = false) => {
+    if (lesson?.id !== lessonId || !lesson) return;
+    const token = tokens[index];
+    const eligible = token?.w && (forcePrepared || (termsRef.current[token.k]?.status ?? 0) < 4);
+    void inline.show(lang, lesson.text, tokens, index, eligible ? translations.answers : undefined, translationEngine === "chatgpt");
+  }, [lesson, lessonId, lang, tokens, translations.answers, translationEngine, inline.show]);
   const toggleInlineTranslation = useCallback((index: number) => {
     if (lesson?.id !== lessonId || !lesson) return;
     const token = tokens[index];
@@ -922,6 +934,17 @@ export function Reader() {
   const lookupWord = useCallback((index: number, sound: number | false = 0, fromPointer = false) => {
     const token = tokens[index];
     const status = token && (termsRef.current[token.k]?.status ?? 0);
+    if (clickKnownCycle && fromPointer && token?.w && status !== undefined) {
+      clearHover();
+      const hasPin = inline.pins[token.s]?.word === token.t && !!inline.pins[token.s].translation;
+      const action = resolveClickKnownCycle(status, hasPin, lessonPromotedKnown.current.has(token.k));
+      if (action.markPromoted) lessonPromotedKnown.current.add(token.k);
+      if (action.inline === "show") showInlineTranslation(index, action.nextStatus === 1);
+      else if (action.inline === "hide") void inline.hide(token);
+      select(index, index, sound, action.nextStatus);
+      autoSaveClip.current(index);
+      return;
+    }
     const next = hoverEnabled && fromPointer && status !== undefined ? hoverClickStatus(status) : undefined;
     if (next === undefined) {
       clearHover();
@@ -933,7 +956,7 @@ export function Reader() {
       clickedHover.current = { index, answer: hoverAnswerFor(index) };
     }
     autoSaveClip.current(index);
-  }, [select, toggleInlineTranslation, hoverAnswerFor, clearHover, hoverEnabled, previewWord, tokens]);
+  }, [select, showInlineTranslation, toggleInlineTranslation, inline, hoverAnswerFor, clearHover, clickKnownCycle, hoverEnabled, previewWord, tokens]);
 
   useEffect(() => {
     if (!range) setSentenceTutorOpen(false);
@@ -1005,7 +1028,11 @@ export function Reader() {
     clearHover();
     const status = statusOf(token.k);
     if (status === 4) setStatus(token.k, 1);
-    else if (status >= 1 && status <= 3) setStatus(token.k, 4);
+    else if (status >= 1 && status <= 3) {
+      lessonPromotedKnown.current.add(token.k);
+      if (clickKnownCycle) void inline.hide(token);
+      setStatus(token.k, 4);
+    }
   };
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || (e.ctrlKey && !isWindows)) return;
@@ -1890,7 +1917,7 @@ export function Reader() {
     const annotation = annotations[t.t];
     const pinyin = showPinyin ? annotation?.pinyin : undefined;
     const gloss = showGloss && annotation?.gloss ? shortChineseGloss(annotation.gloss) : undefined;
-    const pin = inlineEnabled && !hoverKnown && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
+    const pin = inlineEnabled && !hoverKnown && !(clickKnownCycle && st === 4) && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
     const retained = keepHoverTranslations && hoverWordEligible(st) && retainedHover[t.s]?.word === t.t
       ? retainedHover[t.s].translation : undefined;
     const translation = pin || (i === hoverIndex ? hoverMeaning : undefined) || retained;
@@ -2041,7 +2068,7 @@ export function Reader() {
           const currentChunk = chunkMode && start === pr.start;
           return <ReadingSlice key={start} values={[
             tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
-            blurKnown, inlineEnabled, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
+            blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
             glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
             clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
             hoverIndex !== undefined && contains(hoverIndex) ? hoverIndex : undefined,

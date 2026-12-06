@@ -54,7 +54,7 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     return () => requests.clear();
   }, [setting, enabled]);
 
-  const toggle = useCallback(async (
+  const show = useCallback(async (
     lang: LangCode, text: string, tokens: Token[], index: number, prepared: Record<string, WordAnswer> | undefined, localOnly: boolean,
   ) => {
     const token = tokens[index];
@@ -62,12 +62,8 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     const position = token.s;
     const state = useApp.getState();
     const current = readPins(state.settings[setting]);
-    if (current[position]?.word === token.t && compactWordGloss(current[position].translation)) {
-      delete current[position];
-      await state.setSetting(setting, JSON.stringify(current)).catch((error) => state.toast(errorText(error), "error"));
-      return;
-    }
-    if (pending.current.delete(position)) return;
+    if (current[position]?.word === token.t && compactWordGloss(current[position].translation)) return;
+    if (pending.current.has(position)) return;
 
     const request = Math.max(Date.now(), lastPin.current + 1);
     lastPin.current = request;
@@ -92,6 +88,33 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     }
   }, [enabled, lessonId, setting]);
 
+  const hide = useCallback(async (token: Token | undefined) => {
+    if (lessonId === null || !token?.w) return;
+    const position = token.s;
+    pending.current.delete(position);
+    const state = useApp.getState();
+    const current = readPins(state.settings[setting]);
+    if (!(position in current)) return;
+    delete current[position];
+    await state.setSetting(setting, JSON.stringify(current)).catch((error) => state.toast(errorText(error), "error"));
+  }, [lessonId, setting]);
+
+  const toggle = useCallback(async (
+    lang: LangCode, text: string, tokens: Token[], index: number, prepared: Record<string, WordAnswer> | undefined, localOnly: boolean,
+  ) => {
+    const token = tokens[index];
+    if (!enabled || lessonId === null || !token?.w) return;
+    const position = token.s;
+    const state = useApp.getState();
+    const current = readPins(state.settings[setting]);
+    if (current[position]?.word === token.t && compactWordGloss(current[position].translation)) {
+      await hide(token);
+      return;
+    }
+    if (pending.current.delete(position)) return;
+    await show(lang, text, tokens, index, prepared, localOnly);
+  }, [enabled, lessonId, setting, hide, show]);
+
   const removeOverlaps = useCallback((page: HTMLElement) => {
     const overlaps = overlappingTranslations(page, pins);
     if (!overlaps.length) return;
@@ -100,7 +123,7 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     for (const position of overlaps) delete latest[position];
     void state.setSetting(setting, JSON.stringify(latest)).catch((error) => state.toast(errorText(error), "error"));
   }, [pins, setting]);
-  return { pins, toggle, removeOverlaps };
+  return { pins, show, hide, toggle, removeOverlaps };
 }
 
 /** Keep the newest centered annotation in each collision. */

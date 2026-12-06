@@ -385,6 +385,7 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
           </div>
         )}
         {toggle("reader_inline_translations", t("Traductions sous les mots", "Translations below words"))}
+        {toggle("reader_click_known_cycle", t("Cliquer pour passer en Connu", "Click to mark Known"))}
         {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"))}
         <div className="look-row panel-choice">
           <span>{t("Panneau du mot", "Word panel")}</span>
