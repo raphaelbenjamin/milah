@@ -145,7 +145,7 @@ export interface Api {
   learningPhraseGlosses(lang: LangCode, phrases: string[]): Promise<(string | null)[]>;
   explainSelection(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string, depth?: TutorDepth): Promise<Explanation>;
   cachedExplanation(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth): Promise<Explanation | null>;
-  explainPageBatch(lang: LangCode, targets: { selection: string; sentence: string; offset?: number; requireReading?: boolean }[], depth?: TutorDepth): Promise<(Explanation | null)[]>;
+  explainPageBatch(lang: LangCode, targets: { selection: string; sentence: string; offset?: number; requireReading?: boolean }[], depth?: TutorDepth, signal?: AbortSignal): Promise<(Explanation | null)[]>;
   tutorSentence(lang: LangCode, sentence: string, cachedOnly?: boolean): Promise<SentenceTutor | null>;
   aiWarmup(): Promise<boolean>;
   /** cartes graphiques que l'IA locale peut employer, et où calcule le modèle chargé (Réglages › IA, sous Windows) */
@@ -319,7 +319,25 @@ async function createTauriApi(): Promise<Api> {
     learningPhraseGlosses: (lang, phrases) => invoke("learning_phrase_glosses", { lang, phrases }),
     explainSelection: (lang, selection, sentence, contextualTranslation, depth) => invoke("explain_selection", { lang, selection, sentence, contextualTranslation, depth }),
     cachedExplanation: (lang, selection, sentence, depth) => invoke("explain_selection", { lang, selection, sentence, depth, cachedOnly: true }),
-    explainPageBatch: (lang, targets, depth) => invoke("explain_page_batch", { lang, targets, depth }),
+    explainPageBatch: async (lang, targets, depth, signal) => {
+      if (!signal) return invoke("explain_page_batch", { lang, targets, depth, onReady: ch<null>(() => {}) });
+      signal.throwIfAborted();
+      const cancelId = `tutor:${crypto.randomUUID()}`;
+      const cancel = () => { void invoke("model_cancel", { id: cancelId }).catch(() => {}); };
+      let finished = false;
+      // The native job is registered before it signals that it can be cancelled.
+      const onReady = ch<null>(() => {
+        if (finished) return;
+        if (signal.aborted) cancel();
+        else signal.addEventListener("abort", cancel, { once: true });
+      });
+      try {
+        return await invoke("explain_page_batch", { lang, targets, depth, cancelId, onReady });
+      } finally {
+        finished = true;
+        signal.removeEventListener("abort", cancel);
+      }
+    },
     tutorSentence: (lang, sentence, cachedOnly) => invoke("tutor_sentence", { lang, sentence, cachedOnly }),
     aiWarmup: () => invoke("ai_warmup"),
     gpuInfo: () => invoke("gpu_info"),

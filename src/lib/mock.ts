@@ -913,7 +913,7 @@ export function createMockApi(): Api {
     async explainSelection(lang, selection, sentence, _translation, depth) {
       if (depth === "quick") {
         await sleep(160);
-        return { meaning: "", form: "", usage: `Quick note for “${selection}” (preview mode).`, related: [], reading: "", parts: [], examples: [], compact: true };
+        return { meaning: "", form: "", usage: `Insight for “${selection}” (preview mode).`, related: [], reading: "", parts: [], examples: [], compact: true };
       }
       if (lang === "zh" && selection === "丈夫") {
         return {
@@ -943,7 +943,13 @@ export function createMockApi(): Api {
         examples: sentence ? [{ text: sentence.slice(0, 90), reading: "", translation: "Preview example sentence." }] : [],
       };
     },
-    async explainPageBatch(lang, targets, depth) { return Promise.all(targets.map(({ selection, sentence }) => mock.explainSelection(lang, selection, sentence, undefined, depth))); },
+    async explainPageBatch(lang, targets, depth, signal) {
+      signal?.throwIfAborted();
+      return Promise.all(targets.map(async ({ selection, sentence }) => {
+        const answer = await mock.explainSelection(lang, selection, sentence, undefined, depth);
+        return signal?.aborted ? null : answer;
+      }));
+    },
     async tutorSentence(_lang, sentence, cachedOnly) {
       if (cachedOnly) return null;
       await sleep(180);

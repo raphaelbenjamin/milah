@@ -63,8 +63,9 @@ function ChunkRow({ line, lang, term, onSaved }: { line: ExplanationLine; lang: 
   );
 }
 
-export function WordTutorDetails({ answer, lang, terms, onSaved, onRelated }: {
+export function WordTutorDetails({ answer, prior, lang, terms, onSaved, onRelated }: {
   answer: Explanation;
+  prior?: Explanation | null;
   lang: LangCode;
   terms: Record<string, Term>;
   onSaved(term: Term): void;
@@ -85,7 +86,22 @@ export function WordTutorDetails({ answer, lang, terms, onSaved, onRelated }: {
     return () => { current = false; };
   }, [lang, expressions]);
 
-  const relatives = vocabulary?.relatives.slice(0, 3) ?? [];
+  const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const seen = new Set([prior?.usage, prior?.insight, ...(prior?.vocabulary?.chunks ?? []).map((line) => line.text)]
+    .filter((text): text is string => !!text).map(normalize));
+  const distinct = (text: string) => {
+    const key = normalize(text);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
+  const notes = [answer.usage, answer.insight].filter((note): note is string => !!note && distinct(note));
+  const chunks = vocabulary?.chunks.filter((line) => distinct(line.text)).slice(0, 3) ?? [];
+  const parts = answer.parts.filter((line) => distinct(line.text));
+  const forms = vocabulary?.forms.filter((line) => distinct(line.text)).slice(0, 3) ?? [];
+  const relatives = vocabulary?.relatives.filter((line) => distinct(line.text)).slice(0, 3) ?? [];
+  const example = answer.examples.find((line) => distinct(line.text));
+  const hasContent = notes.length || chunks.length || parts.length || forms.length || relatives.length || example || answer.correction;
   const statusOf = (text: string) => {
     const row = records[text];
     return row && (terms[row.term] ?? row);
@@ -95,36 +111,33 @@ export function WordTutorDetails({ answer, lang, terms, onSaved, onRelated }: {
       {answer.correction && (
         <p className="word-context-usage">{t("Mot probablement entendu", "Likely intended word")} · <bdi lang={lang}>{answer.correction}</bdi></p>
       )}
-      {answer.usage && <p className="word-context-usage">{answer.usage}</p>}
-      {!!answer.parts.length && (
+      {notes.map((note) => <p key={note} className="word-context-usage">{note}</p>)}
+      {!!parts.length && (
         <section className="word-tutor-section">
-          <h3>{lang === "zh" ? t("Caractères", "Characters") : t("Composition du mot", "Word parts")}</h3>
+          <h3>{t("Composition", "Word structure")}</h3>
           <ul className="word-tutor-list">
-            {answer.parts.map((line, index) => <li key={index}><TutorText line={line} lang={lang} /></li>)}
+            {parts.map((line) => <li key={line.text}><TutorText line={line} lang={lang} /></li>)}
           </ul>
         </section>
       )}
-      {answer.insight && answer.insight !== answer.usage && <p className="word-context-usage">{answer.insight}</p>}
-      {answer.examples[0] && <TutorText line={answer.examples[0]} lang={lang} />}
-      {answer.compact && !answer.usage && !vocabulary?.chunks.length && (
-        <p className="wp-note">{t("Aucune note supplémentaire pour ce mot.", "No extra note for this word.")}</p>
-      )}
-      {!!vocabulary?.chunks.length && (
-        <section className="word-tutor-section" aria-label={t("Expressions courantes", "Common chunks")}>
-          <h3>{t("Expressions courantes", "Common chunks")}</h3>
+      {example && <TutorText line={example} lang={lang} />}
+      {!hasContent && <p className="wp-note">{answer.compact
+        ? t("Aucune note pour ce mot.", "No Insight for this word.")
+        : t("Aucun complément pour ce mot.", "No further notes for this word.")}</p>}
+      {!!chunks.length && (
+        <section className="word-tutor-section">
+          {!answer.compact && <h3>{t("Expressions utiles", "Useful expressions")}</h3>}
           <ul className="word-tutor-list">
-            {vocabulary.chunks.slice(0, 3).map((line, index) => (
-              <ChunkRow key={index} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />
-            ))}
+            {chunks.map((line) => <ChunkRow key={line.text} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />)}
           </ul>
         </section>
       )}
-      {!!vocabulary?.forms.length && (
+      {!!forms.length && (
         <section className="word-tutor-section">
           <h3>{t("Formes utiles", "Useful forms")}</h3>
           <dl className="word-forms-list">
-            {vocabulary.forms.slice(0, 3).map((form, index) => (
-              <div key={index}>
+            {forms.map((form) => (
+              <div key={form.text}>
                 <dt>{form.label}</dt>
                 <dd><TutorText line={form} lang={lang} /></dd>
               </div>
@@ -140,7 +153,10 @@ export function WordTutorDetails({ answer, lang, terms, onSaved, onRelated }: {
               <li key={index}>
                 <button type="button" className="word-relative-row" onClick={(event) => onRelated(row, statusOf(row.text), event.currentTarget)}>
                   <TermStatus term={statusOf(row.text)} />
-                  <bdi lang={lang}>{displayText(row.text, lang)}</bdi>
+                  <span>
+                    <bdi lang={lang}>{displayText(row.text, lang)}</bdi>
+                    {row.reading && <> <bdi className="word-tutor-reading" lang={`${lang}-Latn`}>{row.reading}</bdi></>}
+                  </span>
                   <bdi>{row.translation}</bdi>
                   <Icon name="right" size={13} />
                 </button>

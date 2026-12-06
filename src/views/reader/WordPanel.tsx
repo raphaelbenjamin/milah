@@ -78,12 +78,14 @@ function WordStatus({ status, onChange }: { status: number; onChange(status: num
   );
 }
 
-function dictionaryGrammar(dict: DictResult | null, surface: string, answer?: Explanation | null) {
-  if (answer?.form && !answer.lemma && !answer.grammar) return answer.form;
-  if (dict?.breakdown) return answer?.grammar;
-  const entry = dict?.entries[0];
-  const lemma = answer?.lemma || dict?.lemma || (entry?.word !== surface ? entry?.word : "");
-  return [lemma, answer?.grammar || dict?.form_note || entry?.pos].filter(Boolean).join(" · ");
+function dictionaryGrammar(dict: DictResult | null, surface: string) {
+  if (!dict || dict.breakdown) return;
+  const entry = dict.entries[0];
+  const lemma = dict.lemma || entry?.word;
+  const headword = lemma && lemma.toLowerCase() !== surface.toLowerCase() ? lemma : undefined;
+  const label = dict.form_note || entry?.pos;
+  const shortLabel = label && label.length <= 24 && (!lemma || !label.toLowerCase().includes(lemma.toLowerCase()));
+  return [headword, shortLabel ? label : undefined].filter(Boolean).join(" · ");
 }
 
 function WordHeading({ lang, word, pronunciation, grammar, reading, onClose }: {
@@ -140,7 +142,7 @@ function RelatedWord({ entry, lang, terms, onBack, onClose, onSaved, onRelated, 
       <button ref={back} type="button" className="word-tutor-action word-related-back" onClick={onBack}>
         <Icon name="back" size={14} /> {t("Retour", "Back")}
       </button>
-      <WordHeading lang={lang} word={relative.text} pronunciation={lookup} grammar={dictionaryGrammar(dict, lookup, tutor.answer)}
+      <WordHeading lang={lang} word={relative.text} pronunciation={lookup} grammar={dictionaryGrammar(dict, lookup)}
         reading={dict?.pinyin || tutor.answer?.reading || relative.reading} onClose={onClose} />
       <p className="wp-ai" dir="auto">{tutor.answer?.meaning || dict?.entries[0]?.glosses[0] || term?.translation || relative.translation}</p>
       {status && <span className="word-related-learning" data-status={status.name}>{status.label}</span>}
@@ -590,8 +592,8 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             onBack={goBack} onClose={onClose} onSaved={onSavedExpression} onRelated={openRelated} onExplore={onExplore} />
         )}
         <div hidden={!!related} className="word-entry">
-          <WordHeading lang={lang} word={surface} grammar={dictionaryGrammar(dict, surface, tutor.answer)}
-            reading={dict?.pinyin || tutor.answer?.reading} onClose={onClose} />
+          <WordHeading lang={lang} word={surface} grammar={dictionaryGrammar(dict, surface)}
+            reading={dict?.pinyin || quickTutor.answer?.reading || deepTutor.answer?.reading} onClose={onClose} />
           {meaning ? <p className={`wp-ai${aiState === "stream" ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
 
           {(!sel.isPhrase || term) && (
@@ -621,8 +623,13 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
               <WordTutorAction tutor={deepTutor} selected={tutor === deepTutor} onSelect={() => setTutorDepth("deep")} />
             )}
           </div>
-          {tutor.answer && (
-            <WordTutorDetails key={tutor.scope} answer={tutor.answer} lang={lang} terms={terms} onSaved={onSavedExpression} onRelated={openRelated} />
+          {quickTutor.answer && (
+            <WordTutorDetails key={quickTutor.scope} answer={quickTutor.answer} lang={lang} terms={terms}
+              onSaved={onSavedExpression} onRelated={openRelated} />
+          )}
+          {tutor === deepTutor && deepTutor.answer && (
+            <WordTutorDetails key={deepTutor.scope} answer={deepTutor.answer} prior={quickTutor.answer} lang={lang} terms={terms}
+              onSaved={onSavedExpression} onRelated={openRelated} />
           )}
 
           {passageChunk && (

@@ -1927,11 +1927,11 @@
   background: var(--word-state);
 }
 
-.word-relative-row bdi:first-of-type {
+.word-relative-row > span {
   grid-column: 2;
 }
 
-.word-relative-row bdi:last-of-type {
+.word-relative-row > bdi:last-of-type {
   color: var(--milah-ink-secondary);
   font-size: 12.5px;
   text-align: end;

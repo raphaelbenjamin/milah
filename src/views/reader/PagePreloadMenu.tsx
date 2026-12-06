@@ -193,6 +193,9 @@ function TutorPreload({ tutors, depth, onDepth, disabled, tutorActive, onAiSetti
   const { keys, scope, engine, model, auto } = tutorPreferences(settings, depth);
   const useChatGpt = engine === "chatgpt";
   const active = tutors[depth].enabled || !!tutors[depth].progress?.running;
+  const otherDepth = depth === "quick" ? "deep" : "quick";
+  const other = tutors[otherDepth];
+  const otherActive = other.enabled || !!other.progress?.running;
   const save = (key: string, value: string) => {
     void setSetting(key, value).catch((error) => toast(errorText(error), "error"));
   };
@@ -242,6 +245,21 @@ function TutorPreload({ tutors, depth, onDepth, disabled, tutorActive, onAiSetti
         </button>
       </div>
       <JobStatus progress={tutors[depth].progress} />
+      {otherActive && (
+        <div className="milah-ai-engine-row">
+          <button type="button" className="btn sm ghost" disabled={other.progress?.stopping} onClick={other.stop}>
+            {t("Arrêter", "Stop")} {tutorDepthLabel(otherDepth)}
+          </button>
+          <JobStatus progress={other.progress} />
+        </div>
+      )}
+      {depth === "deep" && (
+        <small className="page-ai-hint" role={tutors.deep.progress?.total === 0 ? "status" : undefined}>
+          {tutors.deep.progress?.total === 0
+            ? t("Aucun mot en cours à préparer.", "No Learning words to prepare.")
+            : t("Le préchargement Explorer couvre les mots en cours d’apprentissage.", "Explore preloads Learning words.")}
+        </small>
+      )}
       <div className="milah-ai-engine-row">
         <select className="milah-ai-engine-select" aria-label={t("Moteur du tuteur", "Tutor engine")}
           value={engine} disabled={active} onChange={(event) => save(keys.engine, event.target.value)}>

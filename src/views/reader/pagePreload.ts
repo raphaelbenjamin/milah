@@ -39,7 +39,7 @@ const tutorKeys = {
 };
 
 export function tutorDepthLabel(depth: TutorDepth) {
-  return depth === "quick" ? t("Note rapide", "Quick note") : t("Explication approfondie", "Deep explanation");
+  return depth === "quick" ? t("Éclairage", "Insight") : t("Explorer", "Explore");
 }
 
 export function tutorPreferences(settings: Record<string, string>, depth: TutorDepth) {
@@ -128,7 +128,7 @@ export function requestExplanation(lang: LangCode, selection: string, sentence: 
   return request;
 }
 
-export async function requestExplanationBatch(lang: LangCode, targets: (Omit<Target, "offset"> & { offset?: number })[], depth?: TutorDepth) {
+export async function requestExplanationBatch(lang: LangCode, targets: (Omit<Target, "offset"> & { offset?: number })[], depth?: TutorDepth, signal?: AbortSignal) {
   const keys = targets.map(({ selection, sentence, requireReading }) =>
     explanationKey(lang, selection, sentence, depth) + (requireReading ? ":quiz" : ""));
   const missing = new Map<string, (typeof targets)[number]>();
@@ -140,7 +140,7 @@ export async function requestExplanationBatch(lang: LangCode, targets: (Omit<Tar
   targets.forEach((target, index) => {
     if (!slots[index]) missing.set(keys[index], target);
   });
-  const batch = missing.size ? api().explainPageBatch(lang, [...missing.values()], depth) : null;
+  const batch = missing.size ? api().explainPageBatch(lang, [...missing.values()], depth, signal) : null;
   if (batch) {
     [...missing.keys()].forEach((key, slot) => {
       const promise = batch.then((rows) => {
@@ -198,7 +198,7 @@ const requestLocalPreload = (lang: LangCode, word: string, sentence: string) =>
 const requestChatGptPreload = (lang: LangCode, targets: Target[]) => api().preloadWordBatch(lang, targets);
 
 export function collectPreloadTargets(text: string, tokens: Token[], start: number, end: number,
-  terms: Record<string, Term>, translation: boolean, cached?: ReadonlySet<string>) {
+  terms: Record<string, Term>, translation: boolean, cached?: ReadonlySet<string>, learningOnly = false) {
   const targets = new Map<string, Target>();
   let sentence = "";
   let sentenceEnd = start;
@@ -206,7 +206,9 @@ export function collectPreloadTargets(text: string, tokens: Token[], start: numb
   let offset = 0;
   for (let index = start; index < end; index++) {
     const token = tokens[index];
-    if (!token?.w || (terms[token.k]?.status ?? 0) >= 4) continue;
+    if (!token?.w) continue;
+    const status = terms[token.k]?.status;
+    if ((status ?? 0) >= 4 || (learningOnly && !status)) continue;
     const selection = text.slice(token.s, token.e).replace(/\s+/g, " ");
     if (index >= sentenceEnd) {
       const [first, last] = sentenceBounds(tokens, index);
@@ -241,7 +243,8 @@ export async function preloadChapterTranslations(lessonId: number, engine: Trans
 }
 
 export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T>,
-  loadBatch?: (lang: LangCode, targets: Target[]) => Promise<(T | null)[]>, translation = false, batchSize = 300) {
+  loadBatch?: (lang: LangCode, targets: Target[], signal: AbortSignal) => Promise<(T | null)[]>,
+  translation = false, batchSize = 300, learningOnly = false) {
   const active = useRef<AbortController | null>(null);
   const cached = useRef(new Set<string>());
   const [progress, setProgress] = useState<{ done: number; total: number; running: boolean; stopping?: boolean } | null>(null);
@@ -266,9 +269,9 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
 
   const prepare = useCallback(async (lang: LangCode, text: string, tokens: Token[], start: number, end: number, terms: Record<string, Term>) => {
     if (active.current) return;
-    const targets = collectPreloadTargets(text, tokens, start, end, terms, translation, cached.current);
+    const targets = collectPreloadTargets(text, tokens, start, end, terms, translation, cached.current, learningOnly);
     if (!targets.size) {
-      setProgress(null);
+      setProgress(learningOnly ? { done: 0, total: 0, running: false } : null);
       return true;
     }
     const batch = new AbortController();
@@ -281,9 +284,9 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
       for (let i = 0; i < entries.length; i += size) {
         if (batch.signal.aborted) break;
         const group = entries.slice(i, i + size);
-        const results = loadBatch ? await loadBatch(lang, group.map(([, target]) => target))
+        const results = loadBatch ? await loadBatch(lang, group.map(([, target]) => target), batch.signal)
           : [await load(lang, group[0][1].selection, group[0][1].sentence)];
-        if (batch.signal.aborted) break;
+        if (active.current !== batch || (translation && batch.signal.aborted)) break;
         const ready: Record<string, T> = {};
         group.forEach(([key], slot) => {
           const answer = results[slot];
@@ -311,7 +314,7 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
         setProgress({ done, total: targets.size, running: false });
       }
     }
-  }, [load, loadBatch, toast, translation, batchSize]);
+  }, [load, loadBatch, toast, translation, batchSize, learningOnly]);
 
   return { answers, progress, prepare, stop };
 }
@@ -411,9 +414,10 @@ export function useTutorLookahead({ scope, lessonId, auto, count, depth, engine,
   ready: boolean;
   blocked: boolean;
 }) {
-  const loadBatch = useCallback((lang: LangCode, targets: Target[]) => requestExplanationBatch(lang, targets, depth), [depth]);
-  const batchSize = engine === "local" ? 3 : depth === "quick" ? 300 : 10;
-  const job = usePagePreload(scope, requestExplanation, loadBatch, false, batchSize);
+  const loadBatch = useCallback((lang: LangCode, targets: Target[], signal: AbortSignal) =>
+    requestExplanationBatch(lang, targets, depth, signal), [depth]);
+  const batchSize = engine === "local" ? 3 : depth === "quick" ? 300 : 4;
+  const job = usePagePreload(scope, requestExplanation, loadBatch, false, batchSize, depth === "deep");
   const [plan, setPlan] = useState<{ scope: string; count: number | null; from: number } | null>(null);
   const currentPlan = plan?.scope === scope ? plan : null;
   const attempted = useRef<string | null>(null);
