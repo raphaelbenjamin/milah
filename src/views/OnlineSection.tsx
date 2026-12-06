@@ -461,7 +461,7 @@ function OnlineFeatureSettings() {
   const chatgptProvider = st.on && p.id === "chatgpt";
   const batchPreload = settings.translation_preload_engine === "chatgpt";
   const autoPreload = settings.translation_preload_on_open === "1";
-  const showAccount = batchPreload || st.explain || chatgptProvider || !!settings.online_key_chatgpt;
+  const showAccount = batchPreload || st.explain || settings.online_deep_explain_engine === "chatgpt" || chatgptProvider || !!settings.online_key_chatgpt;
   const chatgpt = useChatGptControls(showAccount, chatgptProvider && st.words);
   const online = useOnlineControls(p);
   const installed = useApp((s) => s.models).filter((model) => model.kind === "llm" && model.installed);
@@ -470,15 +470,6 @@ function OnlineFeatureSettings() {
   const local = t("Modèle local", "Local model");
   const provider = t(`Fournisseur · ${p.name}`, `Provider · ${p.name}`);
   const roles = [
-    {
-      key: "online_explain_engine",
-      modelKey: "online_model_chatgpt_explain",
-      title: t("Tuteur du panneau Mot", "Word inspector tutor"),
-      description: t("Sens en contexte, expressions, formes, mots liés et nuances. Les fiches préchargées et l’analyse de phrase partagent ce modèle.", "Meanings in context, common chunks, forms, related words and insights. Also powers page-ahead Tutor notes and sentence breakdown."),
-      value: st.explain ? "chatgpt" : "local",
-      remote: "chatgpt",
-      label: "ChatGPT",
-    },
     {
       key: "online_translation_engine",
       modelKey: "online_model_chatgpt",
@@ -558,18 +549,7 @@ function OnlineFeatureSettings() {
           )}
         </div>
         <p>{t("Les fonctions locales partagent un modèle. Pour les autres fournisseurs, la traduction instantanée et le chat partagent le modèle du fournisseur.", "Local features share one model. With providers other than ChatGPT, instant translation and chat share the provider’s model.")}</p>
-        {st.explain && (
-          <p>{t(
-            "Le tuteur envoie le texte étudié à ChatGPT pour générer les fiches et les analyses de phrase.",
-            "The tutor sends lesson text to ChatGPT to generate word notes and sentence breakdowns.",
-          )}</p>
-        )}
-        {st.explain && (
-          <p>{t(
-            "Les fiches en cache restent associées à leur modèle. Le changement de modèle ne relance aucun préchargement.",
-            "Cached notes stay tied to their model. Changing models starts no new preload.",
-          )}</p>
-        )}
+        <p>{t("Configurez les niveaux du tuteur dans Lecteur › Outils IA › Tuteur.", "Configure both Tutor levels in Reader › AI tools › Tutor.")}</p>
         {batchPreload && (
           <p>{t(
             "Le préchargement envoie à ChatGPT les mots sélectionnés et leurs phrases de contexte.",

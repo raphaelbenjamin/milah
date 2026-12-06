@@ -910,9 +910,14 @@ export function createMockApi(): Api {
       return fakeStream(t(`[Traduction simulée] ${sentence}`, `[Simulated translation] ${sentence}`), onPiece);
     },
     async cachedExplanation() { return null; },
-    async explainSelection(lang, selection, sentence) {
+    async explainSelection(lang, selection, sentence, _translation, depth) {
+      if (depth === "quick") {
+        await sleep(160);
+        return { meaning: "", form: "", usage: `Quick note for “${selection}” (preview mode).`, related: [], reading: "", parts: [], examples: [], compact: true };
+      }
       if (lang === "zh" && selection === "丈夫") {
         return {
+          expanded: true,
           meaning: "husband",
           form: "noun · zhàngfu",
           usage: "Common everyday word for husband; pairs with 妻子 (wife).",
@@ -929,6 +934,7 @@ export function createMockApi(): Api {
       }
       await sleep(160);
       return {
+        expanded: true,
         meaning: `“${selection}” in context`,
         form: `preview · ${selection.toLowerCase()}`,
         usage: `Contextual tutor note for “${selection}” in this sentence (preview mode).`,
@@ -937,7 +943,7 @@ export function createMockApi(): Api {
         examples: sentence ? [{ text: sentence.slice(0, 90), reading: "", translation: "Preview example sentence." }] : [],
       };
     },
-    async explainPageBatch(lang, targets) { return Promise.all(targets.map(({ selection, sentence }) => mock.explainSelection(lang, selection, sentence))); },
+    async explainPageBatch(lang, targets, depth) { return Promise.all(targets.map(({ selection, sentence }) => mock.explainSelection(lang, selection, sentence, undefined, depth))); },
     async tutorSentence(_lang, sentence, cachedOnly) {
       if (cachedOnly) return null;
       await sleep(180);

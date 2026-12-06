@@ -9,7 +9,7 @@ import { useOnline } from "../../lib/online";
 import { t } from "../../lib/i18n";
 import { preparePronunciation, pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
-import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Term, TutorRelative, WordAnswer } from "../../lib/types";
+import type { DictEntry, DictResult, Explanation, LangCode, PassageChunk, Term, TutorDepth, TutorRelative, WordAnswer } from "../../lib/types";
 import { pendingTranslation, readPreloadedWord, requestWordPreload, tutorSettingsKey } from "./pagePreload";
 import { loadReaderDictionary } from "./dictionaryLookup";
 import { compactWordGloss } from "./wordGloss";
@@ -144,13 +144,13 @@ function RelatedWord({ entry, lang, terms, onBack, onClose, onSaved, onRelated, 
         reading={dict?.pinyin || tutor.answer?.reading || relative.reading} onClose={onClose} />
       <p className="wp-ai" dir="auto">{tutor.answer?.meaning || dict?.entries[0]?.glosses[0] || term?.translation || relative.translation}</p>
       {status && <span className="word-related-learning" data-status={status.name}>{status.label}</span>}
-      <WordTutorAction tutor={tutor} />
+      {!tutor.answer && <WordTutorAction tutor={tutor} selected onSelect={() => {}} />}
       {tutor.answer && (
         <WordTutorDetails key={tutor.scope} answer={tutor.answer} lang={lang} terms={terms} onSaved={onSaved} onRelated={onRelated} />
       )}
       {onExplore && (
         <button type="button" className="word-tutor-action word-explore" onClick={() => onExplore(lookup)}>
-          <Icon name="chat" size={14} /> {t("Explorer avec l’IA", "Explore with AI")}
+          <Icon name="chat" size={14} /> {t("Demander dans le chat", "Ask in Chat")}
         </button>
       )}
     </div>
@@ -158,7 +158,8 @@ function RelatedWord({ entry, lang, terms, onBack, onClose, onSaved, onRelated, 
 }
 
 interface Props {
-  preparedExplanation?: Explanation;
+  preparedQuickNote?: Explanation;
+  preparedDeepExplanation?: Explanation;
   compact?: boolean;
   onDock?: () => void;
   onExplore?: (word: string, sentence?: string) => void;
@@ -255,7 +256,7 @@ function DictionaryDefinitions({ dict, lang, surface, onGloss }: {
   );
 }
 
-export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, onSavedExpression, preparedExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
+export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, onSavedExpression, preparedQuickNote, preparedDeepExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
   const settings = useApp((s) => s.settings);
   const openSettings = useApp((s) => s.openSettings);
   const llmReady = useApp((s) => s.models.some((m) => m.kind === "llm" && m.installed));
@@ -288,7 +289,11 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
   const preparedGloss = preparedTranslation?.translation;
   const contextualTranslation = aiState === "done" ? ai
     : !singleWord || compactWordGloss(preparedGloss) ? preparedGloss : undefined;
-  const tutor = useWordTutor(lang, sel && sel.words <= SENSE_MAX_WORDS ? surface : "", sentence, preparedExplanation, contextualTranslation);
+  const [tutorDepth, setTutorDepth] = useState<TutorDepth>("quick");
+  const tutorWord = sel && sel.words <= SENSE_MAX_WORDS ? surface : "";
+  const quickTutor = useWordTutor(lang, tutorWord, sentence, preparedQuickNote, contextualTranslation, "quick");
+  const deepTutor = useWordTutor(lang, tutorWord, sentence, preparedDeepExplanation, contextualTranslation, "deep");
+  const tutor = compact || tutorDepth === "quick" ? quickTutor : deepTutor;
   const sentenceScope = JSON.stringify([lang, sentence, tutorSettingsKey(settings, lang)]);
   const rootScope = JSON.stringify([lang, sel?.tokenIndex, surface, sentence]);
   const [trail, setTrail] = useState<{ scope: string; entries: RelatedEntry[] }>();
@@ -606,27 +611,18 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             </button>
           )}
 
-          {compact ? (
-            <div className="word-compact-actions">
-              {!tutor.answer && <WordTutorAction tutor={tutor} />}
-              {onDock && (
-                <button type="button" className="word-tutor-action" onClick={onDock}>
-                  <Icon name="panel" size={14} />{t("Explorer le mot", "Explore word")}
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              <WordTutorAction tutor={tutor} />
-              {tutor.answer && (
-                <WordTutorDetails key={tutor.scope} answer={tutor.answer} lang={lang} terms={terms} onSaved={onSavedExpression} onRelated={openRelated} />
-              )}
-              {onExplore && (
-                <button type="button" className="word-tutor-action word-explore" onClick={() => onExplore(surface, sentence)}>
-                  <Icon name="chat" size={14} /> {t("Explorer avec l’IA", "Explore with AI")}
-                </button>
-              )}
-            </>
+          <div className="word-compact-actions" role="group" aria-label={t("Tuteur", "Tutor")}>
+            <WordTutorAction tutor={quickTutor} selected={tutor === quickTutor} onSelect={() => setTutorDepth("quick")} />
+            {compact ? onDock && (
+              <button type="button" className="word-tutor-action" onClick={onDock}>
+                <Icon name="panel" size={14} />{t("Ouvrir le panneau Mot", "Open Word panel")}
+              </button>
+            ) : (
+              <WordTutorAction tutor={deepTutor} selected={tutor === deepTutor} onSelect={() => setTutorDepth("deep")} />
+            )}
+          </div>
+          {tutor.answer && (
+            <WordTutorDetails key={tutor.scope} answer={tutor.answer} lang={lang} terms={terms} onSaved={onSavedExpression} onRelated={openRelated} />
           )}
 
           {passageChunk && (
@@ -637,6 +633,11 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             </div>
           )}
           <details className="lookup-details"><summary>{t("Dictionnaire et outils", "Dictionary and tools")}</summary><div>
+          {onExplore && !compact && (
+            <button type="button" className="word-tutor-action" onClick={() => onExplore(surface, sentence)}>
+              <Icon name="chat" size={14} /> {t("Demander dans le chat", "Ask in Chat")}
+            </button>
+          )}
           {onToggleSentenceTutor && sentence.trim() && (
             <button type="button" className="word-tutor-action" aria-expanded={!!sentenceTutorOpen}
               onClick={() => onToggleSentenceTutor(!sentenceTutorOpen)}>

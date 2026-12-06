@@ -1369,6 +1369,7 @@
 }
 
 .milah-ai-engine-select {
+  min-width: 0;
   height: 26px;
   padding: 0 8px;
   border-radius: 7px;
@@ -1758,7 +1759,7 @@
 }
 
 .word-tutor-action[aria-expanded="true"],
-.word-tutor-request > button {
+.word-tutor-action[aria-pressed="true"] {
   color: var(--milah-word-translation);
 }
 

@@ -95,7 +95,20 @@ export function WordTutorDetails({ answer, lang, terms, onSaved, onRelated }: {
       {answer.correction && (
         <p className="word-context-usage">{t("Mot probablement entendu", "Likely intended word")} · <bdi lang={lang}>{answer.correction}</bdi></p>
       )}
-      {(answer.insight || answer.usage) && <p className="word-context-usage">{answer.insight || answer.usage}</p>}
+      {answer.usage && <p className="word-context-usage">{answer.usage}</p>}
+      {!!answer.parts.length && (
+        <section className="word-tutor-section">
+          <h3>{lang === "zh" ? t("Caractères", "Characters") : t("Composition du mot", "Word parts")}</h3>
+          <ul className="word-tutor-list">
+            {answer.parts.map((line, index) => <li key={index}><TutorText line={line} lang={lang} /></li>)}
+          </ul>
+        </section>
+      )}
+      {answer.insight && answer.insight !== answer.usage && <p className="word-context-usage">{answer.insight}</p>}
+      {answer.examples[0] && <TutorText line={answer.examples[0]} lang={lang} />}
+      {answer.compact && !answer.usage && !vocabulary?.chunks.length && (
+        <p className="wp-note">{t("Aucune note supplémentaire pour ce mot.", "No extra note for this word.")}</p>
+      )}
       {!!vocabulary?.chunks.length && (
         <section className="word-tutor-section" aria-label={t("Expressions courantes", "Common chunks")}>
           <h3>{t("Expressions courantes", "Common chunks")}</h3>
@@ -136,7 +149,6 @@ export function WordTutorDetails({ answer, lang, terms, onSaved, onRelated }: {
           </ul>
         </section>
       )}
-      {!vocabulary?.chunks.length && answer.examples[0] && <TutorText line={answer.examples[0]} lang={lang} />}
     </div>
   );
 }

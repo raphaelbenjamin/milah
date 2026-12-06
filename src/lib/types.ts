@@ -196,6 +196,8 @@ export interface TutorVocabulary {
   relatives: TutorRelative[];
 }
 
+export type TutorDepth = "quick" | "deep";
+
 export interface Explanation {
   meaning: string;
   form?: string;

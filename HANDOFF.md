@@ -1,15 +1,12 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Reader word lookup fix
+## Current handoff · Reader Tutor levels
 
-- Single-word lookup rejects oversized live, cached, and pinned answers. Valid preloaded glosses remain reusable. The original translation and Tutor prompts, preload jobs, 300-word batching, and controls match source `42364f8`.
-- `npm run build` reported `✓ built in 658ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline word_lookup_` reported `1 passed; 0 failed; 0 ignored; 201 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`. Preload parity check reported `PASS original translation and Tutor prompts, preload jobs and controls`. `git diff --check` passed.
-- The running canonical bundle still packages source `91b5c78`. It must be closed before this fix and the i+1 removal can be packaged together.
-
-### Later · Tutor levels
-
-- **Level 1 · Translation** keeps the existing translation and preload. **Level 2 · Quick note** gives one useful form, phrase, short example, or related word. **Level 3 · Deep explanation** teaches the selected form intuitively with language-specific detail, such as a Mandarin compound's character breakdown.
-- Use the same names in the Word sidebar and AI tools. Give both Tutor levels their own model, preload scope, and auto-preload preference. Reuse the compact 300-word job for Quick notes. Start Deep explanations on demand and offer explicit preload. Keep general Chat under its own action.
+- The Word panel offers **Quick note** and **Deep explanation**. Quick keeps compact notes and the existing 300-word ChatGPT Tutor batches. Deep uses a separate cache and can show Mandarin character breakdowns and German word construction. **Reader › AI tools › Tutor** holds scope, engine, ChatGPT model, auto-preload and progress for both depths. Deep preload defaults off. **Ask in Chat** is under **Dictionary and tools**.
+- The translation preload keeps its original engine, prompt, batch size, scopes and controls. Includes the scoped single-word lookup fix and source removal of i+1.
+- `npm run build` reported `✓ built in 859ms`. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor` reported `5 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`. `git diff --check` passed.
+- `node /tmp/milah-tutor-levels-check.mjs` reported `PASS Tutor preload uses Quick batch and retains independent depth settings` and `PASS Word panel switches from the preloaded Quick note to an on-demand Mandarin character breakdown and back`. `node /tmp/milah-word-lookup-current-check.mjs` reported `PASS legacy pinned and saved sentence, cached sentence, and streamed sentence kept out of word lookup` and `PASS valid replacement appears inline and in the inspector, and the original saved vocabulary is retained`.
+- Canonical Milah.app still packages source `91b5c78`. Milah is open, so package separately and wait for it to close before installing.
 
 ## Source milestone · i+1 removal
 

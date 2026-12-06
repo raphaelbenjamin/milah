@@ -31,7 +31,7 @@ import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreloadCount, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
+import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreferences, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
@@ -383,15 +383,17 @@ export function Reader() {
   const translationCount = translationPreloadCount(settings);
   const chooseTranslationEngine = (engine: TranslationPreloadEngine) =>
     void setSetting("translation_preload_engine", engine).catch((error) => toast(errorText(error), "error"));
-  const tutorEngine: TranslationPreloadEngine = settings.online_explain_engine === "chatgpt" ? "chatgpt" : "local";
-  const tutorModel = settings.online_model_chatgpt_explain || settings.online_model_chatgpt;
-  const tutorCount = tutorPreloadCount(settings);
-  const tutorAuto = settings.tutor_preload_on_open === "1";
-  const chooseTutorEngine = (engine: TranslationPreloadEngine) =>
-    void setSetting("online_explain_engine", engine).catch((error) => toast(errorText(error), "error"));
-  const toggleTutorAuto = (on: boolean) =>
-    void setSetting("tutor_preload_on_open", on ? "1" : "0").catch((error) => toast(errorText(error), "error"));
-  const tutorRunningRef = useRef(false);
+  const tutorSlot = useRef<"quick" | "deep" | null>(null);
+  const [activeTutor, setActiveTutor] = useState<"quick" | "deep" | null>(null);
+  const acquireTutor = useCallback((depth: "quick" | "deep") => {
+    if (tutorSlot.current) return null;
+    tutorSlot.current = depth;
+    setActiveTutor(depth);
+    return () => {
+      tutorSlot.current = null;
+      setActiveTutor(null);
+    };
+  }, []);
   const translationJob = useChapterPreparation((state) => lessonId === null ? undefined : state.jobs[lessonId]?.translations);
   const translations = useTranslationLookahead({
     scope: JSON.stringify([lessonId, lang, settings.ui_lang, translationEngine,
@@ -399,16 +401,24 @@ export function Reader() {
     lessonId, engine: translationEngine, auto: settings.translation_preload_on_open === "1",
     defaultCount: Number(translationCount) || 0,
     lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
-    ready: !paged || fittedOk, blocked: tutorRunningRef.current || chapterPreloadPending(translationJob),
+    ready: !paged || fittedOk, blocked: !!activeTutor || chapterPreloadPending(translationJob),
   });
-  const tutor = useTutorLookahead({
-    scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang)]),
-    lessonId, auto: tutorAuto,
-    defaultCount: Number(tutorCount) || 0,
-    lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
-    ready: !paged || fittedOk, blocked: !!translations.progress?.running,
+  const tutorInput = { lessonId, lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
+    ready: !paged || fittedOk, acquire: acquireTutor };
+  const quickPreferences = tutorPreferences(settings, "quick");
+  const deepPreferences = tutorPreferences(settings, "deep");
+  const quickTutor = useTutorLookahead({
+    ...tutorInput, depth: "quick", engine: quickPreferences.engine, auto: quickPreferences.auto,
+    scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang, "quick")]),
+    count: quickPreferences.scope === "lesson" ? null : Number(quickPreferences.scope) || 0,
+    blocked: !!translations.progress?.running || activeTutor === "deep",
   });
-  tutorRunningRef.current = !!tutor.progress?.running;
+  const deepTutor = useTutorLookahead({
+    ...tutorInput, depth: "deep", engine: deepPreferences.engine, auto: deepPreferences.auto,
+    scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang, "deep")]),
+    count: deepPreferences.scope === "lesson" ? null : Number(deepPreferences.scope) || 0,
+    blocked: !!translations.progress?.running || activeTutor === "quick",
+  });
   const toggleInlineTranslation = useCallback((index: number) => {
     if (lesson?.id !== lessonId || !lesson) return;
     const token = tokens[index];
@@ -2125,7 +2135,8 @@ ${question}` : question);
       onExplore={exploreWord}
       sel={selection}
       term={selection ? terms[selection.key] : undefined}
-      preparedExplanation={selectedWord ? tutor.answers[selectedWord] : undefined}
+      preparedQuickNote={selectedWord ? quickTutor.answers[selectedWord] : undefined}
+      preparedDeepExplanation={selectedWord ? deepTutor.answers[selectedWord] : undefined}
       preparedTranslation={selection?.words === 1
         ? clickedPreview?.answer
           ?? (clickedPreview || (terms[selection.key]?.status ?? 0) < 4
@@ -2139,7 +2150,7 @@ ${question}` : question);
       onCopyPage={pr.start < pr.end ? () => void copyPage() : undefined}
       onPreloadWhole={tokens.length ? (translations.wholeLesson ? translations.stop : translations.startWholeLesson) : undefined}
       wholePreloadActive={translations.wholeLesson}
-      wholePreloadDisabled={!tokens.length || translations.progress?.stopping || (!translations.wholeLesson && !!translations.progress?.running) || !!tutor.progress?.running}
+      wholePreloadDisabled={!tokens.length || translations.progress?.stopping || (!translations.wholeLesson && !!translations.progress?.running) || !!activeTutor}
       sentenceTutorOpen={sentenceTutorOpen}
       onToggleSentenceTutor={setSentenceTutorOpen}
       onSelectChunkText={selectChunkInSentence}
@@ -2365,11 +2376,7 @@ ${question}` : question);
             onTranslationEngine={chooseTranslationEngine}
             paged={paged}
             translationModel={translationModel}
-            tutorEngine={tutorEngine}
-            onTutorEngine={chooseTutorEngine}
-            tutorModel={tutorModel}
-            tutorAuto={tutorAuto}
-            onTutorAuto={toggleTutorAuto}
+            tutors={{ quick: quickTutor, deep: deepTutor }}
             onAiSettings={() => useApp.getState().openSettings("ai")}
             translations={{
               progress: translations.progress,
@@ -2379,17 +2386,6 @@ ${question}` : question);
               start: (count) => {
                 translations.start(count);
                 void setSetting("translation_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
-              },
-            }}
-            tutor={{
-              progress: tutor.progress,
-              stop: tutor.stop,
-              enabled: tutor.enabled,
-              savedCount: tutorCount,
-              startWholeLesson: tutor.startWholeLesson,
-              start: (count) => {
-                tutor.start(count);
-                void setSetting("tutor_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
               },
             }}
           />
