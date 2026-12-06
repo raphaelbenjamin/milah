@@ -243,5 +243,16 @@
       "index-Dzim9Zlk.css"
     ],
     "evidence": "Canonical Milah.app includes Insight and additive Explore, language-aware prompts, and cancellable Explore preload for Learning words. Strict deep signature, bundle identity, executable timestamp, exact source revision, embedded assets and approved icon verified. Five Rust tests, eight Reader tests, translation parity, and mocked compariva, 看不懂, and batch cancellation checks passed. Native interaction and live provider output await review."
+  },
+  {
+    "revision": "fdb36ab49d6a34fe2a17e8f18a24f1d5a54af226",
+    "sha256": "d2515d7e05ff363e7206740792c1624b570ffc84ee344491baab53919fabf14e",
+    "executableModifiedAt": "2026-12-06T05:53:27.366748+00:00",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-IAxYBxgM.js",
+      "index-Dzim9Zlk.css"
+    ],
+    "evidence": "Canonical Milah.app includes transferable Insight prompts, structured Explore forms and constructions, and concise dictionary grammar metadata. Strict deep signature, bundle identity, executable timestamp, exact source revision, embedded assets, approved icon and revised Tutor cache versions verified. Five Rust tests, eight Reader tests, typecheck, and mocked compariva, 看不懂, and cancellation flows passed. Native interaction and live provider output await review."
   }
 ]

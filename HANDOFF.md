@@ -6,7 +6,9 @@
 - Word Tutor cache keys use `tutor-insight-v2` and `tutor-explore-v2`. Old cache records remain in SQLite. Translation preload, Tutor batching, cancellation and model routing use their existing paths.
 - `npx --no-install tsc -b` and `git diff --check` passed. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor` reported `5 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`.
 - `node /tmp/milah-tutor-transfer-check.mjs` reported `PASS Explore batches Learning words and Stop cancels the in-flight batch without starting another`, `PASS compariva preserves concise grammar and its gloss, with separate forms, distinct constructions and related vocabulary`, and `PASS 看不懂 keeps the productive pattern and adds its positive counterpart with pinyin`.
-- The canonical app packages `cfc1843` pending the milestone build.
+- Canonical [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) packages source `fdb36ab49d6a34fe2a17e8f18a24f1d5a54af226`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` reported `✓ built in 441ms`, ``Finished `release` profile [optimized] target(s) in 1m 54s``, and `Milah.app (110.10 MiB)`.
+- Strict signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Plist, icon, asset, source revision, Tutor commands, cache versions and executable timestamp checks passed. SHA-256 `d2515d7e05ff363e7206740792c1624b570ffc84ee344491baab53919fabf14e`. Production assets `index-IAxYBxgM.js` and `index-Dzim9Zlk.css`. [Build receipt](docs/milah/verified-builds.json)
+- Milah was left closed. The previous app is archived under `src-tauri/target/.milah-previous.fO4G4Y/`. Native interaction and live provider output await review.
 
 ## Previous milestone · Insight and Explore
 
