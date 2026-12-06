@@ -6,7 +6,9 @@
 - Insight and Explore prompts use compact optional vocabulary fields and short usage notes when needed. Both Tutor cache namespaces are versioned to v3 without deleting prior entries. Contextual translation, model routing, preload scope, batch sizes and cancellation retain their existing code paths.
 - `npx --no-install tsc -b` and `git diff --check` passed. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor` reported `5 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`. Source parity check reported `PASS contextual translation commands, Tutor batching and model routing parity`.
 - Mocked checks at 1440 × 900 and 980 × 640 reported `PASS compariva shows word-first associations, aligned short and stacked long glosses, colored status dots, controls and additive Explore without repetition`, `PASS 看不懂 keeps the productive pattern and adds its positive counterpart with pinyin`, and `PASS Explore batches Learning words and Stop cancels the in-flight batch without starting another`.
-- The canonical app packages `fdb36ab` pending the milestone build.
+- Canonical [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) packages source `5386d740de44e8be957be218b0b85236ae0a1ed5`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` reported `✓ built in 439ms`, ``Finished `release` profile [optimized] target(s) in 1m 51s``, and `Milah.app (110.06 MiB)`.
+- Strict signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Plist, icon, asset, source revision, Tutor commands, cache versions and executable timestamp checks passed. SHA-256 `7c72b3360d1729c2adc56127e6226f16c4d2f2b0a1a63d2e4cc35c25c55de50c`. Production assets `index-DY_HDqFS.js` and `index-BgWKoE6A.css`. [Build receipt](docs/milah/verified-builds.json)
+- The previous app is archived under `src-tauri/target/.milah-previous.EJgaDT/`. Milah was left closed. Native interaction and live provider output await review.
 
 ## Previous milestone · Transferable Tutor notes
 

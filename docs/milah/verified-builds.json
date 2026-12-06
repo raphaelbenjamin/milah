@@ -254,5 +254,16 @@
       "index-Dzim9Zlk.css"
     ],
     "evidence": "Canonical Milah.app includes transferable Insight prompts, structured Explore forms and constructions, and concise dictionary grammar metadata. Strict deep signature, bundle identity, executable timestamp, exact source revision, embedded assets, approved icon and revised Tutor cache versions verified. Five Rust tests, eight Reader tests, typecheck, and mocked compariva, 看不懂, and cancellation flows passed. Native interaction and live provider output await review."
+  },
+  {
+    "revision": "5386d740de44e8be957be218b0b85236ae0a1ed5",
+    "sha256": "7c72b3360d1729c2adc56127e6226f16c4d2f2b0a1a63d2e4cc35c25c55de50c",
+    "executableModifiedAt": "2026-12-06T06:07:33.994257+00:00",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-DY_HDqFS.js",
+      "index-BgWKoE6A.css"
+    ],
+    "evidence": "Canonical Milah.app includes compact Insight and Explore vocabulary rows and a simplified Word header. Strict deep signature, bundle identity, executable timestamp, exact source revision, embedded assets, approved icon and revised Tutor cache versions verified. Five Rust tests, eight Reader tests, typecheck, translation and preload parity, and mocked Italian and Mandarin layout and cancellation checks at two window sizes passed. Native interaction and live provider output await review."
   }
 ]
