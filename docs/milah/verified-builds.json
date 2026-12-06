@@ -276,5 +276,16 @@
       "index-JC7BPVj_.css"
     ],
     "evidence": "Canonical Milah.app packages the focused Insight + structured Explore Word Inspector redesign, dedicated Mandarin and Italian Tutor guidance, contextual pinyin priority, strict Mandarin Insight pinyin validation, UTF-16 offset propagation, consistent Explore dictionary hints, 40-word online Insight batch cap, and 5-word preload gloss alignment. Strict deep signature, bundle ID, executable timestamp, source revision, embedded assets, and tutor-insight-v4/tutor-explore-v4 cache versions verified. Seven Rust Tutor tests, one word_lookup test, eight JS Reader tests, and TypeScript/Vite production build passed. Native interaction and live provider output await user review."
+  },
+  {
+    "revision": "8007fde37818c8fcbe805527b420d143ffe8d3b6",
+    "sha256": "a4bed8921139e5a2710fff5a535347553468745539eefd5e02ff100bca777187",
+    "executableModifiedAt": "2026-12-06T19:40:40.719Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-D_A0Yg9n.js",
+      "index-JC7BPVj_.css"
+    ],
+    "evidence": "Canonical Milah.app packages the opt-in Reader Preferences > Study > Click to mark Known cycle (lesson-scoped Learning-to-Known promotion and reversible click back to Learning with inline translation, leaving never-promoted Known words untouched). Strict deep signature, bundle ID, executable timestamp, exact source revision, and embedded assets verified. TypeScript/Vite build and nine JS Reader tests passed. Native interaction awaits user review."
   }
 ]
