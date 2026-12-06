@@ -78,12 +78,20 @@ function WordStatus({ status, onChange }: { status: number; onChange(status: num
   );
 }
 
-function dictionaryGrammar(dict: DictResult | null, surface: string) {
+function dictionaryGrammar(dict: DictResult | null, surface: string, lang: LangCode) {
   if (!dict || dict.breakdown) return;
   const entry = dict.entries[0];
   const lemma = dict.lemma || entry?.word;
   const headword = lemma && lemma.toLowerCase() !== surface.toLowerCase() ? lemma : undefined;
-  const label = dict.form_note || entry?.pos;
+  const note = dict.form_note?.trim();
+  const suffix = lemma && [" of ", " de "].map((prefix) => prefix + lemma)
+    .find((ending) => note?.toLowerCase().endsWith(ending.toLowerCase()));
+  const form = (suffix ? note?.slice(0, -suffix.length) : note)
+    ?.replace(/^(?:first|second|third)[ -]person (?:singular|plural)\s+/iu, "")
+    .replace(/\s+indicative$/iu, "");
+  const label = lang === "it" && /^(?:imperfect|imparfait)$/iu.test(form ?? "")
+    ? "imperfetto"
+    : form || entry?.pos;
   const shortLabel = label && label.length <= 24 && (!lemma || !label.toLowerCase().includes(lemma.toLowerCase()));
   return [headword, shortLabel ? label : undefined].filter(Boolean).join(" · ");
 }
@@ -142,7 +150,7 @@ function RelatedWord({ entry, lang, terms, onBack, onClose, onSaved, onRelated, 
       <button ref={back} type="button" className="word-tutor-action word-related-back" onClick={onBack}>
         <Icon name="back" size={14} /> {t("Retour", "Back")}
       </button>
-      <WordHeading lang={lang} word={relative.text} pronunciation={lookup} grammar={dictionaryGrammar(dict, lookup)}
+      <WordHeading lang={lang} word={relative.text} pronunciation={lookup} grammar={dictionaryGrammar(dict, lookup, lang)}
         reading={dict?.pinyin || tutor.answer?.reading || relative.reading} onClose={onClose} />
       <p className="wp-ai" dir="auto">{tutor.answer?.meaning || dict?.entries[0]?.glosses[0] || term?.translation || relative.translation}</p>
       {status && <span className="word-related-learning" data-status={status.name}>{status.label}</span>}
@@ -592,7 +600,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             onBack={goBack} onClose={onClose} onSaved={onSavedExpression} onRelated={openRelated} onExplore={onExplore} />
         )}
         <div hidden={!!related} className="word-entry">
-          <WordHeading lang={lang} word={surface} grammar={dictionaryGrammar(dict, surface)}
+          <WordHeading lang={lang} word={surface} grammar={dictionaryGrammar(dict, surface, lang)}
             reading={dict?.pinyin || quickTutor.answer?.reading || deepTutor.answer?.reading} onClose={onClose} />
           {meaning ? <p className={`wp-ai${aiState === "stream" ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
 

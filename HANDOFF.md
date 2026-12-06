@@ -1,6 +1,14 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Insight and Explore
+## Current handoff · Transferable Tutor notes
+
+- **Insight** teaches a meaning boundary, productive construction or useful form connection that stands on its own. **Explore** adds separate form rows, distinct constructions and related vocabulary where useful. Italian guidance covers `comparire`, `compare`, `compariva`, `è comparso`, `scomparire` and `apparire`. The stable header condenses the dictionary form note to `comparire · imperfetto`. The Word inspector layout and translation path are unchanged.
+- Word Tutor cache keys use `tutor-insight-v2` and `tutor-explore-v2`. Old cache records remain in SQLite. Translation preload, Tutor batching, cancellation and model routing use their existing paths.
+- `npx --no-install tsc -b` and `git diff --check` passed. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor` reported `5 passed; 0 failed; 0 ignored; 199 filtered out`. `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs` reported `tests 8`, `pass 8`, and `fail 0`.
+- `node /tmp/milah-tutor-transfer-check.mjs` reported `PASS Explore batches Learning words and Stop cancels the in-flight batch without starting another`, `PASS compariva preserves concise grammar and its gloss, with separate forms, distinct constructions and related vocabulary`, and `PASS 看不懂 keeps the productive pattern and adds its positive counterpart with pinyin`.
+- The canonical app packages `cfc1843` pending the milestone build.
+
+## Previous milestone · Insight and Explore
 
 - The Word inspector shows **Insight**, a short contextual teaching point with an optional example. **Explore** adds useful forms, patterns, examples or related words below Insight. The heading uses stable, short dictionary metadata. Language-specific prompts cover forms and idioms in European languages and constructions, compounds and pinyin in Mandarin.
 - Explore preload batches Learning words in groups of up to four online or three locally. Stop reaches the active native request and can retain completed rows. Both Tutor caches are versioned independently. The 300-word translation preload, contextual lookup and vocabulary data keep their existing paths.

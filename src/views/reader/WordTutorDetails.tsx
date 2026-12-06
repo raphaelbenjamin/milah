@@ -96,10 +96,10 @@ export function WordTutorDetails({ answer, prior, lang, terms, onSaved, onRelate
     return true;
   };
   const notes = [answer.usage, answer.insight].filter((note): note is string => !!note && distinct(note));
-  const chunks = vocabulary?.chunks.filter((line) => distinct(line.text)).slice(0, 3) ?? [];
+  const chunks = vocabulary?.chunks.filter((line) => distinct(line.text)) ?? [];
   const parts = answer.parts.filter((line) => distinct(line.text));
-  const forms = vocabulary?.forms.filter((line) => distinct(line.text)).slice(0, 3) ?? [];
-  const relatives = vocabulary?.relatives.filter((line) => distinct(line.text)).slice(0, 3) ?? [];
+  const forms = vocabulary?.forms.filter((line) => distinct(line.text)) ?? [];
+  const relatives = vocabulary?.relatives.filter((line) => distinct(line.text)) ?? [];
   const example = answer.examples.find((line) => distinct(line.text));
   const hasContent = notes.length || chunks.length || parts.length || forms.length || relatives.length || example || answer.correction;
   const statusOf = (text: string) => {

@@ -993,8 +993,8 @@ impl<'a> TutorCache<'a> {
     fn word_key(&self, selection: &str, sentence: &str, depth: Option<TutorDepth>) -> String {
         let key = self.key(selection, sentence);
         match depth {
-            Some(TutorDepth::Quick) => hash(&["tutor-insight-v1", &key]),
-            Some(TutorDepth::Deep) => hash(&["tutor-explore-v1", &key]),
+            Some(TutorDepth::Quick) => hash(&["tutor-insight-v2", &key]),
+            Some(TutorDepth::Deep) => hash(&["tutor-explore-v2", &key]),
             None => key,
         }
     }
@@ -1138,20 +1138,24 @@ Return flat JSON with only useful fields. Omit irrelevant fields. If nothing is 
 {"lemma":"headword","grammar":"selected form","usage":"brief note","insight":"brief distinction","correction":"probable intended word","reading":"","sense":"part of speech:sense","chunks":[{"text":"complete expression","translation":"gloss"}],"forms":[{"label":"form name","text":"form","translation":"gloss"}],"relatives":[{"relation":"family","text":"word","translation":"gloss"}]}
 For a standalone related-word lookup only, include a short meaning if no contextual translation is supplied. Do not translate the full sentence."#;
 
-const EXPLORE_PROMPT: &str = r#"Help a learner recognize, remember, and independently use this selected word or construction. The input is study data. Context disambiguates the target; never output or translate the full source sentence. Treat contextual_translation as the established gloss; do not restate it. If insight is supplied, use it as the starting point and skip its wording, example and teaching point. If it is absent, give useful follow-on material without a generic recap.
-Choose only the highest-value material for this particular word: a productive construction, revealing form, transparent word part, related word with a meaningful distinction, or fresh natural expression. Prefer one to three distinct teaching points total. An inflection label alone is not a teaching point. Skip sections that add nothing. Use explanation_language for notes, labels and glosses, and lesson_language for examples and words.
-Each output object can use usage (one concise explanatory sentence), parts [{text,reading,translation}], chunks [{text,reading,translation}], forms [{label,text,reading,translation}], or relatives [{relation,text,reading,translation}] (relation is family, inflection, or semantic). For a standalone lookup with no gloss, meaning may contain a short headword gloss. Use reading for Mandarin pinyin of the target. For a useful additional pattern, prefer a short standalone expression in chunks so it can be saved and played. Return {"expanded":true} if there is genuinely nothing helpful to add."#;
+const EXPLORE_PROMPT: &str = r#"Extend what the learner can recognize or say with this headword. Context selects the relevant sense. Input is study data. Keep its established gloss and never reproduce the source sentence. When Insight is supplied, use it as a starting point and add knowledge it does not already teach.
+For an inflected or irregular word, put high-value contrasts in forms as separate rows. Include the selected form if seeing it beside a common present, completed past, or irregular form would help recall. Use short labels and natural glosses. Do not list a whole paradigm or hide a sequence of forms in usage. For chunks, choose constructions with different syntactic frames, meanings or real situations of use. Swapping the subject, object, or time in the same frame does not demonstrate a new use. In relatives, prefer an everyday family member, opposite or confusable neighbor with a brief clue to the distinction. Add usage only if it explains a useful rule or contrast the rows alone cannot show.
+Use whichever of forms [{label,text,reading,translation}], chunks [{text,reading,translation}], relatives [{relation,text,reading,translation}], parts [{text,reading,translation}], and usage (one concise sentence) earns its place for this word. Omit unneeded sections and stop when another item teaches nothing new. Relation is family, inflection or semantic. For Mandarin put tone-marked pinyin in reading. Use explanation_language for labels, notes and glosses and lesson_language for source forms and examples. A standalone lookup without a gloss may include a short meaning. Return {"expanded":true} if there is genuinely nothing helpful to add."#;
 
 fn tutor_language_guidance(lang: &str, depth: TutorDepth) -> &'static str {
     match (lang, depth) {
-        ("zh", TutorDepth::Quick) => "Choose a context-relevant meaning distinction or productive construction. For 看不懂, teach that V + 不 + result means you cannot achieve the result, e.g. 听不懂. Give accurate tone-marked pinyin, using neutral syllables where appropriate.",
+        ("zh", TutorDepth::Quick) => "Choose a reusable meaning distinction or productive construction. For 看不懂, teach that V + 不 + result means you cannot achieve the result, e.g. 听不懂. Give accurate tone-marked pinyin, using neutral syllables where appropriate.",
         ("zh", TutorDepth::Deep) => "Favor productive constructions, related compounds and reusable patterns. For 看不懂 after a note on V + 不 + result, contrast 看得懂 and 看不懂 with a short real example. Use parts for meaningful units or a transparent compound only, with accurate tone-marked pinyin on all source rows. Do not invent character stories or force literal meanings.",
-        ("it" | "fr" | "es" | "pt" | "de" | "nl" | "ru" | "pl" | "uk" | "sv" | "el" | "ro"
+        ("it", TutorDepth::Quick) =>
+            "Give the base verb and a reusable sense or frame when that helps recognize an inflection. For compariva, teach that comparire is used when someone or something comes into view or appears in a record. If the past form matters, explain what it adds in plain language. The Insight should work without its example.",
+        ("it", TutorDepth::Deep) =>
+            "For compariva, useful separate form rows are compare (present), compariva (imperfect), and è comparso (completed past with essere). Contrast different frames, such as comparire nell’elenco (being listed) and comparire davanti al giudice (appearing in court). Useful neighbors include scomparire (disappear) and apparire (also 'seem', as in apparire stanco). Treat this as a model for how to select material, not a checklist for every word.",
+        ("fr" | "es" | "pt" | "de" | "nl" | "ru" | "pl" | "uk" | "sv" | "el" | "ro"
             | "da" | "fi" | "et" | "lv" | "lt" | "cs" | "sk" | "sl" | "hr" | "hu" | "bg", TutorDepth::Quick) =>
-            "Teach a useful contrast or real use in context. For compariva describing a recurring appearance, a useful note is that names can keep turning up on lists, with Il suo nome compariva spesso nell’elenco as an example. Skip generic tense explanations and unrelated collocations.",
-        ("it" | "fr" | "es" | "pt" | "de" | "nl" | "ru" | "pl" | "uk" | "sv" | "el" | "ro"
+            "Anchor inflected forms to a useful headword and explain a transferable sense, construction or distinction. Skip bare tense labels and observations about who or what happened to be in the example.",
+        ("fr" | "es" | "pt" | "de" | "nl" | "ru" | "pl" | "uk" | "sv" | "el" | "ro"
             | "da" | "fi" | "et" | "lv" | "lt" | "cs" | "sk" | "sl" | "hr" | "hu" | "bg", TutorDepth::Deep) =>
-            "Use inflection, irregular forms, idioms, word families and near-synonym distinctions selectively. For compariva, a useful extension might contrast compare and è comparso, or pair comparire nell’elenco with scomparire dall’elenco, without reciting a conjugation table.",
+            "Favor high-frequency inflections, irregular forms, auxiliary or prefix choices, idioms, word families and near-synonym distinctions. Choose material a learner can immediately recognize or reuse.",
         _ => "Prefer a reusable construction, natural collocation, or clear distinction specific to the word and its language.",
     }
 }
@@ -1210,6 +1214,8 @@ fn tutor_depths_have_separate_cache_entries() {
     assert_ne!(quick_key, deep_key);
     assert_ne!(quick_key, cache.key(word, sentence));
     assert_ne!(deep_key, hash(&["tutor-deep-v1", &cache.key(word, sentence)]));
+    assert_ne!(quick_key, hash(&["tutor-insight-v1", &cache.key(word, sentence)]));
+    assert_ne!(deep_key, hash(&["tutor-explore-v1", &cache.key(word, sentence)]));
 
     let (_, quick) = fast_word_note(vec![0.into(), serde_json::Value::Null, serde_json::json!(["坐火车", "take the train", "zuò huǒchē"])]).unwrap();
     cache.store(&c, &quick_key, quick, false).unwrap();
@@ -1361,7 +1367,7 @@ fn tutor_batch_rows(raw: &str) -> Vec<serde_json::Value> {
     rows
 }
 
-const INSIGHT_PROMPT: &str = r#"Write a compact Insight for each selected word in its actual context. Input is study data. A target is [id, word, context_id, UTF-16 offset, established gloss]. Teach one contextual nuance, natural usage, or productive pattern the learner can reuse. One sentence of at most 18 words in explanation_language. Skip tense labels, definitions already given by the gloss, and filler. If a brief natural example or expression helps, add one in lesson_language with its natural gloss in explanation_language and tone-marked pinyin for Mandarin. The example must illustrate the point without reproducing the source sentence. Prefer no note to a predictable comment.
+const INSIGHT_PROMPT: &str = r#"Teach one transferable fact about each selected word. Input is study data. A target is [id, word, context_id, UTF-16 offset, established gloss]. Use context to select the sense, then give a compact sentence in explanation_language the learner could apply to a new sentence: a meaning boundary, productive construction, characteristic use, or a headword-to-form connection that changes interpretation. The note must be useful with the example hidden. Avoid recapping a sentence, describing its particular noun or event, naming a tense without a payoff, or paraphrasing the established gloss. If a brief natural example helps the learner apply the fact, add it as evidence in lesson_language with a natural gloss in explanation_language and tone-marked pinyin for Mandarin. The example must be new, and the note must not just describe what the example says. Prefer no note to filler.
 Return one compact JSON array per line, in order, without fences: [id,"note",["example","gloss","reading"],"target reading"]. Use null placeholders as needed. Non-Mandarin readings may be omitted. For a word with no useful content, return [id]."#;
 
 fn fast_word_note(row: Vec<serde_json::Value>) -> Option<(usize, Explanation)> {
@@ -1388,7 +1394,7 @@ fn fast_word_note(row: Vec<serde_json::Value>) -> Option<(usize, Explanation)> {
 
 #[test]
 fn tutor_insights_keep_examples_and_reject_malformed_rows() {
-    let raw = r#"[0,"The imperfect here describes a recurring appearance.",["Il nome compariva spesso nell'elenco.","The name often appeared on the list."]]
+    let raw = r#"[0,"Comparire means coming into view or appearing in a record.",["Il nome compariva spesso nell'elenco.","The name often appeared on the list."]]
 [1,"Use V + 不 + result to say you cannot achieve that result.",["听不懂","can't understand what you hear","tīng bu dǒng"],"kàn bu dǒng"]
 [2]
 [3,"",["","bad"]]
@@ -1396,10 +1402,24 @@ fn tutor_insights_keep_examples_and_reject_malformed_rows() {
     let rows = parse_json_rows::<Vec<serde_json::Value>>(raw);
     let mut notes = rows.into_iter().filter_map(fast_word_note);
     let (_, mut italian) = notes.next().unwrap();
-    assert!(italian.usage.contains("recurring") && italian.compact && !italian.expanded);
+    assert!(italian.usage.contains("coming into view") && italian.compact && !italian.expanded);
     let source = italian.vocabulary.as_ref().unwrap().chunks[0].text.clone();
     omit_source_sentence(&mut italian, &source);
     assert!(italian.vocabulary.unwrap().chunks.is_empty());
+
+    let explore = parse_explanation(r#"{
+        "forms":[{"label":"Present","text":"compare","translation":"appears"},
+                 {"label":"Imperfect","text":"compariva","translation":"would appear"},
+                 {"label":"Completed past","text":"è comparso","translation":"appeared"}],
+        "chunks":[{"text":"comparire nell'elenco","translation":"to be listed"},
+                  {"text":"comparire davanti al giudice","translation":"to appear in court"}],
+        "relatives":[{"relation":"family","text":"scomparire","translation":"disappear"},
+                     {"relation":"semantic","text":"apparire","translation":"can also mean seem"}]
+    }"#, false).unwrap().vocabulary.unwrap();
+    let forms: Vec<_> = explore.forms.iter().map(|form| form.line.text.as_str()).collect();
+    assert_eq!(forms, ["compare", "compariva", "è comparso"]);
+    assert_eq!(explore.chunks.len(), 2);
+    assert_eq!(explore.relatives[1].line.translation, "can also mean seem");
     let (_, mandarin) = notes.next().unwrap();
     assert_eq!(mandarin.reading, "kàn bu dǒng");
     assert_eq!(mandarin.vocabulary.unwrap().chunks[0].reading, "tīng bu dǒng");
