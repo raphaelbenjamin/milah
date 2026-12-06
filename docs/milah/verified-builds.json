@@ -265,5 +265,16 @@
       "index-BgWKoE6A.css"
     ],
     "evidence": "Canonical Milah.app includes compact Insight and Explore vocabulary rows and a simplified Word header. Strict deep signature, bundle identity, executable timestamp, exact source revision, embedded assets, approved icon and revised Tutor cache versions verified. Five Rust tests, eight Reader tests, typecheck, translation and preload parity, and mocked Italian and Mandarin layout and cancellation checks at two window sizes passed. Native interaction and live provider output await review."
+  },
+  {
+    "revision": "bad8ac0e2cf3506756fbb5853d4495993c075ead",
+    "sha256": "acffa3348b92f404cc882df9daf4e882dbe9900e290a108e1bf7177a5ae4d2c7",
+    "executableModifiedAt": "2026-12-06T13:25:03.329Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-CPZjB7fu.js",
+      "index-JC7BPVj_.css"
+    ],
+    "evidence": "Canonical Milah.app packages the focused Insight + structured Explore Word Inspector redesign, dedicated Mandarin and Italian Tutor guidance, contextual pinyin priority, strict Mandarin Insight pinyin validation, UTF-16 offset propagation, consistent Explore dictionary hints, 40-word online Insight batch cap, and 5-word preload gloss alignment. Strict deep signature, bundle ID, executable timestamp, source revision, embedded assets, and tutor-insight-v4/tutor-explore-v4 cache versions verified. Seven Rust Tutor tests, one word_lookup test, eight JS Reader tests, and TypeScript/Vite production build passed. Native interaction and live provider output await user review."
   }
 ]
