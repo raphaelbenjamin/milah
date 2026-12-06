@@ -113,15 +113,15 @@ export function readCachedExplanation(lang: LangCode, selection: string, sentenc
   return request;
 }
 
-export function requestExplanation(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string, depth?: TutorDepth): Promise<Explanation> {
+export function requestExplanation(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string, depth?: TutorDepth, offset?: number): Promise<Explanation> {
   const key = explanationKey(lang, selection, sentence, depth);
   const hit = explanationCache.get(key);
   if (hit && (depth || hit.expanded)) return Promise.resolve(hit);
   const current = pending.get(key);
   if (current) return current.then((answer) =>
-    !depth && answer.compact && explanationKey(lang, selection, sentence, depth) === key ? requestExplanation(lang, selection, sentence, contextualTranslation) : answer,
+    !depth && answer.compact && explanationKey(lang, selection, sentence, depth) === key ? requestExplanation(lang, selection, sentence, contextualTranslation, depth, offset) : answer,
   );
-  const request = api().explainSelection(lang, selection, sentence, contextualTranslation, depth)
+  const request = api().explainSelection(lang, selection, sentence, contextualTranslation, depth, offset)
     .then((res) => remember(explanationCache, key, res))
     .finally(() => pending.delete(key));
   pending.set(key, request);
@@ -416,7 +416,7 @@ export function useTutorLookahead({ scope, lessonId, auto, count, depth, engine,
 }) {
   const loadBatch = useCallback((lang: LangCode, targets: Target[], signal: AbortSignal) =>
     requestExplanationBatch(lang, targets, depth, signal), [depth]);
-  const batchSize = engine === "local" ? 3 : depth === "quick" ? 300 : 4;
+  const batchSize = engine === "local" ? 3 : depth === "quick" ? 40 : 4;
   const job = usePagePreload(scope, requestExplanation, loadBatch, false, batchSize, depth === "deep");
   const [plan, setPlan] = useState<{ scope: string; count: number | null; from: number } | null>(null);
   const currentPlan = plan?.scope === scope ? plan : null;

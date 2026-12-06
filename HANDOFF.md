@@ -1,6 +1,18 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Compact Tutor vocabulary rows
+## Current source milestone · Focused Insight + Structured Explore & Mandarin/Italian fixes
+
+- **Word Inspector (`WordPanel.tsx`, `WordTutorDetails.tsx`, `ReaderExplain.tsx`, `milah-system.css`):** Replaced the competing `Insight`/`Explore` toggles with a single compact **Insight** experience plus an optional **Explore** disclosure (`aria-expanded`) that resets automatically on word change. Kept the default word header free of gray lemma/grammar metadata. Grouped Explore into compact, visibly labeled sections (`Base form`, `Forms` with visible form tags instead of hidden tooltips, `Components`/`Parts`, `Related`, `Expressions`, and optional brief `Usage`) with consistent pronounce (`🔊`), save (`+`/`✓`), and drill-down (`>`) actions. Removed the unconditional `11px` left gutter shift and improved CJK/long-gloss wrapping.
+- **Prompts, Mandarin & Italian intelligence (`src-tauri/src/commands.rs`, `api.ts`, `pagePreload.ts`):** Sharpened `INSIGHT_PROMPT` (one crisp contextual hook, no dictionary rewrites or filler) and `EXPLORE_PROMPT` (structured lexical map, non-repetitive), versioned Tutor caches to `tutor-insight-v4` and `tutor-explore-v4` (old entries preserved). Added dedicated Mandarin guidance (polyphones, tone-marked pinyin, character components) and Italian guidance (pronominal verbs/clitics, `essere`/`avere`, spoken vs. `passato remoto` register). Prioritized contextual AI `reading` over offline `dict?.pinyin` in the header, enforced `require_reading` on Mandarin Insight as well as Explore, wired clicked UTF-16 `offset` into `explain_selection`, passed `tutor_dictionary_hint` to Explore batch preloads, capped online Insight batches to 40 words (server max 60), and aligned `preload_word_batch` gloss validation with `compact_word_gloss` (up to 5 words).
+- **Verified checks:**
+  - `npm run build` (`tsc -b && vite build`): `✓ 2778 modules transformed.` and `✓ built in 566ms`.
+  - `git diff --check`: passed.
+  - `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor`: `7 passed; 0 failed; 0 ignored; 199 filtered out` (including dedicated `tutor_mandarin_polyphone_and_components` and `tutor_italian_clitics_register_and_forms`).
+  - `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline word_lookup`: `1 passed; 0 failed; 0 ignored; 205 filtered out`.
+  - `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs`: `tests 8`, `pass 8`, `fail 0`.
+- **Packaging state:** Source changes are in the working tree on `codex/milah-reading-room` (uncommitted, awaiting user review and explicit build request). Canonical `Milah.app` remains at packaged revision `5386d74`. Milah was left closed.
+
+## Packaged baseline · Compact Tutor vocabulary rows
 
 - The Word header shows the selected word, pinyin where applicable, the contextual gloss and status controls. Insight and Explore present optional base forms, related words, distinct expressions, inflections and meaningful compound parts as compact vocabulary rows. Short violet glosses sit alongside neutral source words. Long glosses sit directly below their words. Status dots, audio, saving and related-word navigation remain available.
 - Insight and Explore prompts use compact optional vocabulary fields and short usage notes when needed. Both Tutor cache namespaces are versioned to v3 without deleting prior entries. Contextual translation, model routing, preload scope, batch sizes and cancellation retain their existing code paths.

@@ -910,10 +910,13 @@ export function createMockApi(): Api {
       return fakeStream(t(`[Traduction simulée] ${sentence}`, `[Simulated translation] ${sentence}`), onPiece);
     },
     async cachedExplanation() { return null; },
-    async explainSelection(lang, selection, sentence, _translation, depth) {
+    async explainSelection(lang, selection, sentence, _translation, depth, _offset) {
       if (depth === "quick") {
         await sleep(160);
-        return { meaning: "", form: "", usage: `Insight for “${selection}” (preview mode).`, related: [], reading: "", parts: [], examples: [], compact: true };
+        if (lang === "zh") {
+          return { meaning: "", form: "", usage: `Contextual note for “${selection}” (preview mode).`, related: [], reading: "kàn bu dǒng", parts: [], examples: [], compact: true };
+        }
+        return { meaning: "", form: "", usage: `Contextual note for “${selection}” (preview mode).`, related: [], reading: "", parts: [], examples: [], compact: true };
       }
       if (lang === "zh" && selection === "丈夫") {
         return {

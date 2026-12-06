@@ -22,7 +22,7 @@ export function ExplanationParts({ parts, lang }: { parts: ExplanationLine[]; la
   );
 }
 
-export function useWordTutor(lang: LangCode, word: string, sentence: string, prepared?: Explanation, contextualTranslation?: string, depth: TutorDepth = "deep") {
+export function useWordTutor(lang: LangCode, word: string, sentence: string, prepared?: Explanation, contextualTranslation?: string, depth: TutorDepth = "deep", offset?: number) {
   const settings = useApp((s) => s.settings);
   const scope = JSON.stringify([lang, word, sentence, tutorSettingsKey(settings, lang, depth)]);
   const active = useRef(scope);
@@ -48,7 +48,7 @@ export function useWordTutor(lang: LangCode, word: string, sentence: string, pre
     if (!available || state?.busy) return;
     setRequest({ scope, busy: true });
     try {
-      const row = await requestExplanation(lang, word, sentence, contextualTranslation, depth);
+      const row = await requestExplanation(lang, word, sentence, contextualTranslation, depth, offset);
       if (active.current !== scope) return;
       setLoaded({ scope, answer: row });
       setRequest({ scope, busy: false });
@@ -60,25 +60,33 @@ export function useWordTutor(lang: LangCode, word: string, sentence: string, pre
   return { answer, explain, busy: !!state?.busy, error: state?.error, available, scope, depth };
 }
 
-export function WordTutorAction({ tutor, onSelect, selected }: {
+export function WordTutorAction({ tutor, onSelect, expanded, showStatus = true }: {
   tutor: ReturnType<typeof useWordTutor>;
   onSelect(): void;
-  selected?: boolean;
+  expanded?: boolean;
+  showStatus?: boolean;
 }) {
   const openSettings = useApp((s) => s.openSettings);
   if (!tutor.available) return null;
+  const isExplore = tutor.depth === "deep";
   return (
     <div className="word-tutor-request">
-      <button type="button" className="word-tutor-action" data-tutor-word-btn="" aria-pressed={selected}
-        aria-busy={tutor.busy} onClick={() => {
-          onSelect();
-          if (!tutor.answer && !tutor.busy) void tutor.explain();
-        }}>
-        <Icon name={tutor.depth === "quick" ? "bulb" : "layers"} size={14} />
-        {tutorDepthLabel(tutor.depth)}
+      <button
+        type="button"
+        className={`word-tutor-action${isExplore ? " word-explore-toggle" : ""}`}
+        data-tutor-word-btn=""
+        aria-expanded={isExplore ? !!expanded : undefined}
+        aria-busy={tutor.busy}
+        onClick={onSelect}
+      >
+        <Icon name={isExplore ? "layers" : "bulb"} size={14} />
+        <span>{tutorDepthLabel(tutor.depth)}</span>
+        {isExplore && (
+          <Icon name={expanded ? "chevron" : "right"} size={12} />
+        )}
       </button>
-      {selected && tutor.busy && <span className="wp-note" role="status">{t("Préparation…", "Preparing…")}</span>}
-      {selected && tutor.error && (
+      {showStatus && tutor.busy && <span className="wp-note" role="status">{t("Préparation…", "Preparing…")}</span>}
+      {showStatus && tutor.error && (
         <div className="wp-note milah-tutor-error" role="status">
           <span>{tutor.error}</span>
           <button type="button" className="btn sm ghost" onClick={() => openSettings("ai")}>

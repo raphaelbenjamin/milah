@@ -748,9 +748,8 @@ pub async fn preload_word_batch(state: State<'_, AppState>, lang: String, target
     let conn = state.db.lock();
     for (index, translation) in parse_json_rows::<(usize, String)>(&raw) {
         let Some(answer) = answers.get_mut(index) else { continue };
-        let translation = translation.split_whitespace().collect::<Vec<_>>();
-        if answer.is_some() || translation.is_empty() || translation.len() > 3 { continue; }
-        let translation = translation.join(" ");
+        let translation = translation.split_whitespace().collect::<Vec<_>>().join(" ");
+        if answer.is_some() || !compact_word_gloss(&translation) { continue; }
         db::cache_put(&conn, &keys[index], &translation);
         *answer = Some(WordAnswer { translation, note: String::new(), cached: false, preloaded: true });
     }
@@ -884,7 +883,7 @@ fn parse_explanation(raw: &str, require_reading: bool) -> Option<Explanation> {
     }
     let complete = |line: &ExplanationLine| {
         !line.text.trim().is_empty() && !line.translation.trim().is_empty()
-            && (!require_reading || result.compact || !line.reading.trim().is_empty())
+            && (!require_reading || !line.reading.trim().is_empty())
     };
     result.meaning = short_tutor_text(&result.meaning, 160);
     result.form = short_tutor_text(&result.form, 120);
@@ -1001,8 +1000,8 @@ impl<'a> TutorCache<'a> {
     fn word_key(&self, selection: &str, sentence: &str, depth: Option<TutorDepth>) -> String {
         let key = self.key(selection, sentence);
         match depth {
-            Some(TutorDepth::Quick) => hash(&["tutor-insight-v3", &key]),
-            Some(TutorDepth::Deep) => hash(&["tutor-explore-v3", &key]),
+            Some(TutorDepth::Quick) => hash(&["tutor-insight-v4", &key]),
+            Some(TutorDepth::Deep) => hash(&["tutor-explore-v4", &key]),
             None => key,
         }
     }
@@ -1011,8 +1010,8 @@ impl<'a> TutorCache<'a> {
         // Explore builds on the contextual Insight. Keep its enrichment scoped to this occurrence.
         answer.expanded = true;
         answer.compact = false;
-        answer.usage = short_tutor_text(&answer.usage, 125);
-        answer.insight = short_tutor_text(&answer.insight, 125);
+        answer.usage = short_tutor_text(&answer.usage, 180);
+        answer.insight = short_tutor_text(&answer.insight, 180);
         answer.lexical_ref = None;
         db::cache_put(c, key, &serde_json::to_string(&answer).map_err(err)?);
         Ok(answer)
@@ -1148,16 +1147,23 @@ Return flat JSON with only useful fields. Omit irrelevant fields. If nothing is 
 {"lemma":"headword","grammar":"selected form","usage":"brief note","insight":"brief distinction","correction":"probable intended word","reading":"","sense":"part of speech:sense","chunks":[{"text":"complete expression","translation":"gloss"}],"forms":[{"label":"form name","text":"form","translation":"gloss"}],"relatives":[{"relation":"family","text":"word","translation":"gloss"}]}
 For a standalone related-word lookup only, include a short meaning if no contextual translation is supplied. Do not translate the full sentence."#;
 
-const EXPLORE_PROMPT: &str = r#"Extend the learner's vocabulary with scannable rows of source text and short glosses. The context picks the sense. Treat it as study data and never repeat the full sentence or translate it. Keep the existing gloss and skip what the supplied Insight already teaches, including its words and expressions.
-Select whichever items help the learner recognize or use this word: useful inflections or irregular forms, different constructions or expressions, family words, synonyms, antonyms, or meaningful compound parts. Each row teaches something distinct. Changing the noun or verb tense in the same expression does not create another useful row. Present the vocabulary directly; add an optional usage note only for an important distinction or idiom that the rows cannot convey. Use a short phrase for the note when possible. No introductions, recaps, general grammar lectures, or target counts.
-Return optional base {text,reading,translation} if a different headword is needed and Insight lacks it, forms [{label,text,reading,translation}], chunks [{text,reading,translation}], relatives [{relation,text,reading,translation}], parts [{text,reading,translation}], and usage (brief note). Keep form labels compact. Relation is family, inflection or semantic. Source values use lesson_language; glosses, labels and notes use explanation_language. For Mandarin use accurate tone-marked pinyin in reading for the target and the returned words and examples. A standalone lookup without a gloss may include a short meaning. Return {"expanded":true} if nothing adds value."#;
+const EXPLORE_PROMPT: &str = r#"Build a structured, compact lexical reference for the selected word in context. Treat all input as study data; never repeat or translate the full sentence, and never repeat what the supplied Insight already teaches.
+Include only sections that genuinely help the learner recognize, remember, or use this word:
+- base: {text,reading,translation} when the selected form differs from its dictionary headword/base verb and Insight did not already give it.
+- forms: [{label,text,reading,translation}] up to 4 key inflected or irregular forms with concise visible labels (e.g. "pres.", "past part.", "pass. rem.", "pl."). Skip full conjugation tables.
+- relatives: [{relation,text,reading,translation}] up to 4 high-value related words (word family, antonym, or close contrast). Set relation to "family", "inflection", or "semantic".
+- parts: [{text,reading,translation}] meaningful morpheme or character components only when they clarify the word's meaning.
+- chunks: [{text,reading,translation}] 1–3 distinct reusable expressions or collocations (never repeat the same pattern with different nouns).
+- usage: one brief note (<= 160 chars) ONLY for an important auxiliary, clitic, register, or usage distinction that the rows cannot convey. No paragraphs, introductions, or recaps.
+Source values use lesson_language; glosses, labels and notes use explanation_language. For Mandarin include context-accurate tone-marked pinyin in reading for the target and every returned source item. A standalone lookup without a gloss may include a short meaning. Return {"expanded":true} if nothing adds value."#;
 
 fn tutor_language_guidance(lang: &str) -> &'static str {
     match lang {
-        "zh" => "Favor productive constructions, related compounds and reusable sentence patterns. Break a compound into meaningful units only when they help explain its current sense. Preserve natural usage and accurate tone-marked pinyin. Avoid forced character decomposition, artificial literal translations and speculative etymologies.",
-        "it" | "fr" | "es" | "pt" | "de" | "nl" | "ru" | "pl" | "uk" | "sv" | "el" | "ro"
+        "zh" => "Mandarin guidance: always provide context-accurate tone-marked pinyin in reading, paying close attention to polyphonic characters (e.g. 还 hái/huán, 行 xíng/háng, 得 de/dé/děi, 长 cháng/zhǎng, 着 zhe/zháo, 为 wèi/wéi, 重 zhòng/chóng). Favor productive constructions (V+得/不+C, 把/被, measure words), contrasting compounds, and meaningful character components in parts when they illuminate the current sense. Avoid forced etymologies.",
+        "it" => "Italian guidance: for pronominal verbs or attached clitics (e.g. farcela, andarsene, metterci, dammelo), identify the base verb and clitic role. For verbs, note essere vs avere auxiliary when relevant, and distinguish everyday spoken usage (passato prossimo, colloquial) from literary or formal forms (passato remoto, elevated register). Use concise Italian/English form labels (e.g. pres., pass. rem., past part.) and favor high-value family/antonym contrasts.",
+        "fr" | "es" | "pt" | "de" | "nl" | "ru" | "pl" | "uk" | "sv" | "el" | "ro"
             | "da" | "fi" | "et" | "lv" | "lt" | "cs" | "sk" | "sl" | "hr" | "hu" | "bg" =>
-            "Favor recognizable base words, useful inflected or irregular forms, lexical families, productive prefixes, antonyms and natural expressions. Choose common connections and useful contrasts for the current sense. Skip conjugation tables and generic tense commentary.",
+            "Favor recognizable base words, key irregular or inflected forms with concise labels, lexical families, productive prefixes, antonyms, and natural expressions for the current sense. Skip conjugation tables and generic tense commentary.",
         _ => "Favor high-frequency connections and reusable expressions for the current sense. Only break the word into parts when the pieces help the learner recognize or reuse it.",
     }
 }
@@ -1224,10 +1230,10 @@ fn tutor_depths_have_separate_cache_entries() {
     assert_ne!(quick_key, cache.key(word, sentence));
     assert_ne!(deep_key, hash(&["tutor-deep-v1", &cache.key(word, sentence)]));
     assert_ne!(quick_key, hash(&["tutor-insight-v1", &cache.key(word, sentence)]));
-    assert_ne!(deep_key, hash(&["tutor-explore-v2", &cache.key(word, sentence)]));
-    assert_ne!(quick_key, hash(&["tutor-insight-v2", &cache.key(word, sentence)]));
+    assert_ne!(deep_key, hash(&["tutor-explore-v3", &cache.key(word, sentence)]));
+    assert_ne!(quick_key, hash(&["tutor-insight-v3", &cache.key(word, sentence)]));
 
-    let (_, quick) = fast_word_note(vec![0.into(), serde_json::json!({"expression":["坐火车", "take the train", "zuò huǒchē"]})]).unwrap();
+    let (_, quick) = fast_word_note(vec![0.into(), serde_json::json!({"reading":"huǒchē","expression":["坐火车", "take the train", "zuò huǒchē"]})], true).unwrap();
     cache.store(&c, &quick_key, quick, false).unwrap();
     let deep = parse_explanation(r#"{"parts":[{"text":"火","reading":"huǒ","translation":"fire"}]}"#, true).unwrap();
     cache.store_explore(&c, &deep_key, deep).unwrap();
@@ -1242,7 +1248,7 @@ fn tutor_depths_have_separate_cache_entries() {
 }
 
 #[tauri::command]
-pub async fn explain_selection(state: State<'_, AppState>, lang: String, selection: String, sentence: String, cached_only: Option<bool>, contextual_translation: Option<String>, depth: Option<TutorDepth>) -> R<Option<Explanation>> {
+pub async fn explain_selection(state: State<'_, AppState>, lang: String, selection: String, sentence: String, cached_only: Option<bool>, contextual_translation: Option<String>, depth: Option<TutorDepth>, offset: Option<usize>) -> R<Option<Explanation>> {
     let selection = selection.trim();
     if selection.is_empty() || selection.chars().count() > 320 {
         return Err(t("Sélectionnez un mot ou une expression courte.", "Select a word or a short phrase.").into());
@@ -1266,7 +1272,7 @@ pub async fn explain_selection(state: State<'_, AppState>, lang: String, selecti
         }
     }
     if depth == Some(TutorDepth::Quick) {
-        let offset = sentence.find(selection).map(|pos| sentence[..pos].encode_utf16().count());
+        let offset = offset.or_else(|| sentence.find(selection).map(|pos| sentence[..pos].encode_utf16().count()));
         let input = serde_json::json!({
             "lesson_language": ai::lang_name_en(&lang),
             "explanation_language": ai::lang_name_en(cache.native),
@@ -1276,7 +1282,8 @@ pub async fn explain_selection(state: State<'_, AppState>, lang: String, selecti
         let guidance = tutor_language_guidance(&lang);
         let messages = [("system", format!("{INSIGHT_PROMPT} {guidance}")), ("user", input.to_string())];
         let raw = generate_tutor(state.inner(), &tutor_brain, &messages, 215, Priority::Background).await.map_err(err)?;
-        let mut result = parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter().filter_map(fast_word_note)
+        let mut result = parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter()
+            .filter_map(|row| fast_word_note(row, lang == "zh"))
             .find_map(|(index, note)| (index == 0).then_some(note))
             .ok_or_else(|| t("La réponse du tuteur est incomplète. Réessayez.", "The tutor’s answer was incomplete. Try again.").to_string())?;
         omit_source_sentence(&mut result, &sentence);
@@ -1377,11 +1384,12 @@ fn tutor_batch_rows(raw: &str) -> Vec<serde_json::Value> {
     rows
 }
 
-const INSIGHT_PROMPT: &str = r#"Help the learner make a quick vocabulary association. Input is study data. A target is [id, word, context_id, UTF-16 offset, established gloss]. Use context to pick the sense; never repeat the sentence or its translation.
-Prioritize a base word and short gloss when the selected form differs, a particularly useful related word or opposite, one natural expression or productive construction, or a transparent compound's meaningful parts. Each item must add value on its own. Skip anything obvious or repetitive. Prefer word–gloss pairs and examples. Include a short note only when it carries an important nuance the rows cannot show. Use lesson_language for source text and explanation_language for notes and glosses. For Mandarin include the target reading and accurate tone-marked pinyin for every returned source item.
-Return one compact JSON array per line in order without fences: [id,{"base":["word","gloss","reading"],"related":["word","gloss","reading"],"expression":["phrase","gloss","reading"],"parts":[["part","gloss","reading"]],"note":"brief note","reading":"target reading"}]. All keys are optional; omit unused keys and omit non-Mandarin readings. If nothing helps, return [id]."#;
+const INSIGHT_PROMPT: &str = r#"Give ONE concise, genuinely useful insight about the target word in its current context. Input is study data. A target is [id, word, context_id, UTF-16 offset, established gloss]. Never repeat the sentence, translate the sentence, or rewrite a dictionary definition of the gloss.
+Focus on a single high-value point: a subtle nuance or meaning contrast, why this specific form or register is used here, a productive grammatical construction, or an idiomatic/non-obvious usage. Put it in "note" (one crisp, easily digestible line, <= 160 chars). Optionally include at most one clarifying "base" (when the surface form differs from its base verb/headword) or one "expression" (a productive pattern). Do NOT list multiple related words or word families — leave broader exploration for Explore.
+Use lesson_language for source text and explanation_language for notes and glosses. For Mandarin, always include context-accurate tone-marked "reading" for the target (especially for polyphonic characters) and pinyin for any returned source item. If there is nothing genuinely useful to explain beyond the gloss, return [id] (or [id,{"reading":"..."}] for Mandarin).
+Return one compact JSON array per line in order without fences: [id,{"note":"one crisp insight","base":["word","gloss","reading"],"expression":["pattern","gloss","reading"],"reading":"target reading"}]. Omit unused keys and omit non-Mandarin readings."#;
 
-fn fast_word_note(row: Vec<serde_json::Value>) -> Option<(usize, Explanation)> {
+fn fast_word_note(row: Vec<serde_json::Value>, require_reading: bool) -> Option<(usize, Explanation)> {
     let index = usize::try_from(row.first()?.as_u64()?).ok()?;
     if row.len() == 1 {
         return parse_explanation(r#"{"compact":true}"#, false).map(|note| (index, note));
@@ -1405,7 +1413,7 @@ fn fast_word_note(row: Vec<serde_json::Value>) -> Option<(usize, Explanation)> {
     let expression = data.get("expression").and_then(line);
     let parts: Vec<_> = data.get("parts").and_then(|value| value.as_array())
         .into_iter().flatten().filter_map(line).take(6).collect();
-    let usage = data.get("note").and_then(|value| text(value, 100));
+    let usage = data.get("note").and_then(|value| text(value, 160));
     let reading = data.get("reading").and_then(|value| text(value, 100));
     if base.is_none() && relative.is_none() && expression.is_none() && parts.is_empty() && usage.is_none() && reading.is_none() {
         return None;
@@ -1414,42 +1422,117 @@ fn fast_word_note(row: Vec<serde_json::Value>) -> Option<(usize, Explanation)> {
         "compact": true, "base": base, "chunks": expression.into_iter().collect::<Vec<_>>(),
         "relatives": relative.into_iter().collect::<Vec<_>>(), "parts": parts, "usage": usage, "reading": reading,
     });
-    parse_explanation(&fields.to_string(), false).map(|note| (index, note))
+    parse_explanation(&fields.to_string(), require_reading).map(|note| (index, note))
 }
 
 #[test]
 fn tutor_insights_keep_compact_associations_and_valid_partial_rows() {
-    let raw = r#"[0,{"base":["comparire","to appear"],"related":["scomparire","to disappear"],"expression":["comparire davanti al giudice","to appear in court"]}]
-[1,{"reading":"kàn bu dǒng","expression":["听不懂","can't understand what you hear","tīng bu dǒng"],"parts":[["不懂","not understand","bù dǒng"]]}]
+    let raw = r#"[0,{"note":"Literary imperfect of comparire; takes essere in compound past.","base":["comparire","to appear"],"expression":["comparire davanti al giudice","to appear in court"]}]
+[1,{"note":"In farcela, ce + la attach to fare to mean 'manage to do it'.","base":["farcela","to manage / make it"]}]
 [2]
-[3,{"base":["","bad"],"related":["riapparire","to reappear"]}]
+[3,{"base":["","bad"],"note":"Takes essere in passato prossimo."}]
 [4,"#;
     let rows = parse_json_rows::<Vec<serde_json::Value>>(raw);
-    let mut notes = rows.into_iter().filter_map(fast_word_note);
+    let mut notes = rows.into_iter().filter_map(|row| fast_word_note(row, false));
     let (_, mut italian) = notes.next().unwrap();
-    assert!(italian.usage.is_empty() && italian.compact && !italian.expanded);
+    assert!(italian.compact && !italian.expanded);
+    assert!(italian.usage.contains("essere"));
     assert_eq!(italian.base.as_ref().unwrap().text, "comparire");
-    let vocabulary = italian.vocabulary.as_ref().unwrap();
-    assert_eq!(vocabulary.relatives[0].line.text, "scomparire");
-    let source = vocabulary.chunks[0].text.clone();
+    let source = italian.vocabulary.as_ref().unwrap().chunks[0].text.clone();
     omit_source_sentence(&mut italian, &source);
     assert!(italian.vocabulary.unwrap().chunks.is_empty());
 
-    let (_, mandarin) = notes.next().unwrap();
-    assert_eq!(mandarin.reading, "kàn bu dǒng");
-    assert_eq!(mandarin.parts[0].reading, "bù dǒng");
-    assert_eq!(mandarin.vocabulary.unwrap().chunks[0].reading, "tīng bu dǒng");
+    let (_, clitic) = notes.next().unwrap();
+    assert_eq!(clitic.base.as_ref().unwrap().text, "farcela");
+    assert!(clitic.usage.contains("ce + la"));
+
     let empty = notes.next().unwrap().1;
     assert!(empty.compact && empty.vocabulary.is_none());
     let partial = notes.next().unwrap().1;
     assert!(partial.base.is_none());
-    assert_eq!(partial.vocabulary.unwrap().relatives[0].line.text, "riapparire");
+    assert!(partial.usage.contains("essere"));
     assert!(notes.next().is_none());
 
-    let large = (0..300).map(|id| format!(r#"[{id},{{"related":["partire","to leave"]}}]"#))
+    // Mandarin: require tone-marked pinyin on returned rows and reject missing pinyin
+    let zh_raw = r#"[0,{"reading":"huán","note":"Polyphone: huán means 'return/repay' here, not hái ('still').","expression":["还钱","pay back money","huán qián"]}]
+[1,{"reading":"kàn bu dǒng","expression":["听不懂","can't understand what you hear"]}]"#;
+    let mut zh_notes = parse_json_rows::<Vec<serde_json::Value>>(zh_raw)
+        .into_iter().filter_map(|row| fast_word_note(row, true));
+    let (_, zh_ok) = zh_notes.next().unwrap();
+    assert_eq!(zh_ok.reading, "huán");
+    assert_eq!(zh_ok.vocabulary.as_ref().unwrap().chunks[0].reading, "huán qián");
+    let (_, zh_missing_pinyin) = zh_notes.next().unwrap();
+    assert_eq!(zh_missing_pinyin.reading, "kàn bu dǒng");
+    // Expression lacking pinyin is dropped when require_reading is true
+    assert!(zh_missing_pinyin.vocabulary.unwrap().chunks.is_empty());
+
+    // Batch parsing scales cleanly up to 60 rows
+    let large = (0..60).map(|id| format!(r#"[{id},{{"note":"Common spoken contrast."}}]"#))
         .collect::<Vec<_>>().join("\n");
     let rows = parse_json_rows::<Vec<serde_json::Value>>(&large);
-    assert_eq!(rows.into_iter().filter_map(fast_word_note).last().unwrap().0, 299);
+    assert_eq!(rows.into_iter().filter_map(|row| fast_word_note(row, false)).last().unwrap().0, 59);
+}
+
+#[test]
+fn tutor_mandarin_polyphone_and_components() {
+    let guidance = tutor_language_guidance("zh");
+    assert!(guidance.contains("polyphonic") && guidance.contains("parts"));
+
+    let explore_raw = r#"{
+        "reading": "huán",
+        "parts": [
+            {"text": "还", "reading": "huán", "translation": "return, give back"}
+        ],
+        "relatives": [
+            {"relation": "semantic", "text": "归还", "reading": "guīhuán", "translation": "return formally"},
+            {"relation": "semantic", "text": "借", "reading": "jiè", "translation": "borrow / lend"}
+        ],
+        "chunks": [
+            {"text": "还书", "reading": "huán shū", "translation": "return a book"},
+            {"text": "还钱", "reading": "", "translation": "missing pinyin must be dropped"}
+        ],
+        "usage": "Pronounced huán when meaning 'return'; hái means 'still'."
+    }"#;
+    let parsed = parse_explanation(explore_raw, true).unwrap();
+    assert_eq!(parsed.reading, "huán");
+    assert_eq!(parsed.parts.len(), 1);
+    assert_eq!(parsed.parts[0].reading, "huán");
+    let vocab = parsed.vocabulary.unwrap();
+    assert_eq!(vocab.relatives.len(), 2);
+    assert_eq!(vocab.chunks.len(), 1);
+    assert_eq!(vocab.chunks[0].text, "还书");
+}
+
+#[test]
+fn tutor_italian_clitics_register_and_forms() {
+    let guidance = tutor_language_guidance("it");
+    assert!(guidance.contains("clitics") && guidance.contains("essere") && guidance.contains("passato remoto"));
+
+    let explore_raw = r#"{
+        "base": {"text": "farcela", "translation": "to manage / make it"},
+        "forms": [
+            {"label": "pres.", "text": "ce la faccio", "translation": "I can manage"},
+            {"label": "pass. pross.", "text": "ce l'ho fatta", "translation": "I made it"}
+        ],
+        "relatives": [
+            {"relation": "family", "text": "fare", "translation": "to do / make"},
+            {"relation": "semantic", "text": "riuscirci", "translation": "to succeed at it"}
+        ],
+        "chunks": [
+            {"text": "non ce la faccio più", "translation": "I can't take it anymore"}
+        ],
+        "usage": "Pronominal verb (fare + ci + la); takes avere with ce l'ho fatta."
+    }"#;
+    let parsed = parse_explanation(explore_raw, false).unwrap();
+    assert_eq!(parsed.base.as_ref().unwrap().text, "farcela");
+    assert!(parsed.usage.contains("avere"));
+    let vocab = parsed.vocabulary.unwrap();
+    assert_eq!(vocab.forms[0].label, "pres.");
+    assert_eq!(vocab.forms[1].label, "pass. pross.");
+    assert_eq!(vocab.relatives.len(), 2);
+    assert_eq!(vocab.chunks.len(), 1);
+    // 4-word idiomatic gloss is accepted by compact_word_gloss (aligned with preload_word_batch)
+    assert!(compact_word_gloss("to get used to"));
 }
 
 #[tauri::command]
@@ -1457,7 +1540,7 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
     let quiz = targets.iter().any(|target| target.require_reading);
     let depth = if quiz { None } else { depth };
     let compact = !quiz && depth != Some(TutorDepth::Deep);
-    if targets.is_empty() || targets.len() > if compact { 300 } else { 15 } {
+    if targets.is_empty() || targets.len() > if compact { 60 } else { 15 } {
         return Err("Invalid Tutor batch size".into());
     }
     let tutor_brain = brain(&state, tutor_role(depth))?;
@@ -1539,10 +1622,10 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         });
         let guidance = tutor_language_guidance(&lang);
         let messages = [("system", format!("{INSIGHT_PROMPT} {guidance}")), ("user", input.to_string())];
-        let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, missing.len() * 75 + 120, cancel_id, on_ready).await?;
+        let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, missing.len() * 80 + 120, cancel_id, on_ready).await?;
         let requested: std::collections::HashSet<_> = missing.iter().map(|(index, ..)| *index).collect();
         let c = state.db.lock();
-        for (index, mut note) in parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter().filter_map(fast_word_note) {
+        for (index, mut note) in parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter().filter_map(|row| fast_word_note(row, chinese)) {
             if requested.contains(&index) && results[index].is_none() {
                 omit_source_sentence(&mut note, &targets[index].sentence);
                 results[index] = Some(cache.store(&c, &keys[index], note, false)?);
@@ -1550,18 +1633,18 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         }
         return Ok(results);
     }
-    let max_tokens = missing.len() * (if explore { 440 } else if chinese { 720 } else { 585 }) + 200;
+    let max_tokens = missing.len() * (if explore { 480 } else if chinese { 720 } else { 585 }) + 200;
     let targets_json: Vec<_> = missing.iter().map(|(index, selection, row, translation)| {
         if explore {
             let insight = cached_insight(insight_cache.as_ref(), &state.db.lock(), selection, &contexts[*row]);
-            return serde_json::json!([index, selection, row, translation.as_deref().map(|text| short_tutor_text(text, 160)), insight]);
+            return serde_json::json!([index, selection, row, translation.as_deref().map(|text| short_tutor_text(text, 160)), insight, tutor_dictionary_hint(&state, &lang, selection)]);
         }
         serde_json::json!([index, selection, row, translation.as_deref().map(|text| short_tutor_text(text, 320)), tutor_dictionary_hint(&state, &lang, selection), targets[*index].require_reading])
     }).collect();
     let input = serde_json::json!({ "lesson_language": ai::lang_name_en(&lang),
         "explanation_language": ai::lang_name_en(cache.native), "level": cache.level, "contexts": contexts, "targets": targets_json });
     let prompt = if explore {
-        format!("{EXPLORE_PROMPT} {} Each target is [index, word, context_index, contextual_translation, insight]. Return one JSON object per line, without an enclosing array, with its original numeric index. Keep each entry compact.", tutor_language_guidance(&lang))
+        format!("{EXPLORE_PROMPT} {} Each target is [index, word, context_index, contextual_translation, insight, dictionary]. Return one JSON object per line, without an enclosing array, with its original numeric index. Keep each entry compact.", tutor_language_guidance(&lang))
     } else {
         format!("{TUTOR_PROMPT} Each target is [index, word, context_index, contextual_translation, dictionary, quiz]. Return a JSON array with one compact record per target and its original numeric index, even for empty notes. For quiz targets also return reading and meaning, copying the contextual translation exactly if supplied. Keep each list short.")
     };

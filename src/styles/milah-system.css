@@ -1814,21 +1814,65 @@
 
 .word-tutor-details {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+}
+
+.word-insight-note {
+  color: var(--milah-ink);
+  font-size: 13px;
+  line-height: 1.48;
+}
+
+.word-explore-panel {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--milah-hairline);
+}
+
+.word-explore-group {
+  display: grid;
+  gap: 3px;
+}
+
+.word-explore-label {
+  color: var(--milah-ink-secondary);
+  font: 600 11px/1.3 var(--milah-font);
+  letter-spacing: 0.01em;
 }
 
 .word-tutor-list {
   list-style: none;
   padding: 0;
   margin: 0;
+  display: grid;
+  gap: 2px;
 }
 
 .word-tutor-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px;
-  align-items: start;
+  gap: 6px;
+  align-items: center;
   padding-block: 3px;
+  border-radius: 7px;
+}
+
+.word-navigable-row {
+  transition: background-color 120ms ease;
+}
+
+.word-navigable-row:hover {
+  background: var(--milah-surface-subtle);
+}
+
+.word-relative-trigger {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
 }
 
 .word-chunk-actions,
@@ -1840,7 +1884,11 @@
 
 .word-compact-actions {
   flex-wrap: wrap;
-  justify-content: space-between;
+  gap: 8px;
+}
+
+.word-explore-toggle {
+  margin-inline-start: -6px;
 }
 
 .word-chunk-actions [data-saved] {
@@ -1852,9 +1900,8 @@
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 8px;
-  row-gap: 1px;
+  row-gap: 2px;
   min-width: 0;
-  padding-inline-start: 11px;
   text-align: start;
   font-size: 13.5px;
   line-height: 1.42;
@@ -1862,13 +1909,27 @@
 }
 
 .word-tutor-source {
-  position: relative;
-  flex: 0 1 7.25rem;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
   min-width: 0;
 }
 
-.word-tutor-line[data-stacked] .word-tutor-source {
-  flex-basis: 100%;
+.word-tutor-line[data-stacked] {
+  flex-direction: column;
+  align-items: stretch;
+  row-gap: 1px;
+}
+
+.word-form-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--milah-surface-subtle);
+  color: var(--milah-ink-secondary);
+  font: 550 11px/1.45 var(--milah-font);
+  white-space: nowrap;
 }
 
 .word-tutor-gloss,
@@ -1878,35 +1939,20 @@
 
 .word-tutor-gloss {
   max-width: 100%;
+  min-width: 0;
 }
 
 .word-tutor-reading {
   color: var(--milah-ink-secondary);
 }
 
-.word-relative-row {
-  width: 100%;
-  min-height: 25px;
-  padding-inline: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  text-align: start;
-}
-
 .word-relative-status {
-  position: absolute;
-  inset-inline-start: -11px;
-  inset-block-start: calc(.71em - 2.5px);
+  flex: none;
+  align-self: center;
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: var(--word-state);
-}
-
-.word-relative-row > svg {
-  margin-block-start: 3px;
-  color: var(--milah-ink-secondary);
 }
 
 .word-tutor-insight p,

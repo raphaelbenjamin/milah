@@ -143,7 +143,7 @@ export interface Api {
   aiSimplify(lang: LangCode, text: string, level: string, onPiece: (t: string) => void): Promise<string>;
   chunkBreakdown(lang: LangCode, text: string, cachedOnly: boolean): Promise<PassageChunk[] | null>;
   learningPhraseGlosses(lang: LangCode, phrases: string[]): Promise<(string | null)[]>;
-  explainSelection(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string, depth?: TutorDepth): Promise<Explanation>;
+  explainSelection(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string, depth?: TutorDepth, offset?: number): Promise<Explanation>;
   cachedExplanation(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth): Promise<Explanation | null>;
   explainPageBatch(lang: LangCode, targets: { selection: string; sentence: string; offset?: number; requireReading?: boolean }[], depth?: TutorDepth, signal?: AbortSignal): Promise<(Explanation | null)[]>;
   tutorSentence(lang: LangCode, sentence: string, cachedOnly?: boolean): Promise<SentenceTutor | null>;
@@ -317,7 +317,7 @@ async function createTauriApi(): Promise<Api> {
       invoke("ai_simplify", { lang, text, level, onEvent: ch<{ type: string; text: string }>((e) => onPiece(e.text)) }),
     chunkBreakdown: (lang, text, cachedOnly) => invoke("ai_chunk_breakdown", { lang, text, cachedOnly }),
     learningPhraseGlosses: (lang, phrases) => invoke("learning_phrase_glosses", { lang, phrases }),
-    explainSelection: (lang, selection, sentence, contextualTranslation, depth) => invoke("explain_selection", { lang, selection, sentence, contextualTranslation, depth }),
+    explainSelection: (lang, selection, sentence, contextualTranslation, depth, offset) => invoke("explain_selection", { lang, selection, sentence, contextualTranslation, depth, offset }),
     cachedExplanation: (lang, selection, sentence, depth) => invoke("explain_selection", { lang, selection, sentence, depth, cachedOnly: true }),
     explainPageBatch: async (lang, targets, depth, signal) => {
       if (!signal) return invoke("explain_page_batch", { lang, targets, depth, onReady: ch<null>(() => {}) });

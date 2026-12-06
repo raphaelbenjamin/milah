@@ -6,7 +6,8 @@ import { t } from "../../lib/i18n";
 import { pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
 import { displayText } from "../../lib/tokenize";
-import type { Explanation, ExplanationLine, LangCode, Term, TutorRelative } from "../../lib/types";
+import type { Explanation, ExplanationLine, LangCode, Term, TutorForm, TutorRelative } from "../../lib/types";
+
 function TermStatus({ term }: { term?: Term }) {
   if (!term || term.status < 1 || term.status > 4) return null;
   const known = term.status === 4;
@@ -14,27 +15,46 @@ function TermStatus({ term }: { term?: Term }) {
   return <i className="word-relative-status" data-status={known ? "known" : "learning"} role="img" aria-label={label} title={label} />;
 }
 
-function TutorText({ line, lang, term }: { line: ExplanationLine; lang: LangCode; term?: Term }) {
-  const stacked = Array.from(line.text + line.reading).length > 18 || Array.from(line.translation).length > 28;
+/** Approximate visual width in Latin-equivalent characters so CJK + pinyin stacks cleanly. */
+function visualLength(text: string): number {
+  let width = 0;
+  for (const ch of text) {
+    width += /[\u3000-\u9fff\uf900-\ufaff\uac00-\ud7af]/.test(ch) ? 2 : 1;
+  }
+  return width;
+}
+
+function TutorText({ line, lang, term, tag }: { line: ExplanationLine; lang: LangCode; term?: Term; tag?: string }) {
+  const sourceWidth = visualLength(line.text) + (line.reading ? visualLength(line.reading) + 1 : 0) + (tag ? tag.length + 2 : 0);
+  const stacked = sourceWidth > 16 || visualLength(line.translation) > 22;
   return (
     <span className="word-tutor-line" data-stacked={stacked || undefined}>
       <span className="word-tutor-source">
         <TermStatus term={term} />
         <bdi lang={lang}>{displayText(line.text, lang)}</bdi>
-        {line.reading && <> <bdi className="word-tutor-reading" lang={`${lang}-Latn`}>{line.reading}</bdi></>}
+        {line.reading && <bdi className="word-tutor-reading" lang={`${lang}-Latn`}>{line.reading}</bdi>}
+        {tag && <span className="word-form-tag">{tag}</span>}
       </span>
       <bdi className="word-tutor-gloss">{line.translation}</bdi>
     </span>
   );
 }
 
-function ChunkRow({ line, lang, term, onSaved }: { line: ExplanationLine; lang: LangCode; term?: Term; onSaved(term: Term): void }) {
+function SpeakButton({ text, lang }: { text: string; lang: LangCode }) {
   const voice = useApp((state) => state.settings[`voice_${lang}`]);
+  const playLabel = t(`Prononcer « ${text} »`, `Pronounce “${text}”`);
+  return (
+    <MilahIconButton size="sm" aria-label={playLabel} title={playLabel} onClick={() => void pronounce(text, lang, voice)}>
+      <Icon name="speaker" size={14} />
+    </MilahIconButton>
+  );
+}
+
+function SaveButton({ line, lang, term, onSaved }: { line: ExplanationLine; lang: LangCode; term?: Term; onSaved(term: Term): void }) {
   const toast = useApp((state) => state.toast);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const added = saved || !!term;
-  const playLabel = t(`Prononcer « ${line.text} »`, `Pronounce “${line.text}”`);
   const saveLabel = added ? t("Dans le vocabulaire", "In vocabulary") : t(`Apprendre « ${line.text} »`, `Save “${line.text}” for learning`);
 
   async function save() {
@@ -52,16 +72,56 @@ function ChunkRow({ line, lang, term, onSaved }: { line: ExplanationLine; lang: 
   }
 
   return (
+    <MilahIconButton size="sm" aria-label={saveLabel} title={saveLabel} aria-disabled={added || saving} aria-busy={saving}
+      data-saved={added || undefined} onClick={() => { if (!added && !saving) void save(); }}>
+      <Icon name={added ? "check" : "plus"} size={14} />
+    </MilahIconButton>
+  );
+}
+
+function FormRow({ form, lang, term }: { form: TutorForm; lang: LangCode; term?: Term }) {
+  return (
+    <li className="word-tutor-row">
+      <TutorText line={form} lang={lang} term={term} tag={form.label} />
+      <div className="word-chunk-actions">
+        <SpeakButton text={form.text} lang={lang} />
+      </div>
+    </li>
+  );
+}
+
+function NavigableRow({ relative, lang, term, tag, onRelated }: {
+  relative: TutorRelative;
+  lang: LangCode;
+  term?: Term;
+  tag?: string;
+  onRelated(relative: TutorRelative, record: Term | undefined, button: HTMLButtonElement): void;
+}) {
+  return (
+    <li className="word-tutor-row word-navigable-row">
+      <button type="button" className="word-relative-trigger"
+        onClick={(event) => onRelated(relative, term, event.currentTarget)}>
+        <TutorText line={relative} lang={lang} term={term} tag={tag} />
+      </button>
+      <div className="word-chunk-actions">
+        <SpeakButton text={relative.lookup || relative.text} lang={lang} />
+        <MilahIconButton size="sm" aria-label={t(`Explorer « ${relative.text} »`, `Inspect “${relative.text}”`)}
+          title={t(`Explorer « ${relative.text} »`, `Inspect “${relative.text}”`)}
+          onClick={(event) => onRelated(relative, term, event.currentTarget)}>
+          <Icon name="right" size={13} />
+        </MilahIconButton>
+      </div>
+    </li>
+  );
+}
+
+function ChunkRow({ line, lang, term, onSaved }: { line: ExplanationLine; lang: LangCode; term?: Term; onSaved(term: Term): void }) {
+  return (
     <li className="word-tutor-row word-chunk-row">
       <TutorText line={line} lang={lang} term={term} />
       <div className="word-chunk-actions">
-        <MilahIconButton size="sm" aria-label={playLabel} title={playLabel} onClick={() => void pronounce(line.text, lang, voice)}>
-          <Icon name="speaker" size={14} />
-        </MilahIconButton>
-        <MilahIconButton size="sm" aria-label={saveLabel} title={saveLabel} aria-disabled={added || saving} aria-busy={saving}
-          data-saved={added || undefined} onClick={() => { if (!added && !saving) void save(); }}>
-          <Icon name={added ? "check" : "plus"} size={14} />
-        </MilahIconButton>
+        <SpeakButton text={line.text} lang={lang} />
+        <SaveButton line={line} lang={lang} term={term} onSaved={onSaved} />
       </div>
     </li>
   );
@@ -78,7 +138,8 @@ function tutorLines(answer?: Explanation | null) {
   ];
 }
 
-export function WordTutorDetails({ answer, prior, selected, gloss, lang, terms, onSaved, onRelated }: {
+export function WordTutorDetails({ mode, answer, prior, selected, gloss, lang, terms, onSaved, onRelated }: {
+  mode: "insight" | "explore";
   answer: Explanation;
   prior?: Explanation | null;
   selected: string;
@@ -122,49 +183,113 @@ export function WordTutorDetails({ answer, prior, selected, gloss, lang, terms, 
   const chunks = vocabulary?.chunks.filter(newLine) ?? [];
   const parts = answer.parts.filter(newLine);
   const examples = answer.examples.filter(newLine);
+  const expressionsList = [...chunks, ...examples];
   const note = [answer.usage, answer.insight].find((text): text is string =>
     !!text && normalize(text) !== glossKey && distinct(text));
-  const hasRows = base || forms.length || relatives.length || chunks.length || parts.length || examples.length;
   const statusOf = (text: string) => {
     const row = records[text];
     return row ? terms[row.term] ?? row : terms[text];
   };
 
+  if (mode === "insight") {
+    const hasInsight = !!(note || base || expressionsList.length || relatives.length || parts.length || answer.correction);
+    if (!hasInsight) {
+      return (
+        <div className="word-tutor-details word-insight-card" data-tutor-snippet="">
+          <p className="wp-note">{t("Aucune note particulière pour ce mot.", "No extra insight needed for this word.")}</p>
+        </div>
+      );
+    }
+    return (
+      <div className="word-tutor-details word-insight-card" data-tutor-snippet="">
+        {answer.correction && (
+          <p className="word-context-usage">{t("Mot probablement entendu", "Likely intended word")} · <bdi lang={lang}>{answer.correction}</bdi></p>
+        )}
+        {note && <p className="word-context-usage word-insight-note">{note}</p>}
+        {(base || relatives.length > 0 || parts.length > 0 || expressionsList.length > 0) && (
+          <ul className="word-tutor-list" aria-label={t("Éclairage", "Insight")}>
+            {base && (
+              <NavigableRow key={base.text} relative={base} lang={lang} term={statusOf(base.text)}
+                tag={t("Base", "Base")} onRelated={onRelated} />
+            )}
+            {relatives.map((row) => (
+              <NavigableRow key={row.text} relative={row} lang={lang} term={statusOf(row.text)} onRelated={onRelated} />
+            ))}
+            {parts.map((line) => (
+              <NavigableRow key={line.text} relative={{ ...line, relation: "family" }} lang={lang} term={statusOf(line.text)} onRelated={onRelated} />
+            ))}
+            {expressionsList.map((line) => (
+              <ChunkRow key={line.text} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
+  const hasExplore = !!(base || forms.length || relatives.length || parts.length || expressionsList.length || note || answer.correction);
+  if (!hasExplore) {
+    return (
+      <div className="word-tutor-details word-explore-panel" data-tutor-snippet="">
+        <p className="wp-note">{t("Aucun complément pour ce mot.", "No further details for this word.")}</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="word-tutor-details" data-tutor-snippet="">
-      {!!hasRows && (
-        <ul className="word-tutor-list" aria-label={answer.compact ? t("Éclairage", "Insight") : t("Explorer", "Explore")}>
-          {forms.map((form) => (
-            <li className="word-tutor-row" key={form.text} title={form.label}>
-              <TutorText line={form} lang={lang} term={statusOf(form.text)} />
-            </li>
-          ))}
-          {(base ? [base, ...relatives] : relatives).map((row) => (
-            <li key={row.text}>
-              <button type="button" className="word-tutor-row word-relative-row"
-                onClick={(event) => onRelated(row, statusOf(row.text), event.currentTarget)}>
-                <TutorText line={row} lang={lang} term={statusOf(row.text)} />
-                <Icon name="right" size={13} />
-              </button>
-            </li>
-          ))}
-          {parts.map((line) => (
-            <li className="word-tutor-row" key={line.text}>
-              <TutorText line={line} lang={lang} term={statusOf(line.text)} />
-            </li>
-          ))}
-          {[...chunks, ...examples].map((line) => (
-            <ChunkRow key={line.text} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />
-          ))}
-        </ul>
+    <div className="word-tutor-details word-explore-panel" data-tutor-snippet="" aria-label={t("Explorer", "Explore")}>
+      {base && (
+        <section className="word-explore-group">
+          <span className="word-explore-label">{t("Forme de base", "Base form")}</span>
+          <ul className="word-tutor-list">
+            <NavigableRow relative={base} lang={lang} term={statusOf(base.text)} onRelated={onRelated} />
+          </ul>
+        </section>
+      )}
+      {forms.length > 0 && (
+        <section className="word-explore-group">
+          <span className="word-explore-label">{t("Formes", "Forms")}</span>
+          <ul className="word-tutor-list">
+            {forms.map((form) => (
+              <FormRow key={form.text} form={form} lang={lang} term={statusOf(form.text)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {parts.length > 0 && (
+        <section className="word-explore-group">
+          <span className="word-explore-label">{lang === "zh" ? t("Composants", "Components") : t("Éléments", "Parts")}</span>
+          <ul className="word-tutor-list">
+            {parts.map((line) => (
+              <NavigableRow key={line.text} relative={{ ...line, relation: "family" }} lang={lang} term={statusOf(line.text)} onRelated={onRelated} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {relatives.length > 0 && (
+        <section className="word-explore-group">
+          <span className="word-explore-label">{t("Mots liés", "Related")}</span>
+          <ul className="word-tutor-list">
+            {relatives.map((row) => (
+              <NavigableRow key={row.text} relative={row} lang={lang} term={statusOf(row.text)} onRelated={onRelated} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {expressionsList.length > 0 && (
+        <section className="word-explore-group">
+          <span className="word-explore-label">{t("Expressions", "Expressions")}</span>
+          <ul className="word-tutor-list">
+            {expressionsList.map((line) => (
+              <ChunkRow key={line.text} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />
+            ))}
+          </ul>
+        </section>
       )}
       {answer.correction && (
         <p className="word-context-usage">{t("Mot probablement entendu", "Likely intended word")} · <bdi lang={lang}>{answer.correction}</bdi></p>
       )}
       {note && <p className="word-context-usage">{note}</p>}
-      {!hasRows && !note && !answer.correction && <p className="wp-note">{answer.compact
-        ? t("Aucune note pour ce mot.", "No Insight for this word.")
-        : t("Aucun complément pour ce mot.", "No further notes for this word.")}</p>}
     </div>
   );
 }
