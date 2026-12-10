@@ -56,15 +56,20 @@ export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): voi
   };
 
   if (drill) {
-    return <div className="lightning-drill">
-      <ReviewDrill title={t("Cartes éclair", "Lightning cards")} lang={lang} cards={drill}
-        onGrade={async (card, known) => {
-          if (known) await resetReviewWord(lang, card.term);
-          await updateReviewQueue(lang, (cards) => cards.filter(({ id }) => id !== card.id));
-        }}
-        onExit={() => setDrill(undefined)} exitLabel={t("Retour aux cartes éclair", "Back to Lightning cards")}
-        onLibrary={() => go("library")} />
-    </div>;
+    return (
+      <>
+        <WindowBar hideTitle />
+        <div className="lightning-drill">
+          <ReviewDrill title={t("Cartes éclair", "Lightning cards")} lang={lang} cards={drill}
+            onGrade={async (card, known) => {
+              if (known) await resetReviewWord(lang, card.term);
+              await updateReviewQueue(lang, (cards) => cards.filter(({ id }) => id !== card.id));
+            }}
+            onExit={() => setDrill(undefined)} exitLabel={t("Retour aux cartes éclair", "Back to Lightning cards")}
+            onLibrary={() => go("library")} />
+        </div>
+      </>
+    );
   }
 
   return (

@@ -205,7 +205,7 @@ export function App() {
         </main>
         {!compact && <ImmersiveDock appearance={appearance} />}
         {compact && <MobileNav />}
-        <ImportQueueCard />
+        {compact && <ImportQueueCard />}
         <ImportSheet />
         <Preview />
         <Guide />

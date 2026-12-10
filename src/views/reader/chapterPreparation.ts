@@ -7,12 +7,25 @@ import { preloadChapterTranslations } from "./pagePreload";
 
 export type ChapterPreloadKind = "translations" | "timeline";
 type Chapter = Pick<LessonSummary, "id" | "title">;
-type Job = { status: "queued" | "running" | "ready" | "partial" | "failed"; detail?: string };
+export type ChapterPreparationJob = {
+  id: number;
+  title: string;
+  kind: ChapterPreloadKind;
+  status: "queued" | "running" | "ready" | "partial" | "failed";
+  detail?: string;
+  done?: number;
+  total?: number;
+  order: number;
+};
 
-export const useChapterPreparation = create<{ jobs: Record<number, Partial<Record<ChapterPreloadKind, Job>>> }>(() => ({ jobs: {} }));
+export const useChapterPreparation = create<{ jobs: Record<number, Partial<Record<ChapterPreloadKind, ChapterPreparationJob>>> }>(() => ({ jobs: {} }));
 
-export function chapterPreloadPending(job?: Job) {
+export function chapterPreloadPending(job?: Pick<ChapterPreparationJob, "status">) {
   return job?.status === "queued" || job?.status === "running";
+}
+
+export function chapterPreloadVisible(job?: Pick<ChapterPreparationJob, "status">) {
+  return job?.status === "queued" || job?.status === "running" || job?.status === "partial" || job?.status === "failed";
 }
 
 const pendingTimelines = new Map<number, Promise<TimelineEvent[]>>();
@@ -25,11 +38,32 @@ export function requestLongTimeline(id: number, refresh = false) {
   return task;
 }
 
-const queue: { chapter: Chapter; kind: ChapterPreloadKind }[] = [];
+const queue: { chapter: Chapter; kind: ChapterPreloadKind; order: number }[] = [];
 let draining = false;
+let nextOrder = 0;
 
-function setJob(id: number, kind: ChapterPreloadKind, job: Job) {
+function setJob(id: number, kind: ChapterPreloadKind, job: ChapterPreparationJob) {
   useChapterPreparation.setState(({ jobs }) => ({ jobs: { ...jobs, [id]: { ...jobs[id], [kind]: job } } }));
+}
+
+export function dismissChapterPreload(id: number, kind: ChapterPreloadKind) {
+  useChapterPreparation.setState(({ jobs }) => {
+    const entry = jobs[id];
+    const current = entry?.[kind];
+    if (!current || chapterPreloadPending(current)) return { jobs };
+    const nextEntry = { ...entry };
+    delete nextEntry[kind];
+    const nextJobs = { ...jobs };
+    if (Object.keys(nextEntry).length) nextJobs[id] = nextEntry;
+    else delete nextJobs[id];
+    return { jobs: nextJobs };
+  });
+}
+
+export function retryChapterPreload(id: number, kind: ChapterPreloadKind) {
+  const current = useChapterPreparation.getState().jobs[id]?.[kind];
+  if (!current || chapterPreloadPending(current)) return;
+  queueChapterPreloads([{ id: current.id, title: current.title }], kind);
 }
 
 export function chapterPreloadLabel(kind: ChapterPreloadKind) {
@@ -37,7 +71,7 @@ export function chapterPreloadLabel(kind: ChapterPreloadKind) {
     : t("Précharger la chronologie longue", "Preload Long Timeline");
 }
 
-function resultLabel(kind: ChapterPreloadKind) {
+export function chapterPreloadKindLabel(kind: ChapterPreloadKind) {
   return kind === "translations" ? t("Traductions", "Translations") : t("Chronologie longue", "Long Timeline");
 }
 
@@ -45,8 +79,9 @@ export function queueChapterPreloads(chapters: Chapter[], kind: ChapterPreloadKi
   let added = 0;
   for (const chapter of chapters) {
     if (chapterPreloadPending(useChapterPreparation.getState().jobs[chapter.id]?.[kind])) continue;
-    setJob(chapter.id, kind, { status: "queued" });
-    queue.push({ chapter, kind });
+    const order = ++nextOrder;
+    setJob(chapter.id, kind, { id: chapter.id, title: chapter.title, kind, status: "queued", order });
+    queue.push({ chapter, kind, order });
     added++;
   }
   if (!added) return;
@@ -62,28 +97,38 @@ async function drainQueue() {
   try {
     let item: (typeof queue)[number] | undefined;
     while ((item = queue.shift())) {
-      const { chapter, kind } = item;
-      setJob(chapter.id, kind, { status: "running" });
+      const { chapter, kind, order } = item;
+      setJob(chapter.id, kind, { id: chapter.id, title: chapter.title, kind, status: "running", order });
       try {
         if (kind === "translations") {
           const engine = useApp.getState().settings.translation_preload_engine === "chatgpt" ? "chatgpt" : "local";
-          const { done, total } = await preloadChapterTranslations(chapter.id, engine);
+          const { done, total } = await preloadChapterTranslations(chapter.id, engine, (doneSoFar, totalCount) => {
+            setJob(chapter.id, kind, {
+              id: chapter.id,
+              title: chapter.title,
+              kind,
+              status: "running",
+              done: doneSoFar,
+              total: totalCount,
+              order,
+            });
+          });
           if (done < total) {
             const detail = t(`${done} traductions prêtes sur ${total}. Relancez pour réessayer.`,
               `${done} of ${total} translations ready. Run preload again to retry.`);
-            setJob(chapter.id, kind, { status: "partial", detail });
+            setJob(chapter.id, kind, { id: chapter.id, title: chapter.title, kind, status: "partial", detail, done, total, order });
             useApp.getState().toast(`${chapter.title} · ${detail}`);
             continue;
           }
         } else {
           await requestLongTimeline(chapter.id);
         }
-        setJob(chapter.id, kind, { status: "ready" });
-        const label = resultLabel(kind);
+        setJob(chapter.id, kind, { id: chapter.id, title: chapter.title, kind, status: "ready", order });
+        const label = chapterPreloadKindLabel(kind);
         useApp.getState().toast(t(`${label} · prêt · ${chapter.title}`, `${label} ready · ${chapter.title}`), "light");
       } catch (error) {
         const detail = errorText(error);
-        setJob(chapter.id, kind, { status: "failed", detail });
+        setJob(chapter.id, kind, { id: chapter.id, title: chapter.title, kind, status: "failed", detail, order });
         useApp.getState().toast(`${chapter.title} · ${detail}`, "error");
       }
     }

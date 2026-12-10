@@ -6,7 +6,7 @@ import { BookCover, Cover, KIND } from "../../components/Cover";
 import { Icon } from "../../components/Icon";
 import { Orb } from "../../components/ui";
 import { youtubeId } from "../../lib/covers";
-import { count, t } from "../../lib/i18n";
+import { count, formatNumber, t } from "../../lib/i18n";
 import { progressOf, readBook, type BookView } from "../../lib/playlists";
 import { useApp } from "../../lib/store";
 import type { LessonSummary } from "../../lib/types";
@@ -158,6 +158,7 @@ function Row({
   const completed = completedOf(e);
   const opened = e.b ? e.b.started : !!e.l.opened_at;
   const k = e.l ? (KIND[e.l.kind] ?? KIND.text) : null;
+  const isPodcast = !e.b && (e.l.kind === "audio" || e.l.kind === "podcast");
   return (
     <div className={`lib-row ${odd ? "odd" : ""} ${picked ? "picked" : ""} ${menu ? "menu-open" : ""}`} role="row" onContextMenu={selecting ? undefined : onContextMenu}>
       {selecting ? (
@@ -219,10 +220,17 @@ function Row({
           title={
             e.b
               ? t("Part des mots nouveaux, en moyenne sur les chapitres", "Share of new words, averaged over the chapters")
-              : t(`${e.l.new_pct} % des mots différents de la leçon sont nouveaux pour vous`, `${e.l.new_pct}% of the lesson's distinct words are new to you`)
+              : isPodcast
+                ? t(
+                    `${count(e.l.new_words, "nouveau mot", "nouveaux mots", "new word", "new words")} (${e.l.new_pct} %)`,
+                    `${count(e.l.new_words, "nouveau mot", "nouveaux mots", "new word", "new words")} (${e.l.new_pct}%)`,
+                  )
+                : t(`${e.l.new_pct} % des mots différents de la leçon sont nouveaux pour vous`, `${e.l.new_pct}% of the lesson's distinct words are new to you`)
           }
         >
-          {t(`${newOf(e)} %`, `${newOf(e)}%`)}
+          {isPodcast
+            ? t(`${formatNumber(e.l.new_words)} nouv.`, `${formatNumber(e.l.new_words)} new`)
+            : t(`${newOf(e)} %`, `${newOf(e)}%`)}
         </span>
       </span>
       <span className="c-prog" role="cell">

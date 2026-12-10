@@ -1860,7 +1860,17 @@ export function Reader() {
     return (
       <div className={`reader ${look.className}`} style={look.style}>
         <div className="reader-col">
-          <div className="reader-top drag" data-tauri-drag-region />
+          <div className="reader-top drag" data-tauri-drag-region>
+            <button
+              type="button"
+              className="icon-btn no-drag"
+              onClick={() => go("library")}
+              aria-label={t("Retour à la bibliothèque", "Back to the library")}
+              title={t("Retour à la bibliothèque", "Back to the library")}
+            >
+              <Icon name="back" size={18} />
+            </button>
+          </div>
           <div className="reader-inner" style={{ width: "100%" }}>
             <div className="skeleton" style={{ height: 44, width: "55%", marginBottom: 30 }} />
             {Array.from({ length: 8 }).map((_, i) => (

@@ -16,6 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { DockQueueControl } from "./ImportQueueCard";
 import { useChat } from "../lib/chat";
 import { useDiscoverNews } from "../lib/discover";
 import { t } from "../lib/i18n";
@@ -195,6 +196,8 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
         >
           {t("Importer", "Import")}
         </Button>
+
+        <DockQueueControl />
       </Dock>
     </div>
   );

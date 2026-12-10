@@ -36,6 +36,7 @@ export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: 
     else openLesson(entry.l.id);
   };
 
+  const isPodcast = !book && (entry.l.kind === "audio" || entry.l.kind === "podcast");
   const secondaryLabel = book
     ? count(book.ls.length, "chapitre", "chapitres", "chapter", "chapters")
     : entry.l.has_media && entry.l.duration > 0
@@ -118,6 +119,19 @@ export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: 
             </span>
           ) : null}
         </div>
+        {isPodcast ? (
+          <div
+            className="milah-card-new num"
+            data-empty={entry.l.new_words === 0 ? "1" : undefined}
+            title={t(
+              `${count(entry.l.new_words, "nouveau mot", "nouveaux mots", "new word", "new words")} (${entry.l.new_pct} %)`,
+              `${count(entry.l.new_words, "nouveau mot", "nouveaux mots", "new word", "new words")} (${entry.l.new_pct}%)`,
+            )}
+          >
+            <span className="milah-card-new-dot" aria-hidden="true" />
+            <span>{count(entry.l.new_words, "nouveau mot", "nouveaux mots", "new word", "new words")}</span>
+          </div>
+        ) : null}
         {matches.length > 0 && (
           <div className="chapter-match" aria-label={t("Chapitres correspondants", "Matching chapters")}>
             {matches.slice(0, 2).map(chapterLink)}

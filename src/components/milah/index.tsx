@@ -17,22 +17,36 @@ export { Menu, Segmented, Sheet, Switch, Toasts, ScrollTop } from "../ui";
 export function MilahDragBar({
   title,
   leading,
+  hideBack = false,
   hideUtils = false,
   children,
 }: {
   /** Subtle chrome title; omit when the view already displays a prominent PageHeader */
   title?: string;
   leading?: ReactNode;
+  hideBack?: boolean;
   hideUtils?: boolean;
   children?: ReactNode;
 }) {
   const view = useApp((s) => s.view);
   const go = useApp((s) => s.go);
   const streak = useApp((s) => s.streak);
+  const showBack = !hideBack && view !== "library";
 
   return (
     <header className="milah-drag-bar drag" data-tauri-drag-region>
       <div className="milah-drag-bar__leading" data-tauri-drag-region>
+        {showBack ? (
+          <button
+            type="button"
+            className="icon-btn milah-drag-bar__back no-drag"
+            onClick={() => go("library")}
+            aria-label={t("Retour à la bibliothèque", "Back to the library")}
+            title={t("Retour à la bibliothèque", "Back to the library")}
+          >
+            <Icon name="back" size={18} />
+          </button>
+        ) : null}
         {leading}
         {title ? (
           <span className="milah-drag-bar__title" data-tauri-drag-region>

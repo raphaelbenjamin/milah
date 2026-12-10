@@ -228,16 +228,22 @@ export function collectPreloadTargets(text: string, tokens: Token[], start: numb
   return targets;
 }
 
-export async function preloadChapterTranslations(lessonId: number, engine: TranslationPreloadEngine) {
+export async function preloadChapterTranslations(
+  lessonId: number,
+  engine: TranslationPreloadEngine,
+  onProgress?: (done: number, total: number) => void,
+) {
   const { lesson, tokens, terms } = await api().lessonOpen(lessonId, true);
   const targets = [...collectPreloadTargets(lesson.text, tokens, 0, tokens.length, terms, true).values()];
   const batchSize = engine === "chatgpt" ? 300 : 1;
   let done = 0;
+  onProgress?.(0, targets.length);
   for (let start = 0; start < targets.length; start += batchSize) {
     const group = targets.slice(start, start + batchSize);
     const results = engine === "chatgpt" ? await requestChatGptPreload(lesson.lang, group)
       : [await requestLocalPreload(lesson.lang, group[0].selection, group[0].sentence)];
     done += results.filter((result) => result?.translation.trim()).length;
+    onProgress?.(done, targets.length);
   }
   return { done, total: targets.length };
 }

@@ -161,6 +161,17 @@
   min-width: 0;
 }
 
+.milah-drag-bar__back {
+  width: 30px;
+  height: 30px;
+  color: var(--milah-ink-secondary);
+  flex: none;
+}
+
+.milah-drag-bar__back:hover {
+  color: var(--milah-ink);
+}
+
 .milah-drag-bar__title {
   font-size: 13px;
   font-weight: 500;
@@ -1178,6 +1189,36 @@
   font-size: 11.5px;
   font-weight: 500;
   color: var(--ok);
+}
+
+.milah-card-new {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 15px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--milah-ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.milah-card-new[data-empty="1"] {
+  color: var(--milah-ink-tertiary);
+}
+
+.milah-card-new-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--w-new-line);
+}
+
+.milah-card-new[data-empty="1"] .milah-card-new-dot {
+  background: var(--milah-ink-tertiary);
+  opacity: 0.45;
 }
 
 /* Results expose chapter links beside a thumbnail, including on short windows. */
