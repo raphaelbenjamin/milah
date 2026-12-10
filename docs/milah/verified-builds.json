@@ -287,5 +287,16 @@
       "index-JC7BPVj_.css"
     ],
     "evidence": "Canonical Milah.app packages the opt-in Reader Preferences > Study > Click to mark Known cycle (lesson-scoped Learning-to-Known promotion and reversible click back to Learning with inline translation, leaving never-promoted Known words untouched). Strict deep signature, bundle ID, executable timestamp, exact source revision, and embedded assets verified. TypeScript/Vite build and nine JS Reader tests passed. Native interaction awaits user review."
+  },
+  {
+    "revision": "44e0f97fe77b6d87a1819718bdeec65d437f8cab",
+    "sha256": "3749a61c7afb57d7ed6ad1354f622913c011c8f7bad4b1b9a53cf9123b6604af",
+    "executableModifiedAt": "2026-12-10T06:40:59.072Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-BA0eVt4X.js",
+      "index-Dd1Ok87y.css"
+    ],
+    "evidence": "Canonical Milah.app packages podcast new-word counts in Library (gallery and list views), the unified Liquid Glass Queue icon extending the bottom dock to the right of + Import (covering imports, preloaded translations with live progress, and preloaded Long Timelines, removing the desktop bottom-right Umbra remnant), and the top-left Back-to-Library arrow across all non-Library pages. Strict deep signature, bundle ID, executable timestamp, exact source revision, and embedded assets verified. TypeScript/Vite build, nine JS Reader tests, and release bundle passed. Native interaction awaits user review."
   }
 ]
