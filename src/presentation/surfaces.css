@@ -758,3 +758,11 @@
   font: 550 14px var(--room-font);
 }
 .library-copy label { margin-top: 8px; font-size: 13px; }
+.settings-shell :is(.level-details, .model-details) > summary {
+  cursor: pointer;
+  padding: 14px 0;
+  border-top: 1px solid var(--room-rule);
+  font: 550 14px var(--room-font);
+}
+.settings-shell .model-details > summary { margin-bottom: 12px; }
+.settings-shell .level-details > summary { font-size: 13px; color: var(--room-muted); }

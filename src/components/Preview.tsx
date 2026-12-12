@@ -413,7 +413,7 @@ function TranscriberPrompt() {
 }
 
 function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void }) {
-  const lang = useApp((s) => s.lang)() as LangCode;
+  const lang = useApp((s) => s.lang()) as LangCode;
   const openLesson = useApp((s) => s.openLesson);
   const openImportItem = useApp((s) => s.openImportItem);
   const hasAsr = useApp((s) => s.models.some((m) => m.kind === "asr" && m.installed));

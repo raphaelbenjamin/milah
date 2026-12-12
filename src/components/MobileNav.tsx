@@ -55,7 +55,7 @@ export function MobileNav() {
   const view = useApp((s) => s.view);
   const go = useApp((s) => s.go);
   const openImport = useApp((s) => s.openImport);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const streak = useApp((s) => s.streak);
   const chatBusy = useChat((s) => !!s.pending);
   const news = useDiscoverNews(lang);
@@ -129,7 +129,7 @@ export function MobileNav() {
 function NowReading() {
   const lessonId = useApp((s) => s.lessonId);
   const openLesson = useApp((s) => s.openLesson);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const libraryVersion = useApp((s) => s.libraryVersion);
   const [lesson, setLesson] = useState<LessonSummary | null>(null);
 
@@ -188,7 +188,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose(): void }) {
   const openSettings = useApp((s) => s.openSettings);
   const known = useApp((s) => s.knownCount);
   const streak = useApp((s) => s.streak);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const langs = useApp((s) => s.langs)();
   const setSetting = useApp((s) => s.setSetting);
   const refreshKnown = useApp((s) => s.refreshKnown);

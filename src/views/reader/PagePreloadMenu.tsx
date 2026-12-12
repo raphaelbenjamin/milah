@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Switch } from "../../components/ui";
-import { api, errorText } from "../../lib/api";
+import { errorText } from "../../lib/api";
 import { useApp } from "../../lib/store";
-import type { ChatGptModelCatalog, TutorDepth } from "../../lib/types";
+import type { TutorDepth } from "../../lib/types";
 import { t } from "../../lib/i18n";
 import { tutorDepthLabel, tutorPreferences, type TranslationPreloadEngine } from "./pagePreload";
 
 type Progress = { done: number; total: number; running: boolean; stopping?: boolean; error?: string; failed?: number } | null;
 type Job = { progress: Progress; stop(): void };
-type PageJob = Job & { start(count: number): void; savedCount: string; enabled?: boolean; ready?: boolean };
+type PageJob = Job & { start(count: number): void; saveCount(count: number): void; savedCount: string; enabled?: boolean; ready?: boolean };
 type TutorJob = Job & { enabled: boolean; start(count: number | null): void };
 
 function PageJobRow({ icon, label, job, disabled, countLabel }: {
@@ -22,11 +22,18 @@ function PageJobRow({ icon, label, job, disabled, countLabel }: {
     <form className="page-ai-row" onSubmit={(event) => {
       event.preventDefault();
       if (active && !job.progress?.stopping) job.stop();
-      else if (!active && !disabled && validCount) job.start(Number(count));
+      else if (!active && !disabled && validCount) {
+        if (count !== job.savedCount) job.saveCount(Number(count));
+        job.start(Number(count));
+      }
     }}>
       <span className="page-ai-label"><Icon name={icon} size={15} /> {label}</span>
       <input className="page-ai-count" type="number" min="0" step="1" value={count} disabled={active}
         onChange={(event) => setCount(event.target.value)}
+        onBlur={() => {
+          if (!validCount) setCount(job.savedCount);
+          else if (count !== job.savedCount) job.saveCount(Number(count));
+        }}
         aria-label={`${countLabel} · ${label}`} title={countLabel} />
       <button type={active ? "button" : "submit"} className="btn sm soft"
         disabled={active ? job.progress?.stopping : disabled || !validCount}
@@ -57,7 +64,6 @@ export function PagePreloadMenu({
   simplify,
   paged,
   translationEngine,
-  onTranslationEngine,
   translationModel,
   onAiSettings,
 }: {
@@ -67,11 +73,12 @@ export function PagePreloadMenu({
   paged: boolean;
   simplify(): void;
   translationEngine: TranslationPreloadEngine;
-  onTranslationEngine(engine: TranslationPreloadEngine): void;
   translationModel?: string;
   onAiSettings(): void;
 }) {
   const [open, setOpen] = useState(false);
+  const auto = useApp((s) => s.settings.translation_preload_on_open === "1");
+  const setSetting = useApp((s) => s.setSetting);
   const [tutorDepth, setTutorDepth] = useState<TutorDepth>("quick");
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -135,23 +142,12 @@ export function PagePreloadMenu({
               countLabel={countLabel}
               disabled={!hasText || running}
             />
-            <div className="milah-ai-engine-row">
-              <select
-                className="milah-ai-engine-select"
-                aria-label={t("Moteur de traduction", "Translation engine")}
-                value={translationEngine}
-                disabled={translations.enabled || running}
-                onChange={(event) => onTranslationEngine(event.target.value === "chatgpt" ? "chatgpt" : "local")}
-              >
-                <option value="local">{t("IA locale", "Local AI")}</option>
-                <option value="chatgpt">ChatGPT</option>
-              </select>
-              {translationEngine === "chatgpt" && (
-                <button type="button" className="milah-ai-model-btn" onClick={() => runAction(onAiSettings)}>
-                  {translationModel || t("Modèle…", "Model…")}
-                </button>
-              )}
+            <div className="milah-ai-auto-row">
+              <span>{t("Précharger à l’ouverture", "Preload on open")}</span>
+              <Switch label={t("Précharger les traductions à l’ouverture", "Preload translations on open")}
+                on={auto} onChange={(on) => void setSetting("translation_preload_on_open", on ? "1" : "0")} />
             </div>
+            <ModelLink engine={translationEngine} model={translationModel} onClick={() => runAction(onAiSettings)} />
           </div>
 
           <TutorPreload tutors={tutors} depth={tutorDepth} onDepth={setTutorDepth}
@@ -177,6 +173,15 @@ export function PagePreloadMenu({
 }
 
 
+function ModelLink({ engine, model, onClick }: { engine: TranslationPreloadEngine; model?: string; onClick(): void }) {
+  const name = engine === "chatgpt" ? ["ChatGPT", model].filter(Boolean).join(" · ") : t("IA locale", "Local AI");
+  return (
+    <button type="button" className="milah-ai-model-btn" onClick={onClick}>
+      {name} · {t("Réglages IA", "AI settings")}
+    </button>
+  );
+}
+
 function TutorPreload({ tutors, depth, onDepth, disabled, tutorActive, onAiSettings }: {
   tutors: Record<TutorDepth, TutorJob>;
   depth: TutorDepth;
@@ -188,10 +193,7 @@ function TutorPreload({ tutors, depth, onDepth, disabled, tutorActive, onAiSetti
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const toast = useApp((s) => s.toast);
-  const [catalog, setCatalog] = useState<ChatGptModelCatalog>();
-  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const { keys, scope, engine, model, auto } = tutorPreferences(settings, depth);
-  const useChatGpt = engine === "chatgpt";
   const active = tutors[depth].enabled || !!tutors[depth].progress?.running;
   const otherDepth = depth === "quick" ? "deep" : "quick";
   const other = tutors[otherDepth];
@@ -200,24 +202,8 @@ function TutorPreload({ tutors, depth, onDepth, disabled, tutorActive, onAiSetti
     void setSetting(key, value).catch((error) => toast(errorText(error), "error"));
   };
 
-  useEffect(() => {
-    if (!useChatGpt || catalog) return;
-    let current = true;
-    setCatalogUnavailable(false);
-    void api().chatgptModelCatalog().then((models) => {
-      if (current) setCatalog(models);
-    }).catch(() => {
-      if (current) setCatalogUnavailable(true);
-    });
-    return () => { current = false; };
-  }, [useChatGpt, catalog]);
-
   const counts = [...new Set(["0", "1", "3", "5", "10", scope].filter((value) => /^\d+$/.test(value)))]
     .sort((a, b) => Number(a) - Number(b));
-  const models = catalog?.models ?? [];
-  const selectedModel = settings[keys.model] || "";
-  const defaultModel = depth === "deep" ? settings.online_model_chatgpt_explain || settings.online_model_chatgpt : settings.online_model_chatgpt;
-  const defaultModelLabel = models.find((option) => option.id === defaultModel)?.name || defaultModel;
   const preload = () => tutors[depth].start(scope === "lesson" ? null : Number(scope) || 0);
 
   return (
@@ -260,30 +246,12 @@ function TutorPreload({ tutors, depth, onDepth, disabled, tutorActive, onAiSetti
             : t("Le préchargement Explorer couvre les mots en cours d’apprentissage.", "Explore preloads Learning words.")}
         </small>
       )}
-      <div className="milah-ai-engine-row">
-        <select className="milah-ai-engine-select" aria-label={t("Moteur du tuteur", "Tutor engine")}
-          value={engine} disabled={active} onChange={(event) => save(keys.engine, event.target.value)}>
-          <option value="local">{t("IA locale", "Local AI")}</option>
-          <option value="chatgpt">ChatGPT</option>
-        </select>
-        {useChatGpt && (models.length ? (
-          <select className="milah-ai-engine-select" aria-label={t("Modèle du tuteur", "Tutor model")}
-            value={selectedModel} disabled={active} onChange={(event) => save(keys.model, event.target.value)}>
-            <option value="">{defaultModelLabel || t("Modèle par défaut", "Default model")}</option>
-            {selectedModel && !models.some((option) => option.id === selectedModel) && <option value={selectedModel}>{selectedModel}</option>}
-            {models.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-          </select>
-        ) : (
-          <button type="button" className="milah-ai-model-btn" onClick={onAiSettings}>
-            {catalogUnavailable ? t("Réglages IA", "AI settings") : model || t("Chargement des modèles…", "Loading models…")}
-          </button>
-        ))}
-      </div>
       <div className="milah-ai-auto-row">
         <span>{t("Précharger à l’ouverture", "Auto-preload on open")}</span>
         <Switch label={t("Précharger ce niveau à l’ouverture", "Auto-preload this level on open")}
           on={auto} onChange={(on) => save(keys.auto, on ? "1" : "0")} />
       </div>
+      <ModelLink engine={engine} model={model} onClick={onAiSettings} />
     </section>
   );
 }

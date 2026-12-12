@@ -23,7 +23,7 @@ function when(ts: number): string {
 }
 
 export function Chat() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const lessonId = useApp((s) => s.lessonId);
   const list = useChat((s) => s.list);
   const thread = useChat((s) => s.thread);

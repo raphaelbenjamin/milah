@@ -45,7 +45,7 @@ type Filter = "all" | "text" | "audio" | "book" | "done";
 const BATCH: Record<LibraryView, number> = { large: 24, small: 48, list: 60 };
 
 export function Library() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const langSetting = useApp((s) => s.settings.lang);
   const version = useApp((s) => s.libraryVersion);
   const bump = useApp((s) => s.bumpLibrary);

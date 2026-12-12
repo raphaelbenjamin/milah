@@ -21,7 +21,7 @@ import type { Term, TermQuery } from "../lib/types";
 const PAGE = 60;
 
 export function Vocabulary() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const settings = useApp((s) => s.settings);
   const compact = useCompact();
   const toast = useApp((s) => s.toast);

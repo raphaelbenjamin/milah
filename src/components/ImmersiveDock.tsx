@@ -41,7 +41,7 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
   const openSettings = useApp((s) => s.openSettings);
   const setSetting = useApp((s) => s.setSetting);
   const refreshKnown = useApp((s) => s.refreshKnown);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const langs = useApp((s) => s.langs)();
   const chatBusy = useChat((s) => !!s.pending);
   const news = useDiscoverNews(lang);

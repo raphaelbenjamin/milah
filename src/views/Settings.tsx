@@ -13,7 +13,7 @@ import { openShortcuts } from "../lib/menu";
 import { count, formatNumber, t, type UiLang } from "../lib/i18n";
 import { LANGS, STARTERS, inLang, langInfo, langLower, starterCollection, theLang } from "../lib/langs";
 import { useDictStatus } from "../lib/dicts";
-import { LEVELS, levelName, openSource, unitsLabel, useLevel } from "../lib/discover";
+import { levelName, openSource, unitsLabel, useLevel } from "../lib/discover";
 import { useLingq } from "../lib/lingq";
 import { isIOS, isWindows } from "../lib/platform";
 import { PROFILES, useRecommendedProfile } from "../lib/profiles";
@@ -45,116 +45,85 @@ interface Tab {
   keys: string;
 }
 
-/** Les pages, dans l'ordre du menu, rangées par groupe. */
-const groups = (): { title: string | null; tabs: Tab[] }[] => [
+const settingsTabs = (): Tab[] => [
   {
-    title: null,
-    tabs: [
-      {
-        id: "profile",
-        icon: "user",
-        label: t("Profil", "Profile"),
-        keys: "profil nom prenom pseudo avatar photo image initiale teinte couleur motivation pourquoi apprendre centres interet passions loisirs accords feminin masculin chat icloud profile name first nickname picture photo initial hue color motivation why learning interests hobbies agreement feminine masculine gender",
-      },
-    ],
+    id: "profile",
+    icon: "user",
+    label: t("Profil", "Profile"),
+    keys: "profil nom prenom pseudo avatar photo image initiale teinte couleur motivation pourquoi apprendre centres interet passions loisirs accords feminin masculin chat icloud profile name first nickname picture photo initial hue color motivation why learning interests hobbies agreement feminine masculine gender",
   },
   {
-    title: null,
-    tabs: [
-      {
-        id: "general",
-        icon: "settings",
-        label: t("Général", "General"),
-        keys: "langue interface francais anglais theme apparence clair sombre systeme bibliotheque presentation cartes grandes petites liste finder tri language french english appearance light dark system library view cards large small list sort",
-      },
-    ],
+    id: "general",
+    icon: "settings",
+    label: t("Général", "General"),
+    keys: "langue interface francais anglais theme apparence clair sombre systeme bibliotheque presentation cartes grandes petites liste finder tri language french english appearance light dark system library view cards large small list sort",
   },
   {
-    title: t("Apprendre", "Learning"),
-    tabs: [
-      {
-        id: "langs",
-        icon: "globe",
-        label: t("Langues", "Languages"),
-        keys: "langues etudiees ajouter retirer dictionnaire hors ligne languages study add remove dictionary offline",
-      },
-      {
-        id: "reading",
-        icon: "book",
-        label: t("Apprentissage", "Learning"),
-        keys:
-          "lecture page pages defilement mise en page police taille texte couleur papier sepia crepuscule nuit encre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color paper sepia dusk night ink line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa apprentissage learning sauvegarder clips training progress pronunciation",
-      },
-      {
-        id: "voice",
-        icon: "speaker",
-        label: t("Voix", "Voice"),
-        keys: "voix naturelle supertonic systeme lecture a voix haute prononciation audio natural voice system read aloud pronunciation speech",
-      },
-      {
-        id: "discover",
-        icon: "sparkle",
-        label: t("Découvrir", "Discover"),
-        keys: "decouvrir sources niveau a1 a2 b1 b2 c1 chaque jour podcasts videos articles chansons musique recherche youtube lemmes mots differents discover level daily songs music search lemmas",
-      },
-      {
-        id: "podcasts",
-        icon: "podcast",
-        label: t("Podcasts", "Podcasts"),
-        keys: "podcasts podcast gemini notebook notebooklm google ai studio cle api voix creer sur mesure sujet niveau duree key voices create custom topic level length",
-      },
-    ],
+    id: "langs",
+    icon: "globe",
+    label: t("Langues", "Languages"),
+    keys: "langues etudiees ajouter retirer dictionnaire hors ligne languages study add remove dictionary offline",
   },
   {
-    title: t("Sur ce Mac", "On this Mac"),
-    tabs: [
-      {
-        id: "ai",
-        icon: "cpu",
-        label: t("IA", "AI"),
-        keys: "ia locale modele modeles qwen whisper asr transcription traduction chat expliquer explain tutor profil leger equilibre maximum telecharger en ligne api cle fournisseur deepseek gemini nvidia nemotron gratuit mistral openai chatgpt claude anthropic openrouter ollama lm studio serveur abonnement carte graphique gpu vulkan processeur nvidia geforce amd radeon intel local ai model models translation profile light balanced download online key provider free server subscription graphics card processor",
-      },
-      {
-        id: "videos",
-        icon: "video",
-        label: t("Vidéos en ligne", "Online videos"),
-        keys: "videos en ligne youtube dailymotion navigateur cookies yt-dlp composants online videos browser components",
-      },
-    ],
+    id: "reading",
+    icon: "book",
+    label: t("Apprentissage", "Learning"),
+    keys:
+      "lecture page pages defilement mise en page police taille texte couleur papier sepia crepuscule nuit encre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color paper sepia dusk night ink line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa apprentissage learning sauvegarder clips training progress pronunciation",
   },
   {
-    title: t("Vos données", "Your data"),
-    tabs: [
-      {
-        id: "backup",
-        icon: "cloud",
-        label: t("Sauvegarde et synchro", "Backup & sync"),
-        keys: "sauvegarde icloud drive dropbox google drive onedrive box proton pcloud nextcloud nuage cloud dossier cle usb disque emplacement restaurer historique audio videos synchroniser synchronisation fusionner appareils iphone ipad mac backup folder usb disk location restore history sync merge devices",
-      },
-      {
-        id: "storage",
-        icon: "disk",
-        label: t("Stockage", "Storage"),
-        keys: "stockage espace disque place occupee go mo videos sons audio compression compresser alleger allegement leger lourd hevc h265 aac mono qualite originale compacte 720p 1080p modeles dictionnaires storage disk space used compress lighten lighter heavy quality original compact models dictionaries",
-      },
-      {
-        id: "lingq",
-        icon: "import",
-        label: "LingQ",
-        keys: "lingq import cle api vocabulaire lecons key vocabulary lessons",
-      },
-    ],
+    id: "voice",
+    icon: "speaker",
+    label: t("Voix", "Voice"),
+    keys: "voix naturelle supertonic systeme lecture a voix haute prononciation audio natural voice system read aloud pronunciation speech",
   },
   {
-    title: null,
-    tabs: [
-      {
-        id: "about",
-        icon: "info",
-        label: t("À propos", "About"),
-        keys: "a propos version mises a jour nouveautes visite guidee guide raccourcis clavier touches accueil credits dossier donnees about updates what's new whats new tour keyboard shortcuts keys welcome credits data folder code source logiciel libre licence gpl github source code free software license open source",
-      },
-    ],
+    id: "discover",
+    icon: "sparkle",
+    label: t("Découvrir", "Discover"),
+    keys: "decouvrir sources niveau a1 a2 b1 b2 c1 chaque jour podcasts videos articles chansons musique recherche youtube lemmes mots differents discover level daily songs music search lemmas",
+  },
+  {
+    id: "podcasts",
+    icon: "podcast",
+    label: t("Podcasts", "Podcasts"),
+    keys: "podcasts podcast gemini notebook notebooklm google ai studio cle api voix creer sur mesure sujet niveau duree key voices create custom topic level length",
+  },
+  {
+    id: "ai",
+    icon: "cpu",
+    label: t("IA", "AI"),
+    keys: "ia locale tuteur insight explore prechargement preload moteur engine simplification modele modeles qwen whisper asr transcription traduction chat expliquer explain tutor profil leger equilibre maximum telecharger en ligne api cle fournisseur deepseek gemini nvidia nemotron gratuit mistral openai chatgpt claude anthropic openrouter ollama lm studio serveur abonnement carte graphique gpu vulkan processeur nvidia geforce amd radeon intel local ai model models translation profile light balanced download online key provider free server subscription graphics card processor",
+  },
+  {
+    id: "videos",
+    icon: "video",
+    label: t("Vidéos en ligne", "Online videos"),
+    keys: "videos en ligne youtube dailymotion navigateur cookies yt-dlp composants online videos browser components",
+  },
+  {
+    id: "backup",
+    icon: "cloud",
+    label: t("Sauvegarde et synchro", "Backup & sync"),
+    keys: "sauvegarde importer copie bibliotheque import library copy icloud drive dropbox google drive onedrive box proton pcloud nextcloud nuage cloud dossier cle usb disque emplacement restaurer historique audio videos synchroniser synchronisation fusionner appareils iphone ipad mac backup folder usb disk location restore history sync merge devices",
+  },
+  {
+    id: "storage",
+    icon: "disk",
+    label: t("Stockage", "Storage"),
+    keys: "stockage espace disque place occupee go mo videos sons audio compression compresser alleger allegement leger lourd hevc h265 aac mono qualite originale compacte 720p 1080p modeles dictionnaires storage disk space used compress lighten lighter heavy quality original compact models dictionaries",
+  },
+  {
+    id: "lingq",
+    icon: "import",
+    label: "LingQ",
+    keys: "lingq import cle api vocabulaire lecons key vocabulary lessons",
+  },
+  {
+    id: "about",
+    icon: "info",
+    label: t("À propos", "About"),
+    keys: "a propos version mises a jour nouveautes visite guidee guide raccourcis clavier touches accueil credits dossier donnees about updates what's new whats new tour keyboard shortcuts keys welcome credits data folder code source logiciel libre licence gpl github source code free software license open source",
   },
 ];
 
@@ -182,10 +151,11 @@ function useBadges(): Partial<Record<SettingsTab, "busy" | "warn" | "light">> {
   const lingq = useLingq((s) => s.phase === "importing");
   const online = useOnline();
   const chatgptReady = useApp((s) => !!s.settings.online_key_chatgpt);
+  const usesChatGpt = useApp((s) => s.settings.translation_preload_engine === "chatgpt" || s.settings.online_deep_explain_engine === "chatgpt");
   // rien pour traduire ni converser : ni modèle sur ce Mac, ni IA en ligne prête pour les deux
   const noLlm = models.length > 0 && !models.some((m) => m.kind === "llm" && m.installed) && !(online.ready && online.words && online.chat);
   return {
-    ai: downloading ? "busy" : noLlm || (online.on && !online.ready) || (online.explain && !chatgptReady) ? "warn" : undefined,
+    ai: downloading ? "busy" : noLlm || (online.on && !online.ready) || ((online.explain || usesChatGpt) && !chatgptReady) ? "warn" : undefined,
     backup: backupError ? "warn" : undefined,
     lingq: lingq ? "busy" : undefined,
   };
@@ -199,7 +169,7 @@ function ProfileNavItem({ on, onClick, focusable }: { on: boolean; onClick(): vo
       <Avatar size={30} />
       <span className="set-nav-label">
         <strong>{me.name || t("Votre profil", "Your profile")}</strong>
-        <small>{me.name ? t("Profil", "Profile") : t("Profil", "Profile")}</small>
+        {me.name && <small>{t("Profil", "Profile")}</small>}
       </span>
     </button>
   );
@@ -215,8 +185,7 @@ export function Settings() {
   const mainRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const badges = useBadges();
-  const all = groups();
-  const tabs = all.flatMap((g) => g.tabs);
+  const tabs = settingsTabs();
   const current = tabs.find((x) => x.id === tab) ?? tabs[0];
   const found = query.trim() ? tabs.filter((x) => matches(x, query)) : tabs;
 
@@ -449,7 +418,7 @@ function DictNote({ code }: { code: LangCode }) {
 
 function LangsPane() {
   const setSetting = useApp((s) => s.setSetting);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const langs = useApp((s) => s.langs)();
   const refreshKnown = useApp((s) => s.refreshKnown);
   const bump = useApp((s) => s.bumpLibrary);
@@ -557,7 +526,7 @@ function VoicePane() {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const models = useApp((s) => s.models);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const voiceKey = `voice_${lang}`;
 
@@ -658,10 +627,10 @@ function VoicePane() {
 
 /** Réglages › Découvrir : la lecture quotidienne des sources, et le niveau de la langue active. */
 function DiscoverPane() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const auto = useApp((s) => s.settings.discover_auto) !== "0";
   const setSetting = useApp((s) => s.setSetting);
-  const { level, auto: estimatedLevel, estimated, estimate, setLevel } = useLevel(lang);
+  const { level, auto: estimatedLevel, estimated, estimate } = useLevel(lang);
   const forms = count(estimate.forms, "mot connu", "mots connus", "known word", "known words");
   return (
     <Section
@@ -684,15 +653,14 @@ function DiscoverPane() {
                 : t(`Choisi par vous (estimé : ${levelName(estimated)})`, `Chosen by you (estimated: ${levelName(estimated)})`)}
             </span>
           </div>
-          <Segmented
-            id="set-level"
-            label={t("Niveau", "Level")}
-            value={String(level)}
-            onChange={(v) => setLevel(Number(v) === estimated ? null : Number(v))}
-            options={LEVELS.map((name, i) => ({ value: String(i + 1), label: name }))}
-          />
+          <button type="button" className="btn sm soft" onClick={() => useApp.getState().go("discover")}>
+            {levelName(level)} · {t("Modifier dans Découvrir", "Change in Discover")}
+          </button>
         </div>
-        <LevelExplained lang={lang} forms={forms} />
+        <details className="level-details">
+          <summary>{t("Comment le niveau est estimé", "How the estimate works")}</summary>
+          <LevelExplained lang={lang} forms={forms} />
+        </details>
       </div>
     </Section>
   );
@@ -839,46 +807,49 @@ function AiPane() {
   return (
     <>
       <OnlineSection />
-      <Section title={t("Profils des modèles", "Model profiles")}>
-        <div className="set-card">
-          {PROFILES.map((profile) => (
-            <button type="button" className="set-row model-choice" key={profile.id}
-              aria-pressed={activeProfile === profile.id} onClick={() => pickProfile(profile.id)}>
-              <span className="grow">
-                <strong>{profile.name}</strong>
-                <span>{profile.desc}</span>
-              </span>
-              <span className="muted num">
-                {formatBytes(profile.size)}
-                {isIOS && profile.id === advised && t(" · Conseillé", " · Recommended")}
-              </span>
-              {activeProfile === profile.id && <Icon name="check" size={16} />}
-            </button>
-          ))}
-        </div>
-      </Section>
-      {isWindows && <GpuSection />}
-      <Section title={t("Modèles locaux", "Local models")} note={t("Les fonctions réglées sur Modèle local partagent le modèle de langue sélectionné.", "Features set to Local model share the selected language model.")}>
-        <div className="set-card">{lines("llm")}</div>
-      </Section>
-      <Section title={t("Transcription audio et vidéo", "Audio and video transcription")} note={t("Whisper transcrit et synchronise les mots avec le son.", "Whisper transcribes speech and aligns each word with the audio.")}>
-        <div className="set-card">{lines("asr")}</div>
-      </Section>
-      <Section
-        title={t("Texte des transcriptions", "Transcript text")}
-        note={
-          t(
-            "Un modèle facultatif peut améliorer le texte pendant que Whisper synchronise les mots. Qwen3-ASR prend en charge 15 langues et Parakeet 18 langues européennes.",
-            "An optional model can improve the transcript while Whisper aligns the words. Qwen3-ASR supports 15 languages and Parakeet supports 18 European languages.",
-          ) +
-          " " +
-          (writer
-            ? t(`${capital(inLang(lang))}, ${shortName(writer)} écrit le texte.`, `${capital(inLang(lang))}, ${shortName(writer)} writes the text.`)
-            : t(`${capital(inLang(lang))}, Whisper écrit seul le texte.`, `${capital(inLang(lang))}, Whisper writes the text alone.`))
-        }
-      >
-        <div className="set-card">{lines("asrtext")}</div>
-      </Section>
+      <details className="model-details">
+        <summary>{t("Modèles locaux et transcription", "Local models and transcription")}</summary>
+        <Section title={t("Profils des modèles", "Model profiles")}>
+          <div className="set-card">
+            {PROFILES.map((profile) => (
+              <button type="button" className="set-row model-choice" key={profile.id}
+                aria-pressed={activeProfile === profile.id} onClick={() => pickProfile(profile.id)}>
+                <span className="grow">
+                  <strong>{profile.name}</strong>
+                  <span>{profile.desc}</span>
+                </span>
+                <span className="muted num">
+                  {formatBytes(profile.size)}
+                  {isIOS && profile.id === advised && t(" · Conseillé", " · Recommended")}
+                </span>
+                {activeProfile === profile.id && <Icon name="check" size={16} />}
+              </button>
+            ))}
+          </div>
+        </Section>
+        {isWindows && <GpuSection />}
+        <Section title={t("Modèles locaux", "Local models")} note={t("Les fonctions réglées sur Modèle local partagent le modèle de langue sélectionné.", "Features set to Local model share the selected language model.")}>
+          <div className="set-card">{lines("llm")}</div>
+        </Section>
+        <Section title={t("Transcription audio et vidéo", "Audio and video transcription")} note={t("Whisper transcrit et synchronise les mots avec le son.", "Whisper transcribes speech and aligns each word with the audio.")}>
+          <div className="set-card">{lines("asr")}</div>
+        </Section>
+        <Section
+          title={t("Texte des transcriptions", "Transcript text")}
+          note={
+            t(
+              "Un modèle facultatif peut améliorer le texte pendant que Whisper synchronise les mots. Qwen3-ASR prend en charge 15 langues et Parakeet 18 langues européennes.",
+              "An optional model can improve the transcript while Whisper aligns the words. Qwen3-ASR supports 15 languages and Parakeet supports 18 European languages.",
+            ) +
+            " " +
+            (writer
+              ? t(`${capital(inLang(lang))}, ${shortName(writer)} écrit le texte.`, `${capital(inLang(lang))}, ${shortName(writer)} writes the text.`)
+              : t(`${capital(inLang(lang))}, Whisper écrit seul le texte.`, `${capital(inLang(lang))}, Whisper writes the text alone.`))
+          }
+        >
+          <div className="set-card">{lines("asrtext")}</div>
+        </Section>
+      </details>
     </>
   );
 }

@@ -45,7 +45,7 @@ export function Sidebar() {
   const downloads = useApp((s) => s.downloads);
   const libraryVersion = useApp((s) => s.libraryVersion);
   const settings = useApp((s) => s.settings);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const langs = useApp((s) => s.langs)();
   const dict = useDictStatus(lang);
   const setSetting = useApp((s) => s.setSetting);

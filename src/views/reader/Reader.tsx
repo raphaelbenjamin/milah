@@ -31,7 +31,7 @@ import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreferences, tutorSettingsKey, type TranslationPreloadEngine, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
+import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreferences, tutorSettingsKey, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
@@ -407,8 +407,6 @@ export function Reader() {
   const translationEngine = settings.translation_preload_engine === "chatgpt" ? "chatgpt" : "local";
   const translationModel = settings.online_model_chatgpt_preload || settings.online_model_chatgpt;
   const translationCount = translationPreloadCount(settings);
-  const chooseTranslationEngine = (engine: TranslationPreloadEngine) =>
-    void setSetting("translation_preload_engine", engine).catch((error) => toast(errorText(error), "error"));
   const tutorSlot = useRef<"quick" | "deep" | null>(null);
   const [activeTutor, setActiveTutor] = useState<"quick" | "deep" | null>(null);
   const acquireTutor = useCallback((depth: "quick" | "deep") => {
@@ -2416,8 +2414,8 @@ ${question}` : question);
                 data-reader-display
                 onClick={() => setLookOpen((v) => !v)}
                 aria-expanded={lookOpen}
-                aria-label={t("Affichage : police, taille, couleur, mise en page", "Display: font, size, color, layout")}
-                title={t("Affichage : police, taille, couleur, mise en page", "Display: font, size, color, layout")}
+                aria-label={t("Page, audio et étude", "Page, playback and study")}
+                title={t("Page, audio et étude", "Page, playback and study")}
               >
                 <span className="aa">
                   A<small>a</small>
@@ -2430,7 +2428,6 @@ ${question}` : question);
             hasText={!!pageText.trim()}
             simplify={() => setSimplify(true)}
             translationEngine={translationEngine}
-            onTranslationEngine={chooseTranslationEngine}
             paged={paged}
             translationModel={translationModel}
             tutors={{ quick: quickTutor, deep: deepTutor }}
@@ -2440,8 +2437,8 @@ ${question}` : question);
               stop: translations.stop,
               enabled: translations.enabled,
               savedCount: translationCount,
-              start: (count) => {
-                translations.start(count);
+              start: translations.start,
+              saveCount: (count) => {
                 void setSetting("translation_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
               },
             }}

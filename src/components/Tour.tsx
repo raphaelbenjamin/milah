@@ -756,7 +756,7 @@ const WHY: Partial<Record<LangCode, Why>> = {
 
 /** Le dictionnaire donne tous les sens ; le modèle lit la phrase et choisit le bon. */
 function SceneWhy({ still }: { still: boolean }) {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const code: LangCode = WHY[lang] ? lang : "it";
   const w = WHY[code]!;
   const senses = isEn() ? w.senses.en : w.senses.fr;

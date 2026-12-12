@@ -160,7 +160,7 @@ export function ImportSheet() {
   const linkToOpen = useApp((s) => s.importUrl);
   const tabToOpen = useApp((s) => s.importTab);
   const close = useApp((s) => s.closeImport);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const info = useApp((s) => s.info);
   const models = useApp((s) => s.models);
   const downloads = useApp((s) => s.downloads);

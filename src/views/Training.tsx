@@ -28,7 +28,7 @@ type ClipTarget = { term: string; clip: LessonClip };
 type RecallFilter = "all" | "unchecked" | "checked";
 
 export function Training() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const [lightning, setLightning] = useState(false);
   return lightning
     ? <LightningCards key={lang} lang={lang} onBack={() => setLightning(false)} />

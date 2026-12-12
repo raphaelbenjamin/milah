@@ -34,7 +34,7 @@ const SAMPLES: Partial<Record<LangCode, Sample>> = {
   en: { text: "The morning light drifts softly into the room.", st: [4, 0, 2, 0, 4, 4, 4, 0], tap: 3, fr: "glisse", en: "floats gently" },
 };
 
-/** La phrase d'exemple de la langue étudiée, sinon l'italienne (aussi l'aperçu de Réglages › Lecture). */
+/** La phrase d'exemple de la langue étudiée, sinon l'italienne. */
 export function sampleFor(lang: LangCode): { lang: LangCode; sample: Sample } {
   return SAMPLES[lang] ? { lang, sample: SAMPLES[lang]! } : { lang: "it", sample: SAMPLES.it! };
 }
@@ -370,7 +370,7 @@ export function Guide() {
   const open = useApp((s) => s.guide);
   const close = useApp((s) => s.closeGuide);
   const openSettings = useApp((s) => s.openSettings);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const still = !!useReducedMotion();
   const [card, setCard] = useState(0);
   const list = cards();

@@ -1,12 +1,12 @@
 //! milah-whisper : transcription locale avec horodatage par mot.
 //!
-//! Lancé par Lumen comme processus séparé (whisper.cpp et llama.cpp embarquent
+//! Lancé par Milah comme processus séparé (whisper.cpp et llama.cpp embarquent
 //! chacun leur propre copie de ggml, qu'on ne peut pas lier dans le même binaire).
 //!
 //! Usage : milah-whisper <modèle.bin> <fichier audio/vidéo> <code langue> [--pcm <sortie.f32>] [--cpu]
 //! `--pcm` : enregistre aussi le son décodé (mono, 16 kHz, f32 petit-boutiste),
-//! que Lumen confie ensuite à Qwen3-ASR sans avoir à décoder le fichier.
-//! `--cpu` : le processeur seul (choisi dans Lumen, sous Windows) ; sinon la carte
+//! que Milah confie ensuite à Qwen3-ASR sans avoir à décoder le fichier.
+//! `--cpu` : le processeur seul (choisi dans Milah, sous Windows) ; sinon la carte
 //! graphique (Metal sur Mac, Vulkan sous Windows) si elle est là et a la place.
 //! Sortie (stdout, une ligne JSON par événement) :
 //!   {"type":"stage","stage":"decode"}

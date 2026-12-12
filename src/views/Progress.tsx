@@ -31,7 +31,7 @@ function formatValue(v: number, m: Metric): string {
 }
 
 export function Progress() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const why = useApp((s) => (s.settings.user_why ?? "").trim());
   const [st, setSt] = useState<Stats | null>(null);
   const [period, setPeriod] = useState<Period>("day");

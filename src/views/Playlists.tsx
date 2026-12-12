@@ -30,7 +30,7 @@ function subtitleOf(l: LessonSummary, inBook = false): string {
 }
 
 export function Playlists() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const version = useApp((s) => s.libraryVersion);
   const playlistId = useApp((s) => s.playlistId);
   const openPlaylist = useApp((s) => s.openPlaylist);
@@ -201,7 +201,7 @@ async function markPlaylist(p: Playlist, ls: LessonSummary[], read: boolean) {
 // ---------- toutes les playlists ----------
 
 function PlaylistsHome({ lists, all, onCreate, onDelete }: { lists: Playlist[] | null; all: LessonSummary[] | null; onCreate(): void; onDelete(p: Playlist): void }) {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   return (
     <>
       <WindowBar hideTitle>
@@ -319,7 +319,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
   const openPlaylist = useApp((s) => s.openPlaylist);
   const openLesson = useApp((s) => s.openLesson);
   const bump = useApp((s) => s.bumpLibrary);
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const toast = useApp((s) => s.toast);
   const ls = useMemo(() => lessonsOf(p, all), [p, all]);
   const byId = useMemo(() => new Map(ls.map((l) => [l.id, l])), [ls]);

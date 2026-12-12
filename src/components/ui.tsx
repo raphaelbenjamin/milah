@@ -284,6 +284,8 @@ export function Menu({
   const ref = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
+  // A shelf can contain dozens of idle menus. Only mount a portal while visible or exiting.
+  const [present, setPresent] = useState(open);
   const [spot, setSpot] = useState<MenuSpot | null>(null);
   const place = useCallback(() => {
     const a = ref.current?.getBoundingClientRect();
@@ -308,6 +310,7 @@ export function Menu({
       : { top, left, up, maxHeight }));
   }, [align]);
   useLayoutEffect(() => {
+    if (open) setPresent(true);
     if (open && !document.documentElement.classList.contains("compact")) place();
     else setSpot(null);
   }, [open, place]);
@@ -362,8 +365,8 @@ export function Menu({
     return (
       <div ref={ref} className={`menu-anchor ${open ? "open" : ""}`} style={{ position: "relative" }}>
         {anchor}
-        {createPortal(
-          <AnimatePresence>
+        {(open || present) && createPortal(
+          <AnimatePresence onExitComplete={() => setPresent(false)}>
             {open && (
               <motion.div key="scrim" className="m-scrim menu-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
             )}
@@ -394,8 +397,8 @@ export function Menu({
   return (
     <div ref={ref} className={`menu-anchor ${open ? "open" : ""}`} style={{ position: "relative" }}>
       {anchor}
-      {createPortal(
-        <AnimatePresence>
+      {(open || present) && createPortal(
+        <AnimatePresence onExitComplete={() => setPresent(false)}>
           {open && (
             <motion.div
               ref={box}

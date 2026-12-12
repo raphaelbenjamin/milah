@@ -22,7 +22,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
   const pending = useChat((s) => s.pending);
   const error = useChat((s) => s.error);
   const draftLesson = useChat((s) => s.draftLesson);
-  const appLang = useApp((s) => s.lang)();
+  const appLang = useApp((s) => s.lang());
   const lang = useChat((s) => s.lang) ?? appLang;
   const openSettings = useApp((s) => s.openSettings);
   const onlineChat = useOnline().chat;

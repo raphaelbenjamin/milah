@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../components/Icon";
-import { Orb, Sheet, Switch } from "../components/ui";
+import { Orb, Sheet } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { openSource } from "../lib/discover";
 import { t } from "../lib/i18n";
@@ -10,12 +10,11 @@ import { latency, onlineProviders, useChatGpt, useOnline, type OnlineProvider } 
 import { isIOS } from "../lib/platform";
 import { useApp } from "../lib/store";
 import type { ChatGptModelCatalog, OnlineCheck } from "../lib/types";
-import { translationPreloadCount } from "./reader/pagePreload";
+import { tutorDepthLabel, tutorPreferences } from "./reader/pagePreload";
 
 /* Réglages › IA : où travaille l'IA (sur ce Mac ou en ligne), et l'IA en ligne :
    fournisseur, clé vérifiée, modèle, ce qu'elle prend en charge. */
 
-const TILE = { type: "spring", stiffness: 520, damping: 40 } as const;
 const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { type: "spring" as const, stiffness: 320, damping: 30 } };
 
 /** Liste des modèles gardée à la dernière vérification (réglage `online_models_<id>`). */
@@ -300,7 +299,8 @@ function useChatGptControls(enabled: boolean, words: boolean) {
     const value = settings[key] ?? "";
     const options = catalog?.models ?? [];
     const missing = !!value && !options.some((option) => option.id === value);
-    const defaultName = options.find((option) => option.id === model)?.name ?? model;
+    const fallback = key === "online_model_chatgpt_deep_explain" ? settings.online_model_chatgpt_explain || model : model;
+    const defaultName = options.find((option) => option.id === fallback)?.name ?? fallback;
     return (
       <div className="online-model">
         <select className="select" aria-label={label} value={value} disabled={!!busy || loading || !options.length}
@@ -410,7 +410,7 @@ function useChatGptControls(enabled: boolean, words: boolean) {
 
       {/* dans le document : la page des Réglages garde un filtre de son entrée, qui
           calerait la fenêtre sur la page déroulée et non sur l'écran */}
-      {createPortal(
+      {welcome && createPortal(
         <Sheet
           open={welcome}
           onClose={() => {
@@ -460,12 +460,9 @@ function OnlineFeatureSettings() {
   const p = st.provider;
   const chatgptProvider = st.on && p.id === "chatgpt";
   const batchPreload = settings.translation_preload_engine === "chatgpt";
-  const autoPreload = settings.translation_preload_on_open === "1";
   const showAccount = batchPreload || st.explain || settings.online_deep_explain_engine === "chatgpt" || chatgptProvider || !!settings.online_key_chatgpt;
   const chatgpt = useChatGptControls(showAccount, chatgptProvider && st.words);
   const online = useOnlineControls(p);
-  const installed = useApp((s) => s.models).filter((model) => model.kind === "llm" && model.installed);
-  const localModel = installed.find((model) => model.id === (settings.llm_model ?? "qwen3.5-2b")) ?? installed[0];
   const saved = p.id === "custom" ? !!settings.online_url?.trim() : !!settings[p.keySetting]?.trim();
   const local = t("Modèle local", "Local model");
   const provider = t(`Fournisseur · ${p.name}`, `Provider · ${p.name}`);
@@ -483,7 +480,7 @@ function OnlineFeatureSettings() {
       key: "translation_preload_engine",
       modelKey: "online_model_chatgpt_preload",
       title: t("Préchargement des traductions", "Translation preload"),
-      description: t("Prépare les mots nouveaux et en cours. ChatGPT les traduit par lots.", "Prepare translations for New and Learning words. ChatGPT translates them in batches."),
+      description: t("Mots nouveaux et en apprentissage.", "New and Learning words."),
       value: batchPreload ? "chatgpt" : "local",
       remote: "chatgpt",
       label: "ChatGPT",
@@ -491,12 +488,20 @@ function OnlineFeatureSettings() {
     {
       key: "online_chat_engine",
       modelKey: "online_model_chatgpt_chat",
-      title: t("Chat IA et simplification", "AI chat and text simplification"),
+      title: t("Chat et simplification", "Chat and simplification"),
       description: t("Conversations et réécriture des leçons.", "Conversations and lesson rewrites."),
       value: st.chat ? "provider" : "local",
       remote: "provider",
       label: provider,
     },
+    ...(["quick", "deep"] as const).map((depth) => {
+      const { keys, engine } = tutorPreferences(settings, depth);
+      return {
+        key: keys.engine, modelKey: keys.model, value: engine, remote: "chatgpt", label: "ChatGPT",
+        title: t(`Tuteur · ${tutorDepthLabel(depth)}`, `Tutor · ${tutorDepthLabel(depth)}`),
+        description: "",
+      };
+    }),
   ];
 
   return (
@@ -508,7 +513,7 @@ function OnlineFeatureSettings() {
             <div className="set-row ai-route ai-feature-row" key={key}>
               <span className="grow">
                 <strong>{title}</strong>
-                <span>{description}</span>
+                {description && <span>{description}</span>}
               </span>
               <div className="ai-feature-controls">
                 <select className="select" aria-label={t(`Moteur · ${title}`, `Engine · ${title}`)} value={value}
@@ -516,45 +521,16 @@ function OnlineFeatureSettings() {
                   <option value="local">{local}</option>
                   <option value={remote}>{label}</option>
                 </select>
-                {value === "local" ? (
-                  <select className="select" aria-label={t(`Modèle local partagé · ${title}`, `Shared local model · ${title}`)}
-                    value={localModel?.id ?? ""} disabled={!localModel}
-                    onChange={(e) => void setSetting("llm_model", e.target.value)}>
-                    {!localModel && <option value="">{t("Aucun modèle installé", "No model installed")}</option>}
-                    {installed.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
-                  </select>
-                ) : remote === "chatgpt" || chatgptProvider
-                  ? chatgpt.modelControl(modelKey, t(`Modèle · ${title}`, `Model · ${title}`))
-                  : online.modelControl(t(`Modèle partagé · ${title}`, `Shared model · ${title}`))}
+                {value !== "local" && (remote === "chatgpt" || chatgptProvider) &&
+                  chatgpt.modelControl(modelKey, t(`Modèle · ${title}`, `Model · ${title}`))}
               </div>
             </div>
           ))}
-          <div className="set-row">
-            <span className="grow">
-              <strong>{t("Précharger les traductions à l’ouverture", "Preload translations when opening a lesson")}</strong>
-              <span>{t("Utilise le nombre de pages défini dans le menu IA du lecteur.", "Uses the pages-ahead count in the reader’s AI menu.")}</span>
-            </span>
-            <Switch on={autoPreload} onChange={(on) => void setSetting("translation_preload_on_open", on ? "1" : "0")}
-              label={t("Précharger les traductions à l’ouverture", "Preload translations when opening a lesson")} />
-          </div>
-          {autoPreload && (
-            <label className="set-row ai-route">
-              <span className="grow"><strong>{t("Pages suivantes", "Pages ahead")}</strong></span>
-              <input className="select" type="number" min="0" step="1" value={translationPreloadCount(settings)}
-                onChange={(e) => {
-                  const count = e.target.valueAsNumber;
-                  if (Number.isSafeInteger(count) && count >= 0) void setSetting("translation_preload_ahead", String(count));
-                }} style={{ width: "6ch" }} />
-            </label>
-          )}
         </div>
-        <p>{t("Les fonctions locales partagent un modèle. Pour les autres fournisseurs, la traduction instantanée et le chat partagent le modèle du fournisseur.", "Local features share one model. With providers other than ChatGPT, instant translation and chat share the provider’s model.")}</p>
-        <p>{t("Configurez les niveaux du tuteur dans Lecteur › Outils IA › Tuteur.", "Configure both Tutor levels in Reader › AI tools › Tutor.")}</p>
-        {batchPreload && (
-          <p>{t(
-            "Le préchargement envoie à ChatGPT les mots sélectionnés et leurs phrases de contexte.",
-            "Preloading sends the selected words and their surrounding sentences to ChatGPT.",
-          )}</p>
+        <p>{t("Réglez le préchargement dans le lecteur sous Outils IA.", "Choose when and how much to preload in the reader’s AI tools.")}</p>
+        {(batchPreload || st.explain || settings.online_deep_explain_engine === "chatgpt") && (
+          <p>{t("ChatGPT reçoit les mots sélectionnés et leurs phrases de contexte.",
+            "ChatGPT receives selected words and their surrounding sentences.")}</p>
         )}
       </section>
 
@@ -572,22 +548,14 @@ function OnlineFeatureSettings() {
       {st.on && (
         <section className="set-section">
           <h3>{t("Fournisseur en ligne", "Online provider")}</h3>
-          <p>{t("Utilisé par la traduction ou le chat lorsque vous choisissez Fournisseur.", "Used for translation or chat when you select Provider.")}</p>
-          <div className="places online-places" role="radiogroup" aria-label={t("Fournisseur en ligne", "Online provider")}>
-            {onlineProviders().map((x) => {
-              const on = x.id === p.id;
-              const has = x.id === "custom" ? !!settings.online_url?.trim() : !!settings[x.keySetting]?.trim();
-              return (
-                <button key={x.id} role="radio" aria-checked={on} className={`place ${on ? "on" : ""}`} onClick={() => void setSetting("online_provider", x.id)} title={x.name}>
-                  {on && <motion.span layoutId="online-provider" className="look-ring" transition={TILE} />}
-                  <span className={`place-glyph ${x.mark ? "mono" : ""}`}>{x.mark || <Icon name="link" size={18} />}</span>
-                  <strong>{x.name}</strong>
-                  <span className="place-note">
-                    {has ? (x.id === "custom" ? t("Adresse enregistrée", "Address saved") : x.id === "chatgpt" ? t("Connecté", "Connected") : t("Clé enregistrée", "Key saved")) : x.note}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="set-row">
+            <label htmlFor="online-provider" className="grow">
+              <strong>{t("Fournisseur", "Provider")}</strong>
+              <span>{p.note}</span>
+            </label>
+            <select id="online-provider" className="select" value={p.id} onChange={(e) => void setSetting("online_provider", e.target.value)}>
+              {onlineProviders().map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+            </select>
           </div>
           {!chatgptProvider && (
             <div className="set-card">
@@ -596,6 +564,7 @@ function OnlineFeatureSettings() {
                   <strong>{p.name}</strong>
                   <span>{p.about}</span>
                 </div>
+                {online.modelControl(t("Modèle partagé", "Shared model"))}
                 {saved && p.id !== "gemini" && (
                   <button className="btn sm ghost" onClick={() => {
                     void setSetting(p.keySetting, "");

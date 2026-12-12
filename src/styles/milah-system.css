@@ -3306,3 +3306,9 @@
     animation: none;
   }
 }
+
+[data-reduce-transparency="1"] .app.immersive .look-pop:is(.reader-preferences, .page-ai-pop) {
+  background: var(--milah-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
