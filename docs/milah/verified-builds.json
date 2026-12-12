@@ -298,5 +298,82 @@
       "index-Dd1Ok87y.css"
     ],
     "evidence": "Canonical Milah.app packages podcast new-word counts in Library (gallery and list views), the unified Liquid Glass Queue icon extending the bottom dock to the right of + Import (covering imports, preloaded translations with live progress, and preloaded Long Timelines, removing the desktop bottom-right Umbra remnant), and the top-left Back-to-Library arrow across all non-Library pages. Strict deep signature, bundle ID, executable timestamp, exact source revision, and embedded assets verified. TypeScript/Vite build, nine JS Reader tests, and release bundle passed. Native interaction awaits user review."
+  },
+  {
+    "revision": "d6de1660c4f4026bfde3cff643f9c179e710c902+working-tree",
+    "sha256": "eff06103c2f9fd2243052e05c7dc32d6e60fc12f663201a8f852fc00968180ec",
+    "executableModifiedAt": "2026-12-10T16:28:34.721Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-B3tON0K2.js",
+      "index-Dd1Ok87y.css"
+    ],
+    "evidence": "Canonical Milah.app (110.47 MiB) adds automatic bidirectional Cloudflare Workers + D1 sync in Rust (mobile_sync.rs background 15s poll + 6s focus sync, 0600 mobile-sync.json credentials, guarded record-level SQLite pull + live open Reader refresh via libraryVersion, and incremental lesson/gloss/term/pin push with Rust jieba tokenization) and the Automatic Cloudflare Sync settings card in Settings > Backup. Strict deep signature, bundle ID, executable timestamp, SHA-256, and embedded assets verified. TypeScript/Vite build, Mobile PWA build, 2 Rust mobile_sync tests, 1 JS sync round-trip test, and 9 JS Reader tests passed. Milah was left closed; native interaction awaits user review."
+  },
+  {
+    "revision": "d6de1660c4f4026bfde3cff643f9c179e710c902+working-tree-batched-sync",
+    "sha256": "61b9a08b9d157a44096452c084c3f4243ae8eafd170309f541651d2a7cff0560",
+    "executableModifiedAt": "2026-12-10T17:54:38.653Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-B3tON0K2.js",
+      "index-Dd1Ok87y.css"
+    ],
+    "evidence": "Canonical Milah.app (110.40 MiB) optimizes mobile_sync.rs to load tcache into memory once per pass, save mobile-sync.json and emit live mobile-sync status after every pushed lesson, chunk term/pin pushes at 160 rows with 60s timeout, and backfill 10 lessons every 4s until caught up (paired with batched D1 upserts in mobile-sync/src/syncCore.mjs). Strict deep signature, bundle ID, executable timestamp, SHA-256, and embedded assets verified. 2 Rust mobile_sync tests and 1 JS round-trip sync test passed. Reopened explicitly per user request."
+  },
+  {
+    "revision": "d6de1660c4f4026bfde3cff643f9c179e710c902+working-tree-mobile-v1",
+    "sha256": "2b2afcdc6c9a1bdd2b5a7269eeadb01192b2b3b26242b9bd13e62322c2750827",
+    "executableModifiedAt": "2026-12-10T18:40:25.510Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-BM180ALZ.js",
+      "index-BW-kD6SD.css"
+    ],
+    "evidence": "Canonical Milah.app (110.39 MiB) adds Priorities 1-3: db.rs lesson_update bumps opened_at on scroll/progress edits to fix cross-device scroll-sync timestamps; mobile_sync.rs deduplicates covers into D1 covers table, resolves offline dictionary fallback (dict) strictly below GPT-6.2 Sol AI glosses (so Mac preloading always supersedes dict), and populates preloaded_translation_lessons; Desktop UI adds subtle violet Preloaded indicators across Playlists chapter lists, LibraryList, and ShelfItem. Paired with Mobile PWA Books/Series grouping, Continue Reading, Language dropdown, offline book download, exact paginate()/data-tok scroll restoration, Finish Chapter, and optional Paginated mode. Strict deep signature, bundle ID, executable timestamp, SHA-256, and embedded assets verified. Desktop build, Mobile PWA build, 2 Rust mobile_sync tests, 1 JS sync test, and 9 JS Reader tests passed. Reopened explicitly per user request."
+  },
+  {
+    "revision": "d6de1660c4f4026bfde3cff643f9c179e710c902+working-tree-perf-and-orb",
+    "sha256": "42aa50fb2683a73d4b90ccd372b46e8b41124e6aac93466254a6e2065d095f42",
+    "executableModifiedAt": "2026-12-10T18:54:42.861Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-5kj5moQI.js",
+      "index-DFbOwpF3.css"
+    ],
+    "evidence": "Canonical Milah.app (110.40 MiB) replaces the app-icon Orb PNG with a clean native accent dot (<=12px, e.g. chapter Resumes Here indicator) and hairline SVG activity ring (>12px, delayed 180ms on startup canvas), code-splits secondary Desktop views (reducing startup JS 1409 kB -> 915 kB, -35%), parallelizes store.init() model/known hydration, and lazily loads tcache in mobile_sync.rs only when lessons need gloss resolution. Mobile PWA deployed live (3ec288e2-4369-411b-8f6a-3fc0b1e53c66) with memoized ReaderParagraph, rAF-throttled direct DOM hairline scroll updates, batched Finish Chapter IndexedDB outbox, zero-noop sync rehydration, and async cover decoding. Strict deep signature, bundle ID, executable timestamp, SHA-256, and embedded assets verified. Reopened explicitly per user request."
+  },
+  {
+    "revision": "d6de1660c4f4026bfde3cff643f9c179e710c902+working-tree-fox-icon",
+    "sha256": "3e970d779d5f34082cf369a07c44a74f04b1f6abe4bf6ec8d7419620edae6700",
+    "executableModifiedAt": "2026-12-10T19:23:05.089Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-ChUlXndo.js",
+      "index-DFbOwpF3.css"
+    ],
+    "evidence": "Canonical Milah.app (110.67 MiB) replaces the app icon with the glass fox-on-open-book artwork framed to the Apple macOS HIG squircle grid (824x824 centered on a 1024x1024 transparent canvas, stripping stray alpha <= 2 background specks), updating all 17 src-tauri/icons assets (including 16x16 through 512x512@2x icon.icns, icon.ico, and in-app 128x128@2x.png / 32x32.png) plus mobile-web/public PWA icons. Strict deep codesign, Info.plist lint, byte-for-byte icon.icns match, executable timestamp, SHA-256, and embedded assets verified. App left untouched for user launch/visual verification."
+  },
+  {
+    "revision": "d6de1660c4f4026bfde3cff643f9c179e710c902+working-tree-d1-dedup",
+    "sha256": "0d3dfab1ccd6fa39cc0c11ae0c2ac8cbd0f43681c9582f23c0c8d902110f4e25",
+    "executableModifiedAt": "2026-12-10T19:59:22.232Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-WtMkSlIy.js",
+      "index-DFbOwpF3.css"
+    ],
+    "evidence": "Canonical Milah.app (110.64 MiB) eliminates Cloudflare D1 free-tier write amplification in mobile_sync.rs (strict > updated_at query, persisted mobile-sync-terms.txt dedup set, pushed_progress and pushed_pins dedup maps, real server error text surfacing, and 15m automatic D1 quota backoff) paired with no-op WHERE guard and HTTP 429 quota response in syncCore.mjs, and also packages the glass fox-on-open-book icon and Translation Preload Straggler Fix from the working tree. Cloudflare Worker and refreshed iOS Home Screen icons deployed live (7d873049-ce17-470a-9538-d6878e8f99b5). Strict deep signature, bundle ID, executable timestamp, SHA-256, and embedded assets verified. 2 Rust mobile_sync tests and 1 JS sync test passed. Reopened explicitly per user request."
+  },
+  {
+    "revision": "2a433e43642d92fb2e4a84eb305fef80cae3fff5",
+    "sha256": "940d675deef0731d3e643514a941b3e121290b13ebbfd19dd73ab67d9f5bd019",
+    "executableModifiedAt": "2026-12-11T05:23:37.853Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-WtMkSlIy.js",
+      "index-DFbOwpF3.css"
+    ],
+    "evidence": "Canonical Milah.app (110.63 MiB) fixes duplicate lesson UID collisions when multiple distinct book chapters share the same (lang, created_at, title) — e.g. 31 colliding POV chapters in Il trono di spade that caused sync to stall at 928/959. Updates db.rs ensure_uids() and lesson_create() to preserve the earliest row's UID and deterministically disambiguate colliding siblings by content hash, and updates mobile_sync.rs status() to count synced vs total against live DB UIDs. Verified codesign --verify --deep --strict, bundle ID, executable timestamp, SHA-256, embedded production assets, 15/15 db tests (including new duplicate_lesson_uids_are_disambiguated_deterministically), 2/2 mobile_sync tests, and sync tests. Checkpointed as 2a433e43642d92fb2e4a84eb305fef80cae3fff5 (only non-app change in commit vs packaged binary is scripts/milah-session.mjs). Reopened explicitly per user request."
   }
 ]

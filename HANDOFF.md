@@ -1,6 +1,111 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Podcast new-word count, Liquid Glass dock queue & Back-to-Library arrow
+## Current handoff · Duplicate Lesson UID Disambiguation (928/959 Sync Fix)
+
+- **Root cause of `928/959 lessons synced` stall:** 39 POV chapters of *Il trono di spade* (`Tyrion`, `Eddard`, `Jon`, `Sansa`, `Arya`, `Bran`, `Daenerys`, `Catelyn`) were imported in the same Unix second (`created_at = 1795943215`) with identical chapter titles, so `db::lesson_uid(lang, created_at, title, None)` assigned all chapters of each character the exact same `uid` (`959` rows sharing `928` unique UIDs; 31 colliding chapters).
+- **Fix ([db.rs](src-tauri/src/db.rs), [mobile_sync.rs](src-tauri/src/mobile_sync.rs)):**
+  - Added deterministic content-based `lesson_uid_unique()` disambiguation in `db::lesson_create()` and `db::ensure_uids()`: preserves the earliest row (`ORDER BY id ASC`) in any colliding group on its original `uid` so existing Cloudflare/iCloud links stay intact, while assigning deterministic unique UIDs to colliding siblings on startup and future imports.
+  - Updated `mobile_sync::status()` to compute `pushed_lessons / total_lessons` directly against current DB `uid` rows so deleted or colliding lessons never drift the counter.
+- **Verified checks:**
+  - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline db::tests`: `15 passed; 0 failed` (including new `duplicate_lesson_uids_are_disambiguated_deterministically`).
+  - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline mobile_sync::tests`: `2 passed; 0 failed`.
+  - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline sync::tests`: `3 passed; 0 failed`.
+  - `git diff --check src-tauri/src/db.rs src-tauri/src/mobile_sync.rs`: passed.
+- **Canonical build & checkpoint:** [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) (`110.63 MiB`, `com.raphaelbenjamin.milah`) matches committed source `2a433e43642d92fb2e4a84eb305fef80cae3fff5` (checkpointing Mobile PWA + Cloudflare sync, Orb/perf pass, Glass Fox icon, Translation Preload straggler fix, D1 write dedup, UID disambiguation, and a `scripts/milah-session.mjs` fix for `+...` revision suffixes; only `scripts/milah-session.mjs` differs from the packaged app inputs). `codesign --verify --deep --strict` valid (`satisfies its Designated Requirement`), SHA-256 `940d675deef0731d3e643514a941b3e121290b13ebbfd19dd73ab67d9f5bd019` (`2026-12-11T05:23:37.853Z`), assets `index-WtMkSlIy.js` & `index-DFbOwpF3.css`. [Build receipt](docs/milah/verified-builds.json). Local commits not pushed to `origin`; older Dec 1–4 screenshot diffs under `docs/milah/screenshots/` left untouched.
+
+## Previous handoff · D1 Write Deduplication, Quota Backoff & Updated iOS Icons
+
+- **Root cause of `Push cover failed (HTTP 500)`:** Live D1 returned `D1_ERROR: Your account has exceeded D1's free tier daily row write limit` (100k/day) because `mobile_sync.rs` re-pushed already-synced terms (`WHERE updated_at >=`), all `progress` rows, and all `inline_pins` on every catch-up tick.
+- **Permanent write-deduplication fix ([mobile_sync.rs](src-tauri/src/mobile_sync.rs), [syncCore.mjs](mobile-sync/src/syncCore.mjs)):**
+  - Switched `terms` & `tombstones` delta query to strict `>`, added persistent `<data_dir>/mobile-sync-terms.txt` dedup set so existing lesson words are never pushed twice, and added `pushed_progress` / `pushed_pins` maps so unchanged progress and pins produce 0 D1 writes.
+  - Added no-op `WHERE` diff guard and HTTP `429` quota response in `syncCore.mjs`; Mac now surfaces real server error messages and backs off 15 minutes cleanly when D1’s daily write cap is reached (reads remain active at 5M/day).
+- **Updated iOS PWA icons ([mobile-web/public/](mobile-web/public/), [sw.js](mobile-web/public/sw.js)):** Regenerated `apple-touch-icon.png`, `icon-192.png`, and `icon-512.png` from the glass fox-on-open-book `src-tauri/icons/icon.png` and bumped SW cache to `milah-mobile-shell-v5`.
+- **Verified checks & live deploys:**
+  - `npm run mobile:build` (`✓ built in 354ms`), `npm run test:mobile-sync` (`1/1` passed), `cargo test --lib --offline mobile_sync` (`2/2` passed).
+  - **Cloudflare live deploy:** `https://milah-mobile.benjaminlevy00.workers.dev` (Version `7d873049-ce17-470a-9538-d6878e8f99b5`).
+  - **Canonical build:** [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) (`110.64 MiB`, `com.raphaelbenjamin.milah`, also packaging the Translation Preload Straggler Fix and glass fox icon), `codesign --verify --deep --strict` valid, SHA-256 `0d3dfab1ccd6fa39cc0c11ae0c2ac8cbd0f43681c9582f23c0c8d902110f4e25` (`2026-12-10T19:59:22.232Z`), assets `index-WtMkSlIy.js` & `index-DFbOwpF3.css`. [Build receipt](docs/milah/verified-builds.json). Reopened per explicit user authorization.
+
+## Previous handoff · Translation Preload Straggler Fix (Now Packaged Above)
+
+- **Fixed partial translation preload errors (`215 of 217`, `509 of 510`) in [commands.rs](src-tauri/src/commands.rs):**
+  - Hardened `parse_json_rows` to strip markdown code fences, tolerate trailing commas / leading list bullets, and extract multiple JSON values on one line without breaking truncated-tail handling.
+  - Added typed `PreloadRow` (`[id,"gloss"]`, `["id","gloss"]`, or `{"id","gloss"}`) so single-row repair outputs never unwrap into scalars, plus `clean_preload_gloss` to strip stray outer quotes and recover `;` / ` / ` / ` | ` synonym lists or trailing parentheticals without truncating full sentences.
+  - Added bounded automatic targeted repair passes inside `preload_word_batch` (`run_word_preload_passes`, max 3 passes total, stopping early on 0 progress, preserving pass-1 cached results if a repair pass errors) using dense sequential IDs `0..missing.len()` and only the missing sentences, plus explicit prompt guidance for proper names, abbreviations, and numerals. Preserves the `word-preload-1` cache key format.
+- **Verified checks:**
+  - `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline word_preload`: `2 passed; 0 failed; 0 ignored; 208 filtered out`.
+  - `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline tutor`: `7 passed; 0 failed; 0 ignored; 203 filtered out`.
+  - `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline word_lookup`: `1 passed; 0 failed; 0 ignored; 207 filtered out`.
+  - `git diff --check src-tauri/src/commands.rs`: passed.
+- **Status:** Source uncommitted (based on `d6de1660c4f4026bfde3cff643f9c179e710c902`); canonical `Milah.app` has not yet been rebuilt for this Rust change (awaiting user request to rebuild).
+
+## Previous handoff · Glass Fox App Icon
+
+- **Replaced Milah app icon ([src-tauri/icons/](src-tauri/icons/), [mobile-web/public/](mobile-web/public/)):** Framed the user-supplied glass fox-on-open-book artwork (`940×1024`, squircle `584×578` at `(176, 248)`) to the exact Apple macOS HIG grid (`824×824` centered on a `1024×1024` transparent canvas, stripping `alpha ≤ 2` specks) and regenerated all 17 desktop icon targets (`icon.icns` with `16×16`–`512×512@2x`, `icon.ico`, `icon.png`, `128x128@2x.png`, `32x32.png`, and Store logos) plus mobile PWA icons (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`).
+- **Canonical build:** [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) (`110.67 MiB`, `com.raphaelbenjamin.milah`) built with `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` (`✓ built in 412ms`, ``Finished `release` profile [optimized] target(s) in 2m 19s``). `codesign --verify --deep --strict` valid (`satisfies its Designated Requirement`), `plutil -lint Info.plist` OK, byte-for-byte `icon.icns` match OK. Executable SHA-256 `3e970d779d5f34082cf369a07c44a74f04b1f6abe4bf6ec8d7419620edae6700`, modified `2026-12-10T19:23:05.089Z`, production assets `index-ChUlXndo.js` & `index-DFbOwpF3.css`. [Build receipt](docs/milah/verified-builds.json). Left closed/untouched for user visual review.
+
+## Previous handoff · Native Indicator/Loading Redesign & Desktop/iOS Performance Pass
+
+- **Replaced app-icon `<Orb>` everywhere ([ui.tsx](src/components/ui.tsx), [App.tsx](src/App.tsx), [milah-system.css](src/styles/milah-system.css)):** Removed the embedded `128x128@2x.png` app icon from `<Orb>`. Small sizes (`<= 12px`, e.g. chapter "Resumes here" in `Playlists.tsx` & `LibraryList.tsx`) now render a crisp native accent indicator dot (`.milah-indicator-dot`); larger sizes render a subtle hairline SVG activity ring (`.milah-spinner`), with a `180ms`-delayed fade-in on the startup canvas (`!ready`) and clean `<Icon name="import" />` on the dropzone card.
+- **Desktop performance improvements ([App.tsx](src/App.tsx), [store.ts](src/lib/store.ts), [mobile_sync.rs](src-tauri/src/mobile_sync.rs)):**
+  - Code-split 8 secondary views (`Settings`, `Discover`, `Playlists`, `Training`, `Onboarding`, `Progress`, `Chat`, `Vocabulary`) via `React.lazy`, shrinking the main startup JS chunk by **35%** (`1,409 kB → 915 kB`, `455 kB → 296 kB` gzipped).
+  - Parallelized `refreshModels()` + `refreshKnown()` in `store.init()`.
+  - Made `mobile_sync.rs` load `tcache` lazily only when a lesson actually needs gloss resolution (~0 ms / zero 3.2 MB scan on steady-state 15s sync ticks).
+- **Mobile PWA performance improvements ([MobileReader.tsx](src/mobile/MobileReader.tsx), [MobileApp.tsx](src/mobile/MobileApp.tsx), [db.ts](src/mobile/db.ts), [syncClient.ts](src/mobile/syncClient.ts), [MobileLibrary.tsx](src/mobile/MobileLibrary.tsx), [sw.js](mobile-web/public/sw.js)):**
+  - Memoized `<ReaderParagraph>` so tapping a word only re-renders 1 paragraph instead of the full chapter; throttled scroll handling via `requestAnimationFrame` with direct DOM updates on the hairline progress bar.
+  - Added single-transaction `enqueueOutboxBatch()` for instant `Finish Chapter` writes, skipped redundant full IndexedDB rehydration on 0-change sync pulls, and added `decoding="async"` on cover images. Bumped SW cache to `milah-mobile-shell-v4`.
+- **Verified checks & live deploys:**
+  - `npm run build`: `✓ built in 408ms` (`index-5kj5moQI.js 295.98 kB gzip`, `index-DFbOwpF3.css 68.88 kB gzip`).
+  - `npm run mobile:build`: `✓ built in 156ms` (`index-B_7Bj8MO.js 85.93 kB gzip`, `index-C7CIVfyF.css 6.09 kB gzip`).
+  - `cargo test --lib --offline mobile_sync`: `2 passed; 0 failed`. `npm run test:mobile-sync`: `1/1` passed. Reader JS tests: `9/9` passed.
+  - **Cloudflare live deploy:** `https://milah-mobile.benjaminlevy00.workers.dev` (Version `3ec288e2-4369-411b-8f6a-3fc0b1e53c66`).
+  - **Canonical build:** [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) (`110.40 MiB`, `com.raphaelbenjamin.milah`), `codesign --verify --deep --strict` valid, SHA-256 `42aa50fb2683a73d4b90ccd372b46e8b41124e6aac93466254a6e2065d095f42` (`2026-12-10T18:54:42.861Z`), assets `index-5kj5moQI.js` & `index-DFbOwpF3.css`. [Build receipt](docs/milah/verified-builds.json). Reopened per explicit user authorization.
+
+## Previous handoff · Mobile Reader Priorities 1–3, Exact Scroll Sync, Offline Dict Fallback & Desktop Preloaded Badges
+
+- **Exact Mac ↔ iPhone scroll-sync fix ([db.rs](src-tauri/src/db.rs), [tokens.ts](src/mobile/tokens.ts), [MobileReader.tsx](src/mobile/MobileReader.tsx), [mobile.css](src/mobile/mobile.css)):**
+  - Fixed `db::lesson_update` to bump `opened_at = MAX(COALESCE(opened_at, 0), now())` on `page`/`anchor`/`completed`/`position` writes so Mac scroll progress timestamps never lag behind iPhone.
+  - Wired Milah’s exact shared `paginate(tokens)` + `pageOfToken()` into `MobileReader.tsx` so Mac and iPhone agree on `(page, anchor)` coordinates 1:1.
+  - Removed `content-visibility: auto` on `.m-para`, tagged word spans with `data-tok`, and restored/tracked exact topmost visible word tokens after `document.fonts.ready` + `requestAnimationFrame`.
+- **Cover deduplication + Offline Dictionary fallback ([schema.sql](mobile-sync/schema.sql), [syncCore.mjs](mobile-sync/src/syncCore.mjs), [mobile_sync.rs](src-tauri/src/mobile_sync.rs)):**
+  - Added auto-migrated D1 `covers` table + `cover_key` / `preloaded_count` on `lessons` so book covers upload once per book instead of per chapter.
+  - Added offline dictionary fallback (`src: "dict"`) via `state.dicts.lookup_in()` for un-preloaded words while tracking `pushed_lessons[uid]` strictly by AI gloss count (`preload + context + tutor`), guaranteeing Mac GPT-6.2 Sol preloads automatically supersede earlier `dict` fallbacks.
+- **Desktop Preloaded indicator ([chapterPreparation.ts](src/views/reader/chapterPreparation.ts), [Playlists.tsx](src/views/Playlists.tsx), [ShelfItem.tsx](src/presentation/ShelfItem.tsx), [LibraryList.tsx](src/views/library/LibraryList.tsx), [milah-system.css](src/styles/milah-system.css)):**
+  - Persists preloaded lesson IDs into `settings.preloaded_translation_lessons` (both on `chapterPreparation` completion and discovered existing preloaded lessons during `mobile_sync`) and renders quiet violet `✦ Preloaded` badges on chapter rows, list rows, and shelf cards.
+- **Mobile Library & Reader Priorities 1–3 ([MobileLibrary.tsx](src/mobile/MobileLibrary.tsx), [MobileReader.tsx](src/mobile/MobileReader.tsx), [MobileApp.tsx](src/mobile/MobileApp.tsx), [MobileAppearanceControls.tsx](src/mobile/MobileAppearanceControls.tsx), [db.ts](src/mobile/db.ts), [syncClient.ts](src/mobile/syncClient.ts), [sw.js](mobile-web/public/sw.js)):**
+  - Grouped chapters into Book/Series cards with drill-down chapter lists, 1-tap **Download next 10 offline**, pinned **Continue Reading** card, Language `<select>` dropdown, and instant search.
+  - Added In-Reader chapter switcher, **Finish Chapter** (marks remaining New words Known + completed), **Previous / Next Chapter** navigation, optional **Pages** layout mode (`Scroll` / `Pages`), and `Preloaded` vs `Dictionary` vs `Saved` badges. Native iOS text selection → **Translate** remains enabled on prose. Bumped SW cache to `milah-mobile-shell-v3` and IndexedDB to v2 (`covers` store).
+- **Verified checks:**
+  - `npm run build` (`tsc -b && vite build`): `✓ 2779 modules transformed.`, `✓ built in 465ms`.
+  - `npm run mobile:build`: `✓ 2211 modules transformed.`, `✓ built in 151ms` (`dist-mobile/assets/index-PHDjRlzH.js 85.61 kB gzip`, `index-C7CIVfyF.css 6.09 kB gzip`).
+  - `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline mobile_sync`: `2 passed; 0 failed; 0 ignored; 206 filtered out`.
+  - `npm run test:mobile-sync`: `tests 1`, `pass 1`, `fail 0`.
+  - `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs`: `tests 9`, `pass 9`, `fail 0`.
+  - `git diff --check`: passed.
+- **Canonical build:** [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) (`110.39 MiB`, `com.raphaelbenjamin.milah`) built with `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` (`✓ built in 458ms`, ``Finished `release` profile [optimized] target(s) in 1m 55s``). Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Executable SHA-256 `2b2afcdc6c9a1bdd2b5a7269eeadb01192b2b3b26242b9bd13e62322c2750827`, modified `2026-12-10T18:40:25.510Z`, production assets `index-BM180ALZ.js` and `index-BW-kD6SD.css`. [Build receipt](docs/milah/verified-builds.json). Reopened explicitly per user authorization.
+
+## Previous handoff · Mobile PWA polish + Automatic Mac ↔ iPhone Cloudflare Sync
+
+- **Mobile PWA UX & formatting fixes ([src/mobile/](src/mobile/), [sw.js](mobile-web/public/sw.js)):**
+  - **Zero-reflow under-word glosses:** Kept generous under-line spacing (`line-height: 2.34` comfortable when under-word translations are on) while switching `.m-word-gloss` and `.m-word-pinyin` to absolute positioning on pure inline `.m-word` spans — tapping a word to show/hide its gloss no longer shifts line spacing or surrounding text.
+  - **Toggleable bottom Word Card:** Added **Word card on tap** (`showWordSheet`) in [MobileAppearanceControls.tsx](src/mobile/MobileAppearanceControls.tsx) and [MobileReader.tsx](src/mobile/MobileReader.tsx) so users can toggle off the bottom `New / Learning / Known` bar for distraction-free Click-to-Known + under-word gloss reading.
+  - **Settings & Dark Mode on Library:** Right-hand Settings button in [MobileLibrary.tsx](src/mobile/MobileLibrary.tsx) now opens full Appearance (`Auto` / `Light` / `Sepia` / `Dark`, defaulting to `Auto` following iOS system Dark Mode live), Typeface, Text Size, Line Spacing, and Reading toggles, with **Private Sync** nested as a collapsible sub-section.
+  - **Visual polish:** Softer word highlight tints, descender-friendly `text-decoration-skip-ink: auto` with `0.22em` underline offset and thinner `1.25px`/`1.55px` underlines, safe-area top gradient fade (`.m-safe-top-mask`) behind the iPhone clock/Dynamic Island, clean hairline progress visibility, and tighter compact Word Sheet. Bumped SW cache to `milah-mobile-shell-v2`.
+- **Automatic Mac ↔ iPhone Cloudflare D1 Sync ([mobile_sync.rs](src-tauri/src/mobile_sync.rs), [BackupSection.tsx](src/views/BackupSection.tsx), [backup.ts](src/lib/backup.ts), [Reader.tsx](src/views/reader/Reader.tsx)):**
+  - Added Rust `mobile_sync` background loop (`15s` poll + `6s`-throttled focus trigger via `syncSoon()`), storing credentials strictly in `0600` `<data_dir>/mobile-sync.json` (never in SQLite or iCloud backups).
+  - Pulls mobile progress, vocabulary `terms` + tombstones, and `inline_pins` in one guarded SQLite transaction and emits `"synced"` (live-refreshing open `Reader.tsx` vocabulary via `libraryVersion` without losing scroll).
+  - Pushes Mac lessons (prioritizing recently opened, authentic Rust `jieba` tokens, `word-preload-1`/`w3en`/`tutor-insight-v4` glosses + Mandarin contextual pinyin), progress, terms, and inline pins incrementally to Cloudflare D1.
+  - Added **Automatic Cloudflare Sync** card in Mac **Settings → Backup** ([BackupSection.tsx](src/views/BackupSection.tsx)).
+- **Verified checks:**
+  - `npm run build` (`tsc -b && vite build`): `✓ 2779 modules transformed.`, `✓ built in 643ms`.
+  - `npm run mobile:build`: `✓ 2211 modules transformed.`, `✓ built in 180ms` (`dist-mobile/assets/index-DkS4S3l2.js 81.02 kB gzip`, `index-CSu1ouwE.css 5.34 kB gzip`).
+  - `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline mobile_sync`: `2 passed; 0 failed; 0 ignored; 206 filtered out`.
+  - `npm run test:mobile-sync`: `tests 1`, `pass 1`, `fail 0`.
+  - `node --test scripts/reader-chunks.test.mjs scripts/reader-dictionary.test.mjs`: `tests 9`, `pass 9`, `fail 0`.
+  - `git diff --check`: passed.
+- **Status:** Source uncommitted (based on `d6de1660c4f4026bfde3cff643f9c179e710c902`).
+- **Canonical build:** [Milah.app](src-tauri/target/release/bundle/macos/Milah.app) (`110.40 MiB`, `com.raphaelbenjamin.milah`) built with `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` (`✓ built in 490ms`, ``Finished `release` profile [optimized] target(s) in 1m 53s``) including in-memory `tcache` resolution, per-lesson live persistence/status emits, 160-row term/pin batching, and 4s catch-up backfill paired with batched D1 upserts in [syncCore.mjs](mobile-sync/src/syncCore.mjs). Strict deep signature verification reported `valid on disk` and `satisfies its Designated Requirement`. Executable SHA-256 `61b9a08b9d157a44096452c084c3f4243ae8eafd170309f541651d2a7cff0560`, modified `2026-12-10T17:54:38.653Z`, production assets `index-B3tON0K2.js` and `index-Dd1Ok87y.css`. [Build receipt](docs/milah/verified-builds.json). Reopened per explicit user authorization; Cloudflare Worker deploy (`npx wrangler deploy --config=mobile-sync/wrangler.toml`) awaits user execution if not yet run.
+
+## Previous handoff · Podcast new-word count, Liquid Glass dock queue & Back-to-Library arrow
 
 - **Podcast new-word counts in Library ([ShelfItem.tsx](src/presentation/ShelfItem.tsx), [LibraryList.tsx](src/views/library/LibraryList.tsx), [milah-system.css](src/styles/milah-system.css)):** Podcast/audio cards (`kind === "audio" || kind === "podcast"`) now display their exact unique `new_words` count (from existing `LessonSummary.new_words`) on a dedicated non-truncating sub-meta row with a subtle New-word dot in Large and Small galleries, and show the new-word count (`N new` / `N nouv.`) with percentage tooltip in List view.
 - **Unified Liquid Glass Queue in bottom dock ([ImportQueueCard.tsx](src/components/ImportQueueCard.tsx), [ImmersiveDock.tsx](src/components/ImmersiveDock.tsx), [App.tsx](src/App.tsx), [chapterPreparation.ts](src/views/reader/chapterPreparation.ts), [pagePreload.ts](src/views/reader/pagePreload.ts), [immersive.css](src/styles/immersive.css)):** Removed the legacy Umbra floating bottom-right corner badge on desktop (`<ImportQueueCard />` kept only for compact/mobile mode). Added `DockQueueControl` inside `ImmersiveDock` immediately to the right of `+ Import` using `open-glass-ui` `<Popover material="frosted">` + `<Button>` wrapped in `motion` `AnimatePresence` (respecting `prefers-reduced-motion`). It extends the Liquid Glass dock whenever any import, preloaded translation batch (now reporting live `done / total` progress), or preloaded Long Timeline job is queued, running, partial, or failed (with per-item Retry/Dismiss), and disappears cleanly once the queue is empty.
