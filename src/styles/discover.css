@@ -87,34 +87,17 @@
 .discover {
   padding-top: 4px;
 }
+.discover .page-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
 .disc-band {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
+  gap: 12px;
   flex-wrap: wrap;
-  padding: 9px 10px 9px 16px;
-  margin-bottom: 20px;
-  border-radius: var(--radius-l);
-  border: 1px solid var(--border);
-  background: linear-gradient(100deg, color-mix(in srgb, var(--light) 15%, var(--bg-elev)), var(--bg-elev) 58%);
-  overflow: hidden;
-  isolation: isolate;
-}
-/* un soleil bas qui respire doucement derrière l'heure */
-.disc-band::before {
-  content: "";
-  position: absolute;
-  left: -70px;
-  top: -110px;
-  width: 260px;
-  height: 260px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--light-soft), transparent);
-  z-index: -1;
-  animation: disc-aura 9s ease-in-out infinite;
-  pointer-events: none;
 }
 .disc-band-when {
   display: inline-flex;
@@ -141,44 +124,25 @@
   bottom: 0;
   height: 2px;
 }
-@keyframes disc-aura {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-    opacity: 0.75;
-  }
-  50% {
-    transform: translate(26px, 10px) scale(1.08);
-    opacity: 1;
-  }
-}
-
-/* ---------- niveau et type de contenu ---------- */
-
 .disc-controls {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px 24px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-}
-.disc-level {
-  display: flex;
-  align-items: center;
-  gap: 8px 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
-.disc-level .segmented button.on {
-  color: var(--disc-lv-ink);
+.discover :is(.disc-scope, .disc-controls .select) {
+  font: 500 13px var(--room-font);
+  background-color: var(--room-fill);
+  color: var(--room-ink);
+  border: 1px solid var(--room-rule);
+  border-radius: 9px;
+  min-height: 34px;
+  max-width: 35vw;
 }
-.disc-level .seg-pill {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--light) 34%, var(--raised)), color-mix(in srgb, var(--light) 10%, var(--raised)));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px color-mix(in srgb, var(--light-strong) 30%, transparent), 0 4px 14px var(--light-soft);
-}
-.disc-level-hint {
-  font-size: 12px;
-  color: var(--faint);
+.disc-credits summary { cursor: pointer; color: var(--room-muted); }
+.disc-kicker {
+  font: 600 12px var(--room-font);
+  color: var(--room-muted);
 }
 .disc-link {
   border: 0;
@@ -231,12 +195,11 @@
 .find-hero {
   display: grid;
   grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr);
-  gap: 20px;
-  padding: 14px;
-  margin-bottom: 28px;
-  border-radius: 12px;
-  background: var(--room-elev);
-  border: 1px solid var(--room-rule);
+  gap: clamp(18px, 2.2vw, 36px);
+  align-items: center;
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--room-rule);
 }
 .find-hero-media {
   display: block;
@@ -259,7 +222,8 @@
   padding: 12px 14px 10px 0;
 }
 .find-hero-body h2 {
-  font: 650 22px / 1.18 var(--room-font);
+  font: 650 clamp(20px, 1.9vw, 28px)/1.16 var(--room-font);
+  letter-spacing: -.025em;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -308,21 +272,19 @@
 .shelf-track {
   display: flex;
   gap: 16px;
-  margin: 0 -40px;
-  padding: 8px 40px 22px;
+  margin: 0 -4px;
+  padding: 6px 4px 12px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  scroll-padding: 0 40px;
+  scroll-padding: 0 4px;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px, #000 calc(100% - 34px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 34px, #000 calc(100% - 34px), transparent);
 }
 .shelf-track::-webkit-scrollbar {
   display: none;
 }
 .find-cell {
-  flex: 0 0 258px;
+  flex: 0 0 clamp(218px, 20vw, 266px);
   display: flex;
   min-width: 0;
   scroll-snap-align: start;
@@ -336,17 +298,10 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-l);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-s);
-  transition: box-shadow 0.3s ease, transform 0.3s var(--ease-out), border-color 0.3s ease;
+  border-radius: 12px;
 }
-.find-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-m), 0 12px 40px var(--light-veil);
-  border-color: var(--border-strong);
-}
+.find-card:focus-within .find-title,
+.find-card:hover .find-title { text-decoration: underline; text-underline-offset: 3px; }
 .find-card:hover .lesson-menu,
 .find-card .lesson-menu:focus-within {
   opacity: 1;
@@ -354,9 +309,9 @@
 .find-thumb {
   position: relative;
   aspect-ratio: 16 / 9;
-  border-radius: calc(var(--radius-l) - 1px) calc(var(--radius-l) - 1px) 0 0;
+  border-radius: 12px;
   overflow: hidden;
-  background: var(--bg-sunk);
+  background: var(--room-fill);
   isolation: isolate;
   /* garde l'arrondi pendant le zoom au survol (même raison que .lesson-card .cover) */
   -webkit-mask-image: linear-gradient(#000, #000);
@@ -379,7 +334,7 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 0.6s ease, transform 0.9s var(--ease-out);
+  transition: opacity 120ms ease, transform 160ms ease;
 }
 .find-img.on {
   opacity: 1;
@@ -387,20 +342,6 @@
 .find-card:hover .find-img,
 .find-card:hover .cover-art {
   transform: scale(1.045);
-}
-/* podcast : l'image carrée flotte sur son propre reflet flou */
-.find-backdrop {
-  position: absolute;
-  inset: -14%;
-  width: 128%;
-  height: 128%;
-  object-fit: cover;
-  filter: blur(22px) saturate(1.3) brightness(0.82);
-  opacity: 0;
-  transition: opacity 0.6s ease;
-}
-.find-backdrop.on {
-  opacity: 1;
 }
 .find-thumb.square .find-img {
   inset: 11% auto auto 50%;
@@ -477,7 +418,7 @@
   flex-direction: column;
   gap: 6px;
   flex: 1;
-  padding: 12px 14px 14px;
+  padding: 10px 1px 4px;
   position: relative;
 }
 .find-top {
@@ -494,15 +435,14 @@
   white-space: nowrap;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--muted);
 }
 .find-title {
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.2;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
   min-height: 2.4em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -542,7 +482,7 @@
 }
 .find-ghost {
   position: relative;
-  flex: 0 0 258px;
+  flex: 0 0 clamp(218px, 20vw, 266px);
   border-radius: var(--radius-l);
   background: var(--bg-elev);
   border: 1px solid var(--border);

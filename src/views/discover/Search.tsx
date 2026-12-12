@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CoverArt } from "../../components/Cover";
+import { EditorialPlaceholder } from "../../components/Cover";
 import { Icon, type IconName } from "../../components/Icon";
 import { prefetchStream } from "../../components/Preview";
 import { Menu, Orb } from "../../components/ui";
 import { SearchField, ToolButton } from "../../presentation/WindowControls";
-import { grainTexture, youtubeId } from "../../lib/covers";
+import { youtubeId } from "../../lib/covers";
 import { ago, cleanTitle, levelRange } from "../../lib/discover";
 import { count, formatNumber, t } from "../../lib/i18n";
 import { extractArticle } from "../../lib/importers";
@@ -34,17 +34,7 @@ import {
 } from "../../lib/search";
 import { formatDuration, useApp } from "../../lib/store";
 import type { DiscoverItem, LangCode, LinkInfo, SearchHit, SearchPlatform } from "../../lib/types";
-import type { SearchFilters } from "../../lib/search";
-
-/** Graine reproductible d'une chaîne (FNV-1a) : l'œuvre générée ne change pas d'un affichage à l'autre. */
-export function seedOf(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
+import { filterFinds } from "./feed";
 
 function tabIcon(p: SearchTab): IconName {
   switch (p) {
@@ -120,12 +110,11 @@ function HitThumb({ hit, square }: { hit: SearchHit; square: boolean }) {
   const yt = youtubeId(hit.url);
   return (
     <div className={`find-thumb ${square ? "square-cover" : ""}`}>
-      <CoverArt seed={seedOf(hit.id)} hue={seedOf(hit.author || hit.platform) % 360} />
-      <span className="cover-grain" style={{ backgroundImage: `url(${grainTexture()})` }} />
+      {(!hit.image || failed) && <EditorialPlaceholder kind={hit.kind === "show" ? "podcast" : hit.kind} />}
       {hit.image && !failed && (
         <img
           className={`find-img ${shown ? "on" : ""}`}
-          src={hit.image}
+          src={hit.image} loading="lazy" decoding="async"
           alt=""
           draggable={false}
           onLoad={(e) => (yt && e.currentTarget.naturalWidth < 200 ? setFailed(true) : setShown(true))}
@@ -153,12 +142,13 @@ function lyricsBadge(hit: SearchHit): { icon: IconName; text: string; on: boolea
 }
 
 /** `lesson` : la leçon déjà tirée de ce résultat (même vidéo, même page, même chanson). */
-function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson: number | null }) {
+function HitCard({ hit, lesson }: { hit: SearchHit; lesson: number | null }) {
   const open = usePreview((s) => s.open);
   const openImportLink = useApp((s) => s.openImportLink);
   const openLesson = useApp((s) => s.openLesson);
   const p = useMemo(() => ({ ...fromHit(hit), lesson }), [hit, lesson]);
   const hover = useRef<number | null>(null);
+  useEffect(() => () => { if (hover.current !== null) window.clearTimeout(hover.current); }, [hit.url]);
   const square = hit.kind === "song" || hit.kind === "show" || (hit.platform === "podcast" && hit.kind === "audio");
   const title = cleanTitle(hit.title);
   const show = hit.kind === "show";
@@ -180,12 +170,7 @@ function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson
   }
   const lyr = hit.kind === "song" ? lyricsBadge(hit) : null;
   return (
-    <motion.div
-      className={`find-cell hit-cell hit-${hit.kind}`}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index, 8) * 0.035, type: "spring", stiffness: 260, damping: 28 }}
-    >
+    <div className={`find-cell hit-cell hit-${hit.kind}`}>
       <div
         className={`find-card ${hit.in_lang === false ? "elsewhere" : ""} ${lesson ? "done" : ""}`}
         onMouseEnter={warm}
@@ -229,7 +214,7 @@ function HitCard({ hit, index, lesson }: { hit: SearchHit; index: number; lesson
           </span>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -267,7 +252,7 @@ function PlatformResults({ lang, platform, compact }: { lang: LangCode; platform
   // podcasts : les émissions d'abord, puis les épisodes
   const shows = platform === "podcast" ? kept.filter((h) => h.kind === "show") : [];
   const hits = (platform === "podcast" ? kept.filter((h) => h.kind !== "show") : kept).slice(0, limit);
-  if (compact && !bucket.loading && !kept.length) return null;
+  if (compact && !bucket.loading && !kept.length && !bucket.error) return null;
   const period = bucket.window ? windowText(bucket.window) : "";
   return (
     <section className={`hit-section hit-${platform}`}>
@@ -298,16 +283,16 @@ function PlatformResults({ lang, platform, compact }: { lang: LangCode; platform
         <>
           <p className="hit-sub">{t("Émissions", "Shows")}</p>
           <div className={compact ? "shelf-track hit-row" : "hit-grid square"}>
-            {shows.slice(0, compact ? 6 : 12).map((h, i) => (
-              <HitCard key={h.id} hit={h} index={i} lesson={null} />
+            {shows.slice(0, compact ? 6 : 12).map((h) => (
+              <HitCard key={h.id} hit={h} lesson={null} />
             ))}
           </div>
           {hits.length > 0 && <p className="hit-sub">{t("Épisodes", "Episodes")}</p>}
         </>
       )}
       <div className={compact && platform !== "youtube" ? "shelf-track hit-row" : `hit-grid ${square ? "square" : ""}`}>
-        {hits.map((h, i) => (
-          <HitCard key={h.id} hit={h} index={i} lesson={lessonFor(h)} />
+        {hits.map((h) => (
+          <HitCard key={h.id} hit={h} lesson={lessonFor(h)} />
         ))}
         {bucket.loading && <Ghosts n={bucket.hits.length ? 4 : compact ? 4 : 8} square={square} />}
       </div>
@@ -402,33 +387,8 @@ function LinkResult({ lang }: { lang: LangCode }) {
   );
 }
 
-/** Les trouvailles de Découvrir selon les filtres : période, durée, bibliothèque, puis l'ordre des dates. */
-export function filterFinds(items: DiscoverItem[], f: SearchFilters): DiscoverItem[] {
-  const now = Date.now() / 1000;
-  const span: Record<Exclude<When, "">, number> = { day: 86400, week: 7 * 86400, month: 31 * 86400, year: 366 * 86400, older: 366 * 86400 };
-  const out = items.filter((it) => {
-    if (f.hideKnown && it.lesson_id) return false;
-    if (f.when) {
-      if (!it.published) return false;
-      const age = now - it.published;
-      if (f.when === "older" ? age < span.older : age > span[f.when]) return false;
-    }
-    if (f.length && it.duration > 0) {
-      if (f.length === "short" && it.duration >= 240) return false;
-      if (f.length === "medium" && (it.duration < 240 || it.duration > 1200)) return false;
-      if (f.length === "long" && it.duration <= 1200) return false;
-    }
-    // un article n'a pas de durée : il ne répond pas à un filtre de durée
-    if (f.length && it.duration <= 0) return false;
-    return true;
-  });
-  if (f.sort === "recent") out.sort((a, b) => b.published - a.published);
-  if (f.sort === "old") out.sort((a, b) => (a.published || Infinity) - (b.published || Infinity));
-  return out;
-}
-
 /** Le champ de recherche de Découvrir, ses catégories (choisies avant ou après la recherche), et ses idées quand il est vide. */
-export function SearchBar({ lang }: { lang: LangCode }) {
+export function SearchBar({ lang, controls }: { lang: LangCode; controls: React.ReactNode }) {
   const query = useSearch((s) => s.query);
   const run = useSearch((s) => s.run);
   const tab = useSearch((s) => s.tab);
@@ -479,6 +439,12 @@ export function SearchBar({ lang }: { lang: LangCode }) {
           go(text);
         }}
       >
+        {!query && !link && (
+          <select className="select disc-scope" aria-label={t("Où chercher", "Search in")}
+            value={tab} onChange={(e) => setTab(e.target.value as SearchTab)}>
+            {(["all", ...PLATFORMS] as SearchTab[]).map((p) => <option key={p} value={p}>{platformName(p)}</option>)}
+          </select>
+        )}
         <SearchField
           icon={link ? "link" : "search"}
           ref={input}
@@ -530,7 +496,7 @@ export function SearchBar({ lang }: { lang: LangCode }) {
       {!(query && URL_LIKE.test(query)) && (
         <>
           <div className="disc-search-row">
-            <div className="disc-search-tabs" role="tablist" aria-label={t("Où chercher", "Where to search")}>
+            {query ? <div className="disc-search-tabs" role="tablist" aria-label={t("Où chercher", "Where to search")}>
               {(["all", ...PLATFORMS] as SearchTab[]).map((p) => (
                 <button
                   key={p}
@@ -545,7 +511,7 @@ export function SearchBar({ lang }: { lang: LangCode }) {
                   <Icon name={tabIcon(p)} size={14} /> {platformName(p)}
                 </button>
               ))}
-            </div>
+            </div> : controls}
             <FilterTools scope={query ? tab : "feed"} open={panel} onToggle={() => setPanel((v) => !v)} />
           </div>
           <FilterPanel scope={query ? tab : "feed"} lang={lang} open={panel} />
@@ -765,7 +731,18 @@ export function SearchResults({ lang, local, onBack, renderLocal }: { lang: Lang
   const link = useSearch((s) => s.link);
   const f = useFilters();
   // les trouvailles d’Umbra suivent aussi les filtres qu'elles connaissent
-  const shownLocal = useMemo(() => filterFinds(local, f), [local, f]);
+  const lessonOf = useLessonOf(lang);
+  const buckets = useSearch((s) => s.buckets);
+  const shownLocal = useMemo(() => filterFinds(local, f).slice(0, 12), [local, f]);
+  const empty = tab === "all" && !link && !shownLocal.length && PLATFORMS.every((platform) => {
+    const bucket = buckets[platform];
+    return bucket && !bucket.loading && !bucket.error && !bucket.hits.some((hit) => {
+      if (f.onlyLang && hit.in_lang === false) return false;
+      return !f.hideKnown || hit.kind === "show" || lessonOf({
+        url: hit.url, page: hit.page, ...(hit.kind === "song" ? { artist: hit.author, title: hit.title } : {}),
+      }) === null;
+    });
+  });
   return (
     <motion.div className="search-results" key={`${query}-${tab}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}>
       <div className="search-head">
@@ -773,6 +750,15 @@ export function SearchResults({ lang, local, onBack, renderLocal }: { lang: Lang
           <Icon name="left" size={15} /> {t("Découvertes du jour", "Today's finds")}
         </button>
       </div>
+      {empty && (
+        <div className="empty disc-empty" role="status">
+          <h3>{t("Aucun résultat", "No matches")}</h3>
+          <p>{t("Essayez un autre mot ou élargissez les filtres.", "Try another search or broaden your filters.")}</p>
+          {activeFilters(f) > 0 && <button className="btn soft" onClick={() => useSearch.getState().setFilters(NO_FILTERS)}>
+            {t("Effacer les filtres", "Clear filters")}
+          </button>}
+        </div>
+      )}
       {link ? (
         <LinkResult lang={lang} />
       ) : (
@@ -784,7 +770,6 @@ export function SearchResults({ lang, local, onBack, renderLocal }: { lang: Lang
                   <h3>
                     <Icon name="sparkle" size={18} /> {t("Dans vos découvertes", "In your finds")}
                   </h3>
-                  <p>{t("Déjà trouvé par Milah, rangé par niveau", "Already found by Milah, sorted by level")}</p>
                 </div>
               </header>
               {renderLocal(shownLocal)}

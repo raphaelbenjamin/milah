@@ -1,27 +1,27 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CoverArt } from "../components/Cover";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { EditorialPlaceholder } from "../components/Cover";
 import { Icon, type IconName } from "../components/Icon";
 import { prefetchStream } from "../components/Preview";
 import { Menu, Orb, ScrollTop, Segmented } from "../components/ui";
 import { WindowBar } from "../presentation/WindowControls";
 import { formatWhen } from "../lib/backup";
-import { grainTexture, youtubeId } from "../lib/covers";
+import { youtubeId } from "../lib/covers";
 import { LEVELS, ago, cleanTitle, fits, isNew, levelName, levelRange, markSeen, openSource, seenAt, unitsLabel, useDiscover, useLevel } from "../lib/discover";
-import { count, t } from "../lib/i18n";
+import { t } from "../lib/i18n";
 import { useImports } from "../lib/imports";
 import { useLessonOf } from "../lib/known";
 import { inLang } from "../lib/langs";
 import { fromItem, jobOf, usePreview } from "../lib/preview";
-import { activeFilters, useFilters, useSearch } from "../lib/search";
+import { NO_FILTERS, useFilters, useSearch } from "../lib/search";
 import { formatDuration, useApp } from "../lib/store";
 import type { DiscoverItem, LangCode } from "../lib/types";
-import { JobBadge, SearchBar, SearchResults, filterFinds, seedOf } from "./discover/Search";
+import { featuredItem, searchKey, filterFinds } from "./discover/feed";
+import { JobBadge, SearchBar, SearchResults } from "./discover/Search";
 
 type Kind = "all" | "video" | "audio" | "text";
 
 /** Éléments au plus par rayon. */
-const SHELF_MAX = 18;
+const SHELF_MAX = 12;
 /** Trouvailles filtrées affichées d'un coup, puis par « Voir plus ». */
 const BROWSE_BATCH = 36;
 
@@ -53,6 +53,7 @@ function useOpenItem() {
 /** Une vidéo survolée un instant se prépare : l'aperçu s'ouvrira aussitôt. */
 function useWarm(it: DiscoverItem) {
   const timer = useRef<number | null>(null);
+  useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, [it.url]);
   return {
     onMouseEnter: () => {
       if (it.lesson_id || it.kind !== "video" || !youtubeId(it.url)) return;
@@ -77,7 +78,7 @@ function LevelChip({ item }: { item: Pick<DiscoverItem, "lo" | "hi" | "shelf"> }
   );
 }
 
-/** Image de l'élément : la sienne, sinon l'œuvre générée. Un podcast (image carrée) flotte sur son propre reflet flou. */
+/** Image de l'élément : la sienne, sinon l'œuvre générée. Les pochettes restent carrées. */
 function FindThumb({ item, big = false }: { item: DiscoverItem; big?: boolean }) {
   const yt = youtubeId(item.url);
   const sources = useMemo(() => [item.image, yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : ""].filter(Boolean), [item.image, yt]);
@@ -88,14 +89,13 @@ function FindThumb({ item, big = false }: { item: DiscoverItem; big?: boolean })
 
   return (
     <div className={`find-thumb ${big ? "big" : ""} ${square ? "square" : ""}`}>
-      <CoverArt seed={seedOf(item.id)} hue={seedOf(item.source) % 360} />
-      <span className="cover-grain" style={{ backgroundImage: `url(${grainTexture()})` }} />
-      {src && square && <img className={`find-backdrop ${shown === src ? "on" : ""}`} src={src} alt="" aria-hidden="true" draggable={false} />}
+      {!src && <EditorialPlaceholder kind={item.kind} />}
       {src && (
         <img
           key={src}
           className={`find-img ${shown === src ? "on" : ""}`}
           src={src}
+          loading={big ? "eager" : "lazy"} decoding="async"
           alt=""
           draggable={false}
           onLoad={(e) => {
@@ -115,7 +115,7 @@ function FindThumb({ item, big = false }: { item: DiscoverItem; big?: boolean })
   );
 }
 
-function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang: LangCode; index: number; intro: boolean; seen: number }) {
+const FindCard = memo(function FindCard({ item, lang, seen }: { item: DiscoverItem; lang: LangCode; seen: number }) {
   const [menu, setMenu] = useState(false);
   const open = useOpenItem();
   const warm = useWarm(item);
@@ -124,13 +124,7 @@ function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang
   const song = item.shelf === "music" && !!item.track;
   const title = song ? item.track : cleanTitle(item.title);
   return (
-    // l'enveloppe porte l'apparition (motion), la carte garde son survol en CSS
-    <motion.div
-      className="find-cell"
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: intro ? Math.min(index, 7) * 0.045 : 0, type: "spring", stiffness: 260, damping: 28 }}
-    >
+    <div className="find-cell">
       <div className={`find-card ${item.lesson_id ? "done" : ""}`} {...warm}>
         <button className="lesson-hit" onClick={() => open(item)} aria-label={item.lesson_id ? t(`Ouvrir ${title}`, `Open ${title}`) : t(`Aperçu de ${title}`, `Preview ${title}`)} />
         <FindThumb item={item} />
@@ -167,7 +161,7 @@ function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang
           >
             {!item.lesson_id && (
               <button className="menu-item" onClick={() => (setMenu(false), enqueue(jobOf(fromItem(item), lang)))}>
-                <Icon name="sparkle" size={16} /> {t("En faire une leçon tout de suite", "Make it a lesson right away")}
+                <Icon name="sparkle" size={16} /> {t("Importer", "Import lesson")}
               </button>
             )}
             <button className="menu-item" onClick={() => (setMenu(false), void openSource(item.page || item.url))}>
@@ -180,17 +174,22 @@ function FindCard({ item, lang, index, intro, seen }: { item: DiscoverItem; lang
           </Menu>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
-}
+});
 
 /** Un rayon : une rangée qui défile, avec ses flèches et ses bords fondus. */
-function Shelf({ title, hint, items, lang, seen, intro }: { title: string; hint: string; items: DiscoverItem[]; lang: LangCode; seen: number; intro: boolean }) {
+function Shelf({ title, hint, items, lang, seen }: { title: string; hint: string; items: DiscoverItem[]; lang: LangCode; seen: number }) {
   const track = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(SHELF_MAX);
+  const expanded = limit > SHELF_MAX;
   const [edges, setEdges] = useState({ start: true, end: true });
   const update = () => {
     const el = track.current;
-    if (el) setEdges({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+    if (!el) return;
+    const start = el.scrollLeft < 4;
+    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    setEdges((prev) => prev.start === start && prev.end === end ? prev : { start, end });
   };
   useEffect(() => {
     update();
@@ -199,10 +198,10 @@ function Shelf({ title, hint, items, lang, seen, intro }: { title: string; hint:
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [items.length]);
+  }, [items.length, expanded]);
   const page = (dir: 1 | -1) => {
     const el = track.current;
-    el?.scrollBy({ left: dir * el.clientWidth * 0.86, behavior: "smooth" });
+    el?.scrollBy({ left: dir * el.clientWidth * 0.86, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
   return (
     <section className="shelf">
@@ -211,22 +210,34 @@ function Shelf({ title, hint, items, lang, seen, intro }: { title: string; hint:
           <h3>{title}</h3>
           <p>{hint}</p>
         </div>
-        {!(edges.start && edges.end) && (
+        {(expanded || items.length > SHELF_MAX || !(edges.start && edges.end)) && (
           <div className="shelf-nav">
-            <button className="icon-btn" disabled={edges.start} onClick={() => page(-1)} aria-label={t("Précédents", "Previous")}>
+            <button type="button" className="btn ghost sm" aria-expanded={expanded} onClick={() => setLimit(expanded ? SHELF_MAX : BROWSE_BATCH)}>
+              {expanded ? t("Réduire", "Collapse") : t(`Tout voir (${items.length})`, `See all (${items.length})`)}
+            </button>
+            {!expanded && <>
+              <button className="icon-btn" disabled={edges.start} onClick={() => page(-1)} aria-label={t("Précédents", "Previous")}>
               <Icon name="left" size={17} />
             </button>
             <button className="icon-btn" disabled={edges.end} onClick={() => page(1)} aria-label={t("Suivants", "Next")}>
               <Icon name="right" size={17} />
             </button>
+            </>}
           </div>
         )}
       </header>
-      <div className={`shelf-track ${edges.start ? "at-start" : ""} ${edges.end ? "at-end" : ""}`} ref={track} onScroll={update}>
-        {items.map((it, i) => (
-          <FindCard key={it.id} item={it} lang={lang} index={i} intro={intro} seen={seen} />
+      <div className={expanded ? "hit-grid" : `shelf-track ${edges.start ? "at-start" : ""} ${edges.end ? "at-end" : ""}`} ref={track} onScroll={update}>
+        {items.slice(0, limit).map((it) => (
+          <FindCard key={it.id} item={it} lang={lang} seen={seen} />
         ))}
       </div>
+      {expanded && limit < items.length && (
+        <div className="hit-more">
+          <button type="button" className="btn outline" onClick={() => setLimit(limit + BROWSE_BATCH)}>
+            {t("Voir plus", "Show more")}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -249,6 +260,7 @@ function FindHero({ item, lang }: { item: DiscoverItem; lang: LangCode }) {
         )}
       </button>
       <div className="find-hero-body">
+        <span className="disc-kicker">{t("À la une", "Featured")}</span>
         <h2 dir="auto">{cleanTitle(item.title)}</h2>
         <p className="find-hero-facts num">{facts.join(" · ")} <LevelChip item={item} /></p>
         {item.summary && (
@@ -262,7 +274,7 @@ function FindHero({ item, lang }: { item: DiscoverItem; lang: LangCode }) {
           </button>
           {!item.lesson_id && (
             <button className="btn soft" onClick={() => enqueue(jobOf(fromItem(item), lang))}>
-              <Icon name="sparkle" size={15} /> {t("En faire une leçon", "Make it a lesson")}
+              <Icon name="sparkle" size={15} /> {t("Importer", "Import lesson")}
             </button>
           )}
           <button className="btn ghost" onClick={() => void openSource(item.page || item.url)}>
@@ -310,7 +322,6 @@ export function Discover({ lang }: { lang: LangCode }) {
   const [kind, setKind] = useState<Kind>("all");
   // dernière visite : les « Nouveau » restent visibles pendant toute celle-ci
   const [seen] = useState(() => seenAt(lang));
-  const [intro, setIntro] = useState(true);
   const query = useSearch((s) => s.query);
   const clearSearch = useSearch((s) => s.clear);
   const searchLang = useSearch((s) => s.lang);
@@ -331,12 +342,6 @@ export function Discover({ lang }: { lang: LangCode }) {
       markSeen(lang);
     };
   }, [lang, refreshedAt]);
-  useEffect(() => {
-    if (!feed?.items.length || !intro) return;
-    const timer = window.setTimeout(() => setIntro(false), 1200);
-    return () => window.clearTimeout(timer);
-  }, [feed, intro]);
-
   // déjà dans la bibliothèque : la leçon reliée, ou une leçon de même origine (même page,
   // même vidéo, même chanson) importée autrement ; une leçon supprimée ne compte plus
   const lessonOf = useLessonOf(lang);
@@ -356,25 +361,21 @@ export function Discover({ lang }: { lang: LangCode }) {
   const shown = useMemo(() => items.filter((it) => kind === "all" || it.kind === kind || (kind === "audio" && it.shelf === "music")), [items, kind]);
   const atLevel = useMemo(() => shown.filter((it) => it.shelf !== "music" && fits(it, level)), [shown, level]);
   // trouvailles qui répondent à la recherche en ligne
-  const q = query.trim().toLowerCase();
+  const q = searchKey(query);
   const local = useMemo(
-    () => (q ? items.filter((it) => [it.title, it.source_name, it.artist, it.track].some((x) => x.toLowerCase().includes(q))).slice(0, 12) : []),
+    () => (q ? items.filter((it) => [it.title, it.source_name, it.artist, it.track].some((x) => searchKey(x).includes(q))) : []),
     [items, q],
   );
 
   // à la une : une nouveauté pour apprenants, en vidéo de préférence, pas encore importée
-  const hero = useMemo(() => {
-    const fresh = atLevel.filter((it) => !it.lesson_id && Date.now() / 1000 - it.published < 14 * 86400);
-    const score = (it: DiscoverItem) => (it.shelf === "learn" ? 2 : 0) + (it.kind === "video" ? 1 : 0) + (it.image ? 1 : 0) + it.published / 1e10;
-    return [...(fresh.length ? fresh : atLevel.filter((it) => !it.lesson_id))].sort((a, b) => score(b) - score(a))[0] ?? null;
-  }, [atLevel]);
+  const hero = useMemo(() => featuredItem(atLevel), [atLevel]);
 
   const shelves = useMemo(() => {
     const rest = atLevel.filter((it) => it.id !== hero?.id);
-    const of = (shelf: DiscoverItem["shelf"]) => rest.filter((it) => it.shelf === shelf).slice(0, SHELF_MAX);
-    const next = level < 5 ? shown.filter((it) => it.shelf !== "music" && it.lo === level + 1).slice(0, SHELF_MAX) : [];
+    const of = (shelf: DiscoverItem["shelf"]) => rest.filter((it) => it.shelf === shelf);
+    const next = level < 5 ? shown.filter((it) => it.shelf !== "music" && it.lo === level + 1) : [];
     // chansons : à tous les niveaux, les plus récentes d'abord
-    const songs = shown.filter((it) => it.shelf === "music").slice(0, SHELF_MAX);
+    const songs = shown.filter((it) => it.shelf === "music");
     return [
       { id: "learn", title: t("Pour apprendre", "For learners"), hint: t("Vidéos et podcasts pensés pour les apprenants", "Videos and podcasts made for learners"), items: of("learn") },
       {
@@ -385,11 +386,11 @@ export function Discover({ lang }: { lang: LangCode }) {
       },
       {
         id: "music",
-        title: t("Chansons du moment", "Songs of the moment"),
-        hint: t("Les plus écoutées du pays, avec leurs paroles : la lanterne suit la chanson", "The country's most played songs, with their lyrics: the lantern follows the song"),
+        title: t("Musique", "Music"),
+        hint: t("Chansons avec paroles", "Songs with lyrics"),
         items: songs,
       },
-      { id: "culture", title: t("Culture et curiosités", "Culture and curiosity"), hint: t("Sciences, histoire, récits", "Science, history, stories"), items: of("culture") },
+      { id: "culture", title: t("Culture", "Culture"), hint: t("Sciences, histoire, récits", "Science, history, stories"), items: of("culture") },
       {
         id: "next",
         title: t("Un pas plus loin", "One step further"),
@@ -401,7 +402,8 @@ export function Discover({ lang }: { lang: LangCode }) {
 
   // tri ou filtres choisis sans recherche : toutes les trouvailles à ce niveau, en une grille
   const filters = useFilters();
-  const browsing = filters.sort !== "relevance" || activeFilters(filters) > 0;
+  const setFilters = useSearch((s) => s.setFilters);
+  const browsing = filters.sort === "recent" || filters.sort === "old" || !!filters.when || !!filters.length || filters.hideKnown;
   const browsed = useMemo(
     () => (browsing ? filterFinds(shown.filter((it) => it.shelf === "music" || fits(it, level)), filters) : []),
     [browsing, shown, level, filters],
@@ -414,20 +416,16 @@ export function Discover({ lang }: { lang: LangCode }) {
 
   const renderLocal = (items: DiscoverItem[]) => (
     <div className="shelf-track hit-row">
-      {items.map((it, i) => (
-        <FindCard key={it.id} item={it} lang={lang} index={i} intro={false} seen={seen} />
+      {items.map((it) => (
+        <FindCard key={it.id} item={it} lang={lang} seen={seen} />
       ))}
     </div>
   );
 
   return (
     <div className="discover">
-      <SearchBar lang={lang} />
-
-      {query ? (
-        <SearchResults lang={lang} local={local} onBack={clearSearch} renderLocal={renderLocal} />
-      ) : (
-        <>
+      <header className="page-head">
+        <h1>{t("Découvrir", "Discover")}</h1>
           <div className="disc-band">
             <span className="disc-band-when num">
               <Icon name="clock" size={14} />
@@ -452,42 +450,28 @@ export function Discover({ lang }: { lang: LangCode }) {
             )}
           </div>
 
-          <div className="disc-controls" data-tour="discover">
-            <div className="disc-level">
-              <span className="label">{t("Votre niveau", "Your level")}</span>
-              <Segmented
-                id="disc-level"
-                label={t("Votre niveau", "Your level")}
-                value={String(level)}
-                onChange={(v) => setLevel(Number(v) === estimated ? null : Number(v))}
-                options={LEVELS.map((name, i) => ({ value: String(i + 1), label: name }))}
-              />
-              <span className="disc-level-hint">
-                {auto ? (
-                  <span title={t(`${estimate.forms} formes connues, regroupées par mot de base`, `${estimate.forms} known forms, grouped by base word`)}>
-                    {t(`estimé d'après ${unitsLabel(estimate)}`, `estimated from ${unitsLabel(estimate)}`)}
-                  </span>
-                ) : (
-                  <button className="disc-link" onClick={() => setLevel(null)}>
-                    {t(`revenir au niveau estimé (${levelName(estimated)})`, `back to the estimated level (${levelName(estimated)})`)}
-                  </button>
-                )}
-              </span>
-            </div>
-            <Segmented
-              id="disc-kind"
-              label={t("Type de contenu", "Kind of content")}
-              value={kind}
-              onChange={(v) => setKind(v as Kind)}
-              options={[
-                { value: "all", label: t("Tout", "All") },
-                { value: "video", label: t("Vidéos", "Videos") },
-                { value: "audio", label: "Audio" },
-                { value: "text", label: t("Textes", "Texts") },
-              ]}
-            />
-          </div>
-
+      </header>
+      <SearchBar lang={lang} controls={
+        <div className="disc-controls" data-tour="discover">
+          <Segmented id="disc-kind" label={t("Type de contenu", "Content type")} value={kind}
+            onChange={(v) => setKind(v as Kind)}
+            options={[
+              { value: "all", label: t("Tout", "All") },
+              { value: "video", label: t("Vidéos", "Videos") },
+              { value: "audio", label: "Audio" },
+              { value: "text", label: t("Articles", "Articles") },
+            ]} />
+          <select className="select" aria-label={t("Niveau", "Level")} title={unitsLabel(estimate)}
+            value={auto ? "auto" : String(level)} onChange={(e) => setLevel(e.target.value === "auto" ? null : Number(e.target.value))}>
+            <option value="auto">Auto · {levelName(estimated)}</option>
+            {LEVELS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
+          </select>
+        </div>
+      } />
+      {query ? (
+        <SearchResults lang={lang} local={local} onBack={clearSearch} renderLocal={renderLocal} />
+      ) : (
+        <>
           {first ? (
             working ? (
               <Searching lang={lang} progress={busy?.progress ?? 0} tools={busy?.stage === "tools"} />
@@ -496,12 +480,12 @@ export function Discover({ lang }: { lang: LangCode }) {
                 <Orb size={44} />
                 {autoOn ? (
                   <>
-                    <h3>{t("Les sources n'ont pas répondu", "The sources didn't answer")}</h3>
-                    <p>{t("Milah a besoin d'Internet pour trouver de nouvelles leçons. Vos leçons, elles, restent toutes là.", "Milah needs the Internet to find new lessons. Your own lessons all stay right here.")}</p>
+                    <h3>{t("Actualisation impossible", "Couldn’t refresh Discover")}</h3>
+                    <p>{t("Vérifiez votre connexion et réessayez.", "Check your connection and try again.")}</p>
                   </>
                 ) : (
                   <>
-                    <h3>{t(`Des leçons ${inLang(lang)}, venues d'ailleurs`, `Lessons ${inLang(lang)}, from out there`)}</h3>
+                    <h3>{t(`Découvrir des leçons ${inLang(lang)}`, `Find lessons ${inLang(lang)}`)}</h3>
                     <p>{t("La recherche en arrière-plan est coupée dans les Réglages : Milah ne cherche que lorsque vous le lui demandez.", "Background search is turned off in Settings: Milah only looks when you ask it to.")}</p>
                   </>
                 )}
@@ -511,39 +495,21 @@ export function Discover({ lang }: { lang: LangCode }) {
               </div>
             )
           ) : (
-            <AnimatePresence mode="wait">
+            <>
               {browsing ? (
-                <motion.div
-                  key={`browse-${level}-${kind}-${filters.sort}-${filters.when}-${filters.length}-${filters.hideKnown}`}
-                  className="disc-results disc-browse"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                  transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
-                >
+                <div className="disc-results disc-browse">
                   <header className="shelf-head">
                     <div>
-                      <h3>
-                        {filters.sort === "recent"
-                          ? t("Les plus récentes d'abord", "Newest first")
-                          : filters.sort === "old"
-                            ? t("Les plus anciennes d'abord", "Oldest first")
-                            : t("Vos trouvailles filtrées", "Your filtered finds")}
-                      </h3>
-                      <p>
-                        {browsed.length
-                          ? t(
-                              `${count(browsed.length, "trouvaille", "trouvailles", "", "")} au niveau ${levelName(level)}, d'après vos filtres`,
-                              `${count(browsed.length, "", "", "find", "finds")} at level ${levelName(level)}, matching your filters`,
-                            )
-                          : t("Rien ne répond à ces filtres pour l'instant.", "Nothing matches these filters for now.")}
-                      </p>
+                      <h3>{t("Résultats", "Results")} · {levelName(level)} · {browsed.length}</h3>
                     </div>
+                    <button className="btn ghost sm" onClick={() => { setFilters(NO_FILTERS); setKind("all"); }}>
+                      {t("Effacer les filtres", "Clear filters")}
+                    </button>
                   </header>
                   {browsed.length > 0 ? (
                     <div className="hit-grid disc-browse-grid">
-                      {browsed.slice(0, browseLimit).map((it, i) => (
-                        <FindCard key={it.id} item={it} lang={lang} index={i % BROWSE_BATCH} intro={i < BROWSE_BATCH} seen={seen} />
+                      {browsed.slice(0, browseLimit).map((it) => (
+                        <FindCard key={it.id} item={it} lang={lang} seen={seen} />
                       ))}
                     </div>
                   ) : (
@@ -564,19 +530,12 @@ export function Discover({ lang }: { lang: LangCode }) {
                       </button>
                     </div>
                   )}
-                </motion.div>
+                </div>
               ) : (
-                <motion.div
-                  key={`${level}-${kind}`}
-                  className="disc-results"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                  transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
-                >
+                <div className="disc-results">
                   {hero && <FindHero item={hero} lang={lang} />}
                   {shelves.map((s) => (
-                    <Shelf key={s.id} title={s.title} hint={s.hint} items={s.items} lang={lang} seen={seen} intro={intro} />
+                    <Shelf key={`${s.id}-${kind}-${level}`} title={s.title} hint={s.hint} items={s.items} lang={lang} seen={seen} />
                   ))}
                   {!hero && shelves.length === 0 && (
                     <div className="empty disc-empty">
@@ -602,16 +561,16 @@ export function Discover({ lang }: { lang: LangCode }) {
                       </div>
                     </div>
                   )}
-                </motion.div>
+                </div>
               )}
-            </AnimatePresence>
+            </>
           )}
 
           {sourceNames.length > 0 && (
-            <p className="disc-credits">
-              {t(`Sources ${inLang(lang)} : `, `Sources ${inLang(lang)}: `)}
-              {sourceNames.join(" · ")}
-            </p>
+            <details className="disc-credits">
+              <summary>{t("Sources", "Sources")} · {sourceNames.length}</summary>
+              <p>{sourceNames.join(" · ")}</p>
+            </details>
           )}
         </>
       )}
@@ -621,19 +580,14 @@ export function Discover({ lang }: { lang: LangCode }) {
 
 /** La vue Découvrir, à part dans la barre latérale : la recherche en ligne, puis ce que les sources proposent. */
 export function DiscoverView() {
-  const lang = useApp((s) => s.lang)();
+  const lang = useApp((s) => s.lang());
   const scroller = useRef<HTMLDivElement>(null);
   return (
     <>
       <WindowBar hideTitle />
       <div className="view" ref={scroller}>
         <div className="view-inner">
-          <header className="page-head">
-            <div>
-              <h1>{t("Découvrir", "Discover")}</h1>
-            </div>
-          </header>
-          <Discover lang={lang} />
+          <Discover key={lang} lang={lang} />
         </div>
       </div>
       <ScrollTop target={scroller} />

@@ -537,8 +537,7 @@
 /* ---------- Playlists & Discover Surfaces ---------- */
 
 .app.immersive .pl-detail-head,
-.app.immersive .pl-rows,
-.app.immersive .find-card {
+.app.immersive .pl-rows {
   background: var(--room-elev);
   border: 1px solid var(--room-rule);
   border-radius: 12px;
