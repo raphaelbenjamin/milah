@@ -18,6 +18,10 @@ if (existsSync(executable)) {
   const receipts = JSON.parse(readFileSync(new URL("../docs/milah/verified-builds.json", import.meta.url)));
   const record = receipts.find(r => r.sha256 === digest);
   console.log("Verified production source baseline", record?.revision ?? "unverified; compare production build assets and capture the native window");
-  if (record) console.log("Tracked differences from baseline (including working copy):\n" + git("diff", "--name-status", record.revision, "--", "src", "src-tauri", "index.html", "package*.json", "vite.config.ts", "scripts"));
+  if (record) {
+    const baseRev = record.revision.split("+")[0];
+    const note = baseRev === record.revision ? "" : ` (base commit ${baseRev}; receipt recorded uncommitted working-tree build)`;
+    console.log(`Tracked differences from baseline${note} (including working copy):\n` + git("diff", "--name-status", baseRev, "--", "src", "src-tauri", "index.html", "package*.json", "vite.config.ts", "scripts"));
+  }
 } else console.log("Canonical executable missing");
 console.log("Read AGENTS.md, HANDOFF.md and the current design register in DESIGN.md before editing.");

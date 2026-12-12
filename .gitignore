@@ -1,5 +1,8 @@
 node_modules
 dist
+dist-mobile
+mobile-sync/.wrangler
+mobile-sync/.dev.vars
 src-tauri/target
 src-tauri/binaries
 # schémas régénérés à chaque compilation ; le projet Xcode d'iOS (gen/apple), lui, est versionné
@@ -13,6 +16,8 @@ Distribution
 compilation*.log
 publication.log
 public
+!mobile-web/public
+!mobile-web/public/**
 src-tauri/resources/dicts-en
 src-tauri/resources/dicts-v2
 src-tauri/resources/dicts-zh

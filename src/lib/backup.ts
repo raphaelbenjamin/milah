@@ -165,11 +165,20 @@ export async function joinOtherDevice() {
 }
 
 let lastSync = 0;
+let lastMobileSync = 0;
 
 /** Synchronise si le dernier regard date de plus de deux minutes (retour dans l'app). */
 export function syncSoon() {
-  if (!isTauri || Date.now() - lastSync < 120_000) return;
-  lastSync = Date.now();
+  if (!isTauri) return;
+  const now = Date.now();
+  if (now - lastMobileSync >= 6_000) {
+    lastMobileSync = now;
+    void api()
+      .mobileSyncRun(false)
+      .catch(() => null);
+  }
+  if (now - lastSync < 120_000) return;
+  lastSync = now;
   void api()
     .backupSync()
     .catch(() => null);

@@ -5,6 +5,7 @@ import { count, t } from "../lib/i18n";
 import { readBook } from "../lib/playlists";
 import { formatDuration, useApp } from "../lib/store";
 import { EntryMenu, kindOf, progressOfEntry, titleOf, useEntryMenu, type Entry, type EntryActions } from "../views/library/entries";
+import { usePreloadedLessons } from "../views/reader/chapterPreparation";
 
 interface Props {
   entry: Entry;
@@ -18,9 +19,12 @@ interface Props {
 export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: Props) {
   const { menu, setMenu, onContextMenu } = useEntryMenu();
   const openLesson = useApp((s) => s.openLesson);
+  const preloadedMap = usePreloadedLessons();
   const title = titleOf(entry);
   const percent = Math.round(progressOfEntry(entry) * 100);
   const book = entry.b;
+  const preloadedBookCount = book ? book.ls.filter((ch) => Boolean(preloadedMap[ch.id])).length : 0;
+  const lessonPreloaded = !book && Boolean(preloadedMap[entry.l.id]);
   const term = query.trim().toLowerCase();
   const matches = term && book && !selecting
     ? book.ls.filter(chapter => chapter.title.toLowerCase().includes(term))
@@ -132,6 +136,19 @@ export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: 
             <span>{count(entry.l.new_words, "nouveau mot", "nouveaux mots", "new word", "new words")}</span>
           </div>
         ) : null}
+        {(lessonPreloaded || preloadedBookCount > 0) && (
+          <div className="milah-card-preloaded num">
+            <Icon name="sparkle" size={11} />
+            <span>
+              {book
+                ? t(
+                    `${preloadedBookCount}/${book.ls.length} préchargés`,
+                    `${preloadedBookCount}/${book.ls.length} preloaded`,
+                  )
+                : t("Préchargé", "Preloaded")}
+            </span>
+          </div>
+        )}
         {matches.length > 0 && (
           <div className="chapter-match" aria-label={t("Chapitres correspondants", "Matching chapters")}>
             {matches.slice(0, 2).map(chapterLink)}

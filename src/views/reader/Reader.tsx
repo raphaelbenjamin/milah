@@ -340,6 +340,26 @@ export function Reader() {
     };
   }, [lessonId, toast, go]);
 
+  // Live refresh of vocabulary statuses when background mobile/iCloud sync merges updates
+  const libraryVersion = useApp((s) => s.libraryVersion);
+  const lastSeenLibVer = useRef(libraryVersion);
+  useEffect(() => {
+    if (libraryVersion === lastSeenLibVer.current) return;
+    lastSeenLibVer.current = libraryVersion;
+    if (lessonId === null) return;
+    let alive = true;
+    void api()
+      .lessonOpen(lessonId)
+      .then((d) => {
+        if (!alive) return;
+        setTerms(d.terms);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [libraryVersion, lessonId]);
+
   const lesson = data?.lesson;
   const tokens = useMemo(() => data?.tokens ?? [], [data]);
   // texte reponctué (« Ponctuer le texte ») : de nouveaux jetons pour les mêmes mots ;

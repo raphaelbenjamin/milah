@@ -1,6 +1,6 @@
 //! Base de données locale (SQLite) : leçons, mots, activité, réglages, cache.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
@@ -319,10 +319,21 @@ fn hue_for(title: &str) -> i64 {
 pub fn lesson_create(c: &Connection, l: &NewLesson) -> Result<i64> {
     let wc = text::word_count(&l.text, &l.lang) as i64;
     let at = now();
+    let base_uid = lesson_uid(&l.lang, at, &l.title, None);
+    let mut uid = base_uid.clone();
+    let mut attempt = 0usize;
+    while c
+        .query_row("SELECT 1 FROM lessons WHERE uid=?1 LIMIT 1", [&uid], |_| Ok(()))
+        .optional()?
+        .is_some()
+    {
+        uid = lesson_uid_unique(&base_uid, &l.text, attempt);
+        attempt += 1;
+    }
     c.execute(
         "INSERT INTO lessons(lang,title,collection,kind,source,text,media_path,timings,hue,word_count,created_at,video_path,uid)
          VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
-        params![l.lang, l.title, l.collection, l.kind, l.source, l.text, l.media_path, l.timings, hue_for(&l.title), wc, at, l.video_path, lesson_uid(&l.lang, at, &l.title, None)],
+        params![l.lang, l.title, l.collection, l.kind, l.source, l.text, l.media_path, l.timings, hue_for(&l.title), wc, at, l.video_path, uid],
     )?;
     Ok(c.last_insert_rowid())
 }
@@ -333,6 +344,16 @@ pub fn lesson_create(c: &Connection, l: &NewLesson) -> Result<i64> {
 pub fn lesson_uid(lang: &str, created_at: i64, title: &str, ext_id: Option<&str>) -> String {
     let mut h = Sha256::new();
     h.update(format!("lumen-lecon\u{1f}{lang}\u{1f}{created_at}\u{1f}{title}\u{1f}{}", ext_id.unwrap_or("")).as_bytes());
+    hex::encode(&h.finalize()[..10])
+}
+
+/// Deterministic disambiguator when multiple distinct chapters share the same
+/// `(lang, created_at, title)` (for example, POV chapters like "Tyrion" or "Eddard"
+/// imported within the same second).
+fn lesson_uid_unique(base: &str, text: &str, attempt: usize) -> String {
+    let mut h = Sha256::new();
+    h.update(format!("lumen-lecon-dup\u{1f}{base}\u{1f}{attempt}\u{1f}").as_bytes());
+    h.update(text.as_bytes());
     hex::encode(&h.finalize()[..10])
 }
 
@@ -367,15 +388,63 @@ pub fn rebase_media(c: &Connection, media_dir: &Path) -> Result<usize> {
     Ok(fixed)
 }
 
-/// Donne leur identifiant aux leçons qui n'en ont pas encore (bases d'avant).
+/// Donne leur identifiant aux leçons qui n'en ont pas encore (bases d'avant),
+/// et sépare de manière déterministe les collisions de `uid` (ex. chapitres de livre
+/// portant le même titre importés dans la même seconde), tout en conservant le `uid`
+/// d'origine sur la première occurrence (`ORDER BY id ASC`).
 pub fn ensure_uids(c: &Connection) -> Result<()> {
-    let rows: Vec<(i64, String, i64, String, Option<String>)> = c
-        .prepare("SELECT id, lang, created_at, title, ext_id FROM lessons WHERE uid IS NULL OR uid=''")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+    let mut used: HashSet<String> = c
+        .prepare("SELECT uid FROM lessons WHERE uid IS NOT NULL AND uid<>''")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    let missing: Vec<(i64, String, i64, String, Option<String>, String)> = c
+        .prepare("SELECT id, lang, created_at, title, ext_id, text FROM lessons WHERE uid IS NULL OR uid='' ORDER BY id ASC")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
         .collect::<rusqlite::Result<_>>()?;
-    let mut st = c.prepare("UPDATE lessons SET uid=?1 WHERE id=?2")?;
-    for (id, lang, at, title, ext) in rows {
-        st.execute(params![lesson_uid(&lang, at, &title, ext.as_deref()), id])?;
+    if !missing.is_empty() {
+        let mut st = c.prepare("UPDATE lessons SET uid=?1 WHERE id=?2")?;
+        for (id, lang, at, title, ext, text) in missing {
+            let base = lesson_uid(&lang, at, &title, ext.as_deref());
+            let mut uid = base.clone();
+            let mut attempt = 0usize;
+            while !used.insert(uid.clone()) {
+                uid = lesson_uid_unique(&base, &text, attempt);
+                attempt += 1;
+            }
+            st.execute(params![uid, id])?;
+        }
+    }
+
+    let dupes: Vec<(i64, String, String)> = c
+        .prepare(
+            "SELECT id, uid, text FROM lessons
+             WHERE uid IN (
+                 SELECT uid FROM lessons
+                 WHERE uid IS NOT NULL AND uid<>''
+                 GROUP BY uid HAVING COUNT(*) > 1
+             )
+             ORDER BY uid ASC, id ASC",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    if !dupes.is_empty() {
+        let mut kept: HashSet<String> = HashSet::new();
+        let mut st = c.prepare("UPDATE lessons SET uid=?1 WHERE id=?2")?;
+        for (id, uid, text) in dupes {
+            if kept.insert(uid.clone()) {
+                // Keep the earliest row on its original UID so existing sync/backup links stay intact.
+                continue;
+            }
+            let mut attempt = 0usize;
+            let mut next = lesson_uid_unique(&uid, &text, attempt);
+            while !used.insert(next.clone()) {
+                attempt += 1;
+                next = lesson_uid_unique(&uid, &text, attempt);
+            }
+            st.execute(params![next, id])?;
+        }
     }
     Ok(())
 }
@@ -536,6 +605,14 @@ pub fn lesson_update(c: &Connection, id: i64, p: &LessonPatch) -> Result<()> {
     }
     if let Some(v) = p.duration {
         c.execute("UPDATE lessons SET duration=?1 WHERE id=?2", params![v.max(0.0), id])?;
+    }
+    // Keep opened_at fresh on reading/progress changes so cross-device scroll sync never sees stale timestamps
+    if p.page.is_some() || p.anchor.is_some() || p.completed.is_some() || p.position.is_some() {
+        let ts = now();
+        c.execute(
+            "UPDATE lessons SET opened_at = MAX(COALESCE(opened_at, 0), ?1) WHERE id = ?2",
+            params![ts, id],
+        )?;
     }
     Ok(())
 }
@@ -2161,5 +2238,35 @@ mod tests {
         assert_eq!(lesson_by_ext(&c, "lingq:43").unwrap(), None);
         drop(c);
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn duplicate_lesson_uids_are_disambiguated_deterministically() {
+        let c = open(std::path::Path::new(":memory:")).unwrap();
+        // Same title imported in the same second gets unique UIDs via lesson_create
+        let id1 = lesson_create(&c, &NewLesson {
+            lang: "it".into(), title: "Tyrion".into(), collection: "GoT".into(), kind: "text".into(),
+            source: String::new(), text: "Chapter one text.".into(), media_path: None, timings: None, video_path: None,
+        }).unwrap();
+        let id2 = lesson_create(&c, &NewLesson {
+            lang: "it".into(), title: "Tyrion".into(), collection: "GoT".into(), kind: "text".into(),
+            source: String::new(), text: "Chapter two text.".into(), media_path: None, timings: None, video_path: None,
+        }).unwrap();
+        let u1: String = c.query_row("SELECT uid FROM lessons WHERE id=?1", [id1], |r| r.get(0)).unwrap();
+        let u2: String = c.query_row("SELECT uid FROM lessons WHERE id=?1", [id2], |r| r.get(0)).unwrap();
+        assert_ne!(u1, u2);
+
+        // Legacy DB with colliding UIDs: keep earliest row intact and disambiguate siblings
+        c.execute("UPDATE lessons SET uid='0ed0b18ae9e18f6ff275' WHERE id IN (?1, ?2)", params![id1, id2]).unwrap();
+        ensure_uids(&c).unwrap();
+        let after1: String = c.query_row("SELECT uid FROM lessons WHERE id=?1", [id1], |r| r.get(0)).unwrap();
+        let after2: String = c.query_row("SELECT uid FROM lessons WHERE id=?1", [id2], |r| r.get(0)).unwrap();
+        assert_eq!(after1, "0ed0b18ae9e18f6ff275");
+        assert_ne!(after2, "0ed0b18ae9e18f6ff275");
+        assert_eq!(after2.len(), 20);
+        // Idempotent on re-run
+        ensure_uids(&c).unwrap();
+        let after2_again: String = c.query_row("SELECT uid FROM lessons WHERE id=?1", [id2], |r| r.get(0)).unwrap();
+        assert_eq!(after2_again, after2);
     }
 }

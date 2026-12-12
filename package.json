@@ -19,6 +19,10 @@
     "tauri": "tauri",
     "app:dev": "npm run sidecar && tauri dev",
     "app:build": "npm run sidecar && tauri build",
+    "mobile:dev": "vite --config vite.mobile.config.ts",
+    "mobile:build": "vite build --config vite.mobile.config.ts",
+    "mobile:sync": "node scripts/mobile-sync.mjs",
+    "test:mobile-sync": "node --test scripts/mobile-sync.test.mjs",
     "session": "node scripts/milah-session.mjs"
   },
   "dependencies": {

@@ -10,6 +10,7 @@ import { count, formatNumber, t } from "../../lib/i18n";
 import { progressOf, readBook, type BookView } from "../../lib/playlists";
 import { useApp } from "../../lib/store";
 import type { LessonSummary } from "../../lib/types";
+import { usePreloadedLessons } from "../reader/chapterPreparation";
 import {
   EntryMenu,
   completedOf,
@@ -257,7 +258,7 @@ function Chapter({ b, l, index, odd, hit }: { b: BookView; l: LessonSummary; ind
         <span className="lib-index num">{here ? <Orb size={9} /> : index + 1}</span>
         <span className="lib-name">
           <strong>{l.title}</strong>
-          {here && <span>{t("Reprise ici", "Resumes here")}</span>}
+          <ChapterListSub here={here} lessonId={l.id} />
         </span>
       </span>
       <span className="c-kind" role="cell" />
@@ -275,6 +276,23 @@ function Chapter({ b, l, index, odd, hit }: { b: BookView; l: LessonSummary; ind
       </span>
       <span className="c-menu" role="cell" />
     </div>
+  );
+}
+
+function ChapterListSub({ here, lessonId }: { here: boolean; lessonId: number }) {
+  const preloaded = usePreloadedLessons();
+  const isPreloaded = Boolean(preloaded[lessonId]);
+  if (!here && !isPreloaded) return null;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      {here && <span>{t("Reprise ici", "Resumes here")}</span>}
+      {isPreloaded && (
+        <span className="milah-preloaded-pill">
+          <Icon name="sparkle" size={10} />
+          <span>{t("Préchargé", "Preloaded")}</span>
+        </span>
+      )}
+    </span>
   );
 }
 

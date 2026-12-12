@@ -45,6 +45,8 @@ import type {
   Lyrics,
   MediaStream,
   MediaUsage,
+  MobileSyncRunReport,
+  MobileSyncStatus,
   ModelRow,
   NewBook,
   NewLesson,
@@ -214,6 +216,11 @@ export interface Api {
   backupImportOriginal(includeMedia: boolean): Promise<{ report: SyncReport; missing_media: number }>;
   /** progression arrivée d'un autre appareil (synchronisation automatique) */
   syncListen(onSynced: (s: Synced) => void): Promise<() => void>;
+  /** synchronisation Cloudflare D1 avec la PWA mobile */
+  mobileSyncStatus(): Promise<MobileSyncStatus>;
+  mobileSyncConfigure(url: string, token: string | null, enabled: boolean): Promise<MobileSyncStatus>;
+  mobileSyncRun(full?: boolean): Promise<MobileSyncRunReport>;
+  mobileSyncListen(onStatus: (s: MobileSyncStatus) => void): Promise<() => void>;
   /** nuages installés sur ce Mac, iCloud Drive en tête */
   backupPlaces(): Promise<BackupPlace[]>;
   /** dossier à retenir pour un nuage choisi (« Mon Drive » pour Google Drive) */
@@ -396,6 +403,13 @@ async function createTauriApi(): Promise<Api> {
     backupListen: async (onStatus) => {
       const { listen } = await import("@tauri-apps/api/event");
       return listen<BackupStatus>("backup", (e) => onStatus(e.payload));
+    },
+    mobileSyncStatus: () => invoke("mobile_sync_status"),
+    mobileSyncConfigure: (url, token, enabled) => invoke("mobile_sync_configure", { url, token, enabled }),
+    mobileSyncRun: (full = false) => invoke("mobile_sync_run", { full }),
+    mobileSyncListen: async (onStatus) => {
+      const { listen } = await import("@tauri-apps/api/event");
+      return listen<MobileSyncStatus>("mobile-sync", (e) => onStatus(e.payload));
     },
     discoverList: (lang) => invoke("discover_list", { lang }),
     discoverRefresh: (lang, force, onEvent) => invoke("discover_refresh", { lang, force, onEvent: ch<ImportEvent>(onEvent) }),

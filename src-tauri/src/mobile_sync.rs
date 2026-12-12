@@ -1,0 +1,1616 @@
+//! Automatic bidirectional synchronization between macOS Milah and the mobile PWA
+//! via the user's private Cloudflare Workers + D1 endpoint.
+//!
+//! Safety guarantees:
+//! - Credentials live strictly in `<data_dir>/mobile-sync.json` (0600 on Unix), never in SQLite
+//!   or iCloud backups, and AI/ChatGPT tokens never leave the Mac.
+//! - Pull applies record-level changes inside a single SQLite transaction with timestamp guards.
+//! - Push snapshots local records under a brief DB lock, then performs async HTTP calls unlocked.
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::time::Duration;
+
+use anyhow::{anyhow, bail, Result};
+use base64::Engine as _;
+use parking_lot::Mutex;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use tauri::{Emitter, Manager};
+
+use crate::backup::Synced;
+use crate::db;
+use crate::dict::Dicts;
+use crate::state::AppState;
+use crate::sync::Report;
+use crate::text::{self, Token};
+
+const CONFIG_FILE: &str = "mobile-sync.json";
+const TERMS_CACHE_FILE: &str = "mobile-sync-terms.txt";
+const AUTO_POLL_SECS: u64 = 15;
+const QUOTA_BACKOFF_SECS: u64 = 900;
+const INITIAL_DELAY_SECS: u64 = 6;
+const MAX_COVER_BYTES: u64 = 300 * 1024;
+
+#[derive(Default)]
+pub struct Tracker {
+    pub lock: tokio::sync::Mutex<()>,
+    pub running: AtomicBool,
+    pub last_sync_at: AtomicI64,
+    pub backoff_until: AtomicI64,
+    pub last_error: Mutex<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+struct StoredConfig {
+    #[serde(default)]
+    enabled: bool,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    token: String,
+    #[serde(default)]
+    since_rev: i64,
+    #[serde(default)]
+    last_term_push_at: i64,
+    #[serde(default)]
+    last_sync_at: i64,
+    /// Map of lesson `uid` -> last pushed AI gloss count (preload/context/tutor, excludes dict fallback).
+    #[serde(default)]
+    pushed_lessons: HashMap<String, usize>,
+    /// Deduplicated cover keys already uploaded to Cloudflare D1 `covers` table.
+    #[serde(default)]
+    pushed_covers: HashSet<String>,
+    /// Last pushed progress tuple per lesson `uid`: (page, anchor, completed, opened_at).
+    #[serde(default)]
+    pushed_progress: HashMap<String, (i64, i64, bool, i64)>,
+    /// Last pushed inline pin timestamp per `"uid:token_s"`.
+    #[serde(default)]
+    pushed_pins: HashMap<String, i64>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct MobileSyncStatus {
+    pub enabled: bool,
+    pub url: String,
+    pub has_token: bool,
+    pub syncing: bool,
+    pub since_rev: i64,
+    pub last_sync_at: i64,
+    pub last_error: String,
+    pub pushed_lessons: usize,
+    pub total_lessons: usize,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct MobileSyncRunReport {
+    pub pulled_terms: u64,
+    pub pulled_progress: u64,
+    pub pulled_pins: u64,
+    pub pushed_lessons: usize,
+    pub pushed_terms: usize,
+    pub pushed_progress: usize,
+    pub pushed_pins: usize,
+    pub rev: i64,
+}
+
+#[derive(Deserialize, Debug, Default)]
+struct PullResponse {
+    #[serde(default)]
+    rev: i64,
+    #[serde(default)]
+    lessons: Vec<RemoteLessonProgress>,
+    #[serde(default)]
+    terms: Vec<RemoteTerm>,
+    #[serde(default)]
+    inline_pins: Vec<RemotePin>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+struct RemoteLessonProgress {
+    uid: String,
+    #[serde(default)]
+    page: i64,
+    #[serde(default)]
+    anchor: i64,
+    #[serde(default)]
+    completed: i64,
+    #[serde(default)]
+    opened_at: i64,
+    #[serde(default)]
+    progress_updated_at: i64,
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone)]
+struct RemoteTerm {
+    lang: String,
+    term: String,
+    #[serde(default)]
+    status: i64,
+    #[serde(default)]
+    translation: String,
+    #[serde(default)]
+    note: String,
+    #[serde(default)]
+    lemma: String,
+    #[serde(default)]
+    context: String,
+    #[serde(default)]
+    updated_at: i64,
+    #[serde(default)]
+    deleted: i64,
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone)]
+struct RemotePin {
+    lesson_uid: String,
+    token_s: i64,
+    #[serde(default)]
+    word: String,
+    #[serde(default)]
+    translation: String,
+    #[serde(default)]
+    updated_at: i64,
+    #[serde(default)]
+    deleted: i64,
+}
+
+#[derive(Serialize, Debug)]
+struct PushLessonPayload {
+    uid: String,
+    lang: String,
+    title: String,
+    collection: String,
+    kind: String,
+    text: String,
+    tokens_json: String,
+    glosses_json: String,
+    cover_data: Option<String>,
+    cover_key: Option<String>,
+    preloaded_count: usize,
+    word_count: i64,
+    page: i64,
+    anchor: i64,
+    completed: bool,
+    opened_at: i64,
+    progress_updated_at: i64,
+    content_updated_at: i64,
+}
+
+#[derive(Serialize, Debug)]
+struct PushCoverPayload {
+    key: String,
+    data: String,
+}
+
+#[derive(Serialize, Debug)]
+struct PushProgressPayload {
+    lesson_uid: String,
+    page: i64,
+    anchor: i64,
+    completed: bool,
+    opened_at: i64,
+    progress_updated_at: i64,
+}
+
+#[derive(Serialize, Debug)]
+struct ResolvedGloss {
+    g: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    r: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    src: Option<&'static str>,
+}
+
+fn config_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(CONFIG_FILE)
+}
+
+fn terms_cache_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(TERMS_CACHE_FILE)
+}
+
+fn load_pushed_terms(data_dir: &Path) -> HashSet<String> {
+    let Ok(raw) = fs::read_to_string(terms_cache_path(data_dir)) else {
+        return HashSet::new();
+    };
+    raw.lines().filter(|l| !l.is_empty()).map(str::to_string).collect()
+}
+
+fn append_pushed_terms(data_dir: &Path, keys: &[String]) {
+    if keys.is_empty() {
+        return;
+    }
+    if let Ok(mut f) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(terms_cache_path(data_dir))
+    {
+        use std::io::Write;
+        for k in keys {
+            let _ = writeln!(f, "{k}");
+        }
+    }
+}
+
+async fn response_error(label: &str, resp: reqwest::Response) -> anyhow::Error {
+    let code = resp.status().as_u16();
+    let text = resp.text().await.unwrap_or_default();
+    let msg = serde_json::from_str::<Value>(&text)
+        .ok()
+        .and_then(|v| v.get("error").and_then(Value::as_str).map(str::to_string))
+        .unwrap_or(text);
+    if code == 429 || msg.contains("daily row write limit") || msg.contains("exceeded D1's free tier") {
+        anyhow!("D1_QUOTA: Cloudflare D1 daily write limit reached — sync will resume automatically after midnight UTC.")
+    } else if msg.is_empty() {
+        anyhow!("{label} (HTTP {code})")
+    } else {
+        anyhow!("{label} (HTTP {code}): {msg}")
+    }
+}
+
+fn load_config(data_dir: &Path) -> StoredConfig {
+    let path = config_path(data_dir);
+    let Ok(raw) = fs::read_to_string(path) else {
+        return StoredConfig::default();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+fn save_config(data_dir: &Path, cfg: &StoredConfig) -> Result<()> {
+    let path = config_path(data_dir);
+    let tmp = data_dir.join(format!("{CONFIG_FILE}.tmp"));
+    let body = serde_json::to_string_pretty(cfg)?;
+    fs::write(&tmp, body)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+    }
+    fs::rename(&tmp, &path)?;
+    Ok(())
+}
+
+fn normalize_url(raw: &str) -> Result<String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    let parsed = reqwest::Url::parse(trimmed).map_err(|_| anyhow!("Invalid sync URL."))?;
+    let host = parsed.host_str().unwrap_or("");
+    let is_https = parsed.scheme() == "https";
+    let is_local = parsed.scheme() == "http" && matches!(host, "localhost" | "127.0.0.1");
+    if !is_https && !is_local {
+        bail!("Sync URL must use https:// (or http://127.0.0.1 for local testing).");
+    }
+    Ok(trimmed.to_string())
+}
+
+fn cache_hash(parts: &[&str]) -> String {
+    let mut h = Sha256::new();
+    for p in parts {
+        h.update(p.as_bytes());
+        h.update([0u8]);
+    }
+    hex::encode(h.finalize())
+}
+
+fn compact_word_gloss(value: &str) -> bool {
+    let gloss = value.trim();
+    if gloss.is_empty() || gloss.chars().count() > 64 {
+        return false;
+    }
+    if gloss.contains('\n') || gloss.contains('\r') || gloss.contains('\u{2028}') || gloss.contains('\u{2029}') {
+        return false;
+    }
+    if !gloss.chars().any(|c| c.is_alphanumeric()) {
+        return false;
+    }
+    gloss.split_whitespace().count() <= 5
+}
+
+fn encode_cover(cover_path: Option<&str>) -> Option<String> {
+    let p = cover_path.filter(|s| !s.trim().is_empty())?;
+    let path = Path::new(p);
+    let meta = fs::metadata(path).ok()?;
+    if meta.len() == 0 || meta.len() > MAX_COVER_BYTES {
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let mime = match ext.as_str() {
+        "png" => "image/png",
+        "webp" => "image/webp",
+        _ => "image/jpeg",
+    };
+    let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Some(format!("data:{mime};base64,{b64}"))
+}
+
+fn normalize_ws(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn utf16_slice(text: &str, start16: usize, end16: usize) -> &str {
+    let mut byte_start = text.len();
+    let mut byte_end = text.len();
+    let mut pos16 = 0usize;
+    for (byte_idx, ch) in text.char_indices() {
+        if pos16 == start16 {
+            byte_start = byte_idx;
+        }
+        if pos16 == end16 {
+            byte_end = byte_idx;
+            break;
+        }
+        pos16 += ch.len_utf16();
+    }
+    if byte_start > byte_end {
+        ""
+    } else {
+        &text[byte_start..byte_end]
+    }
+}
+
+fn short_dict_gloss(raw: &str) -> Option<String> {
+    let cleaned = raw.trim();
+    if cleaned.is_empty() {
+        return None;
+    }
+    let first = cleaned.split([';', ',']).next().unwrap_or(cleaned).trim();
+    // Strip leading parenthetical notes like "(figurative) ..."
+    let stripped = if let Some(rest) = first.strip_prefix('(') {
+        rest.split_once(')').map(|(_, after)| after.trim()).unwrap_or(first)
+    } else {
+        first
+    };
+    let candidate = if stripped.is_empty() { first } else { stripped };
+    if compact_word_gloss(candidate) {
+        return Some(candidate.to_string());
+    }
+    let short: String = candidate.split_whitespace().take(4).collect::<Vec<_>>().join(" ");
+    compact_word_gloss(&short).then_some(short)
+}
+
+/// Resolve contextual AI glosses (preload > context > tutor) with offline dictionary fallback (`dict`).
+/// Returns `(glosses_by_token_start, ai_gloss_count)` where `ai_gloss_count` excludes `dict` fallback
+/// so Mac preloading always supersedes earlier dictionary fallbacks automatically.
+fn resolve_lesson_glosses(
+    tcache: &HashMap<String, String>,
+    dicts: Option<&Dicts>,
+    lang: &str,
+    lesson_text: &str,
+    tokens: &[Token],
+    settings: &HashMap<String, String>,
+) -> (HashMap<usize, ResolvedGloss>, usize) {
+    let native = if settings.get("ui_lang").map(String::as_str) == Some("fr") { "fr" } else { "en" };
+    let has_dict = dicts.map(|d| d.available(lang)).unwrap_or(false);
+    if tcache.is_empty() && !has_dict {
+        return (HashMap::new(), 0);
+    }
+    let mut dict_cache: HashMap<String, Option<(String, Option<String>)>> = HashMap::new();
+    let mut ai_gloss_count = 0usize;
+    let mut preload_models: Vec<String> = Vec::new();
+    for cand in [
+        settings.get("online_model_chatgpt_preload").map(String::as_str),
+        settings.get("online_model_chatgpt").map(String::as_str),
+        Some("gpt-6.2-sol"),
+        Some("gpt-6.1-sol"),
+    ] {
+        if let Some(m) = cand.filter(|s| !s.is_empty()) {
+            if !preload_models.iter().any(|x| x == m) {
+                preload_models.push(m.to_string());
+            }
+        }
+    }
+
+    let mut brain_ids: Vec<String> = preload_models.iter().map(|m| format!("chatgpt:{m}")).collect();
+    if let Some(m) = settings.get("online_model_chatgpt_explain").filter(|s| !s.is_empty()) {
+        let id = format!("chatgpt:{m}");
+        if !brain_ids.contains(&id) {
+            brain_ids.push(id);
+        }
+    }
+    if let Some(m) = settings.get("llm_model").filter(|s| !s.is_empty()) {
+        if !brain_ids.contains(m) {
+            brain_ids.push(m.clone());
+        }
+    }
+
+    let mut levels: Vec<String> = Vec::new();
+    for cand in [
+        settings.get(&format!("level_{lang}")).map(String::as_str),
+        Some("beginner to intermediate"),
+        Some("A2"),
+        Some("B1"),
+        Some("B2"),
+    ] {
+        if let Some(l) = cand.filter(|s| !s.is_empty()) {
+            if !levels.iter().any(|x| x == l) {
+                levels.push(l.to_string());
+            }
+        }
+    }
+
+    let word_version = if native == "en" { "w3en" } else { "w3" };
+    let sentences = text::sentences(tokens);
+    let mut out = HashMap::new();
+
+    for (sent_start_idx, sent_end_idx) in sentences {
+        let Some(first_tk) = tokens.get(sent_start_idx) else { continue };
+        let Some(last_tk) = tokens.get(sent_end_idx.saturating_sub(1)) else { continue };
+        let sent_start_16 = first_tk.s;
+        let sent_end_16 = last_tk.e;
+        let sentence = normalize_ws(utf16_slice(lesson_text, sent_start_16, sent_end_16));
+        if sentence.is_empty() {
+            continue;
+        }
+
+        for tk in &tokens[sent_start_idx..sent_end_idx] {
+            if !tk.w {
+                continue;
+            }
+            let word = tk.t.trim();
+            if word.is_empty() {
+                continue;
+            }
+            let prefix = normalize_ws(utf16_slice(lesson_text, sent_start_16, tk.s));
+            // Match pagePreload.ts `selectionContext`: collapsed whitespace, trimStart before word
+            let raw_prefix = utf16_slice(lesson_text, sent_start_16, tk.s);
+            let mut offset_str = String::new();
+            let mut in_ws = false;
+            for ch in raw_prefix.chars() {
+                if ch.is_whitespace() {
+                    if !offset_str.is_empty() && !in_ws {
+                        offset_str.push(' ');
+                    }
+                    in_ws = true;
+                } else {
+                    offset_str.push(ch);
+                    in_ws = false;
+                }
+            }
+            let offset = if offset_str.is_empty() && !prefix.is_empty() {
+                prefix.encode_utf16().count()
+            } else {
+                offset_str.encode_utf16().count()
+            };
+            let offset_s = offset.to_string();
+
+            let mut gloss = String::new();
+            let mut src: Option<&'static str> = None;
+            let mut reading: Option<String> = None;
+
+            // 1. Preloaded 300-word batch cache (`word-preload-1`)
+            for model in &preload_models {
+                let k = cache_hash(&["word-preload-1", model, lang, native, word, &sentence, &offset_s]);
+                if let Some(v) = tcache.get(&k) {
+                    if compact_word_gloss(v) {
+                        gloss = v.trim().to_string();
+                        src = Some("preload");
+                        break;
+                    }
+                }
+            }
+
+            // 2. Single-word contextual cache (`w3en` / `w3`)
+            if gloss.is_empty() {
+                for brain_id in &brain_ids {
+                    let k = cache_hash(&[word_version, brain_id, lang, &tk.k, &sentence]);
+                    if let Some(v) = tcache.get(&k) {
+                        let first = v.split('\u{1f}').next().unwrap_or("");
+                        if compact_word_gloss(first) {
+                            gloss = first.trim().to_string();
+                            src = Some("context");
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 3. Mandarin contextual reading (pinyin) from `tutor-insight-v4`
+            if lang == "zh" {
+                'tutor: for brain_id in &brain_ids {
+                    for level in &levels {
+                        let base = cache_hash(&["tutor-v5", brain_id, lang, native, level, word, &sentence]);
+                        let k = cache_hash(&["tutor-insight-v4", &base]);
+                        if let Some(raw) = tcache.get(&k) {
+                            if let Ok(val) = serde_json::from_str::<Value>(raw) {
+                                if let Some(r) = val.get("reading").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+                                    reading = Some(r.to_string());
+                                }
+                                if gloss.is_empty() {
+                                    if let Some(m) = val.get("meaning").and_then(Value::as_str).filter(|s| compact_word_gloss(s)) {
+                                        gloss = m.trim().to_string();
+                                        src = Some("tutor");
+                                    }
+                                }
+                            }
+                            break 'tutor;
+                        }
+                    }
+                }
+            }
+
+            if !gloss.is_empty() {
+                ai_gloss_count += 1;
+            } else if has_dict {
+                // 4. Instant offline dictionary fallback (always overridden once Mac preloads GPT-6.2 Sol)
+                let dict_hit = dict_cache
+                    .entry(tk.k.clone())
+                    .or_insert_with(|| {
+                        let d = dicts?.lookup_in(native, lang, word).ok()?;
+                        let g = d
+                            .entries
+                            .iter()
+                            .flat_map(|e| e.glosses.iter())
+                            .find_map(|raw| short_dict_gloss(raw))?;
+                        let py = d.pinyin.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+                        Some((g, py))
+                    })
+                    .clone();
+                if let Some((g, py)) = dict_hit {
+                    gloss = g;
+                    src = Some("dict");
+                    if reading.is_none() {
+                        reading = py;
+                    }
+                }
+            }
+
+            if !gloss.is_empty() || reading.is_some() {
+                out.insert(tk.s, ResolvedGloss { g: gloss, r: reading, src });
+            }
+        }
+    }
+
+    (out, ai_gloss_count)
+}
+
+/// Apply record-level deltas pulled from Cloudflare D1 into local SQLite inside one transaction.
+fn apply_pull_to_db(conn: &mut Connection, pull: &PullResponse) -> Result<(Report, u64)> {
+    let mut report = Report::default();
+    let mut pins_merged = 0u64;
+
+    let tx = conn.transaction()?;
+
+    for l in &pull.lessons {
+        let local: Option<(i64, i64)> = tx
+            .query_row(
+                "SELECT id, COALESCE(opened_at, 0) FROM lessons WHERE uid = ?1",
+                [&l.uid],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((local_id, local_opened)) = local else { continue };
+        let incoming_ts = l.progress_updated_at.max(l.opened_at);
+        if incoming_ts <= local_opened {
+            continue;
+        }
+        tx.execute(
+            "UPDATE lessons SET page = ?1, anchor = ?2, completed = ?3, opened_at = ?4 WHERE id = ?5",
+            params![l.page.max(0), l.anchor.max(0), if l.completed != 0 { 1 } else { 0 }, incoming_ts, local_id],
+        )?;
+        report.progress += 1;
+    }
+
+    for item in &pull.terms {
+        let existing: Option<(i64, i64)> = tx
+            .query_row(
+                "SELECT status, updated_at FROM terms WHERE lang = ?1 AND term = ?2",
+                params![&item.lang, &item.term],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let incoming_ts = item.updated_at.max(1);
+        if let Some((_, existing_ts)) = existing {
+            if incoming_ts < existing_ts {
+                continue;
+            }
+        }
+        let tomb_key = format!("{}:{}", item.lang, item.term);
+        if item.deleted != 0 || item.status == 0 {
+            if let Some((old_status, _)) = existing {
+                tx.execute(
+                    "DELETE FROM terms WHERE lang = ?1 AND term = ?2",
+                    params![&item.lang, &item.term],
+                )?;
+                tx.execute(
+                    "INSERT INTO tombstones(kind, key, at) VALUES ('term', ?1, ?2)
+                     ON CONFLICT(kind, key) DO UPDATE SET at = MAX(tombstones.at, excluded.at)",
+                    params![&tomb_key, incoming_ts],
+                )?;
+                report.removed += 1;
+                if old_status == 4 {
+                    report.known -= 1;
+                }
+            }
+            continue;
+        }
+
+        let new_status = item.status.clamp(1, 5);
+        tx.execute(
+            "INSERT INTO terms(lang, term, status, translation, note, lemma, context, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
+             ON CONFLICT(lang, term) DO UPDATE SET
+               status = excluded.status,
+               translation = CASE WHEN excluded.translation <> '' THEN excluded.translation ELSE terms.translation END,
+               note = CASE WHEN excluded.note <> '' THEN excluded.note ELSE terms.note END,
+               lemma = CASE WHEN excluded.lemma <> '' THEN excluded.lemma ELSE terms.lemma END,
+               context = CASE WHEN excluded.context <> '' THEN excluded.context ELSE terms.context END,
+               updated_at = excluded.updated_at",
+            params![
+                &item.lang,
+                &item.term,
+                new_status,
+                &item.translation,
+                &item.note,
+                &item.lemma,
+                &item.context,
+                incoming_ts
+            ],
+        )?;
+        tx.execute(
+            "DELETE FROM tombstones WHERE kind = 'term' AND key = ?1",
+            [&tomb_key],
+        )?;
+
+        let old_status = existing.map(|(s, _)| s).unwrap_or(0);
+        if old_status != new_status || existing.is_none() {
+            report.terms += 1;
+            if old_status != 4 && new_status == 4 {
+                report.known += 1;
+            } else if old_status == 4 && new_status != 4 {
+                report.known -= 1;
+            }
+        }
+    }
+
+    // Group inline translation pins by lesson_uid and merge into `settings`
+    let mut pins_by_uid: HashMap<&str, Vec<&RemotePin>> = HashMap::new();
+    for pin in &pull.inline_pins {
+        pins_by_uid.entry(pin.lesson_uid.as_str()).or_default().push(pin);
+    }
+
+    for (uid, pins) in pins_by_uid {
+        let local_id: Option<i64> = tx
+            .query_row("SELECT id FROM lessons WHERE uid = ?1", [uid], |r| r.get(0))
+            .optional()?;
+        let Some(local_id) = local_id else { continue };
+        let setting_key = format!("lesson_inline_translations_{local_id}");
+        let raw: Option<String> = tx
+            .query_row("SELECT value FROM settings WHERE key = ?1", [&setting_key], |r| r.get(0))
+            .optional()?;
+        let mut map: serde_json::Map<String, Value> = raw
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+
+        let mut changed = false;
+        for pin in pins {
+            let key = pin.token_s.to_string();
+            let existing_ts = map
+                .get(&key)
+                .and_then(|v| v.get("pinnedAt"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            if map.contains_key(&key) && pin.updated_at < existing_ts {
+                continue;
+            }
+            if pin.deleted != 0 {
+                if map.remove(&key).is_some() {
+                    changed = true;
+                    pins_merged += 1;
+                }
+            } else {
+                map.insert(
+                    key,
+                    json!({
+                        "word": pin.word,
+                        "translation": pin.translation,
+                        "pinnedAt": pin.updated_at,
+                    }),
+                );
+                changed = true;
+                pins_merged += 1;
+            }
+        }
+
+        if changed {
+            tx.execute(
+                "INSERT INTO settings(key, value) VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![&setting_key, Value::Object(map).to_string()],
+            )?;
+        }
+    }
+
+    tx.commit()?;
+    Ok((report, pins_merged))
+}
+
+struct PushSnapshot {
+    lessons: Vec<(String, usize, PushLessonPayload)>,
+    covers: Vec<PushCoverPayload>,
+    progress: Vec<PushProgressPayload>,
+    terms: Vec<RemoteTerm>,
+    pins: Vec<RemotePin>,
+    preloaded_lesson_ids: Vec<(i64, usize)>,
+    max_term_ts: i64,
+}
+
+fn cover_key_for(lang: &str, collection: &str, uid: &str) -> String {
+    let col = collection.trim();
+    if col.is_empty() {
+        format!("u:{uid}")
+    } else {
+        format!("c:{lang}:{col}")
+    }
+}
+
+fn collect_push_snapshot(
+    conn: &Connection,
+    dicts: Option<&Dicts>,
+    cfg: &StoredConfig,
+    pushed_terms: &HashSet<String>,
+    max_new_lessons: usize,
+) -> Result<PushSnapshot> {
+    let mut settings = HashMap::new();
+    {
+        let mut st = conn.prepare("SELECT key, value FROM settings")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        for row in rows.flatten() {
+            settings.insert(row.0, row.1);
+        }
+    }
+
+    // Load tcache lazily only if a lesson actually needs gloss resolution (~0ms on steady-state polls)
+    let mut tcache_loaded: Option<HashMap<String, String>> = None;
+    let load_tcache = |slot: &mut Option<HashMap<String, String>>| -> Result<()> {
+        if slot.is_none() {
+            let mut map = HashMap::new();
+            let mut st = conn.prepare("SELECT k, v FROM tcache")?;
+            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            for row in rows.flatten() {
+                map.insert(row.0, row.1);
+            }
+            *slot = Some(map);
+        }
+        Ok(())
+    };
+
+    let mut lessons_out = Vec::new();
+    let mut covers_out = Vec::new();
+    let mut seen_covers: HashSet<String> = cfg.pushed_covers.clone();
+    let mut progress_out = Vec::new();
+    let mut pins_out = Vec::new();
+    let mut preloaded_lesson_ids = Vec::new();
+    let mut lesson_words: HashMap<String, HashSet<String>> = HashMap::new();
+
+    // Scan lessons ordered by most recently opened so active books sync to iPhone first
+    let mut stmt = conn.prepare(
+        "SELECT id, uid, lang, title, collection, kind, text, cover_path, word_count,
+                page, anchor, completed, created_at, COALESCE(opened_at, 0)
+         FROM lessons
+         WHERE uid IS NOT NULL AND uid <> ''
+         ORDER BY COALESCE(opened_at, 0) DESC, created_at DESC",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+            r.get::<_, String>(4)?,
+            r.get::<_, String>(5)?,
+            r.get::<_, String>(6)?,
+            r.get::<_, Option<String>>(7)?,
+            r.get::<_, i64>(8)?,
+            r.get::<_, i64>(9)?,
+            r.get::<_, i64>(10)?,
+            r.get::<_, i64>(11)?,
+            r.get::<_, i64>(12)?,
+            r.get::<_, i64>(13)?,
+        ))
+    })?;
+
+    for row in rows.flatten() {
+        let (id, uid, lang, title, collection, kind, text_body, cover_path, word_count, page, anchor, completed, created_at, opened_at) = row;
+        let already_pushed = cfg.pushed_lessons.get(&uid).copied();
+
+        // Collect only new or updated inline pins (never re-write unchanged pins to D1)
+        let mut collect_pins = |uid_ref: &str| {
+            let key = format!("lesson_inline_translations_{id}");
+            if let Some(raw) = settings.get(&key) {
+                if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(raw) {
+                    for (token_s_str, val) in map {
+                        if let Ok(token_s) = token_s_str.parse::<i64>() {
+                            let word = val.get("word").and_then(Value::as_str).unwrap_or("").to_string();
+                            let tr = val.get("translation").and_then(Value::as_str).unwrap_or("").to_string();
+                            if !word.is_empty() && !tr.is_empty() {
+                                let ts = val.get("pinnedAt").and_then(Value::as_i64).unwrap_or(opened_at.max(created_at));
+                                let pkey = format!("{uid_ref}:{token_s}");
+                                if cfg.pushed_pins.get(&pkey).copied().unwrap_or(-1) >= ts {
+                                    continue;
+                                }
+                                pins_out.push(RemotePin {
+                                    lesson_uid: uid_ref.to_string(),
+                                    token_s,
+                                    word,
+                                    translation: tr,
+                                    updated_at: ts,
+                                    deleted: 0,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        if let Some(prev_glosses) = already_pushed {
+            // Only push reading progress when (page, anchor, completed, opened_at) actually changed
+            let prog_tuple = (page, anchor, completed != 0, opened_at);
+            if (opened_at > 0 || page > 0 || anchor > 0 || completed != 0)
+                && cfg.pushed_progress.get(&uid).copied() != Some(prog_tuple)
+            {
+                progress_out.push(PushProgressPayload {
+                    lesson_uid: uid.clone(),
+                    page,
+                    anchor,
+                    completed: completed != 0,
+                    opened_at,
+                    progress_updated_at: opened_at,
+                });
+            }
+            collect_pins(&uid);
+
+            // Check if recently opened or newly preloaded lesson received more GPT-6.2 Sol glosses
+            if lessons_out.len() < max_new_lessons && opened_at > cfg.last_sync_at.saturating_sub(7200) {
+                load_tcache(&mut tcache_loaded)?;
+                let tokens = text::tokenize(&text_body, &lang);
+                let (glosses, ai_count) = resolve_lesson_glosses(tcache_loaded.as_ref().unwrap(), dicts, &lang, &text_body, &tokens, &settings);
+                if ai_count >= 5 {
+                    preloaded_lesson_ids.push((id, ai_count));
+                }
+                if ai_count > prev_glosses {
+                    let lens: Vec<usize> = tokens.iter().map(|tk| tk.e.saturating_sub(tk.s)).collect();
+                    let tokens_json = json!({ "v": 2, "lens": lens }).to_string();
+                    let glosses_json = serde_json::to_string(&glosses)?;
+                    let ckey = cover_key_for(&lang, &collection, &uid);
+                    let has_cover = if seen_covers.contains(&ckey) {
+                        cover_path.as_deref().is_some_and(|p| !p.trim().is_empty())
+                    } else if let Some(data) = encode_cover(cover_path.as_deref()) {
+                        seen_covers.insert(ckey.clone());
+                        covers_out.push(PushCoverPayload { key: ckey.clone(), data });
+                        true
+                    } else {
+                        false
+                    };
+                    lessons_out.push((
+                        uid.clone(),
+                        ai_count,
+                        PushLessonPayload {
+                            uid,
+                            lang,
+                            title,
+                            collection,
+                            kind,
+                            text: text_body,
+                            tokens_json,
+                            glosses_json,
+                            cover_data: None,
+                            cover_key: has_cover.then_some(ckey),
+                            preloaded_count: ai_count,
+                            word_count,
+                            page,
+                            anchor,
+                            completed: completed != 0,
+                            opened_at,
+                            progress_updated_at: opened_at,
+                            content_updated_at: db::now(),
+                        },
+                    ));
+                }
+            }
+            continue;
+        }
+
+        if lessons_out.len() >= max_new_lessons {
+            continue;
+        }
+
+        load_tcache(&mut tcache_loaded)?;
+        let tokens = text::tokenize(&text_body, &lang);
+        let (glosses, ai_count) = resolve_lesson_glosses(tcache_loaded.as_ref().unwrap(), dicts, &lang, &text_body, &tokens, &settings);
+        if ai_count >= 5 {
+            preloaded_lesson_ids.push((id, ai_count));
+        }
+        let entry = lesson_words.entry(lang.clone()).or_default();
+        for tk in &tokens {
+            if tk.w && !tk.k.is_empty() {
+                entry.insert(tk.k.clone());
+            }
+        }
+        collect_pins(&uid);
+
+        let lens: Vec<usize> = tokens.iter().map(|tk| tk.e.saturating_sub(tk.s)).collect();
+        let tokens_json = json!({ "v": 2, "lens": lens }).to_string();
+        let glosses_json = serde_json::to_string(&glosses)?;
+        let ckey = cover_key_for(&lang, &collection, &uid);
+        let has_cover = if seen_covers.contains(&ckey) {
+            cover_path.as_deref().is_some_and(|p| !p.trim().is_empty())
+        } else if let Some(data) = encode_cover(cover_path.as_deref()) {
+            seen_covers.insert(ckey.clone());
+            covers_out.push(PushCoverPayload { key: ckey.clone(), data });
+            true
+        } else {
+            false
+        };
+
+        lessons_out.push((
+            uid.clone(),
+            ai_count,
+            PushLessonPayload {
+                uid,
+                lang,
+                title,
+                collection,
+                kind,
+                text: text_body,
+                tokens_json,
+                glosses_json,
+                cover_data: None,
+                cover_key: has_cover.then_some(ckey),
+                preloaded_count: ai_count,
+                word_count,
+                page,
+                anchor,
+                completed: completed != 0,
+                opened_at,
+                progress_updated_at: opened_at,
+                content_updated_at: created_at.max(1),
+            },
+        ));
+    }
+
+    // Collect terms:
+    // 1. All terms updated since last_term_push_at (plus tombstones)
+    // 2. All existing terms referenced by newly pushed lessons
+    let mut terms_map: HashMap<(String, String), RemoteTerm> = HashMap::new();
+    let mut max_term_ts = cfg.last_term_push_at;
+
+    if cfg.last_term_push_at > 0 {
+        let mut tstmt = conn.prepare(
+            "SELECT lang, term, status, translation, note, lemma, context, updated_at
+             FROM terms
+             WHERE updated_at > ?1
+             ORDER BY updated_at ASC",
+        )?;
+        let rows = tstmt.query_map([cfg.last_term_push_at], |r| {
+            Ok(RemoteTerm {
+                lang: r.get(0)?,
+                term: r.get(1)?,
+                status: r.get(2)?,
+                translation: r.get(3)?,
+                note: r.get(4)?,
+                lemma: r.get(5)?,
+                context: r.get(6)?,
+                updated_at: r.get(7)?,
+                deleted: 0,
+            })
+        })?;
+        for term in rows.flatten() {
+            max_term_ts = max_term_ts.max(term.updated_at);
+            terms_map.insert((term.lang.clone(), term.term.clone()), term);
+        }
+
+        let mut dstmt = conn.prepare(
+            "SELECT key, at FROM tombstones WHERE kind = 'term' AND at > ?1",
+        )?;
+        let drows = dstmt.query_map([cfg.last_term_push_at], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        for (key, at) in drows.flatten() {
+            if let Some((lang, term)) = key.split_once(':') {
+                max_term_ts = max_term_ts.max(at);
+                terms_map
+                    .entry((lang.to_string(), term.to_string()))
+                    .or_insert(RemoteTerm {
+                        lang: lang.to_string(),
+                        term: term.to_string(),
+                        status: 0,
+                        translation: String::new(),
+                        note: String::new(),
+                        lemma: String::new(),
+                        context: String::new(),
+                        updated_at: at,
+                        deleted: 1,
+                    });
+            }
+        }
+    }
+
+    // Add ONLY unpushed terms referenced by newly pushed lessons (eliminates 95%+ duplicate D1 writes)
+    let mut one_term = conn.prepare(
+        "SELECT lang, term, status, translation, note, lemma, context, updated_at
+         FROM terms WHERE lang = ?1 AND term = ?2",
+    )?;
+    for (lang, keys) in lesson_words {
+        for k in keys {
+            if terms_map.contains_key(&(lang.clone(), k.clone())) {
+                continue;
+            }
+            if pushed_terms.contains(&format!("{lang}:{k}")) {
+                continue;
+            }
+            if let Ok(Some(t)) = one_term
+                .query_row(params![&lang, &k], |r| {
+                    Ok(RemoteTerm {
+                        lang: r.get(0)?,
+                        term: r.get(1)?,
+                        status: r.get(2)?,
+                        translation: r.get(3)?,
+                        note: r.get(4)?,
+                        lemma: r.get(5)?,
+                        context: r.get(6)?,
+                        updated_at: r.get(7)?,
+                        deleted: 0,
+                    })
+                })
+                .optional()
+            {
+                max_term_ts = max_term_ts.max(t.updated_at);
+                terms_map.insert((lang.clone(), k), t);
+            }
+        }
+    }
+
+    if max_term_ts == 0 {
+        max_term_ts = db::now();
+    }
+
+    Ok(PushSnapshot {
+        lessons: lessons_out,
+        covers: covers_out,
+        progress: progress_out,
+        terms: terms_map.into_values().collect(),
+        pins: pins_out,
+        preloaded_lesson_ids,
+        max_term_ts,
+    })
+}
+
+fn http_client() -> Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()?)
+}
+
+pub fn status(state: &AppState) -> MobileSyncStatus {
+    let cfg = load_config(&state.data_dir);
+    let (total_lessons, synced_lessons) = {
+        let db = state.db.lock();
+        let mut total = 0usize;
+        let mut synced = 0usize;
+        if let Ok(mut stmt) = db.prepare("SELECT uid FROM lessons WHERE uid IS NOT NULL AND uid <> ''") {
+            if let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) {
+                for uid in rows.flatten() {
+                    total += 1;
+                    if cfg.pushed_lessons.contains_key(&uid) {
+                        synced += 1;
+                    }
+                }
+            }
+        }
+        (total, synced)
+    };
+    MobileSyncStatus {
+        enabled: cfg.enabled,
+        url: cfg.url,
+        has_token: cfg.token.len() >= 16,
+        syncing: state.mobile_sync.running.load(Ordering::SeqCst),
+        since_rev: cfg.since_rev,
+        last_sync_at: cfg.last_sync_at.max(state.mobile_sync.last_sync_at.load(Ordering::SeqCst)),
+        last_error: state.mobile_sync.last_error.lock().clone(),
+        pushed_lessons: synced_lessons,
+        total_lessons,
+    }
+}
+
+pub async fn configure(
+    app: &tauri::AppHandle,
+    url: String,
+    token: Option<String>,
+    enabled: bool,
+) -> Result<MobileSyncStatus> {
+    let state = app.state::<AppState>();
+    let clean_url = normalize_url(&url)?;
+    let mut cfg = load_config(&state.data_dir);
+    cfg.url = clean_url;
+    if let Some(tok) = token {
+        let t = tok.trim();
+        if !t.is_empty() {
+            if t.len() < 16 {
+                bail!("Sync token must be at least 16 characters.");
+            }
+            cfg.token = t.to_string();
+        }
+    }
+    cfg.enabled = enabled;
+
+    if enabled {
+        if cfg.url.is_empty() || cfg.token.len() < 16 {
+            bail!("Enter both your Cloudflare Sync URL and private sync token.");
+        }
+        // Verify connectivity & auth before persisting enabled=true
+        let client = http_client()?;
+        let resp = client
+            .get(format!("{}/api/health", cfg.url))
+            .bearer_auth(&cfg.token)
+            .send()
+            .await
+            .map_err(|e| anyhow!("Could not reach sync server: {e}"))?;
+        if !resp.status().is_success() {
+            bail!("Sync authentication failed (HTTP {}). Check your token.", resp.status().as_u16());
+        }
+    }
+
+    save_config(&state.data_dir, &cfg)?;
+    state.mobile_sync.last_error.lock().clear();
+    let st = status(&state);
+    let _ = app.emit("mobile-sync", &st);
+    Ok(st)
+}
+
+pub async fn sync_now(app: &tauri::AppHandle, max_new_lessons: usize) -> Result<MobileSyncRunReport> {
+    let state = app.state::<AppState>();
+    let _guard = state.mobile_sync.lock.lock().await;
+    let mut cfg = load_config(&state.data_dir);
+    if !cfg.enabled || cfg.url.is_empty() || cfg.token.len() < 16 {
+        return Ok(MobileSyncRunReport::default());
+    }
+
+    state.mobile_sync.running.store(true, Ordering::SeqCst);
+    let _ = app.emit("mobile-sync", status(&state));
+
+    let res = sync_inner(app, &state, &mut cfg, max_new_lessons).await;
+    state.mobile_sync.running.store(false, Ordering::SeqCst);
+
+    match res {
+        Ok(report) => {
+            cfg.last_sync_at = db::now();
+            state.mobile_sync.last_sync_at.store(cfg.last_sync_at, Ordering::SeqCst);
+            state.mobile_sync.backoff_until.store(0, Ordering::SeqCst);
+            state.mobile_sync.last_error.lock().clear();
+            let _ = save_config(&state.data_dir, &cfg);
+            let _ = app.emit("mobile-sync", status(&state));
+            Ok(report)
+        }
+        Err(e) => {
+            let msg = e.to_string();
+            if msg.starts_with("D1_QUOTA:") {
+                state.mobile_sync.backoff_until.store(db::now() + QUOTA_BACKOFF_SECS as i64, Ordering::SeqCst);
+            }
+            let display = msg.strip_prefix("D1_QUOTA: ").unwrap_or(&msg).to_string();
+            *state.mobile_sync.last_error.lock() = display.clone();
+            let _ = save_config(&state.data_dir, &cfg);
+            let _ = app.emit("mobile-sync", status(&state));
+            Err(anyhow!(display))
+        }
+    }
+}
+
+async fn sync_inner(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    cfg: &mut StoredConfig,
+    max_new_lessons: usize,
+) -> Result<MobileSyncRunReport> {
+    let client = http_client()?;
+    let mut run = MobileSyncRunReport {
+        rev: cfg.since_rev,
+        ..Default::default()
+    };
+
+    // 1. Pull deltas from Cloudflare D1 (D1 reads have 5M/day free quota — always works even if writes hit limit)
+    let pull_url = format!("{}/api/sync/pull?since_rev={}", cfg.url, cfg.since_rev);
+    let pull_resp = client
+        .get(&pull_url)
+        .bearer_auth(&cfg.token)
+        .send()
+        .await?;
+    if !pull_resp.status().is_success() {
+        return Err(response_error("Pull failed", pull_resp).await);
+    }
+    let pulled: PullResponse = pull_resp.json().await?;
+    run.rev = run.rev.max(pulled.rev);
+
+    let (report, pins_merged) = {
+        let mut conn = state.db.lock();
+        apply_pull_to_db(&mut conn, &pulled)?
+    };
+    cfg.since_rev = cfg.since_rev.max(pulled.rev);
+
+    run.pulled_terms = report.terms + report.removed;
+    run.pulled_progress = report.progress;
+    run.pulled_pins = pins_merged;
+
+    if !report.is_empty() || pins_merged > 0 {
+        let _ = app.emit(
+            "synced",
+            &Synced {
+                device_name: "iPhone".into(),
+                report,
+            },
+        );
+    }
+
+    // 2. Collect ONLY deduplicated Mac changes under a brief DB lock, then push unlocked
+    let mut pushed_terms = load_pushed_terms(&state.data_dir);
+    let snap = {
+        let conn = state.db.lock();
+        let s = collect_push_snapshot(&conn, Some(&state.dicts), cfg, &pushed_terms, max_new_lessons)?;
+        if !s.preloaded_lesson_ids.is_empty() {
+            let raw: Option<String> = conn
+                .query_row("SELECT value FROM settings WHERE key = 'preloaded_translation_lessons'", [], |r| r.get(0))
+                .optional()
+                .ok()
+                .flatten();
+            let mut map: serde_json::Map<String, Value> = raw
+                .and_then(|v| serde_json::from_str(&v).ok())
+                .unwrap_or_default();
+            let mut changed = false;
+            for (lid, cnt) in &s.preloaded_lesson_ids {
+                let k = lid.to_string();
+                let prev = map.get(&k).and_then(Value::as_u64).unwrap_or(0) as usize;
+                if *cnt > prev {
+                    map.insert(k, json!(*cnt));
+                    changed = true;
+                }
+            }
+            if changed {
+                let _ = conn.execute(
+                    "INSERT INTO settings(key, value) VALUES ('preloaded_translation_lessons', ?1)
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    [Value::Object(map).to_string()],
+                );
+            }
+        }
+        s
+    };
+
+    let push_url = format!("{}/api/sync/push", cfg.url);
+
+    // Push deduplicated covers once per book before pushing lessons
+    for cover in snap.covers {
+        let key = cover.key.clone();
+        let resp = client
+            .post(&push_url)
+            .bearer_auth(&cfg.token)
+            .json(&json!({ "covers": [cover] }))
+            .send()
+            .await
+            .map_err(|e| anyhow!("Push cover failed: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(response_error("Push cover failed", resp).await);
+        }
+        let body: Value = resp.json().await.unwrap_or_default();
+        if let Some(r) = body.get("rev").and_then(Value::as_i64) {
+            run.rev = run.rev.max(r);
+            cfg.since_rev = cfg.since_rev.max(r);
+        }
+        cfg.pushed_covers.insert(key);
+        let _ = save_config(&state.data_dir, cfg);
+    }
+
+    // Push lessons one by one and persist progress incrementally so UI counter updates live
+    for (uid, gloss_count, payload) in snap.lessons {
+        let prog_tuple = (payload.page, payload.anchor, payload.completed, payload.opened_at);
+        let resp = client
+            .post(&push_url)
+            .bearer_auth(&cfg.token)
+            .json(&json!({ "lessons": [payload] }))
+            .send()
+            .await
+            .map_err(|e| anyhow!("Push lesson failed: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(response_error("Push lesson failed", resp).await);
+        }
+        let body: Value = resp.json().await.unwrap_or_default();
+        if let Some(r) = body.get("rev").and_then(Value::as_i64) {
+            run.rev = run.rev.max(r);
+            cfg.since_rev = cfg.since_rev.max(r);
+        }
+        cfg.pushed_lessons.insert(uid.clone(), gloss_count);
+        cfg.pushed_progress.insert(uid, prog_tuple);
+        run.pushed_lessons += 1;
+        let _ = save_config(&state.data_dir, cfg);
+        let _ = app.emit("mobile-sync", status(state));
+    }
+
+    if !snap.progress.is_empty() {
+        for chunk in snap.progress.chunks(100) {
+            let resp = client
+                .post(&push_url)
+                .bearer_auth(&cfg.token)
+                .json(&json!({ "progress": chunk }))
+                .send()
+                .await
+                .map_err(|e| anyhow!("Push progress failed: {e}"))?;
+            if !resp.status().is_success() {
+                return Err(response_error("Push progress failed", resp).await);
+            }
+            let body: Value = resp.json().await.unwrap_or_default();
+            if let Some(r) = body.get("rev").and_then(Value::as_i64) {
+                run.rev = run.rev.max(r);
+                cfg.since_rev = cfg.since_rev.max(r);
+            }
+            for item in chunk {
+                cfg.pushed_progress.insert(
+                    item.lesson_uid.clone(),
+                    (item.page, item.anchor, item.completed, item.opened_at),
+                );
+            }
+            run.pushed_progress += chunk.len();
+        }
+    }
+
+    for chunk in snap.terms.chunks(160) {
+        let resp = client
+            .post(&push_url)
+            .bearer_auth(&cfg.token)
+            .json(&json!({ "terms": chunk }))
+            .send()
+            .await
+            .map_err(|e| anyhow!("Push terms failed: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(response_error("Push terms failed", resp).await);
+        }
+        let body: Value = resp.json().await.unwrap_or_default();
+        if let Some(r) = body.get("rev").and_then(Value::as_i64) {
+            run.rev = run.rev.max(r);
+            cfg.since_rev = cfg.since_rev.max(r);
+        }
+        let mut newly_pushed_keys = Vec::new();
+        for item in chunk {
+            let k = format!("{}:{}", item.lang, item.term);
+            if pushed_terms.insert(k.clone()) {
+                newly_pushed_keys.push(k);
+            }
+        }
+        append_pushed_terms(&state.data_dir, &newly_pushed_keys);
+        run.pushed_terms += chunk.len();
+    }
+
+    for chunk in snap.pins.chunks(160) {
+        let resp = client
+            .post(&push_url)
+            .bearer_auth(&cfg.token)
+            .json(&json!({ "inline_pins": chunk }))
+            .send()
+            .await
+            .map_err(|e| anyhow!("Push pins failed: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(response_error("Push pins failed", resp).await);
+        }
+        let body: Value = resp.json().await.unwrap_or_default();
+        if let Some(r) = body.get("rev").and_then(Value::as_i64) {
+            run.rev = run.rev.max(r);
+            cfg.since_rev = cfg.since_rev.max(r);
+        }
+        for item in chunk {
+            cfg.pushed_pins.insert(format!("{}:{}", item.lesson_uid, item.token_s), item.updated_at);
+        }
+        run.pushed_pins += chunk.len();
+    }
+
+    cfg.last_term_push_at = cfg.last_term_push_at.max(snap.max_term_ts);
+    Ok(run)
+}
+
+/// Background synchronization loop spawned at app startup.
+pub async fn auto_loop(app: tauri::AppHandle) {
+    tokio::time::sleep(Duration::from_secs(INITIAL_DELAY_SECS)).await;
+    loop {
+        let backoff = app.state::<AppState>().mobile_sync.backoff_until.load(Ordering::SeqCst);
+        let pushed_any = if backoff > db::now() {
+            false
+        } else {
+            match sync_now(&app, 10).await {
+                Ok(r) => r.pushed_lessons > 0,
+                Err(_) => false,
+            }
+        };
+        let wait = if pushed_any { 4 } else { AUTO_POLL_SECS };
+        tokio::time::sleep(Duration::from_secs(wait)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_conn() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            r#"
+            CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE lessons(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              uid TEXT,
+              lang TEXT NOT NULL,
+              title TEXT NOT NULL,
+              collection TEXT NOT NULL DEFAULT '',
+              kind TEXT NOT NULL DEFAULT 'text',
+              text TEXT NOT NULL,
+              cover_path TEXT,
+              word_count INTEGER NOT NULL DEFAULT 0,
+              page INTEGER NOT NULL DEFAULT 0,
+              anchor INTEGER NOT NULL DEFAULT 0,
+              completed INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              opened_at INTEGER
+            );
+            CREATE TABLE terms(
+              lang TEXT NOT NULL,
+              term TEXT NOT NULL,
+              status INTEGER NOT NULL,
+              translation TEXT NOT NULL DEFAULT '',
+              note TEXT NOT NULL DEFAULT '',
+              lemma TEXT NOT NULL DEFAULT '',
+              context TEXT NOT NULL DEFAULT '',
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL,
+              PRIMARY KEY(lang, term)
+            );
+            CREATE TABLE tcache(k TEXT PRIMARY KEY, v TEXT NOT NULL, created_at INTEGER NOT NULL);
+            CREATE TABLE tombstones(kind TEXT NOT NULL, key TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(kind, key));
+            "#,
+        )
+        .unwrap();
+        c
+    }
+
+    #[test]
+    fn mobile_sync_pull_merges_progress_terms_tombstones_and_pins_with_conflict_guards() {
+        let mut c = test_conn();
+        c.execute(
+            "INSERT INTO lessons(id, uid, lang, title, text, word_count, page, anchor, completed, created_at, opened_at)
+             VALUES (1, 'uid-it-1', 'it', 'Storia', 'Una premiazione sarcastica.', 3, 0, 0, 0, 100, 200)",
+            [],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO terms(lang, term, status, translation, note, lemma, context, created_at, updated_at)
+             VALUES ('it', 'sarcastica', 1, 'sarcastic', '', 'sarcastico', '', 100, 300)",
+            [],
+        )
+        .unwrap();
+
+        let pull = PullResponse {
+            rev: 5,
+            lessons: vec![RemoteLessonProgress {
+                uid: "uid-it-1".into(),
+                page: 2,
+                anchor: 12,
+                completed: 0,
+                opened_at: 400,
+                progress_updated_at: 400,
+            }],
+            terms: vec![
+                // Newer tap on iPhone: premiazione -> Learning
+                RemoteTerm {
+                    lang: "it".into(),
+                    term: "premiazione".into(),
+                    status: 1,
+                    translation: "awards ceremony".into(),
+                    note: String::new(),
+                    lemma: String::new(),
+                    context: "Una premiazione sarcastica.".into(),
+                    updated_at: 410,
+                    deleted: 0,
+                },
+                // Stale edit (250 < 300) must be ignored
+                RemoteTerm {
+                    lang: "it".into(),
+                    term: "sarcastica".into(),
+                    status: 4,
+                    translation: "wrong".into(),
+                    note: String::new(),
+                    lemma: String::new(),
+                    context: String::new(),
+                    updated_at: 250,
+                    deleted: 0,
+                },
+            ],
+            inline_pins: vec![RemotePin {
+                lesson_uid: "uid-it-1".into(),
+                token_s: 4,
+                word: "premiazione".into(),
+                translation: "awards ceremony".into(),
+                updated_at: 410,
+                deleted: 0,
+            }],
+        };
+
+        let (report, pins) = apply_pull_to_db(&mut c, &pull).unwrap();
+        assert_eq!(report.progress, 1);
+        assert_eq!(report.terms, 1);
+        assert_eq!(pins, 1);
+
+        let (page, anchor, opened): (i64, i64, i64) = c
+            .query_row("SELECT page, anchor, opened_at FROM lessons WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap();
+        assert_eq!((page, anchor, opened), (2, 12, 400));
+
+        let prem: (i64, String) = c
+            .query_row("SELECT status, translation FROM terms WHERE lang = 'it' AND term = 'premiazione'", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert_eq!(prem, (1, "awards ceremony".to_string()));
+
+        // Stale update did NOT overwrite sarcastica
+        let sarc: (i64, String) = c
+            .query_row("SELECT status, translation FROM terms WHERE lang = 'it' AND term = 'sarcastica'", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert_eq!(sarc, (1, "sarcastic".to_string()));
+
+        // Inline pin merged into settings
+        let pin_json: String = c
+            .query_row("SELECT value FROM settings WHERE key = 'lesson_inline_translations_1'", [], |r| r.get(0))
+            .unwrap();
+        let parsed: Value = serde_json::from_str(&pin_json).unwrap();
+        assert_eq!(parsed["4"]["translation"], "awards ceremony");
+    }
+
+    #[test]
+    fn mobile_sync_snapshot_resolves_preloaded_glosses_and_mandarin_pinyin() {
+        let c = test_conn();
+        c.execute("INSERT INTO settings(key, value) VALUES ('ui_lang', 'en')", []).unwrap();
+        c.execute("INSERT INTO settings(key, value) VALUES ('online_model_chatgpt_preload', 'gpt-6.2-sol')", []).unwrap();
+        c.execute("INSERT INTO settings(key, value) VALUES ('level_zh', 'B1')", []).unwrap();
+
+        let text = "我坐火车。";
+        c.execute(
+            "INSERT INTO lessons(id, uid, lang, title, text, word_count, created_at, opened_at)
+             VALUES (2, 'uid-zh-1', 'zh', '第一课', ?1, 3, 100, 200)",
+            [text],
+        )
+        .unwrap();
+
+        let tokens = text::tokenize(text, "zh");
+        let train = tokens.iter().find(|tk| tk.t.contains("火车")).expect("jieba segments 火车");
+        let base = cache_hash(&["tutor-v5", "chatgpt:gpt-6.2-sol", "zh", "en", "B1", &train.t, text]);
+        let k = cache_hash(&["tutor-insight-v4", &base]);
+        c.execute(
+            "INSERT INTO tcache(k, v, created_at) VALUES (?1, ?2, 150)",
+            params![&k, r#"{"reading":"huǒchē","meaning":"train"}"#],
+        )
+        .unwrap();
+
+        // Also verify word-preload-1 gloss resolution on Italian text
+        let it_text = "Una premiazione sarcastica.";
+        c.execute(
+            "INSERT INTO lessons(id, uid, lang, title, text, word_count, created_at, opened_at)
+             VALUES (3, 'uid-it-2', 'it', 'Storia 2', ?1, 3, 100, 250)",
+            [it_text],
+        )
+        .unwrap();
+        let pk = cache_hash(&["word-preload-1", "gpt-6.2-sol", "it", "en", "premiazione", it_text, "4"]);
+        c.execute("INSERT INTO tcache(k, v, created_at) VALUES (?1, 'awards ceremony', 150)", [&pk]).unwrap();
+
+        let snap = collect_push_snapshot(&c, None, &StoredConfig::default(), &HashSet::new(), 5).unwrap();
+        assert_eq!(snap.lessons.len(), 2);
+        let it_lesson = snap.lessons.iter().find(|(uid, _, _)| uid == "uid-it-2").unwrap();
+        let it_glosses: Value = serde_json::from_str(&it_lesson.2.glosses_json).unwrap();
+        assert_eq!(it_glosses["4"]["g"], "awards ceremony");
+        assert_eq!(it_glosses["4"]["src"], "preload");
+
+        let zh_lesson = snap.lessons.iter().find(|(uid, _, _)| uid == "uid-zh-1").unwrap();
+        let glosses: Value = serde_json::from_str(&zh_lesson.2.glosses_json).unwrap();
+        let entry = &glosses[train.s.to_string()];
+        assert_eq!(entry["g"], "train");
+        assert_eq!(entry["r"], "huǒchē");
+    }
+}

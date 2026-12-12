@@ -894,3 +894,26 @@ export interface LingqReport {
   audio_failed: number;
   cancelled: boolean;
 }
+
+export interface MobileSyncStatus {
+  enabled: boolean;
+  url: string;
+  has_token: boolean;
+  syncing: boolean;
+  since_rev: number;
+  last_sync_at: number;
+  last_error: string;
+  pushed_lessons: number;
+  total_lessons: number;
+}
+
+export interface MobileSyncRunReport {
+  pulled_terms: number;
+  pulled_progress: number;
+  pulled_pins: number;
+  pushed_lessons: number;
+  pushed_terms: number;
+  pushed_progress: number;
+  pushed_pins: number;
+  rev: number;
+}

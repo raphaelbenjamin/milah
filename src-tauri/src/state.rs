@@ -21,6 +21,8 @@ pub struct AppState {
     pub voice_epoch: AtomicU64,
     /// sauvegarde de la progression (iCloud Drive ou dossier choisi)
     pub backup: crate::backup::Tracker,
+    /// synchronisation automatique Cloudflare D1 avec la PWA mobile
+    pub mobile_sync: crate::mobile_sync::Tracker,
     /// Découvrir : ce que les sources proposent (cache à part, `discover.db`)
     pub discover: crate::discover::Store,
     /// niveau estimé par langue, avec l'empreinte des mots connus qui l'a donné

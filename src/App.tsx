@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { GlassSystemProvider } from "open-glass-ui";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Icon } from "./components/Icon";
 import { Guide } from "./components/Guide";
 import { ImmersiveDock } from "./components/ImmersiveDock";
@@ -20,16 +20,18 @@ import { useApp } from "./lib/store";
 import { ImportQueueCard } from "./components/ImportQueueCard";
 import { ImportSheet } from "./views/ImportSheet";
 import { Preview } from "./components/Preview";
-import { Chat } from "./views/Chat";
-import { DiscoverView } from "./views/Discover";
 import { Library } from "./views/Library";
-import { Onboarding } from "./views/Onboarding";
-import { Playlists } from "./views/Playlists";
-import { Progress } from "./views/Progress";
-import { Settings } from "./views/Settings";
-import { Training } from "./views/Training";
-import { Vocabulary } from "./views/Vocabulary";
 import { Reader } from "./views/reader/Reader";
+
+// Lazy-load secondary views so startup parses only Library & Reader upfront
+const Chat = lazy(() => import("./views/Chat").then((m) => ({ default: m.Chat })));
+const DiscoverView = lazy(() => import("./views/Discover").then((m) => ({ default: m.DiscoverView })));
+const Onboarding = lazy(() => import("./views/Onboarding").then((m) => ({ default: m.Onboarding })));
+const Playlists = lazy(() => import("./views/Playlists").then((m) => ({ default: m.Playlists })));
+const Progress = lazy(() => import("./views/Progress").then((m) => ({ default: m.Progress })));
+const Settings = lazy(() => import("./views/Settings").then((m) => ({ default: m.Settings })));
+const Training = lazy(() => import("./views/Training").then((m) => ({ default: m.Training })));
+const Vocabulary = lazy(() => import("./views/Vocabulary").then((m) => ({ default: m.Vocabulary })));
 
 function useTheme(): "light" | "dark" {
   const theme = useApp((s) => s.settings.theme);
@@ -174,8 +176,10 @@ export function App() {
   } else if (!ready) {
     body = (
       <>
-        <div className="drag" data-tauri-drag-region style={{ height: "100%", display: "grid", placeItems: "center", background: "var(--bg)" }}>
-          <Orb size={34} />
+        <div className="drag milah-boot-canvas" data-tauri-drag-region>
+          <span className="milah-boot-spinner">
+            <Orb size={24} />
+          </span>
         </div>
         <WindowControls />
       </>
@@ -183,7 +187,9 @@ export function App() {
   } else if (!onboarded || replay) {
     body = (
       <>
-        <Onboarding />
+        <Suspense fallback={<div className="milah-boot-canvas" />}>
+          <Onboarding />
+        </Suspense>
         <WindowControls />
       </>
     );
@@ -192,6 +198,7 @@ export function App() {
       <div key={ui} className={`app immersive ${compact ? "compact" : ""}`}>
         <main className="main immersive-main">
           <div className="milah-route" data-view={view}>
+            <Suspense fallback={<div className="milah-boot-canvas"><Orb size={22} /></div>}>
               {view === "library" && <Library />}
               {view === "discover" && <DiscoverView />}
               {view === "playlists" && <Playlists />}
@@ -201,6 +208,7 @@ export function App() {
               {view === "training" && <Training />}
               {view === "progress" && <Progress />}
               {view === "settings" && <Settings />}
+            </Suspense>
           </div>
         </main>
         {!compact && <ImmersiveDock appearance={appearance} />}
@@ -218,10 +226,9 @@ export function App() {
           {dropping && (
             <motion.div className="dropzone-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <motion.div className="dropzone-card" initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}>
-                <Orb size={44} />
+                <Icon name="import" size={28} />
                 <h3>{t("Déposez pour importer", "Drop to import")}</h3>
                 <p className="muted">{t("Livres, articles, PDF, sous-titres, audio et vidéo", "Books, articles, PDFs, subtitles, audio and video")}</p>
-                <Icon name="import" size={22} />
               </motion.div>
             </motion.div>
           )}

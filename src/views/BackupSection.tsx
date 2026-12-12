@@ -26,7 +26,7 @@ import { confirmAsk } from "../lib/dialogs";
 import { count, t } from "../lib/i18n";
 import { langLower } from "../lib/langs";
 import { formatBytes, formatNumber, useApp } from "../lib/store";
-import type { BackupInfo, BackupPlace, BackupStatus } from "../lib/types";
+import type { BackupInfo, BackupPlace, BackupStatus, MobileSyncStatus } from "../lib/types";
 import { userFrom } from "../lib/user";
 
 const enter = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: 6 }, transition: { type: "spring" as const, stiffness: 320, damping: 30 } };
@@ -351,6 +351,166 @@ function SyncRow({ on, ready, onChange }: { on: boolean; ready: boolean; onChang
   );
 }
 
+/** Synchronisation automatique Cloudflare D1 avec l'app web iPhone (PWA). */
+function MobileCloudSyncCard() {
+  const toast = useApp((s) => s.toast);
+  const [st, setSt] = useState<MobileSyncStatus | null>(null);
+  const [url, setUrl] = useState("");
+  const [token, setToken] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    void api()
+      .mobileSyncStatus()
+      .then((s) => {
+        if (!alive) return;
+        setSt(s);
+        setUrl(s.url);
+      })
+      .catch(() => {});
+    void api()
+      .mobileSyncListen((s) => {
+        if (alive) setSt(s);
+      })
+      .then((stop) => {
+        if (alive) unlisten = stop;
+        else stop();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unlisten?.();
+    };
+  }, []);
+
+  const save = async (nextEnabled: boolean) => {
+    setSaving(true);
+    try {
+      const updated = await api().mobileSyncConfigure(url, token.trim() ? token.trim() : null, nextEnabled);
+      setSt(updated);
+      setToken("");
+      if (nextEnabled) {
+        toast(t("Synchronisation mobile activée.", "Mobile cloud sync enabled."), "light");
+        void syncNow(true);
+      } else {
+        toast(t("Synchronisation mobile mise en pause.", "Mobile cloud sync paused."));
+      }
+    } catch (e) {
+      toast(errorText(e), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const syncNow = async (full = false) => {
+    setSyncing(true);
+    try {
+      const r = await api().mobileSyncRun(full);
+      const updated = await api().mobileSyncStatus();
+      setSt(updated);
+      const parts: string[] = [];
+      if (r.pulled_terms) parts.push(`${r.pulled_terms} pulled terms`);
+      if (r.pulled_progress) parts.push(`${r.pulled_progress} pulled progress`);
+      if (r.pushed_lessons) parts.push(`${r.pushed_lessons} lessons pushed`);
+      if (r.pushed_terms) parts.push(`${r.pushed_terms} terms pushed`);
+      toast(
+        parts.length
+          ? t(`Synchronisation mobile terminée (${parts.join(", ")}).`, `Mobile sync complete (${parts.join(", ")}).`)
+          : t("Tout est déjà synchronisé avec votre iPhone.", "Already up to date with your iPhone."),
+        "light",
+      );
+    } catch (e) {
+      toast(errorText(e), "error");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  if (!isTauri || isIOS) return null;
+
+  return (
+    <div className="set-card">
+      <div className="set-row">
+        <div className="grow">
+          <span className="eyebrow">{t("iPhone & Web mobile", "iPhone & Mobile Web")}</span>
+          <strong>{t("Synchronisation automatique Cloudflare", "Automatic Cloudflare Sync")}</strong>
+          <span>
+            {t(
+              "Synchronise automatiquement vos livres, traductions préchargées, mots et avancement avec la PWA iPhone toutes les 15 secondes et au retour dans Milah.",
+              "Automatically syncs your books, preloaded translations, vocabulary statuses, and reading position with the iPhone PWA every 15 seconds and on window focus.",
+            )}
+          </span>
+        </div>
+        <Switch
+          on={Boolean(st?.enabled)}
+          onChange={(v) => void save(v)}
+          label={t("Synchronisation automatique Cloudflare", "Automatic Cloudflare Sync")}
+        />
+      </div>
+
+      <div className="set-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 12, opacity: 0.7 }}>{t("Adresse Worker", "Worker URL")}</span>
+            <input
+              type="url"
+              className="inp"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://milah-mobile.yourname.workers.dev"
+            />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 12, opacity: 0.7 }}>
+              {st?.has_token
+                ? t("Jeton privé (enregistré — laisser vide pour garder)", "Private token (saved — leave blank to keep)")
+                : t("Jeton privé (MILAH_SYNC_TOKEN)", "Private token (MILAH_SYNC_TOKEN)")}
+            </span>
+            <input
+              type="password"
+              className="inp"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder={st?.has_token ? "••••••••••••••••" : "Paste MILAH_SYNC_TOKEN"}
+            />
+          </label>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 12.5, opacity: 0.75 }}>
+            {st?.last_error
+              ? st.last_error
+              : st?.enabled
+                ? `${st.pushed_lessons}/${st.total_lessons} ${t("leçons sur mobile", "lessons synced")}${st.last_sync_at ? ` · ${formatWhen(st.last_sync_at)}` : ""}`
+                : t("Enregistrez votre adresse et jeton pour activer la synchro automatique.", "Enter your Worker URL and token to enable automatic sync.")}
+          </span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              className="btn sm soft"
+              disabled={saving || (!url.trim())}
+              onClick={() => void save(true)}
+            >
+              {saving ? t("Connexion…", "Saving…") : t("Enregistrer", "Save & Connect")}
+            </button>
+            {st?.enabled && (
+              <button
+                className="btn sm primary"
+                disabled={syncing || st.syncing}
+                onClick={() => void syncNow(true)}
+              >
+                {syncing || st.syncing ? t("Synchronisation…", "Syncing…") : t("Synchroniser", "Sync now")}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Réglages › Sauvegarde : iCloud Drive (ou un autre nuage, un dossier choisi), médias, restauration. */
 export function BackupSection() {
   const s = useBackup((x) => x.status);
@@ -575,6 +735,8 @@ export function BackupSection() {
           )}
         </AnimatePresence>
       </div>
+
+      <MobileCloudSyncCard />
     </section>
   );
 }

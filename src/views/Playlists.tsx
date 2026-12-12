@@ -2,6 +2,7 @@ import { AnimatePresence, Reorder, motion, useDragControls } from "motion/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookCover, Cover, KIND, PlaylistCover } from "../components/Cover";
 import { ChapterPreloadActions } from "../components/ChapterPreloadActions";
+import { usePreloadedLessons } from "./reader/chapterPreparation";
 import { Icon } from "../components/Icon";
 import { Menu, Orb, Segmented, Sheet } from "../components/ui";
 import { ToolButton, WindowBar } from "../presentation/WindowControls";
@@ -811,6 +812,7 @@ function Row({
         <span>{current ? (book ? t(`Reprise ici · ${subtitleOf(l, true)}`, `Resumes here · ${subtitleOf(l, true)}`) : t(`En cours · ${subtitleOf(l)}`, `Now playing · ${subtitleOf(l)}`)) : subtitleOf(l, book)}</span>
       </div>
       <div className="pl-row-end">
+        <ChapterPreloadedBadge lessonId={l.id} />
         {l.completed ? (
           <span className="done-pill">
             <Icon name="check" size={12} stroke={2.4} /> {t("Lu", "Read")}
@@ -947,5 +949,16 @@ function LessonPicker({ p, all, onClose, onChange }: { p: Playlist | null; all: 
         {list.length === 0 && <p className="muted pick-none">{all.length ? t("Aucune leçon ne correspond.", "No lesson matches.") : t("Votre bibliothèque est encore vide : importez d'abord des leçons.", "Your library is still empty: import some lessons first.")}</p>}
       </div>
     </Sheet>
+  );
+}
+
+function ChapterPreloadedBadge({ lessonId }: { lessonId: number }) {
+  const preloaded = usePreloadedLessons();
+  if (!preloaded[lessonId]) return null;
+  return (
+    <span className="milah-preloaded-pill" title={t("Traductions IA préchargées", "AI translations preloaded")}>
+      <Icon name="sparkle" size={11} />
+      <span>{t("Préchargé", "Preloaded")}</span>
+    </span>
   );
 }

@@ -6,6 +6,7 @@ mod ai;
 mod ios;
 mod asr;
 mod backup;
+mod mobile_sync;
 mod chatgpt;
 mod chat_prompts;
 #[cfg(not(target_os = "ios"))]
@@ -315,6 +316,7 @@ pub fn run() {
                 voice_lock: tokio::sync::Mutex::new(()),
                 voice_epoch: std::sync::atomic::AtomicU64::new(0),
                 backup: backup::Tracker::default(),
+                mobile_sync: mobile_sync::Tracker::default(),
                 discover,
                 levels: Mutex::new(HashMap::new()),
                 codecs: Mutex::new(Vec::new()),
@@ -329,6 +331,8 @@ pub fn run() {
             });
             // sauvegarde automatique, au plus toutes les 10 minutes
             tauri::async_runtime::spawn(backup::auto_loop(app.handle().clone()));
+            // synchronisation automatique avec la PWA mobile (Cloudflare D1)
+            tauri::async_runtime::spawn(mobile_sync::auto_loop(app.handle().clone()));
             // Découvrir : les sources des langues étudiées, relues une fois par jour
             tauri::async_runtime::spawn(discover::auto_loop(app.handle().clone()));
             Ok(())
@@ -421,6 +425,9 @@ pub fn run() {
             commands::backup_sync,
             commands::backup_merge,
             commands::backup_import_original,
+            commands::mobile_sync_status,
+            commands::mobile_sync_configure,
+            commands::mobile_sync_run,
             commands::haptic,
             commands::device_info,
             commands::discover_list,

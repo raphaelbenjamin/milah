@@ -1623,6 +1623,38 @@ export function createMockApi(): Api {
     mediaUrl(path) {
       return path;
     },
+    async mobileSyncStatus() {
+      return {
+        enabled: false,
+        url: "",
+        has_token: false,
+        syncing: false,
+        since_rev: 0,
+        last_sync_at: 0,
+        last_error: "",
+        pushed_lessons: 0,
+        total_lessons: db.lessons.length,
+      };
+    },
+    async mobileSyncConfigure(url, token, enabled) {
+      return {
+        enabled,
+        url,
+        has_token: Boolean(token && token.length >= 16),
+        syncing: false,
+        since_rev: 0,
+        last_sync_at: 0,
+        last_error: "",
+        pushed_lessons: 0,
+        total_lessons: db.lessons.length,
+      };
+    },
+    async mobileSyncRun() {
+      return { pulled_terms: 0, pulled_progress: 0, pulled_pins: 0, pushed_lessons: 0, pushed_terms: 0, pushed_progress: 0, pushed_pins: 0, rev: 0 };
+    },
+    async mobileSyncListen() {
+      return () => {};
+    },
   };
   /** langue étudiée dans l'aperçu (paroles simulées) */
   const useLangFromDb = () => (db.settings.lang || "en") as LangCode;

@@ -284,8 +284,7 @@ export const useApp = create<AppStore>((set, get) => ({
     // la lecture en cours de la langue étudiée reste « en cours » d'un lancement à l'autre
     get().recallLesson();
     if (settings.ui_lang !== ui) void get().setSetting("ui_lang", ui);
-    await get().refreshModels();
-    await get().refreshKnown();
+    await Promise.all([get().refreshModels(), get().refreshKnown()]);
     // prépare l'IA en arrière-plan dès l'ouverture de l'application
     if (get().models.some((m) => m.kind === "llm" && m.installed)) void api().aiWarmup().catch(() => {});
   },

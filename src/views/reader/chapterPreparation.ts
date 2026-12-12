@@ -20,6 +20,41 @@ export type ChapterPreparationJob = {
 
 export const useChapterPreparation = create<{ jobs: Record<number, Partial<Record<ChapterPreloadKind, ChapterPreparationJob>>> }>(() => ({ jobs: {} }));
 
+export function useChapterPreloadStatus() {
+  return useChapterPreparation((state) => state.jobs);
+}
+
+export function parsePreloadedLessons(raw?: string): Record<number, number> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<number, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      const id = Number(k);
+      const count = Number(v);
+      if (Number.isInteger(id) && count > 0) out[id] = count;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function usePreloadedLessons(): Record<number, number> {
+  const raw = useApp((s) => s.settings.preloaded_translation_lessons);
+  return parsePreloadedLessons(raw);
+}
+
+async function markLessonPreloaded(lessonId: number, count: number) {
+  if (count <= 0) return;
+  const app = useApp.getState();
+  const current = parsePreloadedLessons(app.settings.preloaded_translation_lessons);
+  if ((current[lessonId] || 0) >= count) return;
+  current[lessonId] = count;
+  await app.setSetting("preloaded_translation_lessons", JSON.stringify(current)).catch(() => {});
+}
+
 export function chapterPreloadPending(job?: Pick<ChapterPreparationJob, "status">) {
   return job?.status === "queued" || job?.status === "running";
 }
@@ -114,12 +149,14 @@ async function drainQueue() {
             });
           });
           if (done < total) {
+            if (done > 0) void markLessonPreloaded(chapter.id, done);
             const detail = t(`${done} traductions prêtes sur ${total}. Relancez pour réessayer.`,
               `${done} of ${total} translations ready. Run preload again to retry.`);
             setJob(chapter.id, kind, { id: chapter.id, title: chapter.title, kind, status: "partial", detail, done, total, order });
             useApp.getState().toast(`${chapter.title} · ${detail}`);
             continue;
           }
+          void markLessonPreloaded(chapter.id, Math.max(done, 1));
         } else {
           await requestLongTimeline(chapter.id);
         }
