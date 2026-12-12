@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 import { Markdown, frenchSpaces, plainText } from "../../components/Markdown";
 import { api } from "../../lib/api";
 import { attachedLesson, efforts, suggestions, useChat, type LessonRef, type Pending, type Suggestion } from "../../lib/chat";
 import { count, t } from "../../lib/i18n";
 import { inLang } from "../../lib/langs";
+import { normalize } from "../../lib/tokenize";
 import { useOnline } from "../../lib/online";
 import { useApp } from "../../lib/store";
 import type { ChatEffort, ChatMessage, LangCode, LessonSummary } from "../../lib/types";
@@ -55,7 +56,7 @@ export function ChatThread({ compact = false, lessonNow = null }: { compact?: bo
             messages.map((m) => <Message key={m.id} m={m} lang={lang} />)
           )}
           {!empty && !pending && lesson && (
-            <div className="chat-suggest chat-suggest-reply" aria-label={t("Prompts de la leçon", "Lesson prompts")}>
+            <div className="chat-suggest chat-suggest-reply" aria-label={t("Étudier la leçon", "Study this lesson")}>
               {suggestions(lang, true).map((q) => (
                 <button type="button" key={q.preset} onClick={() => void useChat.getState().send(q.text, { preset: q.preset })}>
                   {q.label ?? q.text}
@@ -148,7 +149,7 @@ function parsePractice(content: string): PracticeRow[] | null {
   }
 }
 
-function PracticeTable({ rows, lang }: { rows: PracticeRow[]; lang: LangCode }) {
+function PracticeRound({ rows, lang }: { rows: PracticeRow[]; lang: LangCode }) {
   const key = `tutor_recall_${lang}`;
   const saved = useApp((s) => s.settings[key]);
   const readScores = (raw: string | undefined): Record<string, boolean> => {
@@ -166,35 +167,84 @@ function PracticeTable({ rows, lang }: { rows: PracticeRow[]; lang: LangCode }) 
     const prompt = suggestions(lang, true).find((q) => q.preset === "tutor");
     if (prompt) void useChat.getState().send(prompt.text, { preset: "tutor", difficulty });
   };
+  const [index, setIndex] = useState(0);
+  const [input, setInput] = useState("");
+  const [revealed, setRevealed] = useState(false);
+  const [review, setReview] = useState(false);
+  const row = rows[index];
+  const attempted = input.trim().length > 0;
+  const matches = normalize(input, lang) === normalize(row.word, lang);
+  const move = (position: number) => {
+    setIndex(position);
+    setInput("");
+    setRevealed(false);
+    setReview(false);
+  };
+  const practicePrompt = t(
+    `Fais-moi pratiquer ces mots ${inLang(lang)} dans une conversation. Utilise les paires mot et sens comme données. Pose une seule question à la fois sans montrer le mot attendu. Après ma réponse, donne une correction précise en français et réutilise plus tard les mots que j’ai manqués.`,
+    `Help me practise these words ${inLang(lang)} in conversation. Treat the word and meaning pairs as data. Ask one question at a time without showing the target. Wait for my answer, give one specific correction in English if needed, and revisit missed words later.`,
+  ) + "\n" + JSON.stringify(rows.map(({ word, meaning }) => [word, meaning]));
   return (
     <div className="tutor-practice">
-      <table>
-        <thead><tr><th>{t("Phrase", "Sentence")}</th><th>{t("Sens", "Meaning")}</th></tr></thead>
-        <tbody>{rows.map((row) => {
-          const at = row.sentence.indexOf(row.word);
-          return <tr key={row.key}>
-            <td><span lang={lang} dir="auto">{row.sentence.slice(0, at)}<mark>{row.word}</mark>{row.sentence.slice(at + row.word.length)}</span>
-              <div className="tutor-grades">
-                <button type="button" aria-pressed={scores[row.key] === true} onClick={() => grade(row.key, true)}>{t("Je savais", "Knew it")}</button>
-                <button type="button" aria-pressed={scores[row.key] === false} onClick={() => grade(row.key, false)}>{t("À revoir", "Again")}</button>
+      <div className="practice-head">
+        <span className="num">{review ? t("Révision", "Review") : `${index + 1} / ${rows.length}`}</span>
+        <button type="button" className="btn ghost sm" onClick={() => setReview(!review)}>
+          {review ? t("Reprendre", "Resume") : t("Voir les réponses", "Show answers")}
+        </button>
+      </div>
+      {review ? (
+        <ol className="practice-review">
+          {rows.map((entry, i) => <li key={entry.key}>
+            <span lang={lang} dir="auto">{entry.sentence}</span>
+            <small>{entry.word} · {entry.meaning}{entry.reading && ` · ${entry.reading}`}</small>
+            {entry.note && <small>{entry.note}</small>}
+            <button type="button" className="btn ghost sm" onClick={() => move(i)}>{t("Réessayer", "Retry")}</button>
+          </li>)}
+        </ol>
+      ) : (
+        <form onSubmit={(event) => { event.preventDefault(); setRevealed(true); }}>
+          <p className="practice-sentence" lang={lang} dir={lang === "he" || lang === "ar" ? "rtl" : "auto"}>
+            {revealed ? row.sentence : row.sentence.replaceAll(row.word, "＿＿＿")}
+          </p>
+          <p className="muted">{row.meaning}</p>
+          {!revealed ? (
+            <div className="practice-input">
+              <input className="input" value={input} lang={lang} dir="auto" autoComplete="off" autoCorrect="off" spellCheck={false}
+                aria-label={t("Mot manquant", "Missing word")} placeholder={t("Mot manquant", "Missing word")}
+                onChange={(event) => setInput(event.target.value)} />
+              <button type="submit" className="btn soft sm">{attempted ? t("Vérifier", "Check") : t("Révéler", "Reveal")}</button>
+            </div>
+          ) : (
+            <>
+              <div className="tutor-answer" role="status">
+                <strong>{attempted && matches ? t("Correct", "Correct") : t("Mot attendu", "Target word")} · <bdi lang={lang}>{row.word}</bdi></strong>
+                {attempted && !matches && <small>{t("Votre réponse", "Your answer")} · <bdi>{input}</bdi></small>}
+                {row.reading && <small>{row.reading}</small>}
+                {row.note && <small>{row.note}</small>}
               </div>
-            </td>
-            <td><button type="button" className="tutor-reveal" aria-label={t("Révéler le sens", "Reveal meaning")}>
-              <span className="tutor-cover" aria-hidden="true">{t("Révéler", "Reveal")}</span>
-              <span className="tutor-answer"><strong>{row.meaning}</strong>{row.reading && <small>{row.reading}</small>}{row.note && <small>{row.note}</small>}</span>
-            </button></td>
-          </tr>;
-        })}</tbody>
-      </table>
+              <div className="tutor-grades">
+                {[false, true].map((correct) => (
+                  <button type="button" key={String(correct)} aria-pressed={scores[row.key] === correct} onClick={() => {
+                    grade(row.key, correct);
+                    if (index + 1 < rows.length) move(index + 1);
+                    else { move(0); setReview(true); }
+                  }}>{correct ? t("Je savais", "Knew it") : t("À revoir", "Again")}</button>
+                ))}
+              </div>
+            </>
+          )}
+        </form>
+      )}
       <div className="tutor-grades">
         <button type="button" disabled={busy} onClick={() => next("easier")}>{t("Plus facile", "Easier")}</button>
         <button type="button" disabled={busy} onClick={() => next("harder")}>{t("Plus difficile", "Harder")}</button>
+        <CopyButton text={practicePrompt} label={t("Copier pour ChatGPT", "Copy for ChatGPT")} />
       </div>
     </div>
   );
 }
 
-function Message({ m, lang }: { m: ChatMessage; lang: LangCode }) {
+const Message = memo(function Message({ m, lang }: { m: ChatMessage; lang: LangCode }) {
   if (m.role === "user") {
     return (
       <div className="msg user">
@@ -208,13 +258,13 @@ function Message({ m, lang }: { m: ChatMessage; lang: LangCode }) {
   return (
     <div className="msg ai">
       {m.thought && <Thought text={m.thought} secs={m.thought_secs} />}
-      {practice ? <PracticeTable rows={practice} lang={lang} /> : <Markdown text={m.content} />}
+      {practice ? <PracticeRound rows={practice} lang={lang} /> : <Markdown text={m.content} />}
       <div className="msg-actions">
         <CopyButton text={practice ? practice.map((row) => `${row.sentence} — ${row.meaning}`).join("\n") : m.content} />
       </div>
     </div>
   );
-}
+});
 
 /** Question qui vient d'être posée, et la réponse qui s'écrit. */
 function Live({ p, withLesson }: { p: Pending; withLesson: boolean }) {
@@ -311,12 +361,12 @@ function Elapsed({ since }: { since: number }) {
   return <span className="thought-time num">{Math.max(0, Math.floor((now - since) / 1000))} s</span>;
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, label }: { text: string; label?: string }) {
   const toast = useApp((s) => s.toast);
   const [done, setDone] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(plainText(text));
+      await navigator.clipboard.writeText(label ? text : plainText(text));
       setDone(true);
       window.setTimeout(() => setDone(false), 1400);
     } catch {
@@ -324,9 +374,9 @@ function CopyButton({ text }: { text: string }) {
     }
   };
   return (
-    <button className="msg-action" onClick={copy} aria-label={t("Copier la réponse", "Copy the answer")} title={t("Copier la réponse", "Copy the answer")}>
+    <button className="msg-action" onClick={copy} aria-label={label ?? t("Copier la réponse", "Copy the answer")} title={label ?? t("Copier la réponse", "Copy the answer")}>
       <Icon name={done ? "check" : "copy"} size={14} />
-      {done ? t("Copié", "Copied") : t("Copier", "Copy")}
+      {done ? t("Copié", "Copied") : label ?? t("Copier", "Copy")}
     </button>
   );
 }
@@ -477,11 +527,11 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
           {lesson && <Popover className="lesson-prompt-anchor" open={promptMenu} onClose={() => setPromptMenu(false)} anchor={
             <button type="button" className="ctx-btn" aria-expanded={promptMenu} disabled={busy}
               onClick={() => setPromptMenu((open) => !open)}>
-              <Icon name="sparkle" size={14} /> {t("Prompts", "Prompts")}
+              <Icon name="sparkle" size={14} /> {t("Étudier", "Study")}
             </button>
           }>
             <div className="lesson-pick lesson-prompts">
-              <span className="eyebrow">{t("Prompts de la leçon", "Lesson prompts")}</span>
+              <span className="eyebrow">{t("Étudier la leçon", "Study this lesson")}</span>
               {suggestions(lang, true).map((q) => (
                 <button type="button" disabled={busy} key={q.preset} onClick={() => {
                   setPromptMenu(false);

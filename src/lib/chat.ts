@@ -93,23 +93,32 @@ export interface Suggestion {
 
 /** Questions proposées sur une conversation vide. */
 export function suggestions(lang: LangCode, withLesson: boolean): Suggestion[] {
-  const name = langInfo(lang).name;
   if (withLesson)
     return [
-      { preset: "summary", text: t("Résume cette leçon", "Summarize this lesson") },
-      { preset: "primer", text: t("Prépare-moi à lire la leçon", "Prime me for this lesson"), label: t("Avant de lire", "Before you read") },
-      { preset: "context", text: t("Explique le contexte plus large de cette leçon", "Explain the wider context of this lesson"), label: t("Actualité et contexte", "What’s the bigger story?") },
-      { preset: "tutor", text: t("Fais-moi pratiquer les mots que j’apprends", "Help me practice the words I’m learning"), label: t("Tuteur de vocabulaire", "Vocabulary tutor") },
+      { preset: "summary", label: t("L’essentiel", "Key points"), text: t("Résume le passage et explique une expression importante dans son contexte.", "Summarize this passage and explain one key phrase in context.") },
+      { preset: "primer", label: t("Avant de lire", "Before reading"), text: t("Donne-moi des repères pour la suite, sans révéler le dénouement.", "Preview the next pages without giving away the outcome.") },
+      { preset: "tutor", label: t("Mots à retrouver", "Fill in the blanks"), text: t("Fais-moi retrouver les mots que j’apprends dans de nouvelles phrases.", "Quiz me on my Learning words in new sentences.") },
+      { preset: "context", label: t("Actualité et contexte", "Recent coverage"), text: t("Distingue les faits de la leçon et les informations récentes. Indique les incertitudes.", "Separate the lesson’s claims from recent reporting. Flag anything uncertain.") },
     ];
   return [
     {
-      label: t(`Discutons ${inLang(lang)} de…`, `Let's chat ${inLang(lang)} about…`),
-      text: t(`Discutons ${inLang(lang)}, à mon niveau, de `, `Let's chat ${inLang(lang)}, at my level, about `),
+      label: t(`Discutons ${inLang(lang)} de…`, `Chat ${inLang(lang)} about…`),
+      text: t(`Pose-moi une question à la fois ${inLang(lang)}. Après ma réponse, corrige une erreur utile et poursuis la discussion sur `, `Ask one question at a time ${inLang(lang)}. After each reply, correct one important mistake if needed and continue our conversation about `),
       draft: true,
     },
-    { text: t(`Quelles sont les difficultés de ${langWithArticle(lang)} pour un francophone ?`, `What is hard about ${name} for an English speaker?`) },
-    { text: t(`Écris-moi une courte histoire ${inLang(lang)} pour débutant`, `Write me a short story ${inLang(lang)} for beginners`) },
-    { text: t("Donne-moi dix mots utiles pour la vie de tous les jours", "Give me ten useful words for everyday life") },
+    {
+      label: t("Corriger ma phrase", "Polish my sentence"),
+      text: t(`Reformule ma phrase ${inLang(lang)} sans changer le sens. Explique la correction la plus utile et distingue les fautes des choix de style. Ma phrase — `, `Make my sentence sound natural ${inLang(lang)} without changing its meaning. Explain the most useful edit and distinguish errors from style choices. My sentence — `),
+      draft: true,
+    },
+    {
+      label: t("Jouer une scène au café", "Order at a café"),
+      text: t(`Joue le rôle du serveur ${inLang(lang)}. Commence par une courte question et attends ma réponse. Adapte la suite à mon niveau.`, `Play the server at a café ${inLang(lang)}. Start with one short question and wait for my reply. Adjust to my level as we go.`),
+    },
+    {
+      label: t("Comprendre un court récit", "Try a short story"),
+      text: t(`Écris un récit de quatre phrases ${inLang(lang)} à mon niveau. Pose une question de compréhension et attends ma réponse avant de traduire.`, `Write a four-sentence story ${inLang(lang)} at my level. Ask one comprehension question and wait for my answer before translating.`),
+    },
   ];
 }
 

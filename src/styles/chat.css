@@ -987,18 +987,33 @@ button.thought-head:hover {
 }
 
 .chat-suggest-reply { margin-top: 16px; }
-.tutor-practice table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.tutor-practice :is(th, td) { text-align: start; padding: 8px; vertical-align: top; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.tutor-practice mark { background: transparent; color: inherit; box-shadow: inset 0 -2px var(--w-ln1, #e7a357); }
-.tutor-grades { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
-.tutor-grades button { padding: 3px 7px; border: 0; border-radius: 6px; background: var(--chip); font-size: 11px; }
-.tutor-grades button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
-.tutor-reveal { display: grid; width: 100%; border: 0; padding: 0; background: transparent; text-align: start; }
-.tutor-reveal > span { grid-area: 1 / 1; }
-.tutor-answer { visibility: hidden; display: grid; gap: 3px; }
-.tutor-answer small, .tutor-cover { color: var(--muted); }
-.tutor-reveal:is(:hover, :focus) .tutor-answer { visibility: visible; }
-.tutor-reveal:is(:hover, :focus) .tutor-cover { visibility: hidden; }
+.tutor-practice { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.practice-head, .practice-input, .tutor-grades {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.practice-head { justify-content: space-between; color: var(--room-muted); font-size: 13px; }
+.practice-input .input { min-width: 90px; flex: 1; }
+.practice-sentence { font-size: 17px; line-height: 1.8; margin: 0; }
+.tutor-practice .muted { font-size: 13px; margin: 4px 0 12px; }
+.tutor-answer, .practice-review li { display: grid; gap: 4px; padding-block: 10px; }
+.practice-review { list-style: none; padding: 0; margin: 0; }
+.practice-review li + li { border-top: 1px solid var(--room-rule); }
+.practice-review li button { justify-self: start; }
+.tutor-practice small { color: var(--room-muted); font-size: 13px; }
+.tutor-grades button {
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--room-fill);
+  font: 500 12px var(--room-font);
+  color: var(--room-ink);
+  cursor: pointer;
+}
+.tutor-grades button:hover { background: var(--room-fill-hover); }
+.tutor-grades button[aria-pressed="true"] { background: var(--room-selected); }
 
 .reader-timeline {
   padding: 10px 12px 14px;
