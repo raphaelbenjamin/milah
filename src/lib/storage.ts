@@ -4,7 +4,7 @@ import { count, t } from "./i18n";
 import { formatBytes, useApp } from "./store";
 import type { LightenProgress, MediaUsage } from "./types";
 
-/** Réglage `media_quality` : ce que Lumen fait des vidéos et des sons importés. */
+/** Réglage `media_quality` : ce que Milah fait des vidéos et des sons importés. */
 export type MediaQuality = "original" | "balanced" | "compact";
 
 export function mediaQuality(v: string | undefined): MediaQuality {

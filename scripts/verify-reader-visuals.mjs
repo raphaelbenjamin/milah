@@ -175,7 +175,7 @@ try {
     const db = buildReaderDb(overrides);
     await cdp.eval(`localStorage.setItem("milah-mock-db", ${JSON.stringify(JSON.stringify(db))}); location.reload();`);
     await new Promise((r) => setTimeout(r, 900));
-    await cdp.eval(`window.__lumen.useApp.getState().openLesson(1);`);
+    await cdp.eval(`window.__milah.useApp.getState().openLesson(1);`);
     await new Promise((r) => setTimeout(r, 900));
   }
 

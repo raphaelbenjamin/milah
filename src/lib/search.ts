@@ -167,7 +167,7 @@ interface SearchStore {
   buckets: Partial<Record<SearchPlatform, Bucket>>;
   /** composants vidéo en cours d'installation (première recherche YouTube) */
   installing: boolean;
-  /** adresse collée : ce que Lumen y a trouvé */
+  /** adresse collée : ce que Milah y a trouvé */
   link: { loading: boolean; info: LinkInfo | null; error: string | null } | null;
   /** `tab` : la catégorie choisie en même temps (un onglet touché avec du texte tapé) */
   run(lang: LangCode, query: string, tab?: SearchTab): void;

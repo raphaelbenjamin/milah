@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen : système visuel
+   Milah : système visuel
    ========================================================================== */
 
 :root {
@@ -21,7 +21,7 @@
   --titlebar-h: 52px;
 }
 
-/* clair ; aussi dans une leçon dont la page est claire (Papier, Sépia), même Lumen en sombre */
+/* clair ; aussi dans une leçon dont la page est claire (Papier, Sépia), même Milah en sombre */
 :root,
 .paper-light {
   --bg: #f7f7f4;
@@ -57,7 +57,7 @@
   /* surlignage de plusieurs mots (opaque : pas de rayures aux chevauchements) */
   --w-sel: color-mix(in srgb, var(--accent) 26%, var(--bg));
 
-  /* la lumière de Lumen */
+  /* la lumière de Milah */
   --light: #8cb6ff;
   --light-strong: #5d91e6;
   --light-soft: rgba(103, 154, 244, 0.32);
@@ -81,7 +81,7 @@
   color-scheme: light;
 }
 
-/* sombre ; aussi dans une leçon dont la page est sombre (Crépuscule, Nuit, Encre), même Lumen en clair */
+/* sombre ; aussi dans une leçon dont la page est sombre (Crépuscule, Nuit, Encre), même Milah en clair */
 :root[data-theme="dark"],
 .paper-dark {
   --bg: #111621;
@@ -340,7 +340,7 @@ p {
   letter-spacing: 0.01em;
 }
 
-/* l'avatar de l'apprenant, à droite du nom de Lumen : il mène à son profil */
+/* l'avatar de l'apprenant, à droite du nom de Milah : il mène à son profil */
 .brand .side-me {
   margin-left: auto;
   padding: 0;
@@ -1482,7 +1482,7 @@ button.chip.on {
 
 /* ==========================================================================
    Windows : la fenêtre n'a pas la barre de titre du système (tauri.windows.conf.json) ;
-   ses boutons, en haut à droite, sont dessinés par Lumen (components/WindowControls.tsx)
+   ses boutons, en haut à droite, sont dessinés par Milah (components/WindowControls.tsx)
    ========================================================================== */
 
 .win-controls {

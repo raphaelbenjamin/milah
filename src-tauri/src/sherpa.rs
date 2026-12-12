@@ -30,7 +30,7 @@ pub const SIZE: u64 = if cfg!(target_os = "ios") {
 /// seconde, facultative, peut manquer.
 const LIBS: &[&str] = if cfg!(windows) { &["bin/onnxruntime.dll", "bin/onnxruntime_providers_shared.dll"] } else { &["lib/libonnxruntime.dylib"] };
 
-/// Les outils du moteur dont Lumen se sert.
+/// Les outils du moteur dont Milah se sert.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
     /// synthèse vocale (la voix naturelle)

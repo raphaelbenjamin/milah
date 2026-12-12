@@ -595,7 +595,7 @@ fn by_date(hits: &mut [Hit], sort: Sort) {
 async fn podcasts(lang: &str, q: &str, f: &Filters) -> Result<SearchPage> {
     let c = link::client()?;
     let cc = country(lang);
-    // l'annuaire d'Apple ne filtre ni ne trie : Lumen le fait, sur une liste plus longue
+    // l'annuaire d'Apple ne filtre ni ne trie : Milah le fait, sur une liste plus longue
     let filtered = f.when != When::Any || !f.length.is_empty() || matches!(f.sort, Sort::Recent | Sort::Old);
     let limit = if filtered { "120" } else { "40" };
     let episodes = itunes(&[("term", q), ("media", "podcast"), ("entity", "podcastEpisode"), ("limit", limit), ("country", cc)])?;
@@ -1168,7 +1168,7 @@ mod tests {
     async fn search_live() {
         let spec = std::env::var("LUMEN_SEARCH").unwrap_or_else(|_| "it:cucina italiana".into());
         let (lang, q) = spec.split_once(':').unwrap();
-        let dir = std::env::temp_dir().join("lumen-search-live");
+        let dir = std::env::temp_dir().join("milah-search-live");
         std::fs::create_dir_all(&dir).unwrap();
         // filtres (« sort=recent;when=week ») et plateformes à essayer (« youtube,wiki ») ; sans eux : tout
         let filter = std::env::var("LUMEN_SEARCH_FILTER").unwrap_or_default();

@@ -1,5 +1,5 @@
-// Interface simple entre Lumen (Rust) et whisper.cpp, pour iPhone et iPad : iOS
-// interdit le programme à part `lumen-whisper`, Whisper tourne donc dans l'app.
+// Interface simple entre Milah (Rust) et whisper.cpp, pour iPhone et iPad : iOS
+// interdit le programme à part `milah-whisper`, Whisper tourne donc dans l'app.
 // Il y partage la ggml de llama.cpp (une seule copie dans le programme, sans
 // conflit de symboles) : whisper.cpp 1.9.4 est compilé avec ses en-têtes.
 // Les structures de whisper.h restent ici, du côté C : Rust n'en voit que des
@@ -65,7 +65,7 @@ int lw_full(void * ctx, const float * pcm, int n, const char * lang, int threads
     if (beam > 0) p.beam_search.beam_size = beam;
     p.n_threads = threads;
     p.language = lang;
-    // chinois : en caractères simplifiés (miroir de initial_prompt, lumen-whisper/src/timing.rs)
+    // chinois : en caractères simplifiés (miroir de initial_prompt, milah-whisper/src/timing.rs)
     if (strcmp(lang, "zh") == 0) p.initial_prompt = "以下是普通话的句子。";
     p.translate = false;
     p.print_special = false;

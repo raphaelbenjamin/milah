@@ -1357,7 +1357,7 @@ mod tests {
     #[test]
     fn dictionary_hints() {
         let res = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/dicts");
-        let tmp = std::env::temp_dir().join(format!("lumen-hint-test-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("milah-hint-test-{}", std::process::id()));
         let d = crate::dict::Dicts::new(res, tmp.clone());
         let h = dict_hint(&d, "fr", "it", "andavo").unwrap();
         assert!(h.starts_with("andavo : première personne du singulier") && h.contains("(andare : "), "{h}");
@@ -1497,7 +1497,7 @@ mod live {
             .unwrap();
         println!("phrase -> {out}");
         // repères du dictionnaire anglais (tools/build_dicts.py --en), comme dans l'application
-        let tmp = std::env::temp_dir().join("lumen-english-live");
+        let tmp = std::env::temp_dir().join("milah-english-live");
         std::fs::create_dir_all(&tmp).unwrap();
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/dicts-en/it.db.gz");
         if src.exists() && !tmp.join("it-en-v1.db").exists() {
@@ -1530,7 +1530,7 @@ mod live {
             partial: false,
         };
         // repères du dictionnaire, comme dans l'application
-        let dicts = crate::dict::Dicts::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/dicts"), std::env::temp_dir().join("lumen-chat-live-dicts"));
+        let dicts = crate::dict::Dicts::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/dicts"), std::env::temp_dir().join("milah-chat-live-dicts"));
         let hints = |q: &str| -> Vec<String> { quoted_words(q).iter().filter_map(|w| dict_hint(&dicts, "fr", "it", w)).collect() };
         let ask = |q: &str, think: Option<usize>, stop_after: Option<usize>| {
             let flag = Arc::new(AtomicBool::new(false));
@@ -1653,7 +1653,7 @@ mod live {
     fn compare_live() {
         use std::fmt::Write as _;
         let Ok(paths) = std::env::var("LUMEN_TEST_MODELS") else { return };
-        let out_dir = std::env::var("LUMEN_COMPARE_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("lumen-compare"));
+        let out_dir = std::env::var("LUMEN_COMPARE_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("milah-compare"));
         std::fs::create_dir_all(&out_dir).unwrap();
         // (langue, mot, phrase, repère du dictionnaire, réponses acceptées : débuts de mots)
         let words_fr: &[(&str, &str, &str, &str, &[&str])] = &[

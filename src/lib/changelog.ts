@@ -64,7 +64,7 @@ export function versionOf(r: Release, current: string): string {
 /**
  * Versions dont les nouveautés restent à montrer, la plus récente d'abord :
  * celles d'après la dernière vue, jusqu'à la version installée. Sans version vue
- * (Lumen d'avant les nouveautés), seulement celles de la version installée.
+ * (Milah d'avant les nouveautés), seulement celles de la version installée.
  */
 export function unseenReleases(current: string, seen: string): Release[] {
   if (!parts(current)) return [];

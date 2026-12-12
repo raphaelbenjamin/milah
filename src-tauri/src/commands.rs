@@ -83,7 +83,7 @@ pub fn macos_accessibility_state() -> bool {
     crate::macos_reduce_transparency()
 }
 
-/// Relance Umbra après une mise à jour, au premier plan (voir `proc::relaunch`).
+/// Relance Milah après une mise à jour, au premier plan (voir `proc::relaunch`).
 #[tauri::command]
 pub fn app_relaunch(app: tauri::AppHandle) {
     crate::proc::relaunch(&app);
@@ -3854,7 +3854,7 @@ pub async fn chatgpt_sign_in(app: tauri::AppHandle, state: State<'_, AppState>) 
     state.downloads.lock().insert("chatgpt".into(), cancel.clone());
     #[cfg(not(target_os = "ios"))]
     let open = |url: &str| app.opener().open_url(url, None::<&str>).map_err(|e| anyhow::anyhow!(e.to_string()));
-    // iPhone et iPad : la page de connexion s'ouvre dans Umbra, qui reste au premier
+    // iPhone et iPad : la page de connexion s'ouvre dans Milah, qui reste au premier
     // plan (dans Safari, iOS endormirait l'adresse locale qui attend la réponse) ;
     // la fermer annule la connexion
     #[cfg(target_os = "ios")]
@@ -3867,7 +3867,7 @@ pub async fn chatgpt_sign_in(app: tauri::AppHandle, state: State<'_, AppState>) 
             Err(anyhow::anyhow!(t("La page de connexion n'a pas pu s'ouvrir.", "The sign-in page couldn't open.")))
         }
     };
-    // retour du navigateur : Umbra repasse devant (Windows le permet ; macOS, depuis
+    // retour du navigateur : Milah repasse devant (Windows le permet ; macOS, depuis
     // la version 14, peut laisser le navigateur devant, sa page dit alors de revenir)
     let back = || {
         #[cfg(target_os = "ios")]
@@ -4068,12 +4068,12 @@ pub async fn backup_merge(state: State<'_, AppState>, key: String) -> R<crate::s
 }
 
 #[tauri::command]
-pub async fn backup_import_original(state: State<'_, AppState>, include_media: bool) -> R<backup::OriginalImport> {
-    tokio::task::block_in_place(|| backup::import_original(state.inner(), include_media)).map_err(err)
+pub async fn backup_import_original(state: State<'_, AppState>, source: PathBuf, include_media: bool) -> R<backup::OriginalImport> {
+    tokio::task::block_in_place(|| backup::import_original(state.inner(), &source, include_media)).map_err(err)
 }
 
 /// iPhone et iPad : choisir dans l'app Fichiers le dossier de la sauvegarde (le dossier
-/// « Umbra » d'iCloud Drive, où le Mac sauvegarde). Renvoie son chemin ; rien si
+/// « Milah » d'iCloud Drive, où le Mac sauvegarde). Renvoie son chemin ; rien si
 /// l'apprenant renonce. Ailleurs, l'emplacement se choisit autrement (`backup_places`).
 #[tauri::command]
 pub async fn backup_pick_folder(state: State<'_, AppState>) -> R<Option<String>> {

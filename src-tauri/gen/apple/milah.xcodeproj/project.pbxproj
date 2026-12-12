@@ -25,7 +25,7 @@
 		B7B39FF23F41DC7DF09BD9DF /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 15C11AF7EF914D7466C8EB6D /* UIKit.framework */; };
 		C1DCED29B432475C0C80C8B5 /* sherpa-onnx.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D7C60E0280AFEA73458D91B8 /* sherpa-onnx.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C21199D4E3EE653A28C89E2C /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 57EE21B189E6B45D13C448E9 /* WebKit.framework */; };
-		E16E2FED1EE1CE6E8F3EB33C /* LumenNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = 236B8F916CE278C25895E70C /* LumenNative.swift */; };
+		E16E2FED1EE1CE6E8F3EB33C /* MilahNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = 236B8F916CE278C25895E70C /* MilahNative.swift */; };
 		F75F1344C2680945FFA4DBA5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1157769391C9D2910D95983D /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -55,7 +55,7 @@
 		1BF2BB3D05FDDD29535D5AE4 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		205E30D301197643461953C2 /* text.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = text.rs; sourceTree = "<group>"; };
 		2093C275445C146CD980BEDF /* proc.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = proc.rs; sourceTree = "<group>"; };
-		236B8F916CE278C25895E70C /* LumenNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumenNative.swift; sourceTree = "<group>"; };
+		236B8F916CE278C25895E70C /* MilahNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilahNative.swift; sourceTree = "<group>"; };
 		24E07B86FE0350031B7047B7 /* link.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = link.rs; sourceTree = "<group>"; };
 		2C66CFA03A736F3F670EB3C8 /* sherpa.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = sherpa.rs; sourceTree = "<group>"; };
 		2D3C69D8ACB79EEC99DEC52F /* discover.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = discover.rs; sourceTree = "<group>"; };
@@ -103,7 +103,7 @@
 		E752B7E678D2A64B56A3FF6B /* user.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = user.rs; sourceTree = "<group>"; };
 		F498D244B6DB4D6609D89497 /* tools.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = tools.rs; sourceTree = "<group>"; };
 		FA34C27FFF41C02FBCDB3228 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
-		FF5C7A35C4BA5766A1CE81E0 /* lumen_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = lumen_iOS.entitlements; sourceTree = "<group>"; };
+		FF5C7A35C4BA5766A1CE81E0 /* milah_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = milah_iOS.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -139,13 +139,13 @@
 			path = bindings;
 			sourceTree = "<group>";
 		};
-		3FC6DBCCFDD4F2F0264680A7 /* lumen_iOS */ = {
+		3FC6DBCCFDD4F2F0264680A7 /* milah_iOS */ = {
 			isa = PBXGroup;
 			children = (
 				B19722DB164931DA2130DA6D /* Info.plist */,
-				FF5C7A35C4BA5766A1CE81E0 /* lumen_iOS.entitlements */,
+				FF5C7A35C4BA5766A1CE81E0 /* milah_iOS.entitlements */,
 			);
-			path = lumen_iOS;
+			path = milah_iOS;
 			sourceTree = "<group>";
 		};
 		72624A82E02BEFE661547448 /* src */ = {
@@ -217,7 +217,7 @@
 		90E218E465F8031B8C682019 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
-				F98D8A78A52AA0F9D8845091 /* lumen */,
+				F98D8A78A52AA0F9D8845091 /* milah */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -237,14 +237,14 @@
 			path = Externals;
 			sourceTree = "<group>";
 		};
-		F98D8A78A52AA0F9D8845091 /* lumen */ = {
+		F98D8A78A52AA0F9D8845091 /* milah */ = {
 			isa = PBXGroup;
 			children = (
-				236B8F916CE278C25895E70C /* LumenNative.swift */,
+				236B8F916CE278C25895E70C /* MilahNative.swift */,
 				1BF2BB3D05FDDD29535D5AE4 /* main.mm */,
 				1CC477D9AF5E69782C2D6F74 /* bindings */,
 			);
-			path = lumen;
+			path = milah;
 			sourceTree = "<group>";
 		};
 		FF54933D2F21826A11E073D9 = {
@@ -254,7 +254,7 @@
 				1157769391C9D2910D95983D /* Assets.xcassets */,
 				583C82BD011E6B478A041E87 /* LaunchScreen.storyboard */,
 				CFF47D25E7841E8DB305E2B5 /* Externals */,
-				3FC6DBCCFDD4F2F0264680A7 /* lumen_iOS */,
+				3FC6DBCCFDD4F2F0264680A7 /* milah_iOS */,
 				90E218E465F8031B8C682019 /* Sources */,
 				72624A82E02BEFE661547448 /* src */,
 				827FE91683301C7FE410B468 /* Frameworks */,
@@ -265,9 +265,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		97936387D3F7D9006B82EC90 /* lumen_iOS */ = {
+		97936387D3F7D9006B82EC90 /* milah_iOS */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B82D37E22CC910327620C82C /* Build configuration list for PBXNativeTarget "lumen_iOS" */;
+			buildConfigurationList = B82D37E22CC910327620C82C /* Build configuration list for PBXNativeTarget "milah_iOS" */;
 			buildPhases = (
 				32E69A16D4201E95054517D3 /* Build Rust Code */,
 				80FB9653EFE387B56F9DF3FF /* Sources */,
@@ -279,10 +279,10 @@
 			);
 			dependencies = (
 			);
-			name = lumen_iOS;
+			name = milah_iOS;
 			packageProductDependencies = (
 			);
-			productName = lumen_iOS;
+			productName = milah_iOS;
 			productReference = 5E48EA751600C17D40301BA8 /* Milah.app */;
 			productType = "com.apple.product-type.application";
 		};
@@ -295,7 +295,7 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 			};
-			buildConfigurationList = 9BE07260440E2CE33F36B9CE /* Build configuration list for PBXProject "lumen" */;
+			buildConfigurationList = 9BE07260440E2CE33F36B9CE /* Build configuration list for PBXProject "milah" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -309,7 +309,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				97936387D3F7D9006B82EC90 /* lumen_iOS */,
+				97936387D3F7D9006B82EC90 /* milah_iOS */,
 			);
 		};
 /* End PBXProject section */
@@ -356,7 +356,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E16E2FED1EE1CE6E8F3EB33C /* LumenNative.swift in Sources */,
+				E16E2FED1EE1CE6E8F3EB33C /* MilahNative.swift in Sources */,
 				B2078C9017DCFD1301DDB27B /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -370,7 +370,7 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = lumen_iOS/lumen_iOS.entitlements;
+				CODE_SIGN_ENTITLEMENTS = milah_iOS/milah_iOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
@@ -379,7 +379,7 @@
 					"\".\"",
 					"\"../..\"",
 				);
-				INFOPLIST_FILE = lumen_iOS/Info.plist;
+				INFOPLIST_FILE = milah_iOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -532,7 +532,7 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = lumen_iOS/lumen_iOS.entitlements;
+				CODE_SIGN_ENTITLEMENTS = milah_iOS/milah_iOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
@@ -541,7 +541,7 @@
 					"\".\"",
 					"\"../..\"",
 				);
-				INFOPLIST_FILE = lumen_iOS/Info.plist;
+				INFOPLIST_FILE = milah_iOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -572,7 +572,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		9BE07260440E2CE33F36B9CE /* Build configuration list for PBXProject "lumen" */ = {
+		9BE07260440E2CE33F36B9CE /* Build configuration list for PBXProject "milah" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				37E39CCBF2DB44AB87411642 /* debug */,
@@ -581,7 +581,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;
 		};
-		B82D37E22CC910327620C82C /* Build configuration list for PBXNativeTarget "lumen_iOS" */ = {
+		B82D37E22CC910327620C82C /* Build configuration list for PBXNativeTarget "milah_iOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				DDFDED0120E271B6140BC52D /* debug */,

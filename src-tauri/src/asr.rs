@@ -1,6 +1,6 @@
 //! Transcription par Qwen3-ASR (llama.cpp, entrée audio « mtmd »), plus juste
-//! que Whisper dans 23 des langues de Lumen. Le texte vient de Qwen3-ASR ; le
-//! minutage des mots reste celui de Whisper (`lumen-whisper`, calé au mot près),
+//! que Whisper dans 23 des langues de Milah. Le texte vient de Qwen3-ASR ; le
+//! minutage des mots reste celui de Whisper (`milah-whisper`, calé au mot près),
 //! recalé ensuite sur ce texte par `media::align_timings`.
 
 use std::ffi::CString;

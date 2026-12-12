@@ -34,7 +34,7 @@ interface Props {
 /** Ressort de la lanterne, le même que dans le texte. */
 const LANTERN_SPRING = { type: "spring", stiffness: 760, damping: 50, mass: 0.5 } as const;
 
-/** Fenêtre native d’Umbra, chargée à la demande. */
+/** Fenêtre native de Milah, chargée à la demande. */
 const nativeWindow = () => import("@tauri-apps/api/window").then((m) => m.getCurrentWindow());
 
 /**

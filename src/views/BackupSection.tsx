@@ -176,7 +176,7 @@ function PlacePicker({ s, onPick }: { s: BackupStatus; onPick(dir: string): Prom
   const [busy, setBusy] = useState<string | null>(null);
   const [missing, setMissing] = useState<(typeof SUGGESTED)[number] | null>(null);
 
-  // un nuage installé pendant que la page est ouverte apparaît au retour dans Umbra
+  // un nuage installé pendant que la page est ouverte apparaît au retour dans Milah
   useEffect(() => {
     void loadPlaces();
     const again = () => void loadPlaces();
@@ -528,17 +528,20 @@ export function BackupSection() {
   const importOriginal = async () => {
     setImportingOriginal(true);
     try {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const source = await open({ directory: true, multiple: false, title: t("Copie de la bibliothèque", "Library copy") });
+      if (typeof source !== "string") return;
       if (!await confirmAsk(
-        t("Copier les leçons, le vocabulaire et la progression de Lumen vers Milah ? Les deux bibliothèques restent séparées.",
-          "Copy lessons, vocabulary and progress from Lumen into Milah? The two libraries will remain separate."),
-        "Milah", t("Copier", "Copy"),
+        t(`Fusionner les leçons, le vocabulaire et la progression de ce dossier dans Milah ?\n\n${source}`,
+          `Merge lessons, vocabulary and progress from this folder into Milah?\n\n${source}`),
+        "Milah", t("Importer", "Import"),
       )) return;
-      const result = await api().backupImportOriginal(copyMedia);
+      const result = await api().backupImportOriginal(source, copyMedia);
       await reloadProgress();
-      toast(syncedText({ device_name: "Lumen", report: result.report }), "light");
+      toast(syncedText({ device_name: t("Bibliothèque", "Library"), report: result.report }), "light");
       if (result.missing_media) toast(t(
-        `${result.missing_media} fichiers multimédias sont introuvables dans Lumen.`,
-        `${result.missing_media} media files could not be found in Lumen.`,
+        `${result.missing_media} fichiers multimédias sont introuvables.`,
+        `${result.missing_media} media files could not be found.`,
       ), "light");
     } catch (error) {
       toast(errorText(error), "error");
@@ -589,24 +592,6 @@ export function BackupSection() {
   return (
     // le titre et la présentation sont dans l'en-tête de la page des Réglages
     <section className="set-section">
-      {isTauri && !isIOS && !isWindows && (
-        <div className="set-card">
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Importer depuis Lumen", "Import from Lumen")}</strong>
-              <span>{t("Fusionne vos bibliothèques dans Milah.", "Adds your original library to Milah.")}</span>
-              <label>
-                <input type="checkbox" checked={copyMedia} disabled={importingOriginal} onChange={(e) => setCopyMedia(e.target.checked)} />
-                {" "}{t("Copier aussi les fichiers audio, vidéos et couvertures", "Also copy audio, video and covers")}
-              </label>
-            </div>
-            <button className="btn sm soft" disabled={importingOriginal || busy || restoring} onClick={() => void importOriginal()}>
-              {importingOriginal ? t("Copie en cours…", "Copying…") : t("Importer", "Import")}
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="set-card">
         <div className="set-row backup-hero">
           <span className="set-row-icon" aria-hidden="true">
@@ -737,6 +722,24 @@ export function BackupSection() {
       </div>
 
       <MobileCloudSyncCard />
+      {isTauri && !isIOS && !isWindows && (
+        <details className="set-card library-copy">
+          <summary>{t("Importer une copie de bibliothèque", "Import a library copy")}</summary>
+          <div className="set-row">
+            <div className="grow">
+              <span>{t("Choisissez une copie du dossier de données. Le dossier source reste intact.",
+                "Choose a copy of the data folder. The source stays unchanged.")}</span>
+              <label>
+                <input type="checkbox" checked={copyMedia} disabled={importingOriginal} onChange={(e) => setCopyMedia(e.target.checked)} />
+                {" "}{t("Copier aussi les fichiers audio, vidéos et couvertures", "Also copy audio, video and covers")}
+              </label>
+            </div>
+            <button className="btn sm soft" disabled={importingOriginal || busy || restoring} onClick={() => void importOriginal()}>
+              {importingOriginal ? t("Copie en cours…", "Copying…") : t("Importer", "Import")}
+            </button>
+          </div>
+        </details>
+      )}
     </section>
   );
 }

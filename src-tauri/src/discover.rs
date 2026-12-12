@@ -1,4 +1,4 @@
-//! Découvrir : des leçons venues d'ailleurs. Tout au long de la journée, Lumen
+//! Découvrir : des leçons venues d'ailleurs. Tout au long de la journée, Milah
 //! lit les sources choisies pour chaque langue (chaînes YouTube pour apprenants,
 //! podcasts, actualités faciles ou ordinaires, vulgarisation, classements des
 //! chansons) et range leurs nouveautés par niveau, de A1 à C1. Chaque source a son
@@ -1116,7 +1116,7 @@ async fn fetch(data_dir: &Path, ytdlp: Option<&Path>, client: &reqwest::Client, 
             let mut found = youtube_all(&channel(data_dir, ytdlp, &url, max, (!english).then_some(src.lang)).await?);
             // les titres dans la langue de la chaîne n'ont pas de date (et parfois pas de durée lisible) :
             // une seconde liste, en anglais, les complète à la première lecture ou s'il manque des durées ;
-            // ensuite, une vidéo nouvelle date du jour où Lumen la voit
+            // ensuite, une vidéo nouvelle date du jour où Milah la voit
             let unknown = found.iter().filter(|f| !(MIN_SECS..=MAX_SECS).contains(&f.duration)).count();
             if !english && !found.is_empty() && (first || unknown * 3 > found.len()) {
                 if let Ok(v) = channel(data_dir, ytdlp, &url, max, None).await {
@@ -1196,7 +1196,7 @@ pub struct Item {
     pub hi: u8,
     /// la page porte aussi le texte de l'épisode
     pub page_text: bool,
-    /// première apparition dans Lumen
+    /// première apparition dans Milah
     pub fetched_at: i64,
     /// leçon déjà créée à partir de cet élément
     pub lesson_id: Option<i64>,
@@ -1746,7 +1746,7 @@ mod tests {
                 _ => assert!(s.url.starts_with("http"), "flux : {}", s.id),
             }
         }
-        // toutes les langues de Lumen ont de quoi découvrir, dans les deux langues d'interface
+        // toutes les langues de Milah ont de quoi découvrir, dans les deux langues d'interface
         for lang in crate::text::LANGS {
             for ui in ["fr", "en"] {
                 assert!(sources(lang, ui).count() >= 2, "{lang} ({ui}) : trop peu de sources");
@@ -1907,7 +1907,7 @@ mod tests {
     }
 
     fn temp_store(name: &str) -> (Store, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("lumen-discover-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("milah-discover-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         (Store::open(&dir), dir)
@@ -1952,7 +1952,7 @@ mod tests {
         let kept = feed.items.iter().find(|i| i.id == a).unwrap();
         assert_eq!((kept.published, kept.fetched_at), (300, 1000));
 
-        // titres sans date (YouTube dans la langue de la chaîne) : une vidéo nouvelle date du jour où Lumen la voit
+        // titres sans date (YouTube dans la langue de la chaîne) : une vidéo nouvelle date du jour où Milah la voit
         let third = [found("ddddddddddd", "Senza data", 0), found("ccccccccccc", "Nuovo video", 400)];
         store.save(easy, &third, 2500).unwrap();
         let fresh = store.list("it", "fr", &[]).unwrap();
@@ -2012,7 +2012,7 @@ mod tests {
     #[ignore]
     fn old_cache_upgrades() {
         let src = std::path::PathBuf::from(std::env::var("LUMEN_DISCOVER_DB").expect("LUMEN_DISCOVER_DB"));
-        let dir = std::env::temp_dir().join(format!("lumen-discover-old-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("milah-discover-old-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::copy(&src, dir.join("discover.db")).unwrap();
         let store = Store::open(&dir);
@@ -2027,7 +2027,7 @@ mod tests {
 
     #[test]
     fn unreadable_cache_is_rebuilt() {
-        let dir = std::env::temp_dir().join(format!("lumen-discover-broken-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("milah-discover-broken-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("discover.db"), b"ceci n'est pas une base").unwrap();
@@ -2044,7 +2044,7 @@ mod tests {
     #[ignore]
     async fn discover_refresh_live() {
         let lang = std::env::var("LUMEN_DISCOVER").unwrap_or_else(|_| "it".into());
-        let dir = std::env::temp_dir().join(format!("lumen-discover-refresh-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("milah-discover-refresh-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = Store::open(&dir);
         let mut log = |e: ImportEvent| {
@@ -2081,7 +2081,7 @@ mod tests {
         // quelques sources seulement, par leurs identifiants
         let ids = std::env::var("LUMEN_DISCOVER_IDS").unwrap_or_default();
         let langs: Vec<&str> = if only.is_empty() { crate::text::LANGS.to_vec() } else { only.split(',').collect() };
-        let dir = std::env::temp_dir().join("lumen-discover-live");
+        let dir = std::env::temp_dir().join("milah-discover-live");
         std::fs::create_dir_all(&dir).unwrap();
         let ytdlp = crate::tools::find_ytdlp(&dir);
         let client = link::client().unwrap();

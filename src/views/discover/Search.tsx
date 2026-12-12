@@ -316,7 +316,7 @@ function PlatformResults({ lang, platform, compact }: { lang: LangCode; platform
   );
 }
 
-/** Une adresse collée : ce que Umbra y a trouvé (TikTok, Instagram, un article…). */
+/** Une adresse collée : ce que Milah y a trouvé (TikTok, Instagram, un article…). */
 function LinkResult({ lang }: { lang: LangCode }) {
   const link = useSearch((s) => s.link);
   const open = usePreview((s) => s.open);
@@ -730,7 +730,7 @@ export function SearchResults({ lang, local, onBack, renderLocal }: { lang: Lang
   const tab = useSearch((s) => s.tab);
   const link = useSearch((s) => s.link);
   const f = useFilters();
-  // les trouvailles d’Umbra suivent aussi les filtres qu'elles connaissent
+  // les trouvailles de Milah suivent aussi les filtres qu'elles connaissent
   const lessonOf = useLessonOf(lang);
   const buckets = useSearch((s) => s.buckets);
   const shownLocal = useMemo(() => filterFinds(local, f).slice(0, 12), [local, f]);

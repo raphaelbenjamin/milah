@@ -1,9 +1,9 @@
-//! lumen-whisper : transcription locale avec horodatage par mot.
+//! milah-whisper : transcription locale avec horodatage par mot.
 //!
 //! Lancé par Lumen comme processus séparé (whisper.cpp et llama.cpp embarquent
 //! chacun leur propre copie de ggml, qu'on ne peut pas lier dans le même binaire).
 //!
-//! Usage : lumen-whisper <modèle.bin> <fichier audio/vidéo> <code langue> [--pcm <sortie.f32>] [--cpu]
+//! Usage : milah-whisper <modèle.bin> <fichier audio/vidéo> <code langue> [--pcm <sortie.f32>] [--cpu]
 //! `--pcm` : enregistre aussi le son décodé (mono, 16 kHz, f32 petit-boutiste),
 //! que Lumen confie ensuite à Qwen3-ASR sans avoir à décoder le fichier.
 //! `--cpu` : le processeur seul (choisi dans Lumen, sous Windows) ; sinon la carte
@@ -215,7 +215,7 @@ fn load(model: &str, gpu: bool) -> Result<(WhisperContext, whisper_rs::WhisperSt
 fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 4 {
-        return Err(anyhow!("usage : lumen-whisper <modèle> <média> <langue>"));
+        return Err(anyhow!("usage : milah-whisper <modèle> <média> <langue>"));
     }
     let (model, media, lang) = (&args[1], Path::new(&args[2]), args[3].clone());
     let pcm_out = args.iter().position(|a| a == "--pcm").and_then(|i| args.get(i + 1));

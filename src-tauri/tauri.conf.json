@@ -47,7 +47,7 @@
     ],
     "category": "Education",
     "shortDescription": "Learn languages by reading and listening",
-    "copyright": "© 2026 Milah contributors; derived from Umbra and Lumen (© 2026 Ulysse Rives), GPL-3.0-or-later",
+    "copyright": "© 2026 Milah contributors and Ulysse Rives. GPL-3.0-or-later",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -61,7 +61,7 @@
       "locales/fr.lproj/InfoPlist.strings": "fr.lproj/InfoPlist.strings"
     },
     "externalBin": [
-      "binaries/lumen-whisper"
+      "binaries/milah-whisper"
     ],
     "macOS": {
       "minimumSystemVersion": "13.0",

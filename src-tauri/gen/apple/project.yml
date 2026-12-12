@@ -1,4 +1,4 @@
-name: lumen
+name: milah
 options:
   bundleIdPrefix: com.raphaelbenjamin.milah
   deploymentTarget:
@@ -24,7 +24,7 @@ targetTemplates:
     settings:
       groups: [app]
 targets:
-  lumen_iOS:
+  milah_iOS:
     type: application
     platform: iOS
     sources:
@@ -36,13 +36,13 @@ targets:
       # via LIBRARY_SEARCH_PATHS, never bundled as resources.
       - path: Externals
         excludes: ["**/*.a"]
-      - path: lumen_iOS
+      - path: milah_iOS
       - path: assets
         buildPhase: resources
         type: folder
       - path: LaunchScreen.storyboard
     info:
-      path: lumen_iOS/Info.plist
+      path: milah_iOS/Info.plist
       properties:
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
@@ -65,7 +65,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSFileProviderDomainUsageDescription: Milah backs up your progress (words, lessons, settings) to your iCloud Drive or the folder you chose, so that it's never lost.
     entitlements:
-      path: lumen_iOS/lumen_iOS.entitlements
+      path: milah_iOS/milah_iOS.entitlements
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
@@ -73,7 +73,7 @@ targets:
     settings:
       base:
         ENABLE_BITCODE: false
-        # pont natif en Swift (Sources/lumen/LumenNative.swift)
+        # pont natif en Swift (Sources/milah/MilahNative.swift)
         SWIFT_VERSION: "5.0"
         ARCHS: [arm64]
         VALID_ARCHS: arm64 

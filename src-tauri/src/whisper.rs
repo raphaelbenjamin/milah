@@ -1,8 +1,8 @@
 //! Whisper dans l'app : sur iPhone et iPad, où iOS interdit le programme à part
-//! `lumen-whisper`. whisper.cpp 1.9.4 (dossier `whisper/`, licence MIT) y est
+//! `milah-whisper`. whisper.cpp 1.9.4 (dossier `whisper/`, licence MIT) y est
 //! compilé avec les en-têtes de la ggml de llama.cpp et lié à elle : une seule ggml
 //! dans le programme, donc aucun conflit de symboles (build.rs). Mêmes réglages et
-//! même minutage des mots que `lumen-whisper` (fichier partagé `timing.rs`).
+//! même minutage des mots que `milah-whisper` (fichier partagé `timing.rs`).
 //!
 //! Sur Mac, ce chemin s'essaie en compilant avec `LUMEN_WHISPER_INAPP=1`
 //! (`whisper_inapp_live`) ; l'app Mac garde son programme à part.
@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{anyhow, Result};
 
-#[path = "../lumen-whisper/src/timing.rs"]
+#[path = "../milah-whisper/src/timing.rs"]
 mod timing;
 pub use timing::Word;
 use timing::{assemble, dtw_name, refine, Envelope, Tok, TARGET_RATE};
@@ -78,7 +78,7 @@ fn threads() -> c_int {
 }
 
 /// Transcrit `audio` (mono, 16 kHz) : les mots et leurs instants, calés sur la voix
-/// comme le fait `lumen-whisper`. `gpu` : sur la puce graphique (Metal).
+/// comme le fait `milah-whisper`. `gpu` : sur la puce graphique (Metal).
 pub fn transcribe(model: &Path, audio: &[f32], lang: &str, gpu: bool, cancel: &AtomicBool, mut on_progress_cb: impl FnMut(f64)) -> Result<Vec<Word>> {
     if audio.is_empty() {
         return Err(anyhow!(crate::i18n::t("le fichier ne contient pas de son exploitable", "the file contains no usable sound")));

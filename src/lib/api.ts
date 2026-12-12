@@ -93,7 +93,7 @@ export interface LessonPatch {
 
 export interface Api {
   appInfo(): Promise<AppInfo>;
-  /** Relance Lumen (après une mise à jour), au premier plan. */
+  /** Relance Milah (après une mise à jour), au premier plan. */
   appRelaunch(): Promise<void>;
   settingsGet(): Promise<Record<string, string>>;
   settingsSet(key: string, value: string): Promise<void>;
@@ -213,7 +213,7 @@ export interface Api {
   backupSync(): Promise<Synced | null>;
   /** ajoute la progression d'une sauvegarde à celle de cet appareil, sans la remplacer */
   backupMerge(key: string): Promise<SyncReport>;
-  backupImportOriginal(includeMedia: boolean): Promise<{ report: SyncReport; missing_media: number }>;
+  backupImportOriginal(source: string, includeMedia: boolean): Promise<{ report: SyncReport; missing_media: number }>;
   /** progression arrivée d'un autre appareil (synchronisation automatique) */
   syncListen(onSynced: (s: Synced) => void): Promise<() => void>;
   /** synchronisation Cloudflare D1 avec la PWA mobile */
@@ -395,7 +395,7 @@ async function createTauriApi(): Promise<Api> {
     deviceInfo: () => invoke("device_info"),
     backupSync: () => invoke("backup_sync"),
     backupMerge: (key) => invoke("backup_merge", { key }),
-    backupImportOriginal: (includeMedia) => invoke("backup_import_original", { includeMedia }),
+    backupImportOriginal: (source, includeMedia) => invoke("backup_import_original", { source, includeMedia }),
     syncListen: async (onSynced) => {
       const { listen } = await import("@tauri-apps/api/event");
       return listen<Synced>("synced", (e) => onSynced(e.payload));

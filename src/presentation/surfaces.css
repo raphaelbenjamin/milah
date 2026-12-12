@@ -750,3 +750,11 @@
   color: var(--room-ink);
 }
 .settings-topics button:focus-visible { outline: 2px solid AccentColor; }
+
+.library-copy > summary {
+  padding: 14px 0;
+  border-top: 1px solid var(--room-rule);
+  cursor: pointer;
+  font: 550 14px var(--room-font);
+}
+.library-copy label { margin-top: 8px; font-size: 13px; }

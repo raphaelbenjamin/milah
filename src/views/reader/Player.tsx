@@ -236,7 +236,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
 
   // ---------- mémoire de la position, à la seconde près ----------
   // La seconde atteinte est écrite au plus une fois par seconde pendant
-  // l'écoute, puis à chaque pause, saut ou sortie : fermer Umbra n'en
+  // l'écoute, puis à chaque pause, saut ou sortie : fermer Milah n'en
   // perd au pire qu'une seconde.
   const posRef = useRef(lesson.position || 0);
   const savedPos = useRef(lesson.position || 0);

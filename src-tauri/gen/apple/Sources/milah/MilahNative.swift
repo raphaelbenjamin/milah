@@ -1,12 +1,12 @@
-// Pont natif de Lumen sur iPhone et iPad : ce que l'interface d'iOS fait elle-même
+// Pont natif de Milah sur iPhone et iPad : ce que l'interface d'iOS fait elle-même
 // et que Rust appelle comme des fonctions C (src/ios.rs). Rien d'autre ici :
 // le reste de l'app est le même code que sur Mac et Windows.
 //
-// - choisir un dossier dans l'app Fichiers (le dossier « Lumen » d'iCloud Drive, où le
+// - choisir un dossier dans l'app Fichiers (le dossier « Milah » d'iCloud Drive, où le
 //   Mac sauvegarde) et y garder l'accès d'un lancement à l'autre (signet) ;
 // - faire descendre d'iCloud un fichier qui n'y est encore qu'en nuage ;
 // - un léger retour haptique (toucher un mot, tourner une page) ;
-// - une page web dans Lumen (connexion à ChatGPT) : Lumen reste au premier plan, son
+// - une page web dans Milah (connexion à ChatGPT) : Milah reste au premier plan, son
 //   adresse locale peut recevoir la réponse d'OpenAI.
 
 import Foundation
@@ -39,12 +39,12 @@ private func topController() -> UIViewController? {
     return top
 }
 
-public typealias LumenPicked = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> Void
+public typealias MilahPicked = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> Void
 
 /// Présente l'app Fichiers pour choisir un dossier. Rappelle `cb(user, signet, chemin)`
 /// (signet en base64), ou `cb(user, nil, nil)` si l'apprenant renonce.
-@_cdecl("lumen_pick_folder")
-public func lumen_pick_folder(_ cb: LumenPicked, _ user: UnsafeMutableRawPointer?) {
+@_cdecl("milah_pick_folder")
+public func milah_pick_folder(_ cb: MilahPicked, _ user: UnsafeMutableRawPointer?) {
     DispatchQueue.main.async {
         guard let top = topController() else {
             cb(user, nil, nil)
@@ -75,9 +75,9 @@ private let lock = NSLock()
 
 /// Ouvre l'accès au dossier d'un signet (base64) et en écrit le chemin dans `out`
 /// (`cap` octets). Renvoie 1 si le dossier est accessible, 2 s'il l'est mais que le
-/// signet doit être refait (`lumen_bookmark` du chemin), 0 sinon.
-@_cdecl("lumen_access_begin")
-public func lumen_access_begin(_ mark: UnsafePointer<CChar>, _ out: UnsafeMutablePointer<CChar>, _ cap: Int) -> Int32 {
+/// signet doit être refait (`milah_bookmark` du chemin), 0 sinon.
+@_cdecl("milah_access_begin")
+public func milah_access_begin(_ mark: UnsafePointer<CChar>, _ out: UnsafeMutablePointer<CChar>, _ cap: Int) -> Int32 {
     guard let data = Data(base64Encoded: String(cString: mark)) else { return 0 }
     var stale = false
     guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return 0 }
@@ -93,9 +93,9 @@ public func lumen_access_begin(_ mark: UnsafePointer<CChar>, _ out: UnsafeMutabl
     return stale ? 2 : 1
 }
 
-/// Referme l'accès ouvert par `lumen_access_begin`.
-@_cdecl("lumen_access_end")
-public func lumen_access_end(_ path: UnsafePointer<CChar>) {
+/// Referme l'accès ouvert par `milah_access_begin`.
+@_cdecl("milah_access_end")
+public func milah_access_end(_ path: UnsafePointer<CChar>) {
     let p = String(cString: path)
     lock.lock()
     let url = open.removeValue(forKey: p)
@@ -104,8 +104,8 @@ public func lumen_access_end(_ path: UnsafePointer<CChar>) {
 }
 
 /// Signet d'un dossier déjà ouvert (signet devenu périmé) : base64 dans `out`.
-@_cdecl("lumen_bookmark")
-public func lumen_bookmark(_ path: UnsafePointer<CChar>, _ out: UnsafeMutablePointer<CChar>, _ cap: Int) -> Int32 {
+@_cdecl("milah_bookmark")
+public func milah_bookmark(_ path: UnsafePointer<CChar>, _ out: UnsafeMutablePointer<CChar>, _ cap: Int) -> Int32 {
     lock.lock()
     let url = open[String(cString: path)]
     lock.unlock()
@@ -122,8 +122,8 @@ public func lumen_bookmark(_ path: UnsafePointer<CChar>, _ out: UnsafeMutablePoi
 /// nuage dans Fichiers : Google Drive, Dropbox…) et attend qu'il soit là. iCloud se
 /// demande directement ; les autres nuages fournissent le fichier à une lecture
 /// coordonnée. Renvoie 1 si le fichier est lisible.
-@_cdecl("lumen_materialize")
-public func lumen_materialize(_ path: UnsafePointer<CChar>) -> Int32 {
+@_cdecl("milah_materialize")
+public func milah_materialize(_ path: UnsafePointer<CChar>) -> Int32 {
     let url = URL(fileURLWithPath: String(cString: path))
     try? FileManager.default.startDownloadingUbiquitousItem(at: url)
     var ok = false
@@ -137,8 +137,8 @@ public func lumen_materialize(_ path: UnsafePointer<CChar>) -> Int32 {
 // MARK: - Toucher
 
 /// Retour haptique : 0 sélection (toucher un mot), 1 léger, 2 moyen, 3 réussite.
-@_cdecl("lumen_haptic")
-public func lumen_haptic(_ kind: Int32) {
+@_cdecl("milah_haptic")
+public func milah_haptic(_ kind: Int32) {
     DispatchQueue.main.async {
         switch kind {
         case 0: UISelectionFeedbackGenerator().selectionChanged()
@@ -149,9 +149,9 @@ public func lumen_haptic(_ kind: Int32) {
     }
 }
 
-// MARK: - Page web dans Lumen
+// MARK: - Page web dans Milah
 
-public typealias LumenClosed = @convention(c) (UnsafeMutableRawPointer?) -> Void
+public typealias MilahClosed = @convention(c) (UnsafeMutableRawPointer?) -> Void
 
 private final class WebPage: NSObject, SFSafariViewControllerDelegate {
     let closed: () -> Void
@@ -165,10 +165,10 @@ private final class WebPage: NSObject, SFSafariViewControllerDelegate {
 
 private var web: (SFSafariViewController, WebPage)?
 
-/// Ouvre `url` dans une page Safari posée sur Lumen. `cb(user)` est rappelé si
-/// l'apprenant la ferme lui-même ; `lumen_web_close` la referme sans rappel.
-@_cdecl("lumen_web_open")
-public func lumen_web_open(_ url: UnsafePointer<CChar>, _ cb: LumenClosed, _ user: UnsafeMutableRawPointer?) -> Int32 {
+/// Ouvre `url` dans une page Safari posée sur Milah. `cb(user)` est rappelé si
+/// l'apprenant la ferme lui-même ; `milah_web_close` la referme sans rappel.
+@_cdecl("milah_web_open")
+public func milah_web_open(_ url: UnsafePointer<CChar>, _ cb: MilahClosed, _ user: UnsafeMutableRawPointer?) -> Int32 {
     guard let link = URL(string: String(cString: url)), link.scheme == "https" else { return 0 }
     DispatchQueue.main.async {
         guard let top = topController() else {
@@ -186,9 +186,9 @@ public func lumen_web_open(_ url: UnsafePointer<CChar>, _ cb: LumenClosed, _ use
     return 1
 }
 
-/// Referme la page ouverte par `lumen_web_open` (connexion terminée).
-@_cdecl("lumen_web_close")
-public func lumen_web_close() {
+/// Referme la page ouverte par `milah_web_open` (connexion terminée).
+@_cdecl("milah_web_close")
+public func milah_web_close() {
     DispatchQueue.main.async {
         guard let (page, _) = web else { return }
         web = nil

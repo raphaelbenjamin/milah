@@ -37,7 +37,7 @@ export function BackupCard() {
   const cloud = status?.dir ? (status.icloud ? "iCloud Drive" : isCloud(status.place) ? status.place.name : "") : (fallback?.name ?? "");
 
   const activate = async () => {
-    // iPhone et iPad : choisir le dossier « Umbra » ; la progression du Mac qui s'y trouve
+    // iPhone et iPad : choisir le dossier « Milah » ; la progression du Mac qui s'y trouve
     // rejoint aussitôt celle de cet appareil, puis les deux restent réunis
     if (isIOS && !status?.dir) {
       const dir = await pickBackupFolder();

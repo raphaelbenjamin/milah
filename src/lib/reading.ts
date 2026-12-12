@@ -57,7 +57,7 @@ export interface Paper {
   swatch: [string, string];
 }
 
-/** Couleurs de page. « Auto » suit le thème de Lumen (clair le jour, sombre le soir). */
+/** Couleurs de page. « Auto » suit le thème de Milah (clair le jour, sombre le soir). */
 export const PAPERS: Paper[] = [
   { id: "auto", label: "Auto", base: "", swatch: ["", ""] },
   {
@@ -148,7 +148,7 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   reader_hover_translation: "0",
   reader_keep_hover_translations: "0",
   read_width: "normal",
-  // couleur de la page : "auto" suit le thème de Lumen
+  // couleur de la page : "auto" suit le thème de Milah
   read_paper: "auto",
   word_style: "line",
   blur_known_words: "0",

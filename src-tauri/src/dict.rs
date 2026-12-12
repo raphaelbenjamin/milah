@@ -2,7 +2,7 @@
 //! Définitions en français de l'anglais, de l'italien, de l'allemand, du portugais, du russe
 //! et de l'espagnol : livrées compressées avec l'application, décompressées au premier usage.
 //! Tous les autres (définitions en anglais, et en français pour les 24 autres langues) :
-//! téléchargés à la demande depuis les versions publiées de Lumen, pour ne pas alourdir
+//! téléchargés à la demande depuis les archives des dictionnaires, pour ne pas alourdir
 //! l'application. Le format 2 (tools/build_dicts.py --v2) a une clé de recherche propre à
 //! chaque langue et range à part les descriptions des formes fléchies.
 
@@ -24,18 +24,16 @@ const DICT_VERSION: &str = "1";
 
 /// Définitions en français livrées avec l'application.
 const BUNDLED_FR: &[&str] = &["en", "es", "it", "de", "pt", "ru"];
-/// Les 24 autres langues de Lumen : dictionnaires du format 2, en français et en anglais.
+/// Les 24 autres langues de Milah : dictionnaires du format 2, en français et en anglais.
 pub const V2_LANGS: &[&str] = &[
     "nl", "sv", "da", "fi", "et", "lv", "lt", "pl", "cs", "sk", "sl", "hr", "hu", "ro", "bg", "uk", "el", "tr", "ar", "hi", "id", "vi", "ko", "ja",
 ];
 
-/// Dictionnaires téléchargés à la demande, publiés une fois pour toutes dans des versions
-/// du dépôt `lumen` qui ne doivent jamais devenir « latest ». Les Lumen jusqu'à 0.7.0 les
-/// lisent dans `lumen-releases`, qui garde les mêmes versions.
+/// Dictionnaires téléchargés à la demande depuis les versions archivées.
 struct Remote {
     /// langue des définitions
     native: &'static str,
-    /// version du dépôt lumen qui porte les fichiers
+    /// version du dépôt qui porte les fichiers
     tag: &'static str,
     /// numéro dans le nom du fichier décompressé : le changer fait retélécharger
     version: &'static str,
@@ -1182,7 +1180,7 @@ mod tests {
     #[test]
     fn lookup_real_dictionaries() {
         let res = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/dicts");
-        let tmp = std::env::temp_dir().join(format!("lumen-dict-test-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("milah-dict-test-{}", std::process::id()));
         let d = Dicts::new(res, tmp.clone());
         let r = d.lookup_in("fr", "en", "chose").unwrap();
         assert_eq!(r.lemma.as_deref(), Some("choose"));
@@ -1218,7 +1216,7 @@ mod tests {
 
     #[test]
     fn catalogue() {
-        // toutes les langues de Lumen ont un dictionnaire dans les deux langues de l'interface
+        // toutes les langues de Milah ont un dictionnaire dans les deux langues de l'interface
         let d = Dicts::new(PathBuf::new(), PathBuf::new());
         for lang in crate::text::LANGS {
             let fr = d.bundled("fr", lang) || remote("fr", lang).is_some();
@@ -1319,7 +1317,7 @@ mod tests {
         let base = std::env::var("LUMEN_DICT_BASE").ok();
         let which = std::env::var("LUMEN_DICT").unwrap_or_else(|_| "en-pt".into());
         let (native, lang) = which.split_once('-').unwrap();
-        let tmp = std::env::temp_dir().join(format!("lumen-dict-dl-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("milah-dict-dl-{}", std::process::id()));
         let d = Dicts::new(PathBuf::from("/nonexistent"), tmp.clone());
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         let t = std::time::Instant::now();
@@ -1342,7 +1340,7 @@ mod tests {
     /// Dictionnaires construits sur ce Mac (tools/build_dicts.py), s'ils sont là : décompressés
     /// dans un dossier jetable sous le nom qu'ils ont une fois téléchargés.
     fn built(tag: &str, names: &[(&str, &str)]) -> Option<(Dicts, PathBuf)> {
-        let tmp = std::env::temp_dir().join(format!("lumen-dict-{tag}-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("milah-dict-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
         for (native, lang) in names {
             let r = remote(native, lang).unwrap();

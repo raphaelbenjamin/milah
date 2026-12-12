@@ -134,7 +134,7 @@ pub const CATALOG: &[ModelInfo] = &[
         name: "Parakeet V3",
         detail: "Texte des transcriptions plus juste que Whisper et bien ponctué, rapide et léger, dans 18 langues européennes ; Whisper garde le minutage des mots",
         detail_en: "More accurate, well-punctuated transcripts than Whisper, fast and light, in 18 European languages; Whisper still times the words",
-        // modèle compressé par Lumen (tools/build_parakeet.py, 1 018 Mo) + moteur sherpa-onnx (20,3 Mo)
+        // modèle compressé (tools/build_parakeet.py, 1 018 Mo) + moteur sherpa-onnx (20,3 Mo)
         size: 1_018_368_000 + crate::sherpa::SIZE,
         url: "https://github.com/LivingTwice/lumen/releases/download/parakeet-1/parakeet-tdt-0.6b-v3-q8.tar",
         file: "parakeet-tdt-0.6b-v3-q8",
@@ -266,7 +266,7 @@ pub async fn fetch_resumable(
     let mut start: u64 = tokio::fs::metadata(part).await.map(|md| md.len()).unwrap_or(0);
 
     let client = reqwest::Client::builder()
-        .user_agent("Lumen/0.1 (+language reader)")
+        .user_agent("Milah/2 (+language reader)")
         .connect_timeout(Duration::from_secs(20))
         .build()?;
     let mut req = client.get(url);
@@ -407,7 +407,7 @@ mod tests {
 
     #[test]
     fn unpacks_tar_like_tar() {
-        let dir = std::env::temp_dir().join(format!("lumen-untar-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("milah-untar-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for bz in [true, false] {

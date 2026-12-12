@@ -275,8 +275,8 @@ function PodcastFields({ form }: { form: PodcastForm }) {
 
 /**
  * Le chemin par Gemini Notebook : il ne s'ouvre pas aux autres applications,
- * mais Umbra peut préparer les consignes de l'aperçu audio ; le fichier
- * téléchargé, déposé dans Umbra, est transcrit comme tout son.
+ * mais Milah peut préparer les consignes de l'aperçu audio ; le fichier
+ * téléchargé, déposé dans Milah, est transcrit comme tout son.
  */
 function NotebookRoute({ form }: { form: PodcastForm }) {
   const [open, setOpen] = useState(false);

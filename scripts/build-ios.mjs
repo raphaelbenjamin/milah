@@ -1,11 +1,11 @@
-// Lumen sur iPhone et iPad, depuis ce Mac (Xcode installé dans /Applications).
+// Milah sur iPhone et iPad, depuis ce Mac (Xcode installé dans /Applications).
 //   node scripts/build-ios.mjs --check        vérifie seulement que tout compile pour iOS
-//   node scripts/build-ios.mjs --sim [nom]    lance Lumen dans le simulateur (« iPhone 17 Pro » par défaut),
+//   node scripts/build-ios.mjs --sim [nom]    lance Milah dans le simulateur (« iPhone 17 Pro » par défaut),
 //                                             interface rechargée à chaud comme `npm run app:dev`
-//   node scripts/build-ios.mjs --device       lance Lumen sur l'iPhone branché, en développement
+//   node scripts/build-ios.mjs --device       lance Milah sur l'iPhone branché, en développement
 //                                             (l'interface vient de ce Mac, rechargée à chaud)
 //   node scripts/build-ios.mjs --install      installe sur l'iPhone branché la version complète,
-//                                             autonome (comme « Installer Lumen sur l'iPhone.command »)
+//                                             autonome (comme « Installer Milah sur l'iPhone.command »)
 //   node scripts/build-ios.mjs --sim-release  la version complète dans le simulateur (essai)
 //
 // Sans compte développeur payant, un identifiant Apple suffit (Xcode › Réglages › Comptes) :
@@ -44,7 +44,7 @@ if (!existsSync(xcode)) fail("Xcode n'est pas installé (App Store), ou pas dans
 
 // relais vers Xcode si les outils en ligne de commande sont l'outil actif
 const active = spawnSync("xcode-select", ["-p"]).stdout?.toString().trim() ?? "";
-const relays = join(tmpdir(), "lumen-xcode-relais");
+const relays = join(tmpdir(), "milah-xcode-relais");
 if (!active.startsWith("/Applications/Xcode")) {
   mkdirSync(relays, { recursive: true });
   for (const tool of ["xcodebuild", "xcrun"]) {
@@ -79,8 +79,8 @@ for (const tool of ["xcodegen", "pod"]) {
 const args = process.argv.slice(2);
 if (args.includes("--check")) {
   step("Vérification : tout compile pour iPhone et iPad (simulateur)");
-  run("cargo check -p umbra --lib --target aarch64-apple-ios-sim --target-dir target/ios", tauriDir);
-  console.log("\n✓ Lumen compile pour iOS.");
+  run("cargo check -p milah --lib --target aarch64-apple-ios-sim --target-dir target/ios", tauriDir);
+  console.log("\n✓ Milah compile pour iOS.");
   process.exit(0);
 }
 
@@ -94,7 +94,7 @@ const out = (cmd) => {
 
 /** iPhone et iPad branchés (ou appairés), d'après CoreDevice. */
 function devices() {
-  const json = join(tmpdir(), `lumen-devices-${process.pid}.json`);
+  const json = join(tmpdir(), `milah-devices-${process.pid}.json`);
   spawnSync("xcrun", ["devicectl", "list", "devices", "--json-output", json, "--quiet"], { env, stdio: "ignore" });
   try {
     const all = JSON.parse(readFileSync(json, "utf8")).result?.devices ?? [];
@@ -176,7 +176,7 @@ if (args.includes("--install") || args.includes("--sim-release")) {
     fail(
       "La compilation a échoué (le détail est plus haut).\n" +
         "  Si Xcode parle de « bundle identifier » déjà pris, ou d'appareil non enregistré : ouvrez une fois\n" +
-        "  src-tauri/gen/apple/lumen.xcodeproj dans Xcode, onglet Signing & Capabilities, choisissez votre équipe, puis relancez.",
+        "  src-tauri/gen/apple/milah.xcodeproj dans Xcode, onglet Signing & Capabilities, choisissez votre équipe, puis relancez.",
     );
 
   const buildDir = join(tauriDir, "gen", "apple", "build");
@@ -186,7 +186,7 @@ if (args.includes("--install") || args.includes("--sim-release")) {
     if (!app) fail("Milah.app est introuvable après la compilation.");
     spawnSync("xcrun", ["simctl", "install", "booted", app], { env, stdio: "inherit" });
     spawnSync("xcrun", ["simctl", "launch", "booted", "com.raphaelbenjamin.milah"], { env, stdio: "inherit" });
-    console.log("\n✓ Lumen (version complète) est ouvert dans le simulateur.");
+    console.log("\n✓ Milah (version complète) est ouvert dans le simulateur.");
     process.exit(0);
   }
   const ipa = readdirSync(join(buildDir, "arm64"), { withFileTypes: true }).find((f) => f.name.endsWith(".ipa"));
@@ -195,16 +195,16 @@ if (args.includes("--install") || args.includes("--sim-release")) {
   const inst = spawnSync("xcrun", ["devicectl", "device", "install", "app", "--device", target.id, join(buildDir, "arm64", ipa.name)], { env, stdio: "inherit" });
   if (inst.status !== 0) fail(`L'installation sur ${target.name} a échoué : gardez l'iPhone déverrouillé et branché, puis relancez.`);
   const launched = spawnSync("xcrun", ["devicectl", "device", "process", "launch", "--device", target.id, "com.raphaelbenjamin.milah"], { env, stdio: "ignore" });
-  console.log(`\n✓ Lumen est installé sur ${target.name}.`);
+  console.log(`\n✓ Milah est installé sur ${target.name}.`);
   if (launched.status !== 0)
     console.log(
       "\n  Première fois : l'iPhone refuse d'ouvrir une app d'un « développeur non approuvé ».\n" +
         "  Sur l'iPhone : Réglages › Général › VPN et gestion de l'appareil › votre identifiant Apple › « Faire confiance ».\n" +
-        "  Puis ouvrez Lumen depuis l'écran d'accueil.",
+        "  Puis ouvrez Milah depuis l'écran d'accueil.",
     );
   console.log(
     "\n  Avec un identifiant Apple gratuit, l'app s'ouvre pendant 7 jours. Ensuite, rebranchez l'iPhone et relancez\n" +
-      "  cette installation : Lumen se met à jour et garde toutes vos données.",
+      "  cette installation : Milah se met à jour et garde toutes vos données.",
   );
   process.exit(0);
 }
@@ -214,11 +214,11 @@ if (args.includes("--device")) {
     console.log(
       "  Astuce : APPLE_DEVELOPMENT_TEAM=<identifiant d'équipe> (Xcode › Réglages › Comptes) évite de le choisir dans Xcode à chaque fois.",
     );
-  step("Lumen sur l'iPhone branché");
+  step("Milah sur l'iPhone branché");
   run("npx tauri ios dev --host", root);
 } else {
   const device = args.find((a) => !a.startsWith("--")) ?? "iPhone 17 Pro";
-  step(`Lumen dans le simulateur (${device})`);
+  step(`Milah dans le simulateur (${device})`);
   spawnSync("xcrun", ["simctl", "boot", device], { env, stdio: "ignore" });
   spawnSync("open", ["-a", "Simulator"], { env, stdio: "ignore" });
   run(`npx tauri ios dev "${device}"`, root);

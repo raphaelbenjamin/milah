@@ -16,8 +16,8 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "97936387D3F7D9006B82EC90"
                BuildableName = "Milah.app"
-               BlueprintName = "lumen_iOS"
-               ReferencedContainer = "container:lumen.xcodeproj">
+               BlueprintName = "milah_iOS"
+               ReferencedContainer = "container:milah.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,8 +32,8 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "97936387D3F7D9006B82EC90"
             BuildableName = "Milah.app"
-            BlueprintName = "lumen_iOS"
-            ReferencedContainer = "container:lumen.xcodeproj">
+            BlueprintName = "milah_iOS"
+            ReferencedContainer = "container:milah.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <EnvironmentVariables>
@@ -67,8 +67,8 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "97936387D3F7D9006B82EC90"
             BuildableName = "Milah.app"
-            BlueprintName = "lumen_iOS"
-            ReferencedContainer = "container:lumen.xcodeproj">
+            BlueprintName = "milah_iOS"
+            ReferencedContainer = "container:milah.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <EnvironmentVariables>
@@ -96,8 +96,8 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "97936387D3F7D9006B82EC90"
             BuildableName = "Milah.app"
-            BlueprintName = "lumen_iOS"
-            ReferencedContainer = "container:lumen.xcodeproj">
+            BlueprintName = "milah_iOS"
+            ReferencedContainer = "container:milah.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <EnvironmentVariables>

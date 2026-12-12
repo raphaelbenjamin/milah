@@ -1,5 +1,5 @@
 #!/bin/bash
-# Environnement de compilation de Umbra.
+# Environnement de compilation de Milah.
 
 step() { echo ""; echo "› $1"; }
 fail() { echo ""; echo "✗ $1"; echo ""; echo "Le journal complet est dans $LOG"; read -n 1 -s -r -p "Appuyez sur une touche pour fermer…"; exit 1; }

@@ -40,7 +40,7 @@ initApi().then(async () => {
   const rootEl = document.getElementById("root") as HTMLElement;
   if (import.meta.env.DEV) {
     if (!isTauri) {
-      (window as unknown as Record<string, unknown>).__lumen = { api, useApp };
+      (window as unknown as Record<string, unknown>).__milah = { api, useApp };
     } else {
       // en développement dans la vraie fenêtre (simulateur iPhone compris) : télécommande (scripts/vite-remote.ts)
       void import("./lib/devremote").then((m) => m.startRemote());

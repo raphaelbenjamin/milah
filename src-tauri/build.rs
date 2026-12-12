@@ -1,7 +1,7 @@
 fn main() {
     // Windows : Media Foundation (le son des leçons compressé en AAC, `win::aac_m4a`)
     // manque aux éditions « N » de Windows sans le Media Feature Pack. Chargé seulement
-    // au moment où il sert : Lumen démarre partout, et garde alors le son en WAV.
+    // au moment où il sert : Milah démarre partout, et garde alors le son en WAV.
     let target = |k: &str| std::env::var(k).unwrap_or_default();
     if target("CARGO_CFG_TARGET_OS") == "macos" {
         // Metal's availability checks use compiler-rt. Rust's final link skips
@@ -26,13 +26,13 @@ fn main() {
     // dynamique que Cargo lie aussi (l'app garde les vraies, ios/stubs.c)
     if target("CARGO_CFG_TARGET_OS") == "ios" {
         println!("cargo:rerun-if-changed=ios/stubs.c");
-        cc::Build::new().file("ios/stubs.c").compile("lumen_ios_stubs");
+        cc::Build::new().file("ios/stubs.c").compile("milah_ios_stubs");
     }
     tauri_build::build()
 }
 
 /// Whisper dans l'app (src/whisper.rs) : sur iPhone et iPad, où le programme à part
-/// `lumen-whisper` est interdit ; sur Mac, seulement pour l'essayer
+/// `milah-whisper` est interdit ; sur Mac, seulement pour l'essayer
 /// (`LUMEN_WHISPER_INAPP=1`). whisper.cpp est compilé avec les en-têtes de la ggml de
 /// llama.cpp et se lie à elle : une seule ggml dans le programme.
 fn whisper_inapp(target: &dyn Fn(&str) -> String) {
@@ -57,6 +57,6 @@ fn whisper_inapp(target: &dyn Fn(&str) -> String) {
         .warnings(false)
         .file("whisper/whisper.cpp")
         .file("whisper/shim.cpp")
-        .compile("lumen_whisper_inapp");
+        .compile("milah_whisper_inapp");
     println!("cargo:rustc-cfg=whisper_inapp");
 }

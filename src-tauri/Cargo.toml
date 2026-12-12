@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "lumen-whisper"]
+members = [".", "milah-whisper"]
 resolver = "2"
 
 [package]
@@ -118,7 +118,7 @@ lto = "thin"
 opt-level = 3
 strip = true
 
-# Compilation de test plus légère sur le disque : numéros de ligne seulement pour Lumen
+# Compilation de test plus légère sur le disque : numéros de ligne seulement pour Milah
 # (les erreurs disent toujours où), rien pour les dépendances (llama.cpp en pesait 250 Mo par copie)
 [profile.dev]
 debug = "line-tables-only"

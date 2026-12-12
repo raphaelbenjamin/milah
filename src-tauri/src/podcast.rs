@@ -1,13 +1,13 @@
 //! Podcasts sur mesure. Gemini (l'IA en ligne de Google, avec la clé
 //! personnelle et gratuite de l'apprenant) écrit un podcast dans la langue
 //! étudiée, au niveau, sur le sujet et à la durée choisis, puis le dit à une ou
-//! deux voix. Lumen assemble le son et garde le texte exact pour la leçon : la
+//! deux voix. Milah assemble le son et garde le texte exact pour la leçon : la
 //! lanterne est ensuite calée par Whisper, sur ce Mac.
 //!
 //! Pourquoi l'API Gemini et pas Gemini Notebook (ex-NotebookLM) : Gemini
 //! Notebook n'ouvre aucun accès aux applications des particuliers (seulement
 //! une API d'entreprise, sur Google Cloud). L'API Gemini a les mêmes voix, et
-//! Lumen écrit lui-même la commande : niveau tenu, mots en apprentissage
+//! Milah écrit lui-même la commande : niveau tenu, mots en apprentissage
 //! glissés dans le texte, leçon sans faute de transcription.
 //!
 //! Ce qui part en ligne : le sujet, les précisions et, si l'apprenant le veut,
@@ -734,7 +734,7 @@ const GAP_SECS: f64 = 0.5;
 /// Morceaux enregistrés en même temps.
 const PARALLEL: usize = 2;
 
-/// Gemini dit le podcast, morceau par morceau (deux à la fois) ; Lumen les
+/// Gemini dit le podcast, morceau par morceau (deux à la fois) ; Milah les
 /// assemble, égalise le volume et compresse en AAC dans `media/`. La position
 /// de chaque réplique (pauses entre les voix) donne celle de ses mots.
 pub async fn record(
@@ -1035,7 +1035,7 @@ mod live {
             crate::langid::guess(&text)
         );
         assert!(words > target_units(&lang, level, 2) / 3);
-        let data = std::env::temp_dir().join("lumen-podcast-live");
+        let data = std::env::temp_dir().join("milah-podcast-live");
         let _ = std::fs::remove_dir_all(&data);
         std::fs::create_dir_all(data.join("media")).unwrap();
         let t = Instant::now();

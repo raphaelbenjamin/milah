@@ -4,7 +4,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Umbra"
+        "title": "Milah"
       }
     ]
   },
@@ -15,5 +15,5 @@
       "minimumSystemVersion": "17.0"
     }
   },
-  "identifier": "com.raphaelbenjamin.lumenhebrew"
+  "identifier": "com.raphaelbenjamin.milah"
 }

@@ -340,7 +340,7 @@ mod tests {
     use rusqlite::OptionalExtension;
 
     fn base(name: &str) -> (std::path::PathBuf, Connection) {
-        let p = std::env::temp_dir().join(format!("lumen-sync-{name}-{}.db", std::process::id()));
+        let p = std::env::temp_dir().join(format!("milah-sync-{name}-{}.db", std::process::id()));
         for s in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{s}", p.display()));
         }
@@ -432,7 +432,7 @@ mod live {
     #[ignore]
     fn sync_live() {
         let snap = std::env::var("LUMEN_SYNC_SNAPSHOT").expect("LUMEN_SYNC_SNAPSHOT");
-        let dir = std::env::temp_dir().join(format!("lumen-sync-live-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("milah-sync-live-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let other = dir.join("autre.db");

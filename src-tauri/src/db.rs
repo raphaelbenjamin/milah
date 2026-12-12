@@ -1823,7 +1823,7 @@ mod tests {
 
     #[test]
     fn lesson_and_terms_flow() {
-        let path = std::env::temp_dir().join(format!("lumen-db-test-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-test-{}.db", std::process::id()));
         let mut c = open(&path).unwrap();
         let id = lesson_create(&c, &NewLesson {
             lang: "en".into(), title: "T".into(), collection: String::new(), kind: "text".into(),
@@ -1859,7 +1859,7 @@ mod tests {
 
     #[test]
     fn progress_periods_and_streak() {
-        let path = std::env::temp_dir().join(format!("lumen-db-progress-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-progress-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let c = open(&path).unwrap();
         // mercredi 14 octobre 2026
@@ -1909,7 +1909,7 @@ mod tests {
 
     #[test]
     fn goal_reached_once() {
-        let path = std::env::temp_dir().join(format!("lumen-db-goal-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-goal-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let c = open(&path).unwrap();
         setting_set(&c, "daily_goal", "1").unwrap();
@@ -1927,7 +1927,7 @@ mod tests {
 
     #[test]
     fn legacy_activity_keeps_its_streak() {
-        let path = std::env::temp_dir().join(format!("lumen-db-legacy-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-legacy-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         // base d'avant le temps actif : un jour de lecture, un jour sans rien de notable
         {
@@ -1956,7 +1956,7 @@ mod tests {
 
     #[test]
     fn resume_position_and_cover() {
-        let path = std::env::temp_dir().join(format!("lumen-db-resume-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-resume-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         // base d'une ancienne version : ni position, ni couverture
         {
@@ -1988,7 +1988,7 @@ mod tests {
 
     #[test]
     fn lessons_deleted_together_keep_shared_files() {
-        let path = std::env::temp_dir().join(format!("lumen-db-bulk-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-bulk-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let mut c = open(&path).unwrap();
         let mk = |c: &Connection, title: &str, media: &str| {
@@ -2012,7 +2012,7 @@ mod tests {
 
     #[test]
     fn books_gather_their_chapters() {
-        let path = std::env::temp_dir().join(format!("lumen-db-books-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-books-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let mut c = open(&path).unwrap();
         let ch = |title: &str, text: &str| BookChapter { title: title.into(), text: text.into() };
@@ -2080,7 +2080,7 @@ mod tests {
 
     #[test]
     fn old_books_are_gathered_once() {
-        let path = std::env::temp_dir().join(format!("lumen-db-oldbooks-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-oldbooks-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let c = open(&path).unwrap();
         let mk = |kind: &str, collection: &str, title: &str| {
@@ -2110,7 +2110,7 @@ mod tests {
 
     #[test]
     fn playlists_keep_order_and_follow_lessons() {
-        let path = std::env::temp_dir().join(format!("lumen-db-playlists-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-playlists-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let mut c = open(&path).unwrap();
         let mk = |c: &Connection, lang: &str, title: &str| {
@@ -2151,7 +2151,7 @@ mod tests {
 
     #[test]
     fn chats_keep_messages_and_follow_lessons() {
-        let path = std::env::temp_dir().join(format!("lumen-db-chats-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-chats-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let mut c = open(&path).unwrap();
         let mk = |c: &Connection, lang: &str, title: &str| {
@@ -2212,7 +2212,7 @@ mod tests {
 
     #[test]
     fn import_never_goes_backwards() {
-        let path = std::env::temp_dir().join(format!("lumen-db-import-{}.db", std::process::id()));
+        let path = std::env::temp_dir().join(format!("milah-db-import-{}.db", std::process::id()));
         let mut c = open(&path).unwrap();
         let it = |term: &str, status: i64, tr: &str| ImportedTerm {
             term: term.into(), status, translation: tr.into(), note: String::new(), context: String::new(),

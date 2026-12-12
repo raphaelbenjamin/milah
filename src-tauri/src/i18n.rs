@@ -24,7 +24,7 @@ pub fn native() -> &'static str {
     }
 }
 
-/// L'appareil où tourne Lumen, à glisser dans une phrase : « l'IA de {ce Mac} »,
+/// L'appareil où tourne Milah, à glisser dans une phrase : « l'IA de {ce Mac} »,
 /// « {this Mac}'s AI » (« ce PC » sous Windows, « cet appareil » sur iPhone et iPad).
 pub fn this_device() -> &'static str {
     if cfg!(windows) {

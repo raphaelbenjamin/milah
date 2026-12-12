@@ -1,11 +1,11 @@
 //! Sauvegarde de la progression dans iCloud Drive, ou dans un autre nuage
 //! installé sur le Mac (Dropbox, Google Drive, OneDrive… : `places`), ou dans
 //! tout dossier choisi par l'utilisateur (clé USB, disque réseau).
-//! Rien ne passe par un serveur d’Umbra : macOS envoie lui-même le dossier
+//! Rien ne passe par un serveur de Milah : macOS envoie lui-même le dossier
 //! dans le nuage de l'utilisateur, gratuitement dans la limite de son forfait.
 //!
 //! ```text
-//! Umbra/
+//! Milah/
 //!   <nom du Mac> (<clé>)/     une sauvegarde par Mac et par profil
 //!     Progression.lumen       la base SQLite compressée, sans le cache
 //!     Infos.json              appareil, date, mots et leçons, médias cités
@@ -150,7 +150,7 @@ pub struct Status {
     /// réglage `backup_on` : "1" active, "0" coupée, "" pas encore choisie
     pub enabled: bool,
     pub decided: bool,
-    /// dossier « Umbra » de la sauvegarde (aucun : ni iCloud Drive ni dossier choisi)
+    /// dossier « Milah » de la sauvegarde (aucun : ni iCloud Drive ni dossier choisi)
     pub dir: Option<String>,
     pub icloud: bool,
     pub icloud_available: bool,
@@ -193,7 +193,7 @@ pub struct Info {
     pub counts: Counts,
     /// versions des jours précédents, de la plus récente à la plus ancienne
     pub versions: Vec<Version>,
-    /// faite par une version plus récente d’Umbra
+    /// faite par une version plus récente de Milah
     pub newer: bool,
     /// nom et avatar de l'apprenant
     #[serde(flatten)]
@@ -246,22 +246,7 @@ fn resolve_root(custom: &str, include_legacy: bool) -> Option<PathBuf> {
     };
     let parent = destination.parent()?;
     let resolved = parent.canonicalize().unwrap_or_else(|_| parent.to_path_buf());
-    let has_forbidden = |p: &Path| {
-        p.components().any(|part| {
-            part.as_os_str().to_str().is_some_and(|name| {
-                let lower = name.to_ascii_lowercase();
-                matches!(
-                    lower.as_str(),
-                    "lumen"
-                        | "lumen hebrew"
-                        | "app.lumen.reader"
-                        | "umbra"
-                        | "com.raphaelbenjamin.umbra"
-                        | "com.raphaelbenjamin.lumenhebrew"
-                )
-            })
-        })
-    };
+    let has_forbidden = crate::forbidden_external_data_dir;
     if has_forbidden(&resolved) || has_forbidden(&destination) || std::fs::symlink_metadata(&destination).is_ok_and(|m| m.is_symlink()) {
         return None;
     }
@@ -302,7 +287,7 @@ pub struct Place {
     pub name: String,
     /// compte (adresse, équipe) : il peut y en avoir plusieurs pour un même service
     pub account: Option<String>,
-    /// dossier qui recevra « Umbra » (à passer par `place_dir`) ; vide : iCloud Drive
+    /// dossier qui recevra « Milah » (à passer par `place_dir`) ; vide : iCloud Drive
     pub path: String,
 }
 
@@ -637,7 +622,7 @@ fn hardware_uuid() -> Option<String> {
     line.split('"').nth(3).filter(|s| !s.is_empty()).map(String::from)
 }
 
-/// Identifiant de ce Mac, stable même si les données d’Umbra sont effacées
+/// Identifiant de ce Mac, stable même si les données de Milah sont effacées
 /// (tiré du numéro du matériel, jamais envoyé tel quel).
 pub fn device_id(data_dir: &Path) -> String {
     let f = data_dir.join("device-id");
@@ -1160,7 +1145,7 @@ pub fn list(data_dir: &Path, root: &Path, profile: Option<&str>) -> Result<Vec<I
 
 /// Remplace la progression de ce Mac par une sauvegarde (la plus récente,
 /// ou celle du jour `day`). La progression d'avant est gardée sur ce Mac
-/// (`lumen.avant-restauration.db`).
+/// (`milah.before-restore.db`).
 pub fn restore(live: &Mutex<Connection>, data_dir: &Path, root: &Path, key: &str, day: Option<&str>, on: impl Fn(ImportEvent)) -> Result<Restored> {
     let stage = |s: &str| on(ImportEvent::Stage { stage: s.into() });
     let folder = find_folder(root, key).ok_or_else(|| anyhow!(crate::i18n::t("Cette sauvegarde est introuvable.", "This backup can't be found.")))?;
@@ -1265,7 +1250,7 @@ fn restore_in(live: &Mutex<Connection>, data_dir: &Path, root: &Path, snap: &Pat
     stage("apply");
     let mut l = live.lock();
     // filet de sécurité : la progression d'avant reste sur ce Mac
-    let safety = data_dir.join("lumen.avant-restauration.db");
+    let safety = data_dir.join("milah.before-restore.db");
     remove_db(&safety);
     l.execute("VACUUM INTO ?1", [safety.to_string_lossy()])?;
     l.flush_prepared_statement_cache();
@@ -1559,7 +1544,7 @@ pub async fn auto_loop(app: tauri::AppHandle) {
     }
 }
 
-/// À la fermeture d’Umbra : dernière sauvegarde si quelque chose a changé.
+/// À la fermeture de Milah : dernière sauvegarde si quelque chose a changé.
 pub fn on_exit(state: &AppState) {
     let (on, changes) = {
         let c = state.db.lock();
@@ -1691,7 +1676,7 @@ fn merge_folder(state: &AppState, root: &Path, folder: &Path) -> Result<crate::s
         };
         let mut live = state.db.lock();
         // filet de sécurité, une fois par jour : la base d'avant la synchronisation
-        let safety = state.data_dir.join("lumen.avant-synchro.db");
+        let safety = state.data_dir.join("milah.before-sync.db");
         let old = fs::metadata(&safety).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_none_or(|d| d > Duration::from_secs(86_400));
         if old {
             remove_db(&safety);
@@ -1792,23 +1777,28 @@ pub struct OriginalImport {
     missing_media: usize,
 }
 
-/// Read a consistent snapshot from the official Mac installation, then merge
-/// only into the fork. The original's settings and deletion history stay there.
-pub fn import_original(state: &AppState, include_media: bool) -> Result<OriginalImport> {
-    anyhow::ensure!(cfg!(target_os = "macos"), "Original Lumen import is available on macOS");
+/// Only a user-selected, standalone copy can be merged. Never discover other apps' profiles.
+pub fn import_original(state: &AppState, source: &Path, include_media: bool) -> Result<OriginalImport> {
+    anyhow::ensure!(cfg!(target_os = "macos"), "Folder import is available on macOS");
     let _running = state.backup.wait();
-    let parent = state.data_dir.parent().ok_or_else(|| anyhow!("No application data parent"))?;
-    let source = parent.join("app.lumen.reader");
-    merge_original(&state.db, &source, &state.data_dir, include_media)
+    merge_original(&state.db, source, &state.data_dir, include_media)
 }
 
 fn merge_original(live: &Mutex<Connection>, source: &Path, data_dir: &Path, include_media: bool) -> Result<OriginalImport> {
+    let invalid = crate::i18n::t("Choisissez une copie indépendante de la bibliothèque.",
+        "Choose a separate copy of the library folder.");
+    anyhow::ensure!(source.is_absolute() && !crate::forbidden_external_data_dir(source), invalid);
+    let canonical = source.canonicalize()?;
+    anyhow::ensure!(!crate::forbidden_external_data_dir(&canonical) && canonical != data_dir.canonicalize()?, invalid);
+    let source = canonical.as_path();
     let original = db::path(source);
-    anyhow::ensure!(original.is_file(), crate::i18n::t(
-        "La base locale de Lumen est introuvable sur ce Mac.",
-        "The original Lumen database was not found on this Mac."
-    ));
-    anyhow::ensure!(source.canonicalize()? != data_dir.canonicalize()?, "The two data folders must be separate");
+    anyhow::ensure!(fs::symlink_metadata(&original).is_ok_and(|m| m.is_file()), invalid);
+    if include_media {
+        let media = media::media_dir(source);
+        if let Ok(meta) = fs::symlink_metadata(media) {
+            anyhow::ensure!(meta.is_dir(), invalid);
+        }
+    }
     let stamp = media::new_stem();
     let scratch = data_dir.join(format!("original-{stamp}.tmp"));
     fs::create_dir(&scratch)?;
@@ -1818,6 +1808,9 @@ fn merge_original(live: &Mutex<Connection>, source: &Path, data_dir: &Path, incl
         let snapshot = scratch.join("incoming.db");
         let original = Connection::open_with_flags(&original, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         original.busy_timeout(Duration::from_secs(10))?;
+        // Reject unrelated SQLite files before db::open could populate missing tables.
+        original.prepare("SELECT id, lang, title, text FROM lessons LIMIT 0").map_err(|_| anyhow!(invalid))?;
+        original.prepare("SELECT term, lang, status FROM terms LIMIT 0").map_err(|_| anyhow!(invalid))?;
         original.execute("VACUUM INTO ?1", [snapshot.to_string_lossy()])?;
         drop(original);
         let incoming = db::open(&snapshot)?;
@@ -1858,7 +1851,7 @@ fn merge_original(live: &Mutex<Connection>, source: &Path, data_dir: &Path, incl
         }
         drop(incoming);
         let mut live = live.lock();
-        let safety = data_dir.join(format!("lumen.before-original-{stamp}.db"));
+        let safety = data_dir.join(format!("milah.before-original-{stamp}.db"));
         live.execute("VACUUM INTO ?1", [safety.to_string_lossy()])?;
         let (report, _) = crate::sync::merge_from(&mut live, &snapshot, &|name| media_paths.get(name).cloned(), true)?;
         committed = true;
@@ -1913,10 +1906,26 @@ mod tests {
     }
 
     fn temp(name: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("lumen-backup-{name}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("milah-backup-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(p.join("media")).unwrap();
         p
+    }
+
+    #[test]
+    fn original_import_rejects_live_and_unrelated_folders() {
+        let fork = temp("import-rejected");
+        let copy = temp("import-unrelated");
+        let live = Mutex::new(db::open(&db::path(&fork)).unwrap());
+        Connection::open(db::path(&copy)).unwrap().execute("CREATE TABLE unrelated (id INTEGER)", []).unwrap();
+        assert!(merge_original(&live, &fork, &fork, true).is_err());
+        assert!(merge_original(&live, &copy, &fork, false).is_err());
+        assert!(merge_original(&live, Path::new("relative"), &fork, false).is_err());
+        assert!(crate::forbidden_external_data_dir(&copy.join("app.lumen.reader")));
+        assert!(crate::forbidden_external_data_dir(&copy.join("com.raphaelbenjamin.umbra")));
+        drop(live);
+        fs::remove_dir_all(fork).unwrap();
+        fs::remove_dir_all(copy).unwrap();
     }
 
     #[test]
@@ -2091,7 +2100,7 @@ mod tests {
         assert_eq!(db::setting(&cb, "backup_on").as_deref(), Some("0"));
         assert_eq!(db::setting(&cb, "profile_id"), Some(m.profile.clone()));
         assert_eq!(db::setting(&cb, "user_name").as_deref(), Some("Léa"));
-        assert!(b.join("lumen.avant-restauration.db").exists());
+        assert!(b.join("milah.before-restore.db").exists());
         drop(cb);
 
         // le second Mac continue le même profil, dans son propre dossier

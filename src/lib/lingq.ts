@@ -78,7 +78,7 @@ export const useLingq = create<LingqState>((set, get) => ({
         set({ phase: "idle", error: t("Ce compte LingQ ne contient rien dans les langues que Milah propose.", "This LingQ account has nothing in the languages Milah offers.") });
         return;
       }
-      // par défaut, seulement les langues déjà étudiées dans Umbra (les autres se cochent à la main)
+      // par défaut, seulement les langues déjà étudiées dans Milah (les autres se cochent à la main)
       const studied = useApp.getState().langs();
       const mine = account.map((a) => a.lang).filter((l) => studied.includes(l));
       set({ phase: "ready", account, chosen: mine.length ? mine : account.map((a) => a.lang) });
@@ -110,7 +110,7 @@ export const useLingq = create<LingqState>((set, get) => ({
         else if (e.type === "progress") set({ done: e.done, total: e.total });
         else set({ lastLesson: e.title });
       });
-      // les langues importées rejoignent celles étudiées dans Umbra
+      // les langues importées rejoignent celles étudiées dans Milah
       const langs = useApp.getState().langs();
       const added = chosen.filter((l) => !langs.includes(l) && !before.includes(l));
       if (added.length) await app.setSetting("langs", [...langs, ...added].join(","));

@@ -956,7 +956,7 @@ function VideosPane() {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const info = useApp((s) => s.info);
-  // iPhone et iPad : ni yt-dlp ni cookies du navigateur, Umbra lit lui-même YouTube et Dailymotion
+  // iPhone et iPad : ni yt-dlp ni cookies du navigateur, Milah lit lui-même YouTube et Dailymotion
   if (isIOS)
     return (
       <Section note={t("Collez un lien dans « Importer » : Milah en fait une leçon que vous regardez avec la transcription synchronisée.", "Paste a link in “Import”: Milah turns it into a lesson you watch with the transcript in sync.")}>
@@ -1143,7 +1143,7 @@ function AboutPane() {
               <span className="set-path">{info?.data_dir ?? ""}</span>
             </div>
             {isTauri && info && (
-              <button className="btn sm soft" onClick={() => import("@tauri-apps/plugin-opener").then((o) => o.revealItemInDir(info.data_dir + "/lumen.db"))}>
+              <button className="btn sm soft" onClick={() => import("@tauri-apps/plugin-opener").then((o) => o.revealItemInDir(info.data_dir))}>
                 {t("Ouvrir le dossier", "Open the folder")}
               </button>
             )}
@@ -1161,8 +1161,8 @@ function AboutPane() {
               <strong>{t("Code source", "Source code")}</strong>
               <span>
                 {t(
-                  "Milah est un logiciel libre sous licence GPL-3.0, dérivé d’Umbra et de Lumen (Ulysse Rives). Son code est public et chacun peut vérifier ce qui reste sur ce Mac.",
-                  "Milah is free software under the GPL-3.0 licence, derived from Umbra and Lumen (Ulysse Rives). Its source is public and anyone can inspect what stays on this Mac.",
+                  "Licence GPL-3.0. © 2026 Ulysse Rives et les contributeurs de Milah.",
+                  "GPL-3.0. © 2026 Ulysse Rives and Milah contributors.",
                 )}
               </span>
             </div>
@@ -1173,8 +1173,8 @@ function AboutPane() {
         </div>
         <p className="set-credits">
           {t(
-            "Dictionnaires : Wiktionnaire via Kaikki / Wiktextract, CC-CEDICT (MDBG), CFDICT (Chine Informations) ; JMdict et KANJIDIC2, selon la licence de l'Electronic Dictionary Research and Development Group ; corpus Universal Dependencies (tous CC BY-SA 4.0). Traduction : Qwen3.5 (Apache 2.0) par llama.cpp (MIT). Transcription : Qwen3-ASR (Apache 2.0) par llama.cpp, Parakeet TDT 0.6B v3 de NVIDIA (CC BY 4.0, poids compressés par Lumen) par sherpa-onnx, et Whisper (MIT) par whisper.cpp. Voix : Supertonic 3 par sherpa-onnx (Apache 2.0). Polices : Literata, Newsreader, Geist (OFL).",
-            "Dictionaries: Wiktionary via Kaikki / Wiktextract, CC-CEDICT (MDBG), CFDICT (Chine Informations); JMdict and KANJIDIC2, used under the Electronic Dictionary Research and Development Group licence; Universal Dependencies treebanks (all CC BY-SA 4.0). Translation: Qwen3.5 (Apache 2.0) with llama.cpp (MIT). Transcription: Qwen3-ASR (Apache 2.0) with llama.cpp, NVIDIA's Parakeet TDT 0.6B v3 (CC BY 4.0, weights compressed by Lumen) with sherpa-onnx, and Whisper (MIT) with whisper.cpp. Voice: Supertonic 3 with sherpa-onnx (Apache 2.0). Fonts: Literata, Newsreader, Geist (OFL).",
+            "Dictionnaires : Wiktionnaire via Kaikki / Wiktextract, CC-CEDICT (MDBG), CFDICT (Chine Informations) ; JMdict et KANJIDIC2, selon la licence de l'Electronic Dictionary Research and Development Group ; corpus Universal Dependencies (tous CC BY-SA 4.0). Traduction : Qwen3.5 (Apache 2.0) par llama.cpp (MIT). Transcription : Qwen3-ASR (Apache 2.0) par llama.cpp, Parakeet TDT 0.6B v3 de NVIDIA (CC BY 4.0) par sherpa-onnx, et Whisper (MIT) par whisper.cpp. Voix : Supertonic 3 par sherpa-onnx (Apache 2.0). Polices : Literata, Newsreader, Geist (OFL).",
+            "Dictionaries: Wiktionary via Kaikki / Wiktextract, CC-CEDICT (MDBG), CFDICT (Chine Informations); JMdict and KANJIDIC2, used under the Electronic Dictionary Research and Development Group licence; Universal Dependencies treebanks (all CC BY-SA 4.0). Translation: Qwen3.5 (Apache 2.0) with llama.cpp (MIT). Transcription: Qwen3-ASR (Apache 2.0) with llama.cpp, NVIDIA's Parakeet TDT 0.6B v3 (CC BY 4.0) with sherpa-onnx, and Whisper (MIT) with whisper.cpp. Voice: Supertonic 3 with sherpa-onnx (Apache 2.0). Fonts: Literata, Newsreader, Geist (OFL).",
           )}
         </p>
       </Section>

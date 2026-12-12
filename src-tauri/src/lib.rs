@@ -59,7 +59,6 @@ const PROFILE_ID: &str = "com.raphaelbenjamin.milah";
 #[cfg(desktop)]
 const LEGACY_PROFILE_ID: &str = "com.raphaelbenjamin.mila";
 
-#[cfg(desktop)]
 fn forbidden_external_data_dir(path: &std::path::Path) -> bool {
     path.components().any(|part| {
         part.as_os_str().to_str().is_some_and(|name| {
@@ -86,7 +85,7 @@ fn desktop_data_dir_with_override(
     let selected = match override_dir.filter(|p| !p.as_os_str().is_empty()) {
         Some(custom) => {
             if forbidden_external_data_dir(&custom) {
-                return Err("Milah refuses to use an Umbra or Lumen data directory".into());
+                return Err("Milah requires a separate data folder".into());
             }
             custom
         }

@@ -63,7 +63,7 @@ export function useDraft(key: string, max: number): [string, (v: string) => void
   return [draft, change, () => commit()];
 }
 
-/** « Sur Umbra depuis mars 2026 · 4 210 mots connus en italien et en anglais » */
+/** « Sur Milah depuis mars 2026 · 4 210 mots connus en italien et en anglais » */
 function useJourney(): string {
   const langs = useApp((s) => s.langs)();
   const version = useApp((s) => s.libraryVersion);

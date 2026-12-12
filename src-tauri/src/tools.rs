@@ -1,6 +1,6 @@
-//! Outils externes gérés par Lumen : yt-dlp (téléchargement YouTube) et un
+//! Outils externes gérés par Milah : yt-dlp (téléchargement YouTube) et un
 //! petit moteur JavaScript (QuickJS) dont yt-dlp a besoin pour YouTube.
-//! On utilise ceux du système s'ils existent, sinon Lumen les télécharge
+//! On utilise ceux du système s'ils existent, sinon Milah les télécharge
 //! une fois dans son dossier de données et les tient à jour.
 
 use std::path::{Path, PathBuf};
@@ -90,8 +90,8 @@ fn managed_qjs(data_dir: &Path) -> PathBuf {
     tools_dir(data_dir).join(if cfg!(windows) { "qjs.exe" } else { "qjs" })
 }
 
-/// yt-dlp disponible (système ou géré par Lumen). Sur iPhone et iPad, YouTube passe
-/// par Lumen lui-même (ytnative.rs) : ce chemin n'est jamais lancé.
+/// yt-dlp disponible (système ou géré par Milah). Sur iPhone et iPad, YouTube passe
+/// par Milah lui-même (ytnative.rs) : ce chemin n'est jamais lancé.
 pub fn find_ytdlp(data_dir: &Path) -> Option<PathBuf> {
     if crate::ytnative::is_on() {
         return Some(PathBuf::from("youtube"));
@@ -129,7 +129,7 @@ pub fn js_runtime_arg(data_dir: &Path) -> Option<String> {
 
 async fn fetch(url: &str, dest: &Path, mut on_progress: impl FnMut(u64, u64)) -> Result<()> {
     let client = reqwest::Client::builder()
-        .user_agent("Lumen/0.1")
+        .user_agent("Milah/2")
         .connect_timeout(Duration::from_secs(20))
         .build()?;
     let resp = client.get(url).send().await?;

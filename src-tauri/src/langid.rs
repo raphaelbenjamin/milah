@@ -92,7 +92,7 @@ pub fn guess(text: &str) -> Option<&'static str> {
         return None;
     }
     let share = |n: usize| n as f64 / total as f64;
-    // écritures propres à une seule langue de Lumen
+    // écritures propres à une seule langue de Milah
     if share(kana) > 0.1 || (share(han) > 0.3 && kana > 0) {
         return Some("ja");
     }

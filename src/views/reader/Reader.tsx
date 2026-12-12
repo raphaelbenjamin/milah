@@ -1849,8 +1849,8 @@ export function Reader() {
   // la visite guidée arrête la lecture à voix haute quand elle passe à la suite
   useEffect(() => {
     const pause = () => playerRef.current?.pause();
-    window.addEventListener("lumen:pause", pause);
-    return () => window.removeEventListener("lumen:pause", pause);
+    window.addEventListener("milah:pause", pause);
+    return () => window.removeEventListener("milah:pause", pause);
   }, []);
 
   // la visite guidée remontre son mot dans le panneau (passé sans le toucher, ou leçon rouverte en revenant en arrière)
@@ -1859,8 +1859,8 @@ export function Reader() {
       const i = (e as CustomEvent<number>).detail;
       if (!rangeRef.current && tokens[i]?.w) select(i, i, false);
     };
-    window.addEventListener("lumen:tour-word", show);
-    return () => window.removeEventListener("lumen:tour-word", show);
+    window.addEventListener("milah:tour-word", show);
+    return () => window.removeEventListener("milah:tour-word", show);
   }, [tokens, select]);
 
   if (!lessonId) {

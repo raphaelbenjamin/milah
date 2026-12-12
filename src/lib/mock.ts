@@ -465,7 +465,7 @@ export function createMockApi(): Api {
     const now = Math.round(Date.now() / 1000);
     if (platform === "youtube") {
       const finds = lang === "it" ? IT_FINDS.filter((f) => f.yt) : [];
-      const list = finds.length ? finds : Array.from({ length: 8 }, (_, i) => ({ yt: "", title: `${q} · ${line(i)}`, duration: 300 + i * 91, lo: 0, hi: 0, source_name: "Lumen Stories" }) as MockFind);
+      const list = finds.length ? finds : Array.from({ length: 8 }, (_, i) => ({ yt: "", title: `${q} · ${line(i)}`, duration: 300 + i * 91, lo: 0, hi: 0, source_name: "Milah Stories" }) as MockFind);
       return list.slice(0, 12).map((f, i) => ({
         ...base,
         id: `yt:${f.yt || `mock${page}${i}`}`,
@@ -488,7 +488,7 @@ export function createMockApi(): Api {
       return Array.from({ length: 6 }, (_, i) => ({ ...base, id: `dm:${page}${i}`, platform, kind: "video" as const, title: `${q} · ${line(i + 2)}`, url: `https://www.dailymotion.com/video/mock${page}${i}`, page: "", image: "", author: "Euronews", duration: 120 + i * 40, published: now - i * 86400 * 3, count: 830 + i * 77 }));
     if (platform === "podcast")
       return [
-        ...["Slow Stories", "Café des mots", "Notes du soir"].map((name, i) => ({ ...base, id: `as:${i}`, platform, kind: "show" as const, title: name, url: `https://feeds.example/${i}.rss`, page: "", image: "", author: "Lumen Radio", summary: t("Société", "Society"), count: 40 + i * 12 })),
+        ...["Slow Stories", "Café des mots", "Notes du soir"].map((name, i) => ({ ...base, id: `as:${i}`, platform, kind: "show" as const, title: name, url: `https://feeds.example/${i}.rss`, page: "", image: "", author: "Milah Radio", summary: t("Société", "Society"), count: 40 + i * 12 })),
         ...Array.from({ length: 6 }, (_, i) => ({ ...base, id: `ap:${page}${i}`, platform, kind: "audio" as const, title: `${line(i)}`, url: `https://cdn.example/mock-${i}.mp3`, page: "", image: "", author: "Slow Stories", summary: line(i + 1), duration: 900 + i * 133, published: now - i * 86400 * 7 })),
       ];
     if (platform === "music")

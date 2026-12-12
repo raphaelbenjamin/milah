@@ -274,15 +274,15 @@ async function main() {
     await sleep(1400);
 
     const setTheme = async (theme) => {
-      await cdp.eval(`window.__lumen?.useApp?.getState()?.setSetting("theme", ${JSON.stringify(theme)})`);
+      await cdp.eval(`window.__milah?.useApp?.getState()?.setSetting("theme", ${JSON.stringify(theme)})`);
       await sleep(350);
     };
     const setLang = async (lang) => {
-      await cdp.eval(`window.__lumen?.useApp?.getState()?.setSetting("lang", ${JSON.stringify(lang)})`);
+      await cdp.eval(`window.__milah?.useApp?.getState()?.setSetting("lang", ${JSON.stringify(lang)})`);
       await sleep(600);
     };
     const goView = async (view) => {
-      await cdp.eval(`window.__lumen?.useApp?.getState()?.go(${JSON.stringify(view)})`);
+      await cdp.eval(`window.__milah?.useApp?.getState()?.go(${JSON.stringify(view)})`);
       await sleep(750);
     };
 
@@ -372,7 +372,7 @@ async function main() {
         await goView(view);
         await cdp.shot(file, "secondary", captured);
       }
-      await cdp.eval(`window.__lumen?.useApp?.getState()?.openImport()`);
+      await cdp.eval(`window.__milah?.useApp?.getState()?.openImport()`);
       await sleep(600);
       await cdp.shot("import-1440x900.png", "secondary", captured);
     }

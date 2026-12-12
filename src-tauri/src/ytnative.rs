@@ -1,5 +1,5 @@
 //! YouTube sans yt-dlp, pour l'iPhone et l'iPad : iOS interdit de lancer un autre
-//! programme. Lumen y parle directement à l'API de YouTube (InnerTube), comme ses
+//! programme. Milah y parle directement à l'API de YouTube (InnerTube), comme ses
 //! propres apps : recherche, onglet « Vidéos » d'une chaîne, playlist, informations
 //! et fichiers d'une vidéo. `run` comprend les quelques commandes de yt-dlp
 //! qu'emploie media.rs et répond comme lui (JSON de `-J`, lignes de `--print`) :
@@ -168,7 +168,7 @@ fn target_of(raw: &str) -> Result<Target> {
     let unsupported = || {
         anyhow!(t(
             "Sur iPhone et iPad, Milah lit les vidéos de YouTube et de Dailymotion. Pour ce site, importez la leçon depuis votre Mac : elle viendra par la sauvegarde.",
-            "On iPhone and iPad, Lumen reads YouTube and Dailymotion videos. For this site, import the lesson on your Mac: it will come over with the backup."
+            "On iPhone and iPad, Milah reads YouTube and Dailymotion videos. For this site, import the lesson on your Mac: it will come over with the backup."
         ))
     };
     let url = Url::parse(raw).map_err(|_| unsupported())?;
@@ -191,7 +191,7 @@ fn target_of(raw: &str) -> Result<Target> {
         return Err(unsupported());
     }
     if host == "music.youtube.com" {
-        // la recherche de YouTube Music n'est pas lue ici : Lumen essaie ensuite la recherche ordinaire
+        // la recherche de YouTube Music n'est pas lue ici : Milah essaie ensuite la recherche ordinaire
         if let Some(v) = q("v").filter(|v| video_id_ok(v)) {
             return Ok(Target::Video(v));
         }
@@ -775,7 +775,7 @@ async fn info(c: &reqwest::Client, id: &str, hl: &str) -> Result<(Value, &'stati
     Err(last_err.unwrap_or_else(|| anyhow!(t("Cette vidéo n'est pas disponible.", "This video isn't available."))))
 }
 
-/// Ce que demande la sélection de yt-dlp (`-f`, `-S`), réduit à ce qu'emploie Lumen.
+/// Ce que demande la sélection de yt-dlp (`-f`, `-S`), réduit à ce qu'emploie Milah.
 #[derive(Debug, PartialEq)]
 enum Want {
     /// le son seul, de préférence en AAC (m4a)
@@ -1148,7 +1148,7 @@ mod tests {
         assert_eq!(out[1]["duration"], 789.0);
         assert_eq!(out[1]["channel"], "Italiano sì");
         assert_eq!(out[1]["view_count"], 666);
-        // la recherche de Lumen les lit telles quelles
+        // la recherche de Milah les lit telles quelles
         let hits = crate::search::youtube_hits(&json!({ "entries": out }), "it", false);
         assert_eq!(hits.len(), 2);
     }
@@ -1191,7 +1191,7 @@ mod tests {
         let out = run(&s(&["-J", "--flat-playlist", "--playlist-items", "1:25", "--extractor-args", "youtube:lang=it", "https://www.youtube.com/results?search_query=cucina&sp=EgIQAQ%3D%3D"]), &mut quiet).await.unwrap();
         let v: Value = serde_json::from_str(&out[0]).unwrap();
         let hits = crate::search::youtube_hits(&v, "it", false);
-        println!("recherche : {} entrées, {} résultats pour Lumen ({:.1} s)", v["entries"].as_array().unwrap().len(), hits.len(), started.elapsed().as_secs_f64());
+        println!("recherche : {} entrées, {} résultats pour Milah ({:.1} s)", v["entries"].as_array().unwrap().len(), hits.len(), started.elapsed().as_secs_f64());
         for h in hits.iter().take(3) {
             println!("   · {} — {} · {} s · {} vues", h.title.chars().take(50).collect::<String>(), h.author, h.duration, h.count);
         }
@@ -1215,7 +1215,7 @@ mod tests {
         let s_ = crate::search::stream_of_for_tests(&v);
         println!("aperçu : « {} » · image {} · son {} · langue {:?}", v["title"], !s_.0.is_empty(), !s_.1.is_empty(), v["language"]);
         // le son d'une leçon
-        let dir = std::env::temp_dir().join("lumen-ytnative-live");
+        let dir = std::env::temp_dir().join("milah-ytnative-live");
         let _ = std::fs::create_dir_all(&dir);
         let started = std::time::Instant::now();
         let mut last = 0.0;

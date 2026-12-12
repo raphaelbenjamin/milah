@@ -19,7 +19,7 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Réglage `media_quality` : ce que Lumen fait des vidéos et des sons importés.
+/// Réglage `media_quality` : ce que Milah fait des vidéos et des sons importés.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
     /// rien n'est réencodé
@@ -1408,7 +1408,7 @@ mod mac {
 use mac::probe;
 
 /// Le son entier d'un fichier, en mono à `rate` Hz (voir `mac::pcm_mono`) : la
-/// transcription sur iPhone et iPad (sur Mac, `lumen-whisper` décode lui-même).
+/// transcription sur iPhone et iPad (sur Mac, `milah-whisper` décode lui-même).
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn pcm_mono(src: &Path, rate: f64) -> Result<Vec<f32>> {
@@ -1479,7 +1479,7 @@ mod tests {
         assert!(audio_worth(128_000.0, audio_bitrate(Level::Balanced, 1)));
         // AAC de YouTube 128 kbit/s en stéréo : 96 kbit/s, 25 % de gagné
         assert!(audio_worth(129_000.0, audio_bitrate(Level::Balanced, 2)));
-        // voix naturelle de Lumen, déjà en AAC 64 kbit/s mono
+        // voix naturelle de Milah, déjà en AAC 64 kbit/s mono
         assert!(!audio_worth(64_000.0, audio_bitrate(Level::Balanced, 1)));
         assert!(kept(100, 80) && !kept(100, 81) && !kept(100, 0));
     }
@@ -1502,7 +1502,7 @@ mod tests {
         file.extend_from_slice(&((8 + moov_body.len()) as u32).to_be_bytes());
         file.extend_from_slice(b"moov");
         file.extend_from_slice(&moov_body);
-        let p = std::env::temp_dir().join(format!("lumen-mp4-head-{}.mp4", std::process::id()));
+        let p = std::env::temp_dir().join(format!("milah-mp4-head-{}.mp4", std::process::id()));
         std::fs::write(&p, &file).unwrap();
         let (d, frag) = mp4_header(&p).unwrap();
         assert!((d - 117.0169).abs() < 0.01 && frag);
@@ -1532,7 +1532,7 @@ mod tests {
         let Ok(data) = std::env::var("LUMEN_LIGHTEN_DATA") else { return };
         let level = Level::parse(std::env::var("LUMEN_TEST_QUALITY").ok().as_deref());
         let data = PathBuf::from(data);
-        let tmp = std::env::temp_dir().join(format!("lumen-lighten-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("milah-lighten-{}", std::process::id()));
         let media = tmp.join("media");
         std::fs::create_dir_all(&media).unwrap();
         // copie cohérente de la base, chemins ramenés vers la copie des médias
@@ -1616,7 +1616,7 @@ mod tests {
     #[ignore]
     async fn compress_live() {
         let level = Level::parse(std::env::var("LUMEN_TEST_QUALITY").ok().as_deref());
-        let dir = std::env::temp_dir().join(format!("lumen-compress-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("milah-compress-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let copy = |var: &str| -> Vec<PathBuf> {
             std::env::var(var)

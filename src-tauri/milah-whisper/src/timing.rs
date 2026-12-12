@@ -1,4 +1,4 @@
-//! Minutage des mots de Whisper : ce que partagent `lumen-whisper` (programme à part,
+//! Minutage des mots de Whisper : ce que partagent `milah-whisper` (programme à part,
 //! Mac et Windows) et l'app iPhone et iPad, où Whisper tourne dans l'app
 //! (src/whisper.rs, qui inclut ce fichier par `#[path]`).
 #![allow(dead_code)]

@@ -1,5 +1,5 @@
 //! Import audio et vidéo : copie dans la bibliothèque, transcription locale
-//! par le processus `lumen-whisper`, construction du texte et des horodatages.
+//! par le processus `milah-whisper`, construction du texte et des horodatages.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -32,7 +32,7 @@ pub fn media_dir(data_dir: &Path) -> PathBuf {
 pub fn sidecar_path() -> Result<PathBuf> {
     let exe = std::env::current_exe()?;
     let dir = exe.parent().ok_or_else(|| anyhow!(crate::i18n::t("dossier de l'application introuvable", "application folder not found")))?;
-    let name = if cfg!(windows) { "lumen-whisper.exe" } else { "lumen-whisper" };
+    let name = if cfg!(windows) { "milah-whisper.exe" } else { "milah-whisper" };
     let p = dir.join(name);
     if p.exists() {
         return Ok(p);
@@ -46,7 +46,7 @@ pub fn duration_of(path: &Path, last_word_end: Option<f64>) -> Option<f64> {
     crate::compress::duration(path).or(last_word_end).filter(|d| d.is_finite() && *d > 0.0).map(|d| (d * 10.0).round() / 10.0)
 }
 
-/// Copie le fichier dans la bibliothèque de Lumen et renvoie son nouveau chemin.
+/// Copie le fichier dans la bibliothèque de Milah et renvoie son nouveau chemin.
 pub fn store_media(data_dir: &Path, src: &Path) -> Result<PathBuf> {
     let dir = media_dir(data_dir);
     std::fs::create_dir_all(&dir)?;
@@ -125,7 +125,7 @@ pub async fn prepare_subtitled_media(
     result
 }
 
-/// Transcrit avec Whisper (processus `lumen-whisper`). `pcm_out` : y enregistre
+/// Transcrit avec Whisper (processus `milah-whisper`). `pcm_out` : y enregistre
 /// aussi le son décodé (mono, 16 kHz, f32), pour Qwen3-ASR.
 pub async fn transcribe(
     model: &Path,
@@ -148,7 +148,7 @@ pub async fn transcribe_clip(
     transcribe_sidecar(model, media, lang, None, Some(clip), on_event).await
 }
 
-/// Whisper par le programme à part `lumen-whisper` (Mac et Windows).
+/// Whisper par le programme à part `milah-whisper` (Mac et Windows).
 #[cfg(not(target_os = "ios"))]
 async fn transcribe_sidecar(model: &Path, media: &Path, lang: &str, pcm_out: Option<&Path>, clip: Option<(f64, f64)>, mut on_event: impl FnMut(ImportEvent)) -> Result<Vec<WWord>> {
     let bin = sidecar_path()?;
@@ -196,7 +196,7 @@ async fn transcribe_sidecar(model: &Path, media: &Path, lang: &str, pcm_out: Opt
     result.ok_or_else(|| anyhow!(crate::i18n::t("la transcription s'est arrêtée sans résultat", "the transcription stopped without a result")))
 }
 
-/// Whisper dans l'app (iPhone et iPad) : mêmes étapes et même résultat que `lumen-whisper`.
+/// Whisper dans l'app (iPhone et iPad) : mêmes étapes et même résultat que `milah-whisper`.
 #[cfg(target_os = "ios")]
 async fn transcribe_inapp(model: &Path, media: &Path, lang: &str, pcm_out: Option<&Path>, mut on_event: impl FnMut(ImportEvent)) -> Result<Vec<WWord>> {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -302,7 +302,7 @@ pub async fn lesson_transcript(
     reference: Option<&str>,
     mut on_event: impl FnMut(ImportEvent),
 ) -> Result<(String, String)> {
-    let pcm = writer.as_ref().map(|_| std::env::temp_dir().join(format!("lumen-{}.pcm", new_stem())));
+    let pcm = writer.as_ref().map(|_| std::env::temp_dir().join(format!("milah-{}.pcm", new_stem())));
     let heard = transcribe(whisper, media, lang, pcm.as_deref(), |e| {
         // avec Qwen3-ASR ou Parakeet, Whisper ne fait plus que repérer les mots dans le temps
         let e = match e {
@@ -405,7 +405,7 @@ fn full_width(text: &str) -> String {
     out
 }
 
-/// Son décodé par `lumen-whisper --pcm` (mono, 16 kHz, f32 petit-boutiste).
+/// Son décodé par `milah-whisper --pcm` (mono, 16 kHz, f32 petit-boutiste).
 pub fn read_pcm(path: &Path) -> Result<Vec<f32>> {
     let bytes = std::fs::read(path)?;
     Ok(bytes.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
@@ -779,7 +779,7 @@ fn round2(x: f64) -> f64 {
     (x * 100.0).round() / 100.0
 }
 
-/// Mot entendu, redécoupé comme le texte de Lumen.
+/// Mot entendu, redécoupé comme le texte de Milah.
 struct Heard {
     k: String,
     t0: f64,
@@ -788,7 +788,7 @@ struct Heard {
     punct: String,
 }
 
-/// Mots entendus, redécoupés comme le texte de Lumen (élisions comprises),
+/// Mots entendus, redécoupés comme le texte de Milah (élisions comprises),
 /// la durée d'un mot coupé étant répartie au prorata de la longueur.
 fn heard_keys(words: &[WWord], lang: &str) -> Vec<Heard> {
     if text::unspaced(lang) {
@@ -1057,14 +1057,14 @@ async fn run_ytdlp(
     cookies_browser: Option<&str>,
     on_progress: &mut (dyn FnMut(f64) + Send),
 ) -> Result<Vec<String>> {
-    // iPhone et iPad : pas d'autre programme ; Lumen parle lui-même à YouTube (ytnative.rs)
+    // iPhone et iPad : pas d'autre programme ; Milah parle lui-même à YouTube (ytnative.rs)
     if crate::ytnative::is_on() {
         let _ = (data_dir, ytdlp, cookies_browser);
         return crate::ytnative::run(args, on_progress).await;
     }
     let mut cmd = crate::proc::tokio_command(ytdlp);
     cmd.args(["--no-playlist", "--newline", "--progress", "--no-colors"]);
-    cmd.args(["--progress-template", "download:LUMEN %(progress._percent_str)s"]);
+    cmd.args(["--progress-template", "download:MILAH %(progress._percent_str)s"]);
     if let Some(js) = crate::tools::js_runtime_arg(data_dir) {
         cmd.args(["--js-runtimes", &js]);
     }
@@ -1090,7 +1090,7 @@ async fn run_ytdlp(
     let mut out = Vec::new();
     let mut lines = BufReader::new(stdout).lines();
     while let Some(line) = lines.next_line().await? {
-        if let Some(rest) = line.trim().strip_prefix("LUMEN") {
+        if let Some(rest) = line.trim().strip_prefix("MILAH") {
             if let Ok(v) = rest.trim().trim_end_matches('%').trim().parse::<f64>() {
                 on_progress(v);
             }
@@ -1666,7 +1666,7 @@ exit 1
     }
 
     /// Ponctuation reprise sur une vraie transcription : LUMEN_TEST_TEXT=texte.txt
-    /// LUMEN_TEST_WORDS=mots.json (sortie `done` de lumen-whisper) LUMEN_TEST_LANG=it
+    /// LUMEN_TEST_WORDS=mots.json (sortie `done` de milah-whisper) LUMEN_TEST_LANG=it
     /// cargo test --lib punctuation_live -- --ignored --nocapture
     #[test]
     #[ignore]
@@ -1720,14 +1720,14 @@ exit 1
 
     /// Texte d'une page gardé si le son le suit, transcription sinon (Whisper seul) :
     /// LUMEN_ASR_MODEL=ggml-….bin LUMEN_TEST_AUDIO=son.mp3 LUMEN_TEST_LANG=fr cargo test --lib reference_live -- --ignored --nocapture
-    /// (copier d'abord binaries/lumen-whisper-aarch64-apple-darwin en target/debug/deps/lumen-whisper)
+    /// (copier d'abord binaries/milah-whisper-aarch64-apple-darwin en target/debug/deps/milah-whisper)
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn reference_live() {
         let (Ok(whisper), Ok(audio)) = (std::env::var("LUMEN_ASR_MODEL"), std::env::var("LUMEN_TEST_AUDIO")) else { return };
         let lang = std::env::var("LUMEN_TEST_LANG").unwrap_or_else(|_| "fr".into());
         let engine = crate::ai::Engine::new();
-        // un texte sans rapport avec le son : Lumen transcrit
+        // un texte sans rapport avec le son : Milah transcrit
         let other = "Ogni mattina, Marta saliva le scale strette del vecchio faro. Dall'alto, il mare sembrava infinito e calmo.";
         let (heard, _) = lesson_transcript(&engine, Path::new(&whisper), None, Path::new(&audio), &lang, Some(other), |_| {}).await.unwrap();
         assert_ne!(heard, other);
@@ -1746,7 +1746,7 @@ exit 1
     /// LUMEN_ASR_MODEL=ggml-….bin LUMEN_ASR_DIR=dossier de Qwen3-ASR (ou LUMEN_PARAKEET_DIR=dossier
     /// de Parakeet) LUMEN_TEST_AUDIO=son.mp3 LUMEN_TEST_LANG=it [LUMEN_AIRY_OUT=texte.txt]
     /// cargo test --release --lib transcript_live -- --ignored --nocapture
-    /// (copier d'abord binaries/lumen-whisper-aarch64-apple-darwin en target/release/deps/lumen-whisper)
+    /// (copier d'abord binaries/milah-whisper-aarch64-apple-darwin en target/release/deps/milah-whisper)
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn transcript_live() {
@@ -1754,7 +1754,7 @@ exit 1
         let lang = std::env::var("LUMEN_TEST_LANG").unwrap_or_else(|_| "it".into());
         let fine = if let Ok(model) = std::env::var("LUMEN_PARAKEET_DIR") {
             // le moteur dans un dossier jetable
-            let data = std::env::temp_dir().join("lumen-parakeet-live");
+            let data = std::env::temp_dir().join("milah-parakeet-live");
             std::fs::create_dir_all(&data).unwrap();
             crate::sherpa::ensure(&data, crate::sherpa::Tool::Asr, Default::default(), |_, _| {}).await.unwrap();
             Some(Writer::Parakeet { data_dir: data, model: PathBuf::from(model) })

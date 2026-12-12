@@ -1,13 +1,13 @@
 # Uncomment the next line to define a global platform for your project
 
-target 'lumen_iOS' do
+target 'milah_iOS' do
 platform :ios, '17.0'
-  # Pods for lumen_iOS
+  # Pods for milah_iOS
 end
 
-target 'lumen_macOS' do
+target 'milah_macOS' do
 platform :osx, '11.0'
-  # Pods for lumen_macOS
+  # Pods for milah_macOS
 end
 
 # Delete the deployment target for iOS and macOS, causing it to be inherited from the Podfile

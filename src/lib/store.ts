@@ -165,7 +165,7 @@ interface AppStore {
   /**
    * La leçon ouverte est chargée : elle devient la lecture en cours de sa langue
    * (réglages `last_lesson_<langue>`, `last_playlist_<langue>`). Une leçon d'une
-   * autre langue étudiée (notification d'un import) fait passer Lumen dans sa langue.
+   * autre langue étudiée (notification d'un import) fait passer Milah dans sa langue.
    */
   settleLesson(lang: LangCode): void;
   /** reprend la lecture en cours de la langue étudiée (au démarrage, au changement de langue) */
@@ -277,7 +277,7 @@ export const useApp = create<AppStore>((set, get) => ({
   async init() {
     const [info, settings] = await Promise.all([api().appInfo(), api().settingsGet()]);
     // langue de l'interface : celle du Mac au premier lancement ; le français pour
-    // ceux qui utilisaient Lumen avant que l'anglais n'existe
+    // ceux qui utilisaient Milah avant que l'anglais n'existe
     const ui = (settings.ui_lang || (settings.onboarded ? "fr" : systemUiLang())) as UiLang;
     setUiLang(ui);
     set({ info, settings: { ...DEFAULTS, ...settings, ui_lang: ui }, ready: true });

@@ -1,7 +1,7 @@
-//! Sign in with ChatGPT : un abonné à ChatGPT Plus ou Pro relie Umbra à son
+//! Sign in with ChatGPT : un abonné à ChatGPT Plus ou Pro relie Milah à son
 //! compte, et la traduction des mots, des phrases et le chat puisent dans son
 //! forfait au lieu d'une clé payée à part (aperçu d'OpenAI, ouvert le 29 septembre
-//! 2026 aux applications open source comme Umbra). Les comptes gratuits peuvent se
+//! 2026 aux applications open source comme Milah). Les comptes gratuits peuvent se
 //! connecter, mais leur forfait ne sert pas aux autres apps.
 //!
 //! Connexion : OAuth avec PKCE dans le navigateur du système, retour sur une
@@ -376,7 +376,7 @@ fn page(ok: bool) -> String {
 }
 
 /// Attend le retour du navigateur sur l'adresse locale. `back` est appelé dès
-/// qu'il revient, accord ou refus (Umbra repasse devant le navigateur).
+/// qu'il revient, accord ou refus (Milah repasse devant le navigateur).
 async fn wait_callback(listener: tokio::net::TcpListener, state: &str, cancel: &AtomicBool, limit: Duration, back: impl FnOnce()) -> Result<Callback> {
     let deadline = Instant::now() + limit;
     loop {
@@ -476,7 +476,7 @@ async fn post_form(url: &str, pairs: &[(&str, &str)]) -> Result<(u16, Value)> {
 }
 
 /// Connexion dans le navigateur. `open` ouvre l'adresse dans le navigateur du
-/// système ; `back` ramène Umbra au premier plan quand le navigateur revient ;
+/// système ; `back` ramène Milah au premier plan quand le navigateur revient ;
 /// `cancel` l'abandonne (bouton « Annuler »).
 pub async fn sign_in(open: impl FnOnce(&str) -> Result<()>, back: impl FnOnce(), cancel: Arc<AtomicBool>) -> Result<Status> {
     sign_in_with(vault()?, open, back, &cancel, Duration::from_secs(600)).await
@@ -1035,7 +1035,7 @@ mod tests {
     }
 
     fn temp_path(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("lumen-chatgpt-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("milah-chatgpt-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("chatgpt.json")
@@ -1206,7 +1206,7 @@ mod tests {
                         reqwest::Url::parse(&format!("http://x/?{s}")).unwrap().query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect()
                     };
                     let out = if req.starts_with("GET /api/accounts/authorize?") {
-                        // la page d'autorisation : l'apprenant accepte, retour vers Umbra
+                        // la page d'autorisation : l'apprenant accepte, retour vers Milah
                         let target = req.split_whitespace().nth(1).unwrap_or("");
                         let q = pairs(target.split_once('?').map_or("", |x| x.1));
                         let get = |k: &str| q.get(k).cloned().unwrap_or_default();
@@ -1294,7 +1294,7 @@ mod tests {
     }
 
     /// Le souci d'Ulysse : beaucoup de mots touchés en quelques secondes. Chaque
-    /// mot rend le précédent caduc (comme l'époque des requêtes dans Umbra) : seuls
+    /// mot rend le précédent caduc (comme l'époque des requêtes dans Milah) : seuls
     /// les mots où l'on s'arrête partent chez ChatGPT, sans erreur ni blocage.
     #[tokio::test]
     async fn bursts_of_taps_send_only_the_words_you_stop_on() {
@@ -1425,7 +1425,7 @@ mod tests {
         let cb = wait_callback(listener, "s1", &cancel, Duration::from_secs(5), back).await.unwrap();
         assert_eq!(cb, Callback { code: "c0de".into(), client_id: "oaiapp_9".into(), scope: "openid".into() });
         assert!(browser.await.unwrap().contains("Milah"));
-        assert_eq!(backs.load(Ordering::SeqCst), 1, "Umbra repasse devant au retour, pas pour l'icône");
+        assert_eq!(backs.load(Ordering::SeqCst), 1, "Milah repasse devant au retour, pas pour l'icône");
         // refus dans ChatGPT : le navigateur revient aussi
         let listener = bind_loopback().await.unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -1434,14 +1434,14 @@ mod tests {
         });
         assert!(wait_callback(listener, "s1", &cancel, Duration::from_secs(5), back).await.is_err());
         assert_eq!(backs.load(Ordering::SeqCst), 2);
-        // annulation par l'apprenant : il est déjà dans Umbra
+        // annulation par l'apprenant : il est déjà dans Milah
         let listener = bind_loopback().await.unwrap();
         let cancel = AtomicBool::new(true);
         assert_eq!(wait_callback(listener, "s1", &cancel, Duration::from_secs(5), back).await.unwrap_err().to_string(), "annulé");
         assert_eq!(backs.load(Ordering::SeqCst), 2);
     }
 
-    /// La connexion entière, comme sur Mac et Windows : Umbra ouvre le navigateur,
+    /// La connexion entière, comme sur Mac et Windows : Milah ouvre le navigateur,
     /// l'apprenant accepte chez (un faux) OpenAI, le navigateur revient sur l'adresse
     /// locale, le code est échangé (PKCE vérifié), le jeton d'identité contrôlé, et
     /// le compte gardé dans chatgpt.json. Puis la reconnexion, et un autre compte.

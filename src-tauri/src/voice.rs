@@ -1,5 +1,5 @@
 //! Voix naturelle pour prononcer un mot ou une expression : Supertonic 3
-//! (modèle neuronal, 31 langues dont les six de Lumen), exécuté par l'outil
+//! (modèle neuronal, 31 langues dont les six de Milah), exécuté par l'outil
 //! officiel de sherpa-onnx.
 //!
 //! Le moteur (~20 Mo, `sherpa.rs`, partagé avec Parakeet) et le modèle (~130 Mo)
@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 use crate::models::{self, ModelInfo};
 
-/// Les langues de Lumen portent le même code chez Supertonic.
+/// Les langues de Milah portent le même code chez Supertonic.
 use crate::text::VOICE_LANGS;
 
 /// Locuteur du modèle : 0 à 4 = voix féminines F1 à F5, 5 à 9 = masculines M1 à M5
@@ -247,7 +247,7 @@ fn chunks_of(text: &str, lang: &str) -> Vec<Chunk> {
 
 pub struct LessonAudio {
     pub path: PathBuf,
-    /// horodatages par mot, au format de Lumen
+    /// horodatages par mot, au format de Milah
     pub timings: Vec<[f64; 4]>,
     pub duration: f64,
 }
@@ -500,7 +500,7 @@ mod live {
     #[ignore]
     async fn voice_live() {
         let model_src = PathBuf::from(std::env::var("LUMEN_VOICE_MODEL").expect("LUMEN_VOICE_MODEL"));
-        let data = std::env::temp_dir().join("lumen-voice-live");
+        let data = std::env::temp_dir().join("milah-voice-live");
         let _ = std::fs::remove_dir_all(&data);
         std::fs::create_dir_all(data.join("models")).unwrap();
         let m = models::CATALOG.iter().find(|m| m.kind == "tts").unwrap();
@@ -537,7 +537,7 @@ mod live {
     #[ignore]
     async fn lesson_audio_live() {
         let model_src = PathBuf::from(std::env::var("LUMEN_VOICE_MODEL").expect("LUMEN_VOICE_MODEL"));
-        let data = std::env::temp_dir().join("lumen-voice-lesson");
+        let data = std::env::temp_dir().join("milah-voice-lesson");
         let _ = std::fs::remove_dir_all(&data);
         std::fs::create_dir_all(data.join("models")).unwrap();
         let m = models::CATALOG.iter().find(|m| m.kind == "tts").unwrap();
@@ -569,7 +569,7 @@ mod live {
     #[tokio::test]
     #[ignore]
     async fn voice_download_live() {
-        let data = std::env::temp_dir().join("lumen-voice-download");
+        let data = std::env::temp_dir().join("milah-voice-download");
         let _ = std::fs::remove_dir_all(&data);
         let m = models::CATALOG.iter().find(|m| m.kind == "tts").unwrap();
         let t = Instant::now();

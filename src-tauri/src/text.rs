@@ -6,7 +6,7 @@ use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
-/// Langues proposées par Lumen : toutes celles de la voix naturelle (Supertonic 3), ainsi que le chinois et l’hébreu.
+/// Langues proposées par Milah : toutes celles de la voix naturelle (Supertonic 3), ainsi que le chinois et l’hébreu.
 pub const LANGS: &[&str] = &[
     "en", "it", "de", "pt", "ru", "es", "fr", "nl", "sv", "da", "fi", "et", "lv", "lt", "pl", "cs", "sk", "sl", "hr", "hu", "ro", "bg", "uk",
     "el", "tr", "ar", "he", "hi", "id", "vi", "ko", "ja", "zh",
@@ -35,7 +35,7 @@ pub fn normalize(s: &str) -> String {
 
 /// Langues où les accents aigu et grave ne distinguent pas les mots (accent
 /// tonique des textes russes, ukrainiens, bulgares…) : on les retire de la clé.
-/// Les six premières langues de Lumen gardent ce comportement pour que leur
+/// Les six premières langues de Milah gardent ce comportement pour que leur
 /// vocabulaire ne change pas. Ailleurs (vietnamien, grec, tchèque, français…),
 /// ces accents font partie du mot : « má », « mà » et « ma » restent distincts.
 pub fn strips_accents(lang: &str) -> bool {

@@ -69,7 +69,7 @@ pub async fn transcribe(data_dir: &Path, model: &Path, pcm: &[f32], cancel: &Ato
     if !sherpa::ready(data_dir, Tool::Asr) {
         return Err(anyhow!(crate::i18n::t("le moteur de Parakeet est absent, réinstallez le modèle", "Parakeet's engine is missing, reinstall the model")));
     }
-    let tmp = std::env::temp_dir().join(format!("lumen-parakeet-{}", crate::media::new_stem()));
+    let tmp = std::env::temp_dir().join(format!("milah-parakeet-{}", crate::media::new_stem()));
     std::fs::create_dir_all(&tmp)?;
     let res = run(data_dir, model, pcm, &tmp, cancel, &mut on_progress).await;
     let _ = std::fs::remove_dir_all(&tmp);
@@ -234,7 +234,7 @@ mod live {
     #[ignore]
     async fn parakeet_live() {
         let (Ok(model), Ok(files)) = (std::env::var("LUMEN_PARAKEET_DIR"), std::env::var("LUMEN_TEST_AUDIO")) else { return };
-        let data = std::env::temp_dir().join("lumen-parakeet-live");
+        let data = std::env::temp_dir().join("milah-parakeet-live");
         std::fs::create_dir_all(&data).unwrap();
         let t = std::time::Instant::now();
         sherpa::ensure(&data, Tool::Asr, Arc::new(AtomicBool::new(false)), |_, _| {}).await.unwrap();
@@ -262,7 +262,7 @@ mod live {
     #[ignore]
     async fn parakeet_download_live() {
         use crate::models;
-        let data = std::env::temp_dir().join("lumen-parakeet-download");
+        let data = std::env::temp_dir().join("milah-parakeet-download");
         let _ = std::fs::remove_dir_all(&data);
         let mut m = models::find("parakeet-v3").unwrap().clone();
         if let Ok(url) = std::env::var("LUMEN_PARAKEET_URL") {

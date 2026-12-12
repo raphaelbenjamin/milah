@@ -485,7 +485,7 @@ export interface LinkMedia {
   collection: string;
 }
 
-/** Ce que Lumen a trouvé derrière un lien (miroir de `link::LinkInfo`). */
+/** Ce que Milah a trouvé derrière un lien (miroir de `link::LinkInfo`). */
 export interface LinkInfo {
   url: string;
   title: string;
@@ -528,7 +528,7 @@ export interface DiscoverItem {
   hi: number;
   /** la page porte aussi le texte de l'épisode (l'import propose le son avec ce texte) */
   page_text: boolean;
-  /** première apparition dans Lumen (secondes) */
+  /** première apparition dans Milah (secondes) */
   fetched_at: number;
   /** leçon déjà créée à partir de cet élément */
   lesson_id: number | null;
@@ -734,7 +734,7 @@ export interface BackupStatus {
   /** réglage backup_on : "1" active, "0" coupée, "" pas encore choisie */
   enabled: boolean;
   decided: boolean;
-  /** dossier « Lumen » de la sauvegarde ; null : ni iCloud Drive ni dossier choisi */
+  /** dossier « Milah » de la sauvegarde ; null : ni iCloud Drive ni dossier choisi */
   dir: string | null;
   icloud: boolean;
   icloud_available: boolean;
@@ -761,7 +761,7 @@ export interface BackupPlace {
   name: string;
   /** compte (adresse, équipe), quand il peut y en avoir plusieurs */
   account: string | null;
-  /** dossier qui recevra « Lumen » (à passer par backupPlaceDir) ; vide : iCloud Drive */
+  /** dossier qui recevra « Milah » (à passer par backupPlaceDir) ; vide : iCloud Drive */
   path: string;
 }
 
@@ -786,7 +786,7 @@ export interface BackupInfo {
   counts: BackupCounts;
   /** versions des jours précédents, de la plus récente à la plus ancienne */
   versions: BackupVersion[];
-  /** faite par une version plus récente de Lumen */
+  /** faite par une version plus récente de Milah */
   newer: boolean;
   /** nom et avatar de l'apprenant (vides pour une sauvegarde d'avant le profil) */
   name: string;
@@ -800,7 +800,7 @@ export interface DeviceInfo {
   machine: string;
   /** octets */
   memory: number;
-  /** octets que le système laisse encore à Lumen (iPhone et iPad ; 0 ailleurs) */
+  /** octets que le système laisse encore à Milah (iPhone et iPad ; 0 ailleurs) */
   available: number;
   /** "nominal", "fair", "serious", "critical" ; vide si inconnue */
   thermal: string;

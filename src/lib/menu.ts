@@ -1,4 +1,4 @@
-// Barre des menus du Mac : Umbra, Fichier, Édition, Présentation, Format,
+// Barre des menus du Mac : Milah, Fichier, Édition, Présentation, Format,
 // Leçon, Fenêtre, Aide. Construite ici plutôt qu'en Rust : elle parle la langue
 // de l'interface, suit l'état de l'app (coches de la vue, de la police, de la
 // couleur de la page… ; menu Leçon actif seulement dans une leçon) et ses
@@ -14,7 +14,7 @@ import { pickFiles, pickSavePath } from "./dialogs";
 import { isEn, t } from "./i18n";
 import { MEDIA_EXT, TEXT_EXT } from "./importers";
 import { langInfo } from "./langs";
-import { isMobile, isWindows, joinPath } from "./platform";
+import { isMobile, isWindows } from "./platform";
 import { fontSizeKey, readFont, readerFontSize, LOOK_DEFAULTS, PAPERS, playbackRates, READ_FONTS, SIZE_MAX, SIZE_MIN } from "./reading";
 import { useApp, type View } from "./store";
 import { canUpdate, useUpdate } from "./updater";
@@ -159,7 +159,7 @@ async function revealData() {
   const dir = useApp.getState().info?.data_dir;
   if (!dir || !isTauri) return;
   const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
-  await revealItemInDir(joinPath(dir, "lumen.db")).catch(() => {});
+  await revealItemInDir(dir).catch(() => {});
 }
 
 async function switchLang(code: LangCode) {
@@ -212,7 +212,7 @@ let binding = new Map<string, () => void>();
 let ids = 0;
 
 function bind(run: () => void): string {
-  const id = `lumen-${++ids}`;
+  const id = `milah-${++ids}`;
   binding.set(id, run);
   return id;
 }
@@ -279,8 +279,8 @@ function appMenu(s: Snap): SubmenuOptions {
         About: {
           name: "Milah",
           credits: t(
-            "Apprendre les langues en lisant et en écoutant. Basé sur Umbra et Lumen (GPL-3.0).",
-            "Learn languages by reading and listening. Derived from Umbra and Lumen (GPL-3.0).",
+            "Apprendre les langues en lisant et en écoutant. Licence GPL-3.0.",
+            "Learn languages by reading and listening. GPL-3.0.",
           ),
         },
       },
@@ -333,7 +333,7 @@ function editMenu(s: Snap): SubmenuOptions {
     { item: "Copy", text: t("Copier", "Copy") },
     { item: "Paste", text: t("Coller", "Paste") },
     { item: "SelectAll", text: t("Tout sélectionner", "Select All") },
-    act(t("Sélectionner des leçons", "Select Lessons"), () => window.dispatchEvent(new Event("lumen:select-lessons")), { on: !s.calm && s.view === "library" }),
+    act(t("Sélectionner des leçons", "Select Lessons"), () => window.dispatchEvent(new Event("milah:select-lessons")), { on: !s.calm && s.view === "library" }),
     sep,
     act(t("Rechercher…", "Find…"), focusSearch, { key: "CmdOrCtrl+F", on: !s.calm }),
   ]);
