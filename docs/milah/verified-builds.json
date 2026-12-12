@@ -375,5 +375,16 @@
       "index-DFbOwpF3.css"
     ],
     "evidence": "Canonical Milah.app (110.63 MiB) fixes duplicate lesson UID collisions when multiple distinct book chapters share the same (lang, created_at, title) — e.g. 31 colliding POV chapters in Il trono di spade that caused sync to stall at 928/959. Updates db.rs ensure_uids() and lesson_create() to preserve the earliest row's UID and deterministically disambiguate colliding siblings by content hash, and updates mobile_sync.rs status() to count synced vs total against live DB UIDs. Verified codesign --verify --deep --strict, bundle ID, executable timestamp, SHA-256, embedded production assets, 15/15 db tests (including new duplicate_lesson_uids_are_disambiguated_deterministically), 2/2 mobile_sync tests, and sync tests. Checkpointed as 2a433e43642d92fb2e4a84eb305fef80cae3fff5 (only non-app change in commit vs packaged binary is scripts/milah-session.mjs). Reopened explicitly per user request."
+  },
+  {
+    "revision": "886bdf1fe8cb91c35bfe08f83275fed2ac106a41",
+    "sha256": "052ec7e0effc61cd93763d8b86b083a0d0218a13a0bc5e0c10e6b85f408dffa4",
+    "executableModifiedAt": "2026-12-12T20:39:08.123Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-BFzmxLV7.js",
+      "index-BJltLvze.css"
+    ],
+    "evidence": "Canonical macOS app with streamlined Settings, Reader, Discover, typed practice and Milah branding. Verified strict deep codesign, Info.plist, bundle ID, executable timestamp, SHA-256, milah-whisper sidecar and embedded production entry assets plus Discover-CP1aboT9.js, Reader-CyAtIvTk.js, Settings-_WVSlHhv.js. Reopened the previously running canonical app in the background with the default Milah profile. Process verified."
   }
 ]

@@ -10,7 +10,7 @@ Start in `/Users/benjaminlevy/Documents/Milah` with `npm run session`. Read the 
 
 ### Non-interference
 
-Use code, Terminal and non-interactive tools. Without explicit user authorization, never move the cursor, simulate keyboard input, click, drag, scroll, use computer-use or macOS accessibility automation, launch visible previews or browsers, change window focus, close applications the user is using, or modify system settings. Filesystem and Terminal access grant no desktop permission. Never automatically launch Milah.app. The user performs native visual and usability testing. If a requested build requires closing the running app, notify the user and let them close it.
+Use code, Terminal and non-interactive tools. Without explicit user authorization, never move the cursor, simulate keyboard input, click, drag, scroll, use computer-use or macOS accessibility automation, launch visible previews or browsers, change window focus, close applications the user is using, or modify system settings. Filesystem and Terminal access grant no desktop permission. The user authorizes closing and reopening the canonical Milah.app for builds. If it is running, identify the exact executable and profile, request a graceful quit, and confirm exit before replacing the bundle. Reopen the verified build with the same profile in the background. If Milah was closed, leave it closed. Do not force quit or automate other apps. The user performs native visual and usability testing.
 
 ### Efficient development and proportionate checks
 
@@ -20,7 +20,7 @@ Use Milah’s established design system, supplied design skills and references, 
 
 ### Build and handoff
 
-The canonical bundle is `/Users/benjaminlevy/Documents/Milah/src-tauri/target/release/bundle/macos/Milah.app`. Batch native changes and build once at an explicitly requested milestone. Use `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production assets and source revision, and record the executable SHA-256 and evidence in `docs/milah/verified-builds.json`. Any explicitly authorized launch must be identified by executable or URL and profile. Use synthetic data with an isolated `MILAH_DATA_DIR` for native testing.
+The canonical bundle is `/Users/benjaminlevy/Documents/Milah/src-tauri/target/release/bundle/macos/Milah.app`. Automatically build the macOS app once after a batch of verified application changes, including frontend changes, without waiting for a separate request. Skip packaging for documentation-only work or when the user asks to skip it. Use `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production assets and source revision, and record the executable SHA-256 and evidence in `docs/milah/verified-builds.json`. Any explicitly authorized launch must be identified by executable or URL and profile. Use synthetic data with an isolated `MILAH_DATA_DIR` for native testing.
 
 Keep the current handoff concise and distinguish committed source from the packaged revision. Record the checks actually run and any remaining issues. Keep historical verification records as evidence of those builds. This protocol supersedes earlier exhaustive verification, capture and native-build requirements in project documentation.
 
