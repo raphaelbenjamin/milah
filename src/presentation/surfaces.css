@@ -689,3 +689,65 @@
     transform: none;
   }
 }
+
+/* Settings uses a short source list. Only the selected topic mounts. */
+.app.immersive:not(.compact) .settings-shell .set-nav {
+  width: clamp(210px, 22vw, 260px);
+  padding: 18px 16px 24px 24px;
+}
+.app.immersive:not(.compact) .set-nav-title {
+  display: block;
+  padding-inline: 5px;
+  font: 650 24px/1.2 var(--room-font);
+  letter-spacing: -.035em;
+}
+.app.immersive .set-nav-list { gap: 3px; }
+.app.immersive .set-nav-item { border-radius: 9px; color: var(--room-ink); }
+.app.immersive .set-nav-item.on { background: var(--room-selected); }
+.app.immersive .set-pane-head { margin-bottom: 16px; }
+.app.immersive .set-section { margin-bottom: 24px; }
+.app.immersive .set-section > h3 {
+  color: var(--room-muted);
+  font: 600 13px/1.4 var(--room-font);
+  letter-spacing: 0;
+}
+.app.immersive .set-section > .set-card {
+  background: var(--room-paper);
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.app.immersive .set-card > .set-row { padding: 13px 2px; min-height: 52px; }
+.app.immersive .set-card > .set-row:first-child { border-top: 0; }
+.app.immersive .set-section > h3 + .set-card { margin-top: 3px; }
+.app.immersive .set-reader-tip {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--room-rule);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--room-muted);
+}
+.settings-topics {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--room-rule);
+}
+.settings-topics button {
+  padding: 7px 12px;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  color: var(--room-muted);
+  font: 500 13px var(--room-font);
+  cursor: pointer;
+}
+.settings-topics button:hover { background: var(--room-fill); }
+.settings-topics button[aria-pressed=true] {
+  background: var(--room-fill-hover);
+  color: var(--room-ink);
+}
+.settings-topics button:focus-visible { outline: 2px solid AccentColor; }

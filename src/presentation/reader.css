@@ -88,3 +88,17 @@
 @media(prefers-reduced-motion:reduce) {
   .app.immersive .wp-float { transform:none !important; opacity:1 !important }
 }
+
+.app.immersive .reader-preferences .reader-preference-section {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 3px;
+  gap: 14px;
+}
+.reader-preferences .look-row { flex-wrap: wrap; }
+.reader-preferences .look-row > span { flex: 1; min-width: 72px; }
+.reader-preferences .look-row .select { min-width: 145px; font-size: 15px; }
+.reader-preferences .milah-look-block .milah-segmented { display: flex; }
+.reader-preferences .milah-look-block .milah-segmented button { flex: 1; padding-inline: 6px; }
+.reader-preferences .ls-value { min-width: 42px; }

@@ -1,6 +1,11 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Current handoff · Duplicate Lesson UID Disambiguation (928/959 Sync Fix)
+## Current handoff · Reader, Settings, Discover and practice
+
+- Desktop source work on top of `a761c95`. Canonical bundle remains at `2a433e4` (receipt below). No native build, launch, desktop interaction or live AI requests. Existing screenshot changes preserved.
+- Settings groups existing routes into seven desktop categories. General → Learning owns selection and saved progress defaults. Reader Aa owns Page, Playback and Study. Reader and overlays load on demand. `npm run build` before/after `✓ built in 430ms` / `✓ built in 429ms`, main JS chunk 915.37 → 580.96 kB (not elapsed launch time). `npm run test:reader-dictionary` `ℹ pass 4`, `ℹ fail 0`. `git diff --check src` clean.
+
+## Previous handoff · Duplicate Lesson UID Disambiguation (928/959 Sync Fix)
 
 - **Root cause of `928/959 lessons synced` stall:** 39 POV chapters of *Il trono di spade* (`Tyrion`, `Eddard`, `Jon`, `Sansa`, `Arya`, `Bran`, `Daenerys`, `Catelyn`) were imported in the same Unix second (`created_at = 1795943215`) with identical chapter titles, so `db::lesson_uid(lang, created_at, title, None)` assigned all chapters of each character the exact same `uid` (`959` rows sharing `928` unique UIDs; 31 colliding chapters).
 - **Fix ([db.rs](src-tauri/src/db.rs), [mobile_sync.rs](src-tauri/src/mobile_sync.rs)):**

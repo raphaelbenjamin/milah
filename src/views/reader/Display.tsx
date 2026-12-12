@@ -1,14 +1,10 @@
-import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Segmented, Switch } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import {
-  CURATED_READ_FONTS,
-  glyphSample,
   PAPERS,
   panelOptions,
-  READER_SIZE_PRESETS,
   READER_SPACING_PRESETS,
   readerProfile,
   readFonts,
@@ -19,8 +15,6 @@ import {
 import { MilahSegmented } from "../../components/milah";
 import { useApp } from "../../lib/store";
 import { ChineseStudyOptions } from "./ChineseStudy";
-
-const RING = { type: "spring", stiffness: 520, damping: 40 } as const;
 
 export function ChunkModeOptions({ compact = false }: { compact?: boolean }) {
   const enabled = useApp((s) => s.settings.chunk_mode === "1");
@@ -79,74 +73,8 @@ export function ChunkModeOptions({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** Mise en page : pages sans défilement (comme LingQ) ou une longue page à faire défiler. */
-export function LayoutPicker({ value, onChange, id }: { value: ReaderLayout; onChange(v: ReaderLayout): void; id: string }) {
-  const opts: { v: ReaderLayout; label: string; hint: string }[] = [
-    { v: "pages", label: t("Pages", "Pages"), hint: t("Sans défilement, des flèches pour tourner", "No scrolling, arrows to turn") },
-    { v: "scroll", label: t("Défilement", "Scrolling"), hint: t("Une longue page à faire défiler", "One long page to scroll") },
-  ];
-  return (
-    <div className="look-layouts" role="radiogroup" aria-label={t("Mise en page", "Layout")}>
-      {opts.map((o) => (
-        <button key={o.v} role="radio" aria-checked={value === o.v} className={`look-layout ${value === o.v ? "on" : ""}`} onClick={() => onChange(o.v)}>
-          {value === o.v && <motion.span layoutId={`${id}-layout`} className="look-ring" transition={RING} />}
-          <LayoutArt kind={o.v} />
-          <span className="ll-text">
-            <strong>{o.label}</strong>
-            <span>{o.hint}</span>
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function LayoutArt({ kind }: { kind: ReaderLayout }) {
-  return (
-    <svg className="ll-art" viewBox="0 0 76 48" aria-hidden="true">
-      {kind === "pages" ? (
-        <>
-          <rect className="ll-sheet" x="17" y="4" width="42" height="40" rx="4" />
-          {[12, 18, 24, 30].map((y, i) => (
-            <path key={y} className="ll-line" d={`M23 ${y}h${i === 3 ? 18 : 30}`} />
-          ))}
-          <path className="ll-arrow" d="M9 19l-4 5 4 5" />
-          <path className="ll-arrow lit" d="M67 19l4 5-4 5" />
-        </>
-      ) : (
-        <>
-          <rect className="ll-sheet" x="17" y="4" width="42" height="40" rx="4" />
-          {[11, 17, 23, 29, 35, 41].map((y) => (
-            <path key={y} className="ll-line" d={`M23 ${y}h${y === 41 ? 22 : 28}`} />
-          ))}
-          <path className="ll-track" d="M64 8v32" />
-          <path className="ll-thumb" d="M64 9v11" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-/** Polices de lecture, montrées dans l'écriture de la langue étudiée. */
-export function FontPicker({ value, onChange, lang, id }: { value: string; onChange(v: string): void; lang: string; id: string }) {
-  const sample = glyphSample(lang);
-  return (
-    <div className="look-fonts" role="radiogroup" aria-label={t("Police", "Font")}>
-      {readFonts().map((f) => (
-        <button key={f.id} role="radio" aria-checked={value === f.id} className={`look-font ${value === f.id ? "on" : ""}`} onClick={() => onChange(f.id)} title={f.label}>
-          {value === f.id && <motion.span layoutId={`${id}-font`} className="look-ring" transition={RING} />}
-          <span className="lf-sample" style={{ fontFamily: f.stack }} lang={lang}>
-            {sample}
-          </span>
-          <span className="lf-name">{f.label}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Couleur de la page : fond et texte vont ensemble, pour garder un bon contraste. */
-export function PaperPicker({ value, onChange, id, font }: { value: string; onChange(v: string): void; id: string; font?: string }) {
+export function PaperPicker({ value, onChange, font }: { value: string; onChange(v: string): void; font?: string }) {
   return (
     <div className="look-papers" role="radiogroup" aria-label={t("Couleur de la page", "Page color")}>
       {PAPERS.map((p) => (
@@ -159,7 +87,7 @@ export function PaperPicker({ value, onChange, id, font }: { value: string; onCh
           title={p.id === "auto" ? t("Suit le thème de Milah", "Follows Milah's theme") : p.label}
         >
           <span className="lp-dot">
-            {value === p.id && <motion.span layoutId={`${id}-paper`} className="lp-ring" transition={RING} />}
+            {value === p.id && <span className="lp-ring" />}
             <span className={`lp-swatch ${p.id === "auto" ? "auto" : ""}`} style={p.swatch[0] ? { background: p.swatch[0], color: p.swatch[1], fontFamily: font } : { fontFamily: font }}>
               {p.id === "auto" ? (
                 <>
@@ -180,6 +108,12 @@ export function PaperPicker({ value, onChange, id, font }: { value: string; onCh
 
 /** Taille du texte : petit A, curseur, grand A. */
 export function SizeControl({ value, onChange }: { value: number; onChange(v: number): void }) {
+  // Preview slider values locally. Repaginate and persist once per drag.
+  const [draft, setDraft] = useState<number | null>(null);
+  const commit = () => {
+    if (draft !== null && draft !== value) onChange(draft);
+    setDraft(null);
+  };
   const step = (d: number) => onChange(Math.min(SIZE_MAX, Math.max(SIZE_MIN, value + d)));
   return (
     <div className="look-size">
@@ -191,14 +125,18 @@ export function SizeControl({ value, onChange }: { value: number; onChange(v: nu
         type="range"
         min={SIZE_MIN}
         max={SIZE_MAX}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        value={draft ?? value}
+        onChange={(e) => setDraft(e.target.valueAsNumber)}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        onPointerCancel={() => setDraft(null)}
         aria-label={t("Taille du texte", "Text size")}
       />
       <button className="icon-btn ls-a big" onClick={() => step(1)} disabled={value >= SIZE_MAX} aria-label={t("Texte plus grand", "Larger text")}>
         A
       </button>
-      <span className="ls-value num">{value}</span>
+      <span className="ls-value num">{draft ?? value} px</span>
     </div>
   );
 }
@@ -217,7 +155,7 @@ export function widthOptions() {
 
 /**
  * Menu « Aa » de la leçon : tout l'affichage, appliqué à la page en direct.
- * Les choix valent pour toutes les leçons (mêmes réglages que Réglages › Lecture).
+ * Les choix valent pour toutes les leçons.
  */
 export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
   open: boolean;
@@ -261,64 +199,38 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
     };
   }, [open, onClose]);
 
+  if (!open) return null;
   return (
-    <div ref={ref} hidden={!open} className="look-pop reader-preferences no-drag" role="dialog"
+    <div ref={ref} className="look-pop reader-preferences no-drag" role="dialog"
       aria-label={t("Préférences de lecture", "Reader preferences")}>
       <div className="look-head">
-        <h3>{t("Préférences", "Preferences")}</h3>
+        <h3>{t("Lecture", "Reader")}</h3>
         <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")}><Icon name="close" size={16} /></button>
       </div>
       <div className="reader-preference-tabs" role="group" aria-label={t("Catégorie", "Category")}>
         {[
-          { value: "appearance", label: t("Apparence", "Appearance") },
-          { value: "playback", label: t("Lecture audio", "Playback") },
+          { value: "appearance", label: t("Page", "Page") },
+          { value: "playback", label: t("Audio", "Playback") },
           { value: "study", label: t("Étude", "Study") },
         ].map(({ value, label }) => (
           <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>
         ))}
       </div>
-      <section hidden={tab !== "appearance"} className="reader-preference-section">
-        <div className="milah-look-block">
-          <span className="milah-look-label">{t("Police", "Font")}</span>
-          <div className="milah-font-grid" role="radiogroup" aria-label={t("Police", "Font")}>
-            {CURATED_READ_FONTS().map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={profile.font.id === f.id}
-                className={`milah-font-card ${profile.font.id === f.id ? "on" : ""}`}
-                onClick={() => set("read_font")(f.id)}
-              >
-                <span className="milah-font-card__sample" style={{ fontFamily: f.stack }} lang={lang}>
-                  {glyphSample(lang)}
-                </span>
-                <span className="milah-font-card__name">{f.label}</span>
-              </button>
-            ))}
-          </div>
+      {tab === "appearance" && <section className="reader-preference-section">
+        <div className="look-row">
+          <label htmlFor="reader-font">{t("Police", "Typeface")}</label>
+          <select className="select" id="reader-font" value={profile.font.id}
+            style={{ fontFamily: profile.font.stack }} onChange={(e) => set("read_font")(e.target.value)}>
+            {readFonts().map((font) => <option key={font.id} value={font.id} style={{ fontFamily: font.stack }}>{font.label}</option>)}
+          </select>
         </div>
-
+        <SizeControl value={profile.size} onChange={(size) => set(profile.sizeKey)(String(size))} />
         <div className="milah-look-block">
-          <div className="milah-look-row-head">
-            <span className="milah-look-label">{t("Taille", "Size")}</span>
-            <span className="milah-look-value num">{profile.size} px</span>
-          </div>
-          <MilahSegmented<string>
-            label={t("Taille du texte", "Text size")}
-            value={
-              profile.size <= 17 ? "small" : profile.size <= 21 ? "medium" : "large"
-            }
-            onChange={(id) => {
-              const preset = READER_SIZE_PRESETS.find((p) => p.id === id);
-              if (preset) set(profile.sizeKey)(String(preset.size));
-            }}
-            options={READER_SIZE_PRESETS.map((p) => ({ value: p.id, label: p.label() }))}
-          />
+          <span className="milah-look-label">{t("Papier", "Paper")}</span>
+          <PaperPicker value={profile.paper.id} onChange={set("read_paper")} font={profile.font.stack} />
         </div>
-
         <div className="milah-look-block">
-          <span className="milah-look-label">{t("Espacement", "Spacing")}</span>
+          <span className="milah-look-label">{t("Interligne", "Line spacing")}</span>
           <MilahSegmented<string>
             label={t("Interligne", "Line spacing")}
             value={
@@ -339,11 +251,6 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
           />
         </div>
 
-        <div className="milah-look-block">
-          <span className="milah-look-label">{t("Thème", "Theme")}</span>
-          <PaperPicker value={profile.paper.id} onChange={set("read_paper")} id="pop-paper" font={profile.font.stack} />
-        </div>
-
         <div className="look-row">
           <span>{t("Mise en page", "Layout")}</span>
           <MilahSegmented<ReaderLayout>
@@ -356,14 +263,15 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
             ]}
           />
         </div>
-      </section>
-      <section hidden={tab !== "playback"} className="reader-preference-section">
+      </section>}
+      {tab === "playback" && <section className="reader-preference-section">
         {toggle("reader_read_aloud", t("Lire les leçons sans audio", "Read text-only lessons aloud"))}
+        {media && toggle("arrow_seek", t("Avancer ou reculer de 3 s avec ← →", "Seek 3 seconds with ← →"))}
         {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true)}
         <div className="look-row">
-          <span>{t("Style de la lanterne", "Lantern style")}</span>
+          <span>{t("Suivi", "Playback marker")}</span>
           <MilahSegmented<string>
-            label={t("Style de la lanterne", "Lantern style")}
+            label={t("Suivi", "Playback marker")}
             value={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
             onChange={set("reader_lantern_style")}
             options={[
@@ -375,8 +283,8 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
         {toggle("reader_highlight_word", t("Surligner le mot lu", "Highlight current word"), true)}
         {toggle("reader_highlight_paragraph", t("Surligner le paragraphe lu", "Highlight current paragraph"))}
         <div ref={onPlaybackHost} className="reader-playback-settings" />
-      </section>
-      <section hidden={tab !== "study"} className="reader-preference-section">
+      </section>}
+      {tab === "study" && <section className="reader-preference-section">
         {lang === "zh" && <ChineseStudyOptions compact />}
         {toggle("reader_hover_translation", t("Traduire au survol", "Translate on hover"))}
         {settings.reader_hover_translation === "1" && (
@@ -398,10 +306,7 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
             { value: "line", label: t("Soulignés", "Underlined") },
           ]} />
         </div>
-        {media && toggle("auto_save_word_audio", t("Enregistrer l’audio au clic", "Auto-save word audio"))}
-        {media && settings.auto_save_word_audio === "1" &&
-          toggle("auto_save_more_word_audio", t("Garder plusieurs exemples par mot", "Keep more examples per word"))}
-      </section>
+      </section>}
     </div>
   );
 }

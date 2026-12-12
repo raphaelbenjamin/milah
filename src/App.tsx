@@ -2,11 +2,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { GlassSystemProvider } from "open-glass-ui";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Icon } from "./components/Icon";
-import { Guide } from "./components/Guide";
 import { ImmersiveDock } from "./components/ImmersiveDock";
 import { News, useNewsOnUpdate } from "./components/News";
-import { Tour } from "./components/Tour";
-import { Shortcuts } from "./components/Shortcuts";
 import { MobileNav, useCompact } from "./components/MobileNav";
 import { WindowControls } from "./components/WindowControls";
 import { Orb, Toasts } from "./components/ui";
@@ -14,16 +11,20 @@ import { api, isTauri } from "./lib/api";
 import { MEDIA_EXT, TEXT_EXT, extOf } from "./lib/importers";
 import { startBackupEvents } from "./lib/backup";
 import { setUiLang, t, type UiLang } from "./lib/i18n";
-import { useAppMenu, useWindowsKeys } from "./lib/menu";
+import { usePreview } from "./lib/preview";
+import { useMenu, useAppMenu, useWindowsKeys } from "./lib/menu";
 import { isMobile, playableCodecs } from "./lib/platform";
 import { useApp } from "./lib/store";
 import { ImportQueueCard } from "./components/ImportQueueCard";
-import { ImportSheet } from "./views/ImportSheet";
-import { Preview } from "./components/Preview";
 import { Library } from "./views/Library";
-import { Reader } from "./views/reader/Reader";
 
-// Lazy-load secondary views so startup parses only Library & Reader upfront
+// Keep the initial Library independent of lesson tools and secondary routes.
+const Guide = lazy(() => import("./components/Guide").then((m) => ({ default: m.Guide })));
+const Preview = lazy(() => import("./components/Preview").then((m) => ({ default: m.Preview })));
+const Reader = lazy(() => import("./views/reader/Reader").then((m) => ({ default: m.Reader })));
+const ImportSheet = lazy(() => import("./views/ImportSheet").then((m) => ({ default: m.ImportSheet })));
+const Shortcuts = lazy(() => import("./components/Shortcuts").then((m) => ({ default: m.Shortcuts })));
+const Tour = lazy(() => import("./components/Tour").then((m) => ({ default: m.Tour })));
 const Chat = lazy(() => import("./views/Chat").then((m) => ({ default: m.Chat })));
 const DiscoverView = lazy(() => import("./views/Discover").then((m) => ({ default: m.DiscoverView })));
 const Onboarding = lazy(() => import("./views/Onboarding").then((m) => ({ default: m.Onboarding })));
@@ -32,6 +33,28 @@ const Progress = lazy(() => import("./views/Progress").then((m) => ({ default: m
 const Settings = lazy(() => import("./views/Settings").then((m) => ({ default: m.Settings })));
 const Training = lazy(() => import("./views/Training").then((m) => ({ default: m.Training })));
 const Vocabulary = lazy(() => import("./views/Vocabulary").then((m) => ({ default: m.Vocabulary })));
+
+// Keep opened sheets mounted for their exit animations and in-flight work.
+function Deferred({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const [loaded, setLoaded] = useState(active);
+  if (active && !loaded) setLoaded(true);
+  return loaded ? <Suspense fallback={null}>{children}</Suspense> : null;
+}
+
+function Overlays() {
+  const importing = useApp((s) => s.importOpen);
+  const preview = usePreview((s) => !!s.item);
+  const guide = useApp((s) => s.guide !== null);
+  const tour = useApp((s) => s.tour !== null);
+  const shortcuts = useMenu((s) => s.shortcuts);
+  return <>
+    <Deferred active={importing}><ImportSheet /></Deferred>
+    <Deferred active={preview}><Preview /></Deferred>
+    <Deferred active={guide}><Guide /></Deferred>
+    <Deferred active={tour}><Tour /></Deferred>
+    <Deferred active={shortcuts}><Shortcuts /></Deferred>
+  </>;
+}
 
 function useTheme(): "light" | "dark" {
   const theme = useApp((s) => s.settings.theme);
@@ -214,12 +237,8 @@ export function App() {
         {!compact && <ImmersiveDock appearance={appearance} />}
         {compact && <MobileNav />}
         {compact && <ImportQueueCard />}
-        <ImportSheet />
-        <Preview />
-        <Guide />
+        <Overlays />
         <News />
-        <Tour />
-        <Shortcuts />
         <Toasts />
         <WindowControls />
         <AnimatePresence>

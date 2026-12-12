@@ -5,7 +5,7 @@ import { isWindows } from "./platform";
 
 /**
  * Affichage des leçons : mise en page, police, taille, couleur de la page,
- * interligne, largeur. Réglé dans la leçon (bouton « Aa ») et dans Réglages › Lecture.
+ * interligne, largeur. Réglé dans la leçon (bouton « Aa »).
  */
 
 export type ReaderLayout = "pages" | "scroll";
@@ -37,16 +37,6 @@ export const READ_FONTS: ReadFont[] = [
     kind: "sans",
   },
 ];
-
-/** Les 3 polices proposées dans le menu « Aa » du lecteur. */
-export const CURATED_READ_FONTS = (): ReadFont[] => READ_FONTS.slice(0, 3);
-
-/** Les 3 tailles de texte (Petit, Moyen, Grand). */
-export const READER_SIZE_PRESETS = [
-  { id: "small", size: 16, label: () => t("Petit", "Small") },
-  { id: "medium", size: 19, label: () => t("Moyen", "Medium") },
-  { id: "large", size: 23, label: () => t("Grand", "Large") },
-] as const;
 
 /** Les 3 interlignes (Compact, Confort, Aéré). */
 export const READER_SPACING_PRESETS = [

@@ -1378,8 +1378,8 @@
 .app.immersive .look-pop.page-ai-pop {
   z-index: 65;
   background: rgba(252, 252, 250, 0.94);
-  backdrop-filter: blur(36px) saturate(180%);
-  -webkit-backdrop-filter: blur(36px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
   border: 1px solid var(--milah-hairline-strong);
   border-radius: 16px;
   box-shadow: var(--milah-glass-shadow);

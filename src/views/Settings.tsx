@@ -1,10 +1,9 @@
 import appIcon from "../../src-tauri/icons/128x128@2x.png";
 import { canUpdate, useUpdate } from "../lib/updater";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "../components/Avatar";
 import { Icon, type IconName } from "../components/Icon";
 import { useCompact } from "../components/MobileNav";
-import { sampleFor, splitWords } from "../components/Guide";
 import { Segmented, Switch } from "../components/ui";
 import { SearchField, WindowBar } from "../presentation/WindowControls";
 import { api, isTauri } from "../lib/api";
@@ -21,9 +20,6 @@ import { PROFILES, useRecommendedProfile } from "../lib/profiles";
 import { formatBytes, useApp, type SettingsTab } from "../lib/store";
 import { naturalVoiceFor, naturalVoices, naturalVoiceSpeaks, pronounce } from "../lib/pronounce";
 import { loadVoices, sayWord, voicesFor } from "../lib/tts";
-import { panelOptions, readerLook, readerProfile, SIZE_MAX, SIZE_MIN } from "../lib/reading";
-import { ChineseStudyOptions } from "./reader/ChineseStudy";
-import { FontPicker, LayoutPicker, PaperPicker, lineHeightOptions, widthOptions } from "./reader/Display";
 import type { GpuInfo, LangCode, ModelRow } from "../lib/types";
 import { BackupSection } from "./BackupSection";
 import { StorageSection } from "./StorageSection";
@@ -85,9 +81,9 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
       {
         id: "reading",
         icon: "book",
-        label: t("Lecture", "Reading"),
+        label: t("Apprentissage", "Learning"),
         keys:
-          "lecture page pages defilement mise en page police taille texte couleur papier sepia crepuscule nuit encre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color paper sepia dusk night ink line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa",
+          "lecture page pages defilement mise en page police taille texte couleur papier sepia crepuscule nuit encre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color paper sepia dusk night ink line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa apprentissage learning sauvegarder clips training progress pronunciation",
       },
       {
         id: "voice",
@@ -132,7 +128,7 @@ const groups = (): { title: string | null; tabs: Tab[] }[] => [
       {
         id: "backup",
         icon: "cloud",
-        label: t("Sauvegarde", "Backup"),
+        label: t("Sauvegarde et synchro", "Backup & sync"),
         keys: "sauvegarde icloud drive dropbox google drive onedrive box proton pcloud nextcloud nuage cloud dossier cle usb disque emplacement restaurer historique audio videos synchroniser synchronisation fusionner appareils iphone ipad mac backup folder usb disk location restore history sync merge devices",
       },
       {
@@ -196,10 +192,10 @@ function useBadges(): Partial<Record<SettingsTab, "busy" | "warn" | "light">> {
 }
 
 /** Le profil en tête du menu, comme le compte dans les Réglages Système : l'avatar et le nom. */
-function ProfileNavItem({ on, onClick }: { on: boolean; onClick(): void }) {
+function ProfileNavItem({ on, onClick, focusable }: { on: boolean; onClick(): void; focusable: boolean }) {
   const me = useUser();
   return (
-    <button data-tab="profile" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className={`set-nav-item set-nav-me ${on ? "on" : ""}`} onClick={onClick} title={t("Profil", "Profile")}>
+    <button data-tab="profile" role="tab" aria-selected={on} tabIndex={focusable ? 0 : -1} className={`set-nav-item set-nav-me ${on ? "on" : ""}`} onClick={onClick} title={t("Profil", "Profile")}>
       <Avatar size={30} />
       <span className="set-nav-label">
         <strong>{me.name || t("Votre profil", "Your profile")}</strong>
@@ -224,30 +220,36 @@ export function Settings() {
   const current = tabs.find((x) => x.id === tab) ?? tabs[0];
   const found = query.trim() ? tabs.filter((x) => matches(x, query)) : tabs;
 
+  // Desktop groups related destinations without changing existing deep links.
+  const sections: { label: string; ids: SettingsTab[] }[] = [
+    { label: t("Profil", "Profile"), ids: ["profile"] },
+    { label: t("Général", "General"), ids: ["general", "reading"] },
+    { label: t("Langues", "Languages"), ids: ["langs", "voice"] },
+    { label: t("Contenu", "Content"), ids: ["discover", "podcasts", "videos", "lingq"] },
+    { label: t("IA et modèles", "AI & models"), ids: ["ai"] },
+    { label: t("Données", "Data"), ids: ["backup", "storage"] },
+    { label: t("À propos", "About"), ids: ["about"] },
+  ];
+  const section = sections.find((g) => g.ids.includes(current.id))!;
+  const grouped = !compact && !query.trim();
+  const navigation = grouped ? sections.map((g) => {
+    const id = section === g ? current.id : g.ids[0];
+    const first = tabs.find((x) => x.id === g.ids[0])!;
+    return { ...first, label: g.label, id, badge: g.ids.map((key) => badges[key]).find(Boolean) };
+  }) : found.map((x) => ({ ...x, badge: badges[x.id] }));
+
   const pick = (id: SettingsTab) => {
     if (id !== tab) mainRef.current?.scrollTo(0, 0);
     if (id !== tab || (compact && !paneOpen)) openSettings(id);
   };
-
-  // la recherche ouvre d'elle-même la première page trouvée
-  const first = found[0]?.id;
-  const shown = found.some((x) => x.id === tab);
-  useEffect(() => {
-    // sur iPhone, la liste trouvée reste sous les yeux : on touche la page voulue
-    if (compact) return;
-    if (query.trim() && first && !shown) {
-      mainRef.current?.scrollTo(0, 0);
-      openSettings(first);
-    }
-  }, [query, first, shown, openSettings, compact]);
 
   // ↑ ↓ dans le menu : page précédente ou suivante (parmi celles trouvées)
   const onNavKey = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     if ((e.target as HTMLElement).closest("input")) return;
     e.preventDefault();
-    const i = found.findIndex((x) => x.id === tab);
-    const next = found[(i + (e.key === "ArrowDown" ? 1 : -1) + found.length) % found.length];
+    const i = navigation.findIndex((x) => x.id === tab);
+    const next = navigation[(i + (e.key === "ArrowDown" ? 1 : -1) + navigation.length) % navigation.length];
     if (!next) return;
     pick(next.id);
     navRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${next.id}"]`)?.focus();
@@ -265,39 +267,30 @@ export function Settings() {
             onChange={setQuery}
             onKeyDown={(e) => {
               if (e.key === "Escape") setQuery("");
-              if (e.key === "Enter" && found[0]) pick(found[0].id);
+              if (e.key === "Enter" && found[0]) { pick(found[0].id); setQuery(""); }
             }}
           />
           <div className="set-nav-list" role="tablist" aria-orientation="vertical">
-            {all.map((g, gi) => {
-              const shown = g.tabs.filter((x) => found.includes(x));
-              if (!shown.length) return null;
+            {navigation.map((x, index) => {
+              const on = x.id === tab;
+              const badge = x.badge;
+              const focusable = on || (index === 0 && !navigation.some((entry) => entry.id === tab));
+              if (x.id === "profile") return <ProfileNavItem key={x.id} on={on} focusable={focusable} onClick={() => pick(x.id)} />;
               return (
-                <Fragment key={gi}>
-                  {g.title && !query.trim() && <div className="set-nav-group">{g.title}</div>}
-                  {!g.title && gi > 0 && !query.trim() && <div className="set-nav-gap" />}
-                  {shown.map((x) => {
-                    const on = x.id === tab;
-                    const badge = badges[x.id];
-                    if (x.id === "profile") return <ProfileNavItem key={x.id} on={on} onClick={() => pick(x.id)} />;
-                    return (
-                      <button
-                        key={x.id}
-                        data-tab={x.id}
-                        role="tab"
-                        aria-selected={on}
-                        tabIndex={on ? 0 : -1}
-                        className={`set-nav-item ${on ? "on" : ""}`}
-                        onClick={() => pick(x.id)}
-                        title={x.label}
-                      >
-                        <Icon name={x.icon} size={16} />
-                        <span className="set-nav-label">{x.label}</span>
-                        {badge && <span className={`set-badge ${badge}`} />}
-                      </button>
-                    );
-                  })}
-                </Fragment>
+                <button
+                  key={x.id}
+                  data-tab={x.id}
+                  role="tab"
+                  aria-selected={on}
+                  tabIndex={focusable ? 0 : -1}
+                  className={`set-nav-item ${on ? "on" : ""}`}
+                  onClick={() => pick(x.id)}
+                  title={x.label}
+                >
+                  <Icon name={x.icon} size={16} />
+                  <span className="set-nav-label">{x.label}</span>
+                  {badge && <span className={`set-badge ${badge}`} />}
+                </button>
               );
             })}
             {!found.length && <p className="set-nav-empty">{t("Aucun réglage ne correspond.", "No setting matches.")}</p>}
@@ -305,21 +298,30 @@ export function Settings() {
         </nav>
 
         <div className="set-main" ref={mainRef} role="tabpanel" aria-label={current.label}>
-          <div key={current.id} className="set-pane">
+          <div className="set-pane">
             {compact && (
               <button className="set-back" onClick={() => useApp.setState({ settingsPane: false })}>
                 <Icon name="back" size={18} /> {t("Réglages", "Settings")}
               </button>
             )}
             <header className="set-pane-head">
-              <h2>{current.label}</h2>
+              <h2>{grouped ? section.label : current.label}</h2>
               {current.id === "ai" && (
                 <button className="btn sm soft" onClick={() => useApp.getState().openGuide(3)}>
                   {t("Guide des modèles", "Model guide")}
                 </button>
               )}
             </header>
-            <Pane tab={current.id} />
+            {grouped && section.ids.length > 1 && (
+              <div className="settings-topics" role="group" aria-label={section.label}>
+                {section.ids.map((id) => (
+                  <button type="button" key={id} aria-pressed={id === tab} onClick={() => pick(id)}>
+                    {tabs.find((x) => x.id === id)?.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Pane key={current.id} tab={current.id} />
           </div>
         </div>
       </div>
@@ -376,14 +378,12 @@ function GeneralPane() {
   const setSetting = useApp((s) => s.setSetting);
   return (
     <>
-      <Section
-        title={t("Langue de l'interface", "Interface language")}
-        note={t("C'est aussi la langue des traductions, des explications du chat et des dictionnaires.", "It is also the language of translations, chat explanations and dictionaries.")}
-      >
+      <Section>
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
-              <strong>{t("Langue", "Language")}</strong>
+              <strong>{t("Langue de l’interface", "Interface language")}</strong>
+              <span>{t("Aussi pour les traductions et explications.", "Also used for translations and explanations.")}</span>
             </div>
             <Segmented
               id="ui-lang"
@@ -396,14 +396,9 @@ function GeneralPane() {
               ]}
             />
           </div>
-        </div>
-      </Section>
-      <Section title={t("Apparence", "Appearance")}>
-        <div className="set-card">
           <div className="set-row">
             <div className="grow">
               <strong>{t("Thème", "Theme")}</strong>
-              <span>{t("Système suit l’apparence de votre appareil.", "System follows your device’s appearance.")}</span>
             </div>
             <Segmented
               id="appearance"
@@ -417,13 +412,9 @@ function GeneralPane() {
               ]}
             />
           </div>
-        </div>
-      </Section>
-      <Section title={t("Bibliothèque", "Library")}>
-        <div className="set-card">
           <div className="set-row">
             <div className="grow">
-              <strong>{t("Présentation", "View")}</strong>
+              <strong>{t("Bibliothèque", "Library view")}</strong>
             </div>
             <Segmented
               id="set-lib-view"
@@ -524,209 +515,38 @@ function LangsPane() {
 
 // ---------- Lecture ----------
 
-/** Aperçu de la page avec l'affichage choisi : police, taille, couleur, interligne, largeur, marquage. */
-function LookPreview() {
-  const settings = useApp((s) => s.settings);
-  const lang = useApp((s) => s.lang)();
-  const look = readerLook(settings, lang);
-  const { lang: sampleLang, sample } = useMemo(() => sampleFor(lang), [lang]);
-  const parts = useMemo(() => splitWords(sample.text), [sample]);
-  let n = -1;
-  return (
-    <div className={`look-preview ${look.className}`} style={look.style} aria-hidden="true">
-      <span className="look-preview-tag">{t("Aperçu", "Preview")}</span>
-      <div className={`page ${settings.word_style === "line" ? "mark-line" : "mark-tint"}`} lang={sampleLang} dir={langInfo(sampleLang).rtl ? "rtl" : undefined}>
-        <p>
-          {parts.map((p, k) => {
-            if (k % 2 === 0) return p;
-            const st = sample.st[++n] ?? 4;
-            return (
-              <span key={k} className={`w s${st}`}>
-                {p}
-              </span>
-            );
-          })}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function ReadingPane() {
   const settings = useApp((s) => s.settings);
-  const setSetting = useApp((s) => s.setSetting);
-  const lang = useApp((s) => s.lang)();
-  const profile = readerProfile(settings, lang);
-  const size = profile.size;
+  const set = useApp((s) => s.setSetting);
+  function option(key: string, label: string, fallback: boolean, hint?: string) {
+    return (
+      <div className="set-row">
+        <div className="grow"><strong>{label}</strong>{hint && <span>{hint}</span>}</div>
+        <Switch label={label} on={settings[key] === undefined ? fallback : settings[key] === "1"}
+          onChange={(v) => void set(key, v ? "1" : "0")} />
+      </div>
+    );
+  }
   return (
     <>
-      <LookPreview />
-      <Section title={t("Lecture", "Reading")}>
+      <Section title={t("Au clic sur un mot", "When selecting a word")}>
         <div className="set-card">
-          {lang === "zh" && <ChineseStudyOptions />}
-          <div className="set-row set-stack">
-            <div className="grow">
-              <strong>{t("Mise en page", "Layout")}</strong>
-              <span>
-                {t(
-                  "Pages : le texte tient dans l'écran, on tourne la page avec les flèches (ou deux doigts sur le trackpad). Défilement : une longue page qu'on fait défiler.",
-                  "Pages: the text fits on the screen and you turn the page with the arrows (or two fingers on the trackpad). Scrolling: one long page you scroll through.",
-                )}
-              </span>
-            </div>
-            <LayoutPicker id="set" value={profile.layout} onChange={(v) => setSetting("reader_layout", v)} />
-          </div>
-          <div className="set-row set-stack">
-            <div className="grow">
-              <strong>{t("Police", "Font")}</strong>
-            </div>
-            <FontPicker id="set" lang={lang} value={profile.font.id} onChange={(v) => setSetting("read_font", v)} />
-          </div>
-          <div className="set-row set-stack">
-            <div className="grow">
-              <strong>{t("Couleur de la page", "Page color")}</strong>
-              <span>{t("« Auto » suit le thème de Milah. Le fond et le texte vont ensemble, pour bien se lire.", "“Auto” follows Milah's theme. Background and text come as a pair, so they stay easy to read.")}</span>
-            </div>
-            <PaperPicker id="set" value={profile.paper.id} onChange={(v) => setSetting("read_paper", v)} font={profile.font.stack} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Taille du texte", "Text size")}</strong>
-              <span>{langInfo(lang).name} · {size} px</span>
-            </div>
-            <input
-              className="range"
-              style={{ width: 220 }}
-              type="range"
-              min={SIZE_MIN}
-              max={SIZE_MAX}
-              value={size}
-              onChange={(e) => setSetting(profile.sizeKey, e.target.value)}
-              aria-label={t("Taille du texte", "Text size")}
-            />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Interligne", "Line spacing")}</strong>
-            </div>
-            <Segmented id="lh" value={String(profile.lineHeight)} onChange={(v) => setSetting("line_height", v)}
-              options={lineHeightOptions()} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Largeur des lignes", "Line width")}</strong>
-              <span>{t("Des lignes plus courtes se lisent plus facilement", "Shorter lines are easier to read")}</span>
-            </div>
-            <Segmented id="rw" value={profile.width} onChange={(v) => setSetting("read_width", v)} options={widthOptions()} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Marquage des mots", "Word highlighting")}</strong>
-              <span>{t("Teinte douce ou simple soulignement", "Soft tint or simple underline")}</span>
-            </div>
-            <Segmented
-              id="ws"
-              value={settings.word_style}
-              onChange={(v) => setSetting("word_style", v)}
-              options={[
-                { value: "tint", label: t("Teinte", "Tint") },
-                { value: "line", label: t("Soulignement", "Underline") },
-              ]}
-            />
-          </div>
-          <div className="set-row panel-choice">
-            <div className="grow">
-              <strong>{t("Panneau du mot", "Word panel")}</strong>
-              <span>
-                {t(
-                  `À droite du texte, ou flottant au-dessus du mot touché pour laisser tout l'écran au texte. « Auto » le fait flotter quand la fenêtre est étroite (écran de 13 pouces). Dans une leçon : ${isWindows ? "Ctrl+I" : "⌃⌘I"}.`,
-                  `On the right of the text, or floating above the word you tap to give the text the whole screen. “Auto” floats it when the window is narrow (13-inch screen). In a lesson: ${isWindows ? "Ctrl+I" : "⌃⌘I"}.`,
-                )}
-              </span>
-            </div>
-            <Segmented id="wp" value={profile.panel} onChange={(v) => setSetting("word_panel", v)} options={panelOptions()} />
-          </div>
+          {option("auto_sentence", t("Traduire la phrase", "Translate the sentence"), true)}
+          {option("auto_pronounce", t("Prononcer la sélection", "Pronounce the selection"), true,
+            t("Uniquement en pause.", "Only when playback is paused."))}
         </div>
       </Section>
-      <Section title={t("En lisant", "While reading")}>
+      <Section title={t("Progression et entraînement", "Progress and training")}>
         <div className="set-card">
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Flouter les mots connus", "Blur known words")}</strong>
-              <span>{t("Les mots nouveaux et en apprentissage restent lisibles.", "New words and words you’re learning stay clear.")}</span>
-            </div>
-            <Switch on={settings.blur_known_words === "1"} onChange={(v) => setSetting("blur_known_words", v ? "1" : "0")} label={t("Flouter les mots connus", "Blur known words")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Traductions sous les mots", "Translations below words")}</strong>
-              <span>{t("Cliquez sur un mot pour laisser sa traduction affichée dessous. Cliquez à nouveau pour la masquer.", "Click a word to keep its translation visible below it. Click again to hide it.")}</span>
-            </div>
-            <Switch on={settings.reader_inline_translations === "1"}
-              onChange={(v) => setSetting("reader_inline_translations", v ? "1" : "0")}
-              label={t("Traductions sous les mots", "Translations below words")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Avancer et reculer avec ← et →", "Seek with ← and →")}</strong>
-              <span>{t(
-                "Dans une leçon avec audio, ← recule de 3 secondes et → avance de 3 secondes. Dans une leçon de texte, les flèches passent d’un mot à l’autre.",
-                "In a lesson with audio, ← goes back 3 seconds and → goes forward 3 seconds. In text lessons, the arrows move between words.",
-              )}</span>
-            </div>
-            <Switch on={settings.arrow_seek === "1"} onChange={(v) => setSetting("arrow_seek", v ? "1" : "0")} label={t("Avancer et reculer avec les flèches", "Seek with arrow keys")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Terminer la page marque les mots bleus comme connus", "Finishing the page marks blue words as known")}</strong>
-              <span>{t("Le principe de LingQ : un mot lu sans être consulté est compris.", "The LingQ principle: a word you read without looking it up is understood.")}</span>
-            </div>
-            <Switch on={settings.finish_marks_known !== "0"} onChange={(v) => setSetting("finish_marks_known", v ? "1" : "0")} label={t("Marquer comme connus", "Mark as known")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Traduire automatiquement la phrase", "Translate the sentence automatically")}</strong>
-              <span>{t("Après chaque mot touché", "After each word you tap")}</span>
-            </div>
-            <Switch on={settings.auto_sentence !== "0"} onChange={(v) => setSetting("auto_sentence", v ? "1" : "0")} label={t("Traduire la phrase", "Translate the sentence")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Prononcer le mot touché", "Pronounce the word you tap")}</strong>
-              <span>{t("Et le passage surligné, seulement quand l'audio de la leçon est en pause", "And the highlighted passage, only while the lesson audio is paused")}</span>
-            </div>
-            <Switch on={settings.auto_pronounce !== "0"} onChange={(v) => setSetting("auto_pronounce", v ? "1" : "0")} label={t("Prononcer le mot touché", "Pronounce the word you tap")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Enregistrer l’audio des mots touchés", "Automatically save audio for tapped words")}</strong>
-              <span>{t("Ajoute l’extrait de la leçon à Entraînement.", "Saves the original lesson audio to Training.")}</span>
-            </div>
-            <Switch on={settings.auto_save_word_audio === "1"} onChange={(v) => setSetting("auto_save_word_audio", v ? "1" : "0")}
-              label={t("Enregistrer automatiquement l’audio des mots", "Automatically save word audio")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Lire les leçons sans audio", "Read text-only lessons aloud")}</strong>
-              <span>{t("Autorise la voix du système à lire la leçon avec la barre d’espace.", "Lets Space start the system voice on lessons without audio.")}</span>
-            </div>
-            <Switch on={settings.reader_read_aloud === "1"} onChange={(v) => setSetting("reader_read_aloud", v ? "1" : "0")}
-              label={t("Lire les leçons sans audio", "Read text-only lessons aloud")} />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Tourner les pages avec la lecture", "Turn pages with playback")}</strong>
-              <span>
-                {t(
-                  "Quand l'audio ou la voix passe à la page suivante, la page tourne avec. Désactivé : la page reste où vous lisez et la lecture continue ; « Y aller » vous ramène à la lanterne.",
-                  "When the audio or the voice moves on to the next page, the page turns with it. Off: the page stays where you're reading while playback goes on; “Go there” brings you back to the lantern.",
-                )}
-              </span>
-            </div>
-            <Switch on={settings.auto_turn !== "0"} onChange={(v) => setSetting("auto_turn", v ? "1" : "0")} label={t("Tourner les pages avec la lecture", "Turn pages with playback")} />
-          </div>
+          {option("finish_marks_known", t("Marquer les mots bleus comme connus en fin de page", "Mark blue words as known on page completion"), true)}
+          {option("auto_save_word_audio", t("Enregistrer les extraits audio", "Save word audio to Training"), false,
+            t("Au clic sur un mot dans une leçon audio.", "Saves a clip when you select a word in an audio lesson."))}
+          {settings.auto_save_word_audio === "1" && option("auto_save_more_word_audio",
+            t("Garder plusieurs extraits par mot", "Keep multiple clips per word"), false)}
         </div>
       </Section>
+      <p className="set-reader-tip">{t("Dans une leçon, ouvrez Aa pour régler la page, les aides et la lecture audio.",
+        "Open Aa in a lesson for page layout, study aids and playback.")}</p>
     </>
   );
 }
@@ -845,21 +665,13 @@ function DiscoverPane() {
   const forms = count(estimate.forms, "mot connu", "mots connus", "known word", "known words");
   return (
     <Section
-      note={t(
-        "Milah regarde ce que publient des chaînes, des podcasts et des journaux choisis pour vos langues, et vous le propose dans Découvrir. Il lit seulement des listes publiques, sans rien envoyer de personnel ; une vidéo ou un épisode n'est téléchargé que si vous en faites une leçon.",
-        "Milah looks at what channels, podcasts and newspapers chosen for your languages publish, and suggests it in Discover. It only reads public lists and sends nothing personal; a video or an episode is downloaded only if you make it a lesson.",
-      )}
+      note={t("Seules les listes publiques sont consultées en arrière-plan.", "Background refresh checks public feeds only.")}
     >
       <div className="set-card">
         <div className="set-row">
           <div className="grow">
-            <strong>{t("Chercher de nouvelles leçons en arrière-plan", "Look for new lessons in the background")}</strong>
-            <span>
-              {t(
-                "Les actualités toutes les trois heures, les chaînes et les podcasts deux fois par jour, les chansons chaque jour. Sinon, seulement quand vous touchez « Actualiser » dans Découvrir.",
-                "News every three hours, channels and podcasts twice a day, songs once a day. Otherwise, only when you tap “Refresh” in Discover.",
-              )}
-            </span>
+            <strong>{t("Actualisation en arrière-plan", "Background refresh")}</strong>
+            <span>{t("Désactivez pour actualiser manuellement dans Découvrir.", "Turn off to refresh manually in Discover.")}</span>
           </div>
           <Switch on={auto} onChange={(v) => setSetting("discover_auto", v ? "1" : "0")} label={t("Chercher en arrière-plan", "Look in the background")} />
         </div>
