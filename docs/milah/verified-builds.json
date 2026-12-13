@@ -386,5 +386,16 @@
       "index-BJltLvze.css"
     ],
     "evidence": "Canonical macOS app with streamlined Settings, Reader, Discover, typed practice and Milah branding. Verified strict deep codesign, Info.plist, bundle ID, executable timestamp, SHA-256, milah-whisper sidecar and embedded production entry assets plus Discover-CP1aboT9.js, Reader-CyAtIvTk.js, Settings-_WVSlHhv.js. Reopened the previously running canonical app in the background with the default Milah profile. Process verified."
+  },
+  {
+    "revision": "47e08295abd6ef51a8a0a3f59b75c3e12567c17e",
+    "sha256": "646c24cdb68a6128714ba2b4c42ad19264e9f675831454fe422adeb624d3dd4e",
+    "executableModifiedAt": "2026-12-13T04:27:11.485Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-DwF1ancp.js",
+      "index-BMJZ_VRu.css"
+    ],
+    "evidence": "Canonical Milah.app (110.58 MiB) packages English-only UI (removed English/French interface switchers in Onboarding and Settings while preserving all learning languages), streamlined 4-step Onboarding with direct ChatGPT Plus (Recommended) vs Local On-Device Model setup, clear AI setup & always-visible ChatGPT sign-in in Settings > AI & models, Liquid Glass profile avatars (Monogram, Glass, Prism, Mist + Photo with backward-compatible legacy mapping), unified Liquid Glass styling across Settings grouped cards, secondary views, Guided Tour, and Guide (removing legacy amber glow variables and .btn.glow), and GitHub/app cleanup of Umbra/Lumen remnants (README.md, THIRD_PARTY_LICENSES.md, changelog.json, About, Windows CI). Verified strict deep codesign, Info.plist, bundle ID, executable timestamp, SHA-256, embedded entry/chunk assets (index-DwF1ancp.js, index-BMJZ_VRu.css, Onboarding-xRx3L4h2.js, Settings-By8csqGI.js, Reader-C5FYLLQ5.js), 17/17 JS tests, 4/4 Rust tests, and whitespace check. Reopened in the background on the default profile."
   }
 ]
