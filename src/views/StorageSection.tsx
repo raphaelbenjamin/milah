@@ -152,7 +152,7 @@ function LightenCard({ usage, quality }: { usage: MediaUsage | null; quality: Me
                 )}
               </span>
             </div>
-            <button className="btn sm primary glow" onClick={() => void lighten()}>
+            <button className="btn sm primary" onClick={() => void lighten()}>
               {t("Alléger", "Lighten")}
             </button>
           </motion.div>

@@ -576,7 +576,7 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
   if (lesson) {
     action = (
       <button
-        className="btn primary lg glow pv-make"
+        className="btn primary lg pv-make"
         onClick={() => {
           onClose();
           openLesson(lesson);
@@ -612,7 +612,7 @@ function PreviewPanel({ item, onClose }: { item: Previewable; onClose(): void })
             </div>
           </div>
         )}
-        <button className="btn primary lg glow pv-make" disabled={blocked} onClick={() => (job?.status === "error" ? retry(item.key) : make())}>
+        <button className="btn primary lg pv-make" disabled={blocked} onClick={() => (job?.status === "error" ? retry(item.key) : make())}>
           <Icon name={job?.status === "error" ? "refresh" : "sparkle"} size={17} />
           {job?.status === "error" ? t("Réessayer", "Try again") : t("En faire une leçon", "Make it a lesson")}
         </button>

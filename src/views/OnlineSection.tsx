@@ -460,10 +460,27 @@ function OnlineFeatureSettings() {
   const p = st.provider;
   const chatgptProvider = st.on && p.id === "chatgpt";
   const batchPreload = settings.translation_preload_engine === "chatgpt";
-  const showAccount = batchPreload || st.explain || settings.online_deep_explain_engine === "chatgpt" || chatgptProvider || !!settings.online_key_chatgpt;
-  const chatgpt = useChatGptControls(showAccount, chatgptProvider && st.words);
+  const chatgpt = useChatGptControls(true, chatgptProvider && st.words);
   const online = useOnlineControls(p);
   const saved = p.id === "custom" ? !!settings.online_url?.trim() : !!settings[p.keySetting]?.trim();
+  const chatgptReady = !!settings.online_key_chatgpt;
+  const allUsingChatGpt =
+    chatgptProvider &&
+    st.words &&
+    st.chat &&
+    batchPreload &&
+    st.explain &&
+    settings.online_deep_explain_engine === "chatgpt";
+
+  const useChatGptEverywhere = () => {
+    void setSetting("online_provider", "chatgpt");
+    void setSetting("online_translation_engine", "provider");
+    void setSetting("online_chat_engine", "provider");
+    void setSetting("translation_preload_engine", "chatgpt");
+    void setSetting("online_explain_engine", "chatgpt");
+    void setSetting("online_deep_explain_engine", "chatgpt");
+  };
+
   const local = t("Modèle local", "Local model");
   const provider = t(`Fournisseur · ${p.name}`, `Provider · ${p.name}`);
   const roles = [
@@ -480,7 +497,7 @@ function OnlineFeatureSettings() {
       key: "translation_preload_engine",
       modelKey: "online_model_chatgpt_preload",
       title: t("Préchargement des traductions", "Translation preload"),
-      description: t("Mots nouveaux et en apprentissage.", "New and Learning words."),
+      description: t("Mots nouveaux et en apprentissage.", "Pre-translates New and Learning words in a chapter."),
       value: batchPreload ? "chatgpt" : "local",
       remote: "chatgpt",
       label: "ChatGPT",
@@ -489,7 +506,7 @@ function OnlineFeatureSettings() {
       key: "online_chat_engine",
       modelKey: "online_model_chatgpt_chat",
       title: t("Chat et simplification", "Chat and simplification"),
-      description: t("Conversations et réécriture des leçons.", "Conversations and lesson rewrites."),
+      description: t("Conversations et réécriture des leçons.", "Reader Chat conversations and lesson rewrites."),
       value: st.chat ? "provider" : "local",
       remote: "provider",
       label: provider,
@@ -499,15 +516,48 @@ function OnlineFeatureSettings() {
       return {
         key: keys.engine, modelKey: keys.model, value: engine, remote: "chatgpt", label: "ChatGPT",
         title: t(`Tuteur · ${tutorDepthLabel(depth)}`, `Tutor · ${tutorDepthLabel(depth)}`),
-        description: "",
+        description: depth === "quick"
+          ? "Short contextual insight shown when you inspect a word."
+          : "Deeper forms, related words, and usage patterns on demand.",
       };
     }),
   ];
 
+  const usingOtherProvider = st.on && !chatgptProvider;
+
   return (
     <>
+      <section className="set-section" id="ai-chatgpt-account">
+        <div className="ai-section-head">
+          <h3>ChatGPT Plus or Pro</h3>
+          <span className="ai-rec-badge">Recommended</span>
+        </div>
+        <p>
+          Recommended for the sharpest contextual translations, Word Tutor insights, and fast chapter preloading. Sign in with your existing ChatGPT Plus or Pro subscription—no API key needed. Prefer staying offline? Download a free local model below.
+        </p>
+        <div className="set-card">
+          <div className="set-row">
+            {chatgpt.account}
+          </div>
+          {chatgptReady && !allUsingChatGpt && (
+            <div className="set-row">
+              <div className="grow">
+                <strong>Use ChatGPT for every AI feature</strong>
+                <span>Routes instant translation, chapter preloading, Word Tutor, and Chat to your connected ChatGPT plan.</span>
+              </div>
+              <button type="button" className="btn sm soft" onClick={useChatGptEverywhere}>
+                Apply to all
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
       <section className="set-section">
         <h3>{t("IA par fonction", "AI by feature")}</h3>
+        <p>
+          Choose whether each feature uses your connected ChatGPT plan, another online provider, or a downloaded local model on this Mac.
+        </p>
         <div className="set-card">
           {roles.map(({ key, modelKey, title, description, value, remote, label }) => (
             <div className="set-row ai-route ai-feature-row" key={key}>
@@ -527,60 +577,52 @@ function OnlineFeatureSettings() {
             </div>
           ))}
         </div>
-        <p>{t("Réglez le préchargement dans le lecteur sous Outils IA.", "Choose when and how much to preload in the reader’s AI tools.")}</p>
-        {(batchPreload || st.explain || settings.online_deep_explain_engine === "chatgpt") && (
-          <p>{t("ChatGPT reçoit les mots sélectionnés et leurs phrases de contexte.",
-            "ChatGPT receives selected words and their surrounding sentences.")}</p>
-        )}
+        <p className="ai-footnote">
+          Adjust preload triggers and page counts inside the Reader’s AI tools menu. Online features send only the selected words and their surrounding sentences.
+        </p>
       </section>
 
-      {showAccount && (
-        <section className="set-section" id="ai-chatgpt-account">
-          <h3>{t("Compte ChatGPT", "ChatGPT account")}</h3>
+      <details className="model-details" open={usingOtherProvider}>
+        <summary>Other online providers &amp; local servers</summary>
+        <section className="set-section">
+          <p>
+            Optionally connect an API key (DeepSeek, Gemini, NVIDIA, Mistral, OpenAI API, Claude, OpenRouter) or a local server (Ollama, LM Studio) for instant translations and Chat.
+          </p>
           <div className="set-card">
             <div className="set-row">
-              {chatgpt.account}
+              <label htmlFor="online-provider" className="grow">
+                <strong>{t("Fournisseur", "Provider")}</strong>
+                <span>{p.note}</span>
+              </label>
+              <select id="online-provider" className="select" value={p.id} onChange={(e) => void setSetting("online_provider", e.target.value)}>
+                {onlineProviders().map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
             </div>
-          </div>
-        </section>
-      )}
-
-      {st.on && (
-        <section className="set-section">
-          <h3>{t("Fournisseur en ligne", "Online provider")}</h3>
-          <div className="set-row">
-            <label htmlFor="online-provider" className="grow">
-              <strong>{t("Fournisseur", "Provider")}</strong>
-              <span>{p.note}</span>
-            </label>
-            <select id="online-provider" className="select" value={p.id} onChange={(e) => void setSetting("online_provider", e.target.value)}>
-              {onlineProviders().map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-            </select>
-          </div>
-          {!chatgptProvider && (
-            <div className="set-card">
-              <div className="set-row">
-                <div className="grow">
-                  <strong>{p.name}</strong>
-                  <span>{p.about}</span>
+            {!chatgptProvider && (
+              <>
+                <div className="set-row">
+                  <div className="grow">
+                    <strong>{p.name}</strong>
+                    <span>{p.about}</span>
+                  </div>
+                  {online.modelControl(t("Modèle partagé", "Shared model"))}
+                  {saved && p.id !== "gemini" && (
+                    <button className="btn sm ghost" onClick={() => {
+                      void setSetting(p.keySetting, "");
+                      if (p.id === "custom") void setSetting("online_url", "");
+                    }}>
+                      {p.id === "custom" ? t("Oublier ce serveur", "Forget this server") : t("Retirer la clé", "Remove the key")}
+                    </button>
+                  )}
                 </div>
-                {online.modelControl(t("Modèle partagé", "Shared model"))}
-                {saved && p.id !== "gemini" && (
-                  <button className="btn sm ghost" onClick={() => {
-                    void setSetting(p.keySetting, "");
-                    if (p.id === "custom") void setSetting("online_url", "");
-                  }}>
-                    {p.id === "custom" ? t("Oublier ce serveur", "Forget this server") : t("Retirer la clé", "Remove the key")}
-                  </button>
-                )}
-              </div>
-              <div className="set-row">
-                {online.account}
-              </div>
-            </div>
-          )}
+                <div className="set-row">
+                  {online.account}
+                </div>
+              </>
+            )}
+          </div>
         </section>
-      )}
+      </details>
     </>
   );
 }

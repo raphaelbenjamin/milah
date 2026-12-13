@@ -129,6 +129,13 @@
   --accent-hover: var(--milah-accent-hover);
   --accent-soft: var(--milah-accent-soft);
   --on-accent: var(--milah-accent-ink);
+  /* Harmonize legacy warm-amber tokens onto the serene Liquid Glass accent */
+  --light: var(--milah-accent);
+  --light-strong: var(--milah-accent);
+  --light-soft: var(--milah-accent-soft);
+  --light-veil: var(--milah-accent-soft);
+  --flame-top: var(--milah-accent);
+  --on-light: var(--milah-accent-ink);
   --dock-clearance: var(--milah-dock-clearance);
   --font-ui: var(--milah-font);
   --font-display: var(--milah-font);
@@ -3307,8 +3314,300 @@
   }
 }
 
-[data-reduce-transparency="1"] .app.immersive .look-pop:is(.reader-preferences, .page-ai-pop) {
+[data-reduce-transparency="1"] .app.immersive .look-pop:is(.reader-preferences, .page-ai-pop),
+[data-reduce-transparency="1"] .tour-card {
   background: var(--milah-surface);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+/* ==========================================================================
+   Unified Cross-Page Polish: Settings, Profile, Secondary Headers, Tour & Guide
+   ========================================================================== */
+
+/* Match legacy .page-head (Discover, Playlists, LightningCards) to MilahPageHeader */
+.app.immersive .page-head {
+  align-items: flex-end;
+  gap: 20px;
+  margin-bottom: 24px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.app.immersive .page-head h1 {
+  font-family: var(--milah-font);
+  font-size: clamp(26px, 2.5vw, 32px);
+  font-weight: 680;
+  line-height: 1.12;
+  letter-spacing: -0.032em;
+  color: var(--milah-ink);
+}
+
+.app.immersive .page-head p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--milah-ink-secondary);
+}
+
+/* macOS System Settings grouped cards & sidebar cohesion */
+.app.immersive .settings-shell .set-nav {
+  background: var(--milah-canvas);
+  border-right: 1px solid var(--milah-hairline);
+}
+
+.app.immersive .set-nav-item {
+  border-radius: 9px;
+  color: var(--milah-ink);
+  font-weight: 500;
+  transition: background-color 140ms var(--milah-ease), color 140ms var(--milah-ease);
+}
+
+.app.immersive .set-nav-item > svg {
+  color: var(--milah-ink-secondary);
+}
+
+.app.immersive .set-nav-item.on {
+  background: var(--milah-selected-pill);
+  color: var(--milah-ink);
+  font-weight: 600;
+}
+
+.app.immersive .set-nav-item.on > svg {
+  color: var(--milah-accent);
+}
+
+.app.immersive .set-badge.busy,
+.app.immersive .set-badge.warn,
+.app.immersive .set-badge.light {
+  background: var(--milah-accent);
+  box-shadow: none;
+}
+
+.app.immersive .set-pane-head h2 {
+  font-family: var(--milah-font);
+  font-size: clamp(24px, 2.2vw, 28px);
+  font-weight: 670;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  color: var(--milah-ink);
+}
+
+.app.immersive .settings-topics {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 22px;
+  border-radius: 10px;
+  background: var(--milah-surface-subtle);
+  border: 1px solid var(--milah-hairline);
+  border-bottom: 1px solid var(--milah-hairline);
+}
+
+.app.immersive .settings-topics button {
+  padding: 5px 12px;
+  border-radius: 7px;
+  font: 520 12.5px / 1.3 var(--milah-font);
+  color: var(--milah-ink-secondary);
+  transition: background-color 140ms var(--milah-ease), color 140ms var(--milah-ease);
+}
+
+.app.immersive .settings-topics button:hover {
+  background: var(--milah-surface-hover);
+  color: var(--milah-ink);
+}
+
+.app.immersive .settings-topics button[aria-pressed="true"] {
+  background: var(--milah-surface);
+  color: var(--milah-ink);
+  font-weight: 580;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 0.5px var(--milah-hairline);
+}
+
+.app.immersive .set-section > h3 {
+  font-family: var(--milah-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--milah-ink-secondary);
+  margin: 0 0 6px 4px;
+}
+
+.app.immersive .set-section > p {
+  margin: 0 0 10px 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--milah-ink-secondary);
+}
+
+/* Restore crisp grouped macOS Settings cards */
+.app.immersive .set-section > .set-card,
+.app.immersive .set-card {
+  background: var(--milah-surface);
+  border: 1px solid var(--milah-hairline);
+  border-radius: 12px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.app.immersive .set-card > .set-row {
+  padding: 13px 16px;
+  min-height: 52px;
+  border-top: 1px solid var(--milah-hairline);
+}
+
+.app.immersive .set-card > .set-row:first-child {
+  border-top: 0;
+}
+
+.app.immersive .set-section > h3 + .set-card {
+  margin-top: 6px;
+}
+
+.app.immersive .ai-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px 4px;
+}
+
+.app.immersive .ai-section-head h3 {
+  margin: 0;
+  font-family: var(--milah-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--milah-ink-secondary);
+}
+
+.app.immersive .ai-rec-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--milah-accent-soft);
+  color: var(--milah-accent);
+}
+
+.app.immersive .ai-footnote {
+  margin: 10px 0 0 4px !important;
+  font-size: 12.5px !important;
+  color: var(--milah-ink-secondary);
+}
+
+.settings-shell :is(.model-details, .library-copy) > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--milah-hairline);
+  background: var(--milah-surface);
+  font: 560 13.5px / 1.3 var(--milah-font);
+  color: var(--milah-ink);
+  cursor: pointer;
+  transition: background-color 140ms var(--milah-ease), border-color 140ms var(--milah-ease);
+}
+
+.settings-shell :is(.model-details, .library-copy) > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-shell :is(.model-details, .library-copy) > summary:hover {
+  background: var(--milah-surface-subtle);
+  border-color: var(--milah-hairline-strong);
+}
+
+.settings-shell .model-details {
+  margin-bottom: 24px;
+}
+
+.settings-shell .model-details[open] > summary {
+  margin-bottom: 16px;
+}
+
+.settings-shell .model-details-status {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--milah-ink-secondary);
+}
+
+/* Liquid Glass Profile Avatars */
+.avatar {
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.45), 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.app.immersive .me-avatar-card {
+  padding: 14px 16px 12px;
+}
+
+.app.immersive .me-avatar-opt.on > .avatar {
+  box-shadow: 0 0 0 2px var(--milah-surface), 0 0 0 4px var(--milah-accent);
+}
+
+.app.immersive .me-avatar-ring {
+  background: var(--milah-surface-subtle);
+}
+
+/* Liquid Glass Guided Tour & Guide Chrome */
+.tour-card {
+  background: var(--milah-glass-strong);
+  border: 1px solid var(--milah-hairline);
+  box-shadow: var(--milah-glass-shadow);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  font-family: var(--milah-font);
+}
+
+.tour-ring {
+  box-shadow: 0 0 0 1.5px var(--milah-accent), 0 0 18px 2px var(--milah-accent-soft);
+}
+
+.tour-hole.wait::after {
+  border-color: var(--milah-accent);
+}
+
+.tour-chapter .num {
+  background: var(--milah-accent);
+  color: var(--milah-accent-ink);
+}
+
+.tour-chap i.done {
+  background: color-mix(in srgb, var(--milah-accent) 45%, transparent);
+}
+
+.tour-chap i b {
+  background: var(--milah-accent);
+  box-shadow: none;
+}
+
+.tour-text h3 {
+  font-family: var(--milah-font);
+  font-weight: 660;
+  letter-spacing: -0.028em;
+}
+
+.g-gain {
+  color: var(--milah-accent);
+  text-shadow: none;
+}
+
+.g-track i {
+  background: var(--milah-accent);
+  box-shadow: none;
+}
+
+/* Clean Chat sidebar alignment with Settings sidebar */
+.app.immersive .chat-side {
+  background: var(--milah-canvas);
+  border-right: 1px solid var(--milah-hairline);
+}
+
+.app.immersive .chat-item.on {
+  background: var(--milah-selected-pill);
 }

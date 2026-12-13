@@ -387,7 +387,7 @@ fn resolve_lesson_glosses(
     tokens: &[Token],
     settings: &HashMap<String, String>,
 ) -> (HashMap<usize, ResolvedGloss>, usize) {
-    let native = if settings.get("ui_lang").map(String::as_str) == Some("fr") { "fr" } else { "en" };
+    let native = "en";
     let has_dict = dicts.map(|d| d.available(lang)).unwrap_or(false);
     if tcache.is_empty() && !has_dict {
         return (HashMap::new(), 0);

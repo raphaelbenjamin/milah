@@ -206,7 +206,7 @@ export function Sidebar() {
       </nav>
 
       <div style={{ padding: "16px 12px 0" }}>
-        <button className="btn primary glow" style={{ width: "100%" }} onClick={() => openImport()} data-tour="import">
+        <button className="btn primary" style={{ width: "100%" }} onClick={() => openImport()} data-tour="import">
           <Icon name="plus" size={16} stroke={2} />
           {t("Importer", "Import")}
         </button>

@@ -1,8 +1,4 @@
-# Milah sur un vrai Windows (à la demande, onglet « Actions » du dépôt) : les tests,
-# dont ceux propres à Windows (Media Foundation, manifeste de la voix, registre, nuages),
-# puis l'installateur compilé par les outils de Microsoft, sans signature de mise à jour
-# (la clé ne quitte jamais le Mac). La version publiée, elle, est compilée sur le Mac
-# (scripts/build-windows.mjs).
+# On-demand Windows build and test workflow for Milah.
 name: Windows
 
 on:
@@ -22,10 +18,9 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      # Vulkan (l'IA sur la carte graphique) : en-têtes, glslc et SPIR-V du SDK officiel.
-      # Sa bibliothèque vulkan-1.lib est remplacée par une bibliothèque vide, comme dans
-      # scripts/build-windows.mjs : Lumen fournit lui-même les fonctions de Vulkan qu'il
-      # appelle et n'ouvre vulkan-1.dll que si elle est là (src-tauri/src/vulkan.rs).
+      # Vulkan headers, glslc, and SPIR-V from the official SDK.
+      # vulkan-1.lib is replaced with an empty archive because Milah resolves Vulkan
+      # symbols dynamically at runtime when vulkan-1.dll is present (src-tauri/src/vulkan.rs).
       - name: Vulkan
         env:
           VULKAN_VERSION: 1.4.357.0
@@ -37,14 +32,14 @@ jobs:
           Add-Content $env:GITHUB_ENV "VULKAN_SDK=$sdk"
           Add-Content $env:GITHUB_PATH "$sdk\bin"
 
-      - name: Dépendances
+      - name: Dependencies
         run: npm ci
 
       - name: Tests
         working-directory: src-tauri
         run: cargo test --lib --release
 
-      - name: Installateur
+      - name: Installer
         shell: bash
         run: |
           node scripts/build-sidecar.mjs

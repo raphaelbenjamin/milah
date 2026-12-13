@@ -246,9 +246,9 @@ export const roles = (): Role[] => [
   {
     kind: "llm",
     icon: "sparkle",
-    name: t("Le traducteur", "The translator"),
-    model: "Qwen3.5",
-    what: t("Le sens de chaque mot dans sa phrase, et le chat.", "What each word means in its sentence, and the chat."),
+    name: t("Le traducteur", "Contextual AI"),
+    model: "ChatGPT Plus or Qwen3.5",
+    what: t("Le sens de chaque mot dans sa phrase, et le chat.", "Contextual word meanings, Word Tutor insights, and Reader Chat."),
     ready: t("Prêt", "Ready"),
     optional: false,
   },
@@ -347,21 +347,18 @@ const cards = (): Card[] => [
     ),
   },
   {
-    title: t("Écoutez, la lanterne suit", "Listen, the lantern follows"),
-    body: t(
-      "Un halo glisse sur chaque mot prononcé : vous lisez et vous entendez en même temps. Importez un livre, un article, un podcast ou une vidéo YouTube, Milah en fait une leçon.",
-      "A halo glides over each spoken word, so you read and hear at the same time. Import a book, an article, a podcast or a YouTube video, and Milah turns it into a lesson.",
-    ),
+    title: "Listen as you read",
+    body: "Each spoken word highlights in sync with the audio so you read and listen together. Import a book, an article, a podcast, or a YouTube video—Milah turns it into a lesson.",
   },
   {
-    title: t("Modèles locaux", "Local models"),
+    title: t("Modèles d’IA", "AI models: ChatGPT Plus & local"),
     body: t(
-      "Une fois téléchargé, un modèle local peut traduire et expliquer le texte sans connexion.",
-      "After a download, a local model can translate and explain text offline.",
+      "Connectez votre abonnement ChatGPT Plus ou téléchargez un modèle local.",
+      "Connect a ChatGPT Plus or Pro subscription (recommended) for the sharpest contextual meanings and Tutor insights, or download a free local model to work completely offline.",
     ),
     note: t(
-      "Léger, Équilibré ou Maximum : c'est la taille du traducteur. Plus il est grand, plus il est fin, mais plus il pèse et demande de mémoire.",
-      "Light, Balanced or Maximum is the size of the translator. The bigger it is, the finer it gets, but the more space and memory it needs.",
+      "Vous pouvez aussi connecter vos propres clés API ou changer de moteur par fonction.",
+      "You can mix and match engines per feature—or add other API providers—anytime in Settings → AI & models.",
     ),
   },
 ];

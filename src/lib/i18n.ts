@@ -1,50 +1,41 @@
 /**
- * Langue de l'interface : français ou anglais (réglage `ui_lang`). Elle décide
- * aussi de la langue des traductions de l'IA, du chat et des dictionnaires.
- *
- * Chaque texte visible s'écrit dans les deux langues, côte à côte :
- *   t("Terminer la page", "Finish page")
- * Le texte reste à sa place dans le code, et une traduction oubliée se voit.
- * Changer de langue remonte toute l'interface (clé de `App`) : les textes
- * calculés au rendu suffisent, pas besoin d'abonnement.
+ * Milah uses English for all interface copy, menus, dictionaries, and AI explanations.
+ * The `t(_fr, en)` / `pick(...)` helpers remain as lightweight pass-throughs so
+ * existing call sites stay intact without an interface language switcher.
  */
 import { forPc } from "./platform";
 
-export type UiLang = "fr" | "en";
-
-let current: UiLang = typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en";
+export type UiLang = "en";
 
 export function uiLang(): UiLang {
-  return current;
+  return "en";
 }
 
 export function isEn(): boolean {
-  return current === "en";
+  return true;
 }
 
-export function setUiLang(l: UiLang) {
-  current = l;
-  document.documentElement.lang = l;
+export function setUiLang(_l?: string) {
+  if (typeof document !== "undefined") document.documentElement.lang = "en";
 }
 
-/** Texte de l'interface dans la langue choisie (sous Windows, « ce Mac » y devient « ce PC »). */
-export function t(fr: string, en: string): string {
-  return forPc(current === "en" ? en : fr);
+/** Interface text in English (adapting "this Mac" on Windows). */
+export function t(_fr: string, en: string): string {
+  return forPc(en);
 }
 
-/** Mot accordé au nombre (en français, 0 et 1 restent au singulier). */
-export function pick(n: number, frOne: string, frMany: string, enOne: string, enMany: string): string {
-  return current === "en" ? (n === 1 ? enOne : enMany) : n > 1 ? frMany : frOne;
+/** Singular/plural English word helper. */
+export function pick(n: number, _frOne: string, _frMany: string, enOne: string, enMany: string): string {
+  return n === 1 ? enOne : enMany;
 }
 
-/** Nombre suivi de son nom accordé : count(3, "leçon", "leçons", "lesson", "lessons") → « 3 leçons ». */
+/** Formatted count + English noun: count(3, ..., "lesson", "lessons") -> "3 lessons". */
 export function count(n: number, frOne: string, frMany: string, enOne: string, enMany: string): string {
   return `${formatNumber(n)} ${pick(n, frOne, frMany, enOne, enMany)}`;
 }
 
-/** Locale des dates et des nombres (anglais : celle du Mac si elle est anglaise, « en-GB » par exemple). */
+/** English locale for dates and numbers (respecting system English variant such as en-GB). */
 export function locale(): string {
-  if (current === "fr") return "fr-FR";
   const nav = typeof navigator !== "undefined" ? navigator.language : "";
   return nav && nav.toLowerCase().startsWith("en") ? nav : "en-US";
 }
@@ -53,12 +44,6 @@ export function formatNumber(n: number): string {
   return n.toLocaleString(locale());
 }
 
-/** Langue proposée au premier lancement : celle du Mac (français ou anglais, sinon anglais). */
 export function systemUiLang(): UiLang {
-  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language];
-  for (const p of prefs) {
-    const c = (p || "").slice(0, 2).toLowerCase();
-    if (c === "fr" || c === "en") return c;
-  }
   return "en";
 }

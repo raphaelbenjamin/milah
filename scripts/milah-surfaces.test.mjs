@@ -17,6 +17,7 @@ test("settings routes, reader controls, discovery and recall render independentl
     const { useApp } = await load("lib/store.ts");
     const { setUiLang } = await load("lib/i18n.ts");
     const { Settings } = await load("views/Settings.tsx");
+    const { Onboarding } = await load("views/Onboarding.tsx");
     const { DisplayMenu } = await load("views/reader/Display.tsx");
     const { DiscoverView } = await load("views/Discover.tsx");
     const { ChatThread } = await load("views/chat/ChatThread.tsx");
@@ -28,16 +29,31 @@ test("settings routes, reader controls, discovery and recall render independentl
     delete globalThis.document;
     // Zustand SSR reads the initial snapshot. Only mutate these test-local stores.
     Object.assign(useApp.getInitialState(), { settings: { ...useApp.getState().settings, ui_lang: "en", lang: "fr", langs: "fr,he,zh" } });
+    const onboardingHtml = render(Onboarding);
+    assert.match(onboardingHtml, /Get started/);
+    assert.doesNotMatch(onboardingHtml, /Français|Interface language|\b(?:Lumen|Umbra)\b/i);
     for (const settingsTab of ["general", "reading", "langs", "voice", "discover", "podcasts", "videos", "lingq", "ai", "backup", "storage", "about", "profile"]) {
       Object.assign(useApp.getInitialState(), { settingsTab });
       const html = render(Settings);
       assert.equal(html.match(/role="tab"/g)?.length, 7, settingsTab);
-      assert.doesNotMatch(html, /\b(?:Lumen|Umbra)\b/i);
+      assert.doesNotMatch(html, /\b(?:Lumen|Umbra|Ulysse Rives)\b/i);
+      if (settingsTab === "general") {
+        assert.doesNotMatch(html, /Interface language|Français/);
+      }
+      if (settingsTab === "profile") {
+        assert.match(html, /Monogram/);
+        assert.match(html, /Glass/);
+        assert.match(html, /Prism/);
+        assert.match(html, /Mist/);
+        assert.doesNotMatch(html, /Another light|\b(?:Dawn|Halo|Aurora|Night)\b/);
+      }
       if (settingsTab === "reading") {
         assert.match(html, /Translate the sentence/);
         assert.doesNotMatch(html, /type="range"|Page color/);
       }
       if (settingsTab === "ai") {
+        assert.match(html, /ChatGPT Plus or Pro/);
+        assert.match(html, /Recommended/);
         assert.match(html, /Tutor · Insight/);
         assert.match(html, /Tutor · Explore/);
         assert.doesNotMatch(html, /Pages ahead/);

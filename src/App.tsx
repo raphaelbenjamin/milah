@@ -10,7 +10,7 @@ import { Orb, Toasts } from "./components/ui";
 import { api, isTauri } from "./lib/api";
 import { MEDIA_EXT, TEXT_EXT, extOf } from "./lib/importers";
 import { startBackupEvents } from "./lib/backup";
-import { setUiLang, t, type UiLang } from "./lib/i18n";
+import { setUiLang, t } from "./lib/i18n";
 import { usePreview } from "./lib/preview";
 import { useMenu, useAppMenu, useWindowsKeys } from "./lib/menu";
 import { isMobile, playableCodecs } from "./lib/platform";
@@ -145,8 +145,7 @@ export function App() {
   const view = useApp((s) => s.view);
   const onboarded = useApp((s) => s.settings.onboarded);
   const replay = useApp((s) => s.replay);
-  const ui = useApp((s) => s.settings.ui_lang) as UiLang;
-  if (ui) setUiLang(ui);
+  setUiLang("en");
   const [failed, setFailed] = useState<string | null>(null);
   const compact = useCompact();
   useEffect(() => {
@@ -218,7 +217,7 @@ export function App() {
     );
   } else {
     body = (
-      <div key={ui} className={`app immersive ${compact ? "compact" : ""}`}>
+      <div className={`app immersive ${compact ? "compact" : ""}`}>
         <main className="main immersive-main">
           <div className="milah-route" data-view={view}>
             <Suspense fallback={<div className="milah-boot-canvas"><Orb size={22} /></div>}>

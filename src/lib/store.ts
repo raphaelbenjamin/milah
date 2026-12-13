@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, errorText } from "./api";
-import { formatNumber as fmtNumber, locale, setUiLang, systemUiLang, t, type UiLang } from "./i18n";
+import { formatNumber as fmtNumber, locale, setUiLang, t, type UiLang } from "./i18n";
 import type { AppInfo, DiscoverItem, DownloadEvent, LangCode, ModelRow, Streak } from "./types";
 import { LOOK_DEFAULTS } from "./reading";
 import { STARTERS, starterCollection } from "./langs";
@@ -30,7 +30,7 @@ export interface DownloadState {
 
 export const DEFAULTS: Record<string, string> = {
   // langue de l'interface, des traductions et du chat ("fr" ou "en", choisie au premier lancement)
-  ui_lang: "",
+  ui_lang: "en",
   theme: "system",
   // affichage des leçons : mise en page (pages par défaut), police, taille, couleur de la page…
   ...LOOK_DEFAULTS,
@@ -276,12 +276,10 @@ export const useApp = create<AppStore>((set, get) => ({
 
   async init() {
     const [info, settings] = await Promise.all([api().appInfo(), api().settingsGet()]);
-    // langue de l'interface : celle du Mac au premier lancement ; le français pour
-    // ceux qui utilisaient Milah avant que l'anglais n'existe
-    const ui = (settings.ui_lang || (settings.onboarded ? "fr" : systemUiLang())) as UiLang;
+    const ui: UiLang = "en";
     setUiLang(ui);
     set({ info, settings: { ...DEFAULTS, ...settings, ui_lang: ui }, ready: true });
-    // la lecture en cours de la langue étudiée reste « en cours » d'un lancement à l'autre
+    // Restore the active lesson for the current learning language.
     get().recallLesson();
     if (settings.ui_lang !== ui) void get().setSetting("ui_lang", ui);
     await Promise.all([get().refreshModels(), get().refreshKnown()]);

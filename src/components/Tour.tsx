@@ -67,7 +67,7 @@ function show(view: View) {
   app.go(view);
 }
 
-const chapters = () => [t("La page", "The page"), t("L'IA locale", "Local AI"), t("Apprendre", "Learning"), t("Ensuite", "What's next")];
+const chapters = () => ["The page", "AI setup", "Learning", "What's next"];
 
 interface Box {
   x: number;
@@ -361,7 +361,7 @@ function TourLayer({ step }: { step: number }) {
                     {t("Passer", "Skip")}
                   </button>
                 ) : (
-                  <button className="btn sm primary glow" onClick={() => go(step + 1)} autoFocus>
+                  <button className="btn sm primary" onClick={() => go(step + 1)} autoFocus>
                     {s.id === "end" ? (
                       <>
                         {t("Commencer à lire", "Start reading")} <Icon name="book" size={14} />
@@ -436,7 +436,7 @@ function StepText({ step, found }: { step: Step; found: boolean }) {
       <span className="tour-state-line">
         <i className="tour-dot" /> {t("Pas encore de modèle sur ce Mac.", "No model on this Mac yet.")}
       </span>
-      <button className="btn sm primary glow" onClick={() => void download(m.id)}>
+      <button className="btn sm primary" onClick={() => void download(m.id)}>
         <Icon name="download" size={13} /> {t(`Télécharger ${name} (${formatBytes(m.size)})`, `Download ${name} (${formatBytes(m.size)})`)}
       </button>
     </span>
@@ -514,27 +514,21 @@ function StepText({ step, found }: { step: Step; found: boolean }) {
       );
       break;
     case "model":
-      title = t("Qu'est-ce qu'un modèle ?", "What is a model?");
+      title = "ChatGPT Plus or a local model";
       body = (
         <>
           <p>
-            {t(
-              "C'est le « cerveau » de l'IA : un gros fichier qui a lu des milliards de phrases, dans des dizaines de langues, et en a tiré le sens des mots. Milah le télécharge une fois ; ensuite, il travaille ici, même sans Internet. Ce que vous lisez ne quitte jamais votre Mac.",
-              "It's the AI's “brain”: a big file that has read billions of sentences in dozens of languages and learned what words mean. Milah downloads it once; after that, it works right here, even offline. What you read never leaves your Mac.",
-            )}
+            Offline dictionaries work right away. For contextual word meanings, Tutor notes, and Reader Chat, we recommend connecting your <strong>ChatGPT Plus or Pro</strong> account in Settings → AI &amp; models—no API key needed. Prefer working offline for free? Download a local Qwen3.5 model right onto your Mac.
           </p>
           {modelState}
         </>
       );
       break;
     case "why":
-      title = t("Pourquoi c'est important", "Why it matters");
+      title = "Why context matters";
       body = (
         <p>
-          {t(
-            "Un mot a souvent plusieurs sens. Le dictionnaire les donne tous ; le modèle lit la phrase et choisit le bon. Plus il est grand (Léger, Équilibré, Maximum), plus il saisit les nuances, mais plus il pèse. Réglages › IA permet d'en changer à tout moment, ou de confier ce travail à une IA en ligne, avec votre propre clé.",
-            "A word often has several meanings. The dictionary gives them all; the model reads the sentence and picks the right one. The bigger it is (Light, Balanced, Maximum), the more nuance it catches, but the more it weighs. In Settings › AI you can switch at any time, or hand this work to an online AI, with your own key.",
-          )}
+          Most words have several meanings. The offline dictionary lists all of them; the AI reads the full sentence and picks the exact meaning here. Switch between ChatGPT Plus, local models, or other API providers anytime in Settings → AI &amp; models.
         </p>
       );
       break;
@@ -572,13 +566,10 @@ function StepText({ step, found }: { step: Step; found: boolean }) {
       );
       break;
     case "player":
-      title = t("Écoutez, la lanterne suit", "Listen, the lantern follows");
+      title = "Listen as you read";
       body = (
         <p>
-          {t(
-            "Touchez ▶ : la page se lit à voix haute et un halo glisse sur chaque mot prononcé. « Créer l'audio » la fait dire par une voix naturelle ; avec un podcast ou une vidéo, la lanterne suit leur propre voix. Le bouton à droite des vitesses garde la page où vous lisez pendant que la lecture continue.",
-            "Tap ▶: the page is read aloud and a halo glides over each spoken word. “Create audio” has a natural voice read it; with a podcast or a video, the lantern follows their own voice. The button to the right of the speeds keeps the page where you're reading while playback goes on.",
-          )}
+          Tap ▶ to hear the page read aloud with synchronized word highlighting. “Create audio” generates a natural offline voice; imported podcasts and videos highlight along with their original audio.
         </p>
       );
       break;

@@ -93,7 +93,7 @@ export function BackupCard() {
                   `A copy of your words and lessons in your ${cloud || "backup folder"}, in case this Mac is ever wiped.`,
                 )}
           </span>
-          <button className="btn sm primary glow" disabled={saving} onClick={() => void activate()}>
+          <button className="btn sm primary" disabled={saving} onClick={() => void activate()}>
             <Icon name="cloud" size={14} />{" "}
             {saving ? t("Sauvegarde…", "Backing up…") : isIOS && !status?.dir ? t("Choisir le dossier", "Choose the folder") : t("Activer la sauvegarde", "Turn on backup")}
           </button>

@@ -10,7 +10,7 @@ import { api, isTauri } from "../lib/api";
 import { useBackup } from "../lib/backup";
 import { confirmAsk } from "../lib/dialogs";
 import { openShortcuts } from "../lib/menu";
-import { count, formatNumber, t, type UiLang } from "../lib/i18n";
+import { count, formatNumber, t } from "../lib/i18n";
 import { LANGS, STARTERS, inLang, langInfo, langLower, starterCollection, theLang } from "../lib/langs";
 import { useDictStatus } from "../lib/dicts";
 import { levelName, openSource, unitsLabel, useLevel } from "../lib/discover";
@@ -55,8 +55,8 @@ const settingsTabs = (): Tab[] => [
   {
     id: "general",
     icon: "settings",
-    label: t("Général", "General"),
-    keys: "langue interface francais anglais theme apparence clair sombre systeme bibliotheque presentation cartes grandes petites liste finder tri language french english appearance light dark system library view cards large small list sort",
+    label: "General",
+    keys: "theme appearance light dark system library view cards large small list sort",
   },
   {
     id: "langs",
@@ -351,49 +351,33 @@ function GeneralPane() {
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
-              <strong>{t("Langue de l’interface", "Interface language")}</strong>
-              <span>{t("Aussi pour les traductions et explications.", "Also used for translations and explanations.")}</span>
-            </div>
-            <Segmented
-              id="ui-lang"
-              label={t("Langue de l'interface", "Interface language")}
-              value={settings.ui_lang || "fr"}
-              onChange={(v) => void setSetting("ui_lang", v as UiLang)}
-              options={[
-                { value: "fr", label: "Français" },
-                { value: "en", label: "English" },
-              ]}
-            />
-          </div>
-          <div className="set-row">
-            <div className="grow">
-              <strong>{t("Thème", "Theme")}</strong>
+              <strong>Theme</strong>
             </div>
             <Segmented
               id="appearance"
-              label={t("Thème", "Theme")}
+              label="Theme"
               value={settings.theme || "system"}
               onChange={(v) => void setSetting("theme", v)}
               options={[
-                { value: "system", label: t("Système", "System") },
-                { value: "light", label: t("Clair", "Light") },
-                { value: "dark", label: t("Sombre", "Dark") },
+                { value: "system", label: "System" },
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
               ]}
             />
           </div>
           <div className="set-row">
             <div className="grow">
-              <strong>{t("Bibliothèque", "Library view")}</strong>
+              <strong>Library view</strong>
             </div>
             <Segmented
               id="set-lib-view"
-              label={t("Présentation de la bibliothèque", "Library view")}
+              label="Library view"
               value={settings.library_view || "large"}
               onChange={(v) => void setSetting("library_view", v)}
               options={[
-                { value: "large", label: t("Grande galerie", "Large gallery") },
-                { value: "small", label: t("Petite galerie", "Small gallery") },
-                { value: "list", label: t("Liste", "List") },
+                { value: "large", label: "Large gallery" },
+                { value: "small", label: "Small gallery" },
+                { value: "list", label: "List" },
               ]}
             />
           </div>
@@ -802,13 +786,20 @@ function AiPane() {
   };
   const activeProfile = PROFILES.find((p) => p.llm === settings.llm_model)?.id;
   const advised = useRecommendedProfile();
+  const chatgptConnected = !!settings.online_key_chatgpt;
+  const installedLlm = models.find((m) => m.kind === "llm" && m.installed && m.id === settings.llm_model) ?? models.find((m) => m.kind === "llm" && m.installed);
   const lines = (kind: ModelRow["kind"]) => models.filter((m) => m.kind === kind).map((m) => <ModelLine key={m.id} m={m} />);
 
   return (
     <>
       <OnlineSection />
-      <details className="model-details">
-        <summary>{t("Modèles locaux et transcription", "Local models and transcription")}</summary>
+      <details className="model-details" open={!chatgptConnected}>
+        <summary>
+          Local models &amp; transcription
+          <span className="model-details-status">
+            {installedLlm ? `${installedLlm.name} installed` : "Free · Offline download"}
+          </span>
+        </summary>
         <Section title={t("Profils des modèles", "Model profiles")}>
           <div className="set-card">
             {PROFILES.map((profile) => (
@@ -1039,11 +1030,11 @@ function AboutPane() {
               <Icon name="book" size={16} />
             </span>
             <div className="grow">
-              <strong>{t("Visite guidée", "Guided tour")}</strong>
-              <span>{t("Pas à pas, dans une vraie leçon : les couleurs, le panneau du mot, les modèles d'IA, la lanterne.", "Step by step, inside a real lesson: colors, the word panel, AI models, the lantern.")}</span>
+              <strong>Guided tour</strong>
+              <span>Step by step inside a real lesson: word colors, contextual lookup, AI models, and synced audio.</span>
             </div>
-            <button className="btn sm primary glow" onClick={() => void startTour()}>
-              {t("Lancer la visite", "Start the tour")}
+            <button className="btn sm primary" onClick={() => void startTour()}>
+              Start the tour
             </button>
           </div>
           <div className="set-row">
@@ -1129,13 +1120,8 @@ function AboutPane() {
               <Icon name="globe" size={16} />
             </span>
             <div className="grow">
-              <strong>{t("Code source", "Source code")}</strong>
-              <span>
-                {t(
-                  "Licence GPL-3.0. © 2026 Ulysse Rives et les contributeurs de Milah.",
-                  "GPL-3.0. © 2026 Ulysse Rives and Milah contributors.",
-                )}
-              </span>
+              <strong>Source code</strong>
+              <span>GPL-3.0 · Open-source macOS language-learning app.</span>
             </div>
             <button className="btn sm soft" onClick={() => void openSource(SOURCE_URL)}>
               {t("Voir sur GitHub", "View on GitHub")}

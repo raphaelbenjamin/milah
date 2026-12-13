@@ -203,7 +203,7 @@ export function LingqSection() {
                       "Nothing is erased: a word already there keeps its status if it is further along, and a lesson already imported isn't duplicated. On LingQ, the lessons read for the import move up in your “Continue” shelf.",
                     )}
                   </p>
-                  <button className="btn primary glow" disabled={!canStart} onClick={() => lq.start(key)}>
+                  <button className="btn primary" disabled={!canStart} onClick={() => lq.start(key)}>
                     <Icon name="import" size={15} /> {lq.phase === "done" ? t("Importer à nouveau", "Import again") : t("Tout importer", "Import everything")}
                   </button>
                 </div>

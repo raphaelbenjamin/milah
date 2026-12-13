@@ -162,8 +162,8 @@ export function ProfileSection() {
       </div>
 
       <section className="set-section">
-        <h3>{t("Avatar", "Avatar")}</h3>
-        <p>{t("Choisissez une illustration, votre initiale ou une photo.", "Choose an illustration, your initial, or a photo.")}</p>
+        <h3>Avatar</h3>
+        <p>Choose a Liquid Glass avatar or upload a photo.</p>
         <AvatarPicker onPhoto={pickPhoto} onRemovePhoto={removePhoto} />
       </section>
 
@@ -251,11 +251,8 @@ function AvatarPicker({ onPhoto, onRemovePhoto }: { onPhoto(): void; onRemovePho
   const me = useUser();
   const photo = useApp((s) => s.settings.user_photo ?? "");
   const setSetting = useApp((s) => s.setSetting);
-  // rien de choisi encore : aucune option n'est allumée
   const current: AvatarStyle | null = me.empty ? null : me.avatar.style;
   const set = (patch: Partial<AvatarSpec>) => void setSetting("user_avatar", avatarString({ ...me.avatar, ...patch }));
-  const generated = current === "dawn" || current === "halo" || current === "aurora" || current === "night";
-  // pas encore de graine : celle des aperçus, pour que la lumière choisie soit bien celle qu'on a vue
   const [fallback] = useState(newSeed);
   const seed = me.avatar.seed || fallback;
 
@@ -300,24 +297,19 @@ function AvatarPicker({ onPhoto, onRemovePhoto }: { onPhoto(): void; onRemovePho
             </motion.div>
           ) : (
             <motion.div key="hues" className="me-tools-row" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <div className="me-hues" role="radiogroup" aria-label={t("Teinte", "Hue")}>
+              <div className="me-hues" role="radiogroup" aria-label="Tint">
                 {HUES.map((h) => (
                   <button
                     key={h}
                     role="radio"
                     aria-checked={me.avatar.hue === h}
-                    aria-label={t(`Teinte ${h}°`, `Hue ${h}°`)}
+                    aria-label={`Tint ${h}°`}
                     className={`me-hue ${me.avatar.hue === h ? "on" : ""}`}
                     style={{ ["--h" as string]: h }}
                     onClick={() => set({ hue: h, seed, ...(me.empty ? { style: "initial" as AvatarStyle } : {}) })}
                   />
                 ))}
               </div>
-              {generated && (
-                <button className="btn sm soft" onClick={() => set({ seed: newSeed() })}>
-                  <Icon name="dice" size={14} /> {t("Une autre lumière", "Another light")}
-                </button>
-              )}
             </motion.div>
           )}
         </AnimatePresence>
