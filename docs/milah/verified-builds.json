@@ -434,5 +434,16 @@
       "index-BAPu6u5z.css"
     ],
     "evidence": "YouTube Library framing. Strict deep codesign passed. Both production assets contain thumbnail-backdrop and their filenames are embedded. 4 focused tests passed."
+  },
+  {
+    "revision": "78c56337453429c8014641a40522d3f91159aa74",
+    "sha256": "321332151fb98593d567fe3159795212361a0d70338f5024deda9075cebcf1dd",
+    "executableModifiedAt": "2026-12-15T19:12:27.180Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-DmGUcIFR.js",
+      "index-BAPu6u5z.css"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Verified strict deep codesign and embedded production entry assets. 21 JS and 13 Rust tests passed, two ignored."
   }
 ]

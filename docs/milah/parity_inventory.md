@@ -1,7 +1,6 @@
 # Milah — Architecture, Isolation & Feature Parity Inventory
 
-**Baseline Source:** `https://github.com/raphaelbenjamin/umbra`  
-**Source Branch / Tag / Commit:** `umbra` / `v2.0.60` / `b2f29bf3e1f0a5478dcbc80e2737d31b53c1f710`  
+**Baseline commit** `b2f29bf3e1f0a5478dcbc80e2737d31b53c1f710` (v2.0.60)
 **Repository:** `https://github.com/raphaelbenjamin/milah` (Private, branch `codex/milah-reading-room`)
 **Upstream License & Attribution:** GNU GPL-3.0-or-later; derived from **Umbra** (`raphaelbenjamin/umbra`) and **Lumen** (`LivingTwice/lumen`, © 2026 Ulysse Rives).
 
@@ -9,20 +8,20 @@
 
 ## 1. Isolation & Identity Verification Matrix
 
-Every boundary between **Milah** and any existing **Umbra** or **Lumen** installation has been audited and enforced in code:
+Milah keeps its data, backups and app identity separate from other installations.
 
-| Surface | Umbra / Lumen Original | Milah Independent Configuration | Source Location |
-| :--- | :--- | :--- | :--- |
-| **Product / Bundle Name** | `Umbra` | `Milah` (`Milah.app`, binary `milah`) | [tauri.conf.json](file:///Users/benjaminlevy/Documents/Milah/src-tauri/tauri.conf.json), [Cargo.toml](file:///Users/benjaminlevy/Documents/Milah/src-tauri/Cargo.toml) |
-| **Bundle Identifier** | `com.raphaelbenjamin.umbra` | `com.raphaelbenjamin.milah` | [tauri.conf.json](file:///Users/benjaminlevy/Documents/Milah/src-tauri/tauri.conf.json) |
-| **Desktop Data Directory** | `~/Library/Application Support/com.raphaelbenjamin.umbra` (with auto-fallback to `com.raphaelbenjamin.lumenhebrew`) | `~/Library/Application Support/com.raphaelbenjamin.milah` or `$MILAH_DATA_DIR` (zero legacy fallback; Umbra/Lumen directories explicitly rejected) | [lib.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/lib.rs#L55-L127) |
-| **Backup Folder Root** | `<place>/Umbra` (with fallback to `Lumen Hebrew`) | `<place>/Milah` (explicitly rejects `Umbra`, `Lumen`, `Lumen Hebrew`, `app.lumen.reader`, `com.raphaelbenjamin.umbra`, `com.raphaelbenjamin.lumenhebrew`) | [backup.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/backup.rs#L40-L41), [backup.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/backup.rs#L232-L261) |
-| **Import a library copy** | `backup_import_original` (Settings → Data → Backup & sync) | After confirmation, merge only a selected standalone copy. Protected folders are rejected. | [backup.rs](../../src-tauri/src/backup.rs), [BackupSection.tsx](../../src/views/BackupSection.tsx) |
-| **ChatGPT OAuth Vault & Flow** | `<data_dir>/chatgpt.json`, `AGENT_NAME = "Umbra"` | `<data_dir>/chatgpt.json` inside Milah data root; `AGENT_NAME = "Milah"` (displayed by OpenAI on fresh dynamic registration); Milah-branded local callback HTML; loopback ports `1455..1460` with ephemeral fallback `:0` | [chatgpt.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/chatgpt.rs#L45-L55), [chatgpt.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/chatgpt.rs#L342-L376) |
-| **Online AI / TTS Headers** | `X-Title: Umbra`, `User-Agent: Umbra` | `X-Title: Milah`, `HTTP-Referer: https://github.com/raphaelbenjamin/milah`, `User-Agent: Milah` | [online.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/online.rs#L355), [commands.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/commands.rs#L1960) |
-| **Updater & Release CI** | `tauri-plugin-updater` polling `raphaelbenjamin/umbra/releases/latest` + `umbra-release.yml` | Updater plugin removed, `plugins.updater` removed, `canUpdate = false`, `umbra-release.yml` and `umbra-updater.json` deleted | [updater.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/updater.ts), [tauri.conf.json](file:///Users/benjaminlevy/Documents/Milah/src-tauri/tauri.conf.json) |
-| **Vite Dev Port & Browser Storage** | `localhost:1428`, `lumen-hebrew-mock-db`, `lumen-hebrew-platform` | `localhost:1429`, `milah-mock-db`, `milah-platform` | [vite.config.ts](file:///Users/benjaminlevy/Documents/Milah/vite.config.ts), [mock.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/mock.ts#L50), [platform.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/platform.ts#L20) |
-| **Git Remotes** | `origin` → `raphaelbenjamin/umbra` | `origin` → `raphaelbenjamin/milah` (Private); `upstream` → `raphaelbenjamin/umbra` with push `DISABLED` | Git config |
+| Surface | Milah Independent Configuration | Source Location |
+| :--- | :--- | :--- |
+| **Product / Bundle Name** | `Milah` (`Milah.app`, binary `milah`) | [tauri.conf.json](../../src-tauri/tauri.conf.json), [Cargo.toml](../../src-tauri/Cargo.toml) |
+| **Bundle Identifier** | `com.raphaelbenjamin.milah` | [tauri.conf.json](../../src-tauri/tauri.conf.json) |
+| **Desktop Data Directory** | `~/Library/Application Support/com.raphaelbenjamin.milah` or `$MILAH_DATA_DIR` (protected directories rejected) | [lib.rs](../../src-tauri/src/lib.rs#L55-L127) |
+| **Backup Folder Root** | `<place>/Milah` (protected roots rejected) | [backup.rs](../../src-tauri/src/backup.rs#L40-L41), [backup.rs](../../src-tauri/src/backup.rs#L232-L261) |
+| **Import a library copy** |`backup_import_original` (Settings → Data → Backup & sync) — After confirmation, merge only a selected standalone copy. Protected folders are rejected. | [backup.rs](../../src-tauri/src/backup.rs), [BackupSection.tsx](../../src/views/BackupSection.tsx) |
+| **ChatGPT OAuth Vault & Flow** | `<data_dir>/chatgpt.json` inside Milah data root; `AGENT_NAME = "Milah"` (displayed by OpenAI on fresh dynamic registration); Milah-branded local callback HTML; loopback ports `1455..1460` with ephemeral fallback `:0` | [chatgpt.rs](../../src-tauri/src/chatgpt.rs#L45-L55), [chatgpt.rs](../../src-tauri/src/chatgpt.rs#L342-L376) |
+| **Online AI / TTS Headers** | `X-Title: Milah`, `HTTP-Referer: https://github.com/raphaelbenjamin/milah`, `User-Agent: Milah` | [online.rs](../../src-tauri/src/online.rs#L355), [commands.rs](../../src-tauri/src/commands.rs#L1960) |
+| **Updater & Release CI** | Updater plugin removed, `plugins.updater` removed, `canUpdate = false` | [updater.ts](../../src/lib/updater.ts), [tauri.conf.json](../../src-tauri/tauri.conf.json) |
+| **Vite Dev Port & Browser Storage** | `localhost:1429`, `milah-mock-db`, `milah-platform` | [vite.config.ts](../../vite.config.ts), [mock.ts](../../src/lib/mock.ts#L50), [platform.ts](../../src/lib/platform.ts#L20) |
+| **Git Remotes** | `origin` → `raphaelbenjamin/milah` (Private); `upstream` push `DISABLED` | Git config |
 
 > [!NOTE]
 > **ChatGPT OAuth Provider Behavior:** During fresh registration (`client_id = "dynamic_agent_client"`), [chatgpt.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/chatgpt.rs#L313-L315) sends `agent_name_hint=Milah` to `https://auth.openai.com/api/accounts/authorize`. OpenAI returns a Milah-specific `oaiapp_*` client ID and displays **Milah** on the consent screen. Subsequent reconnections reuse that `oaiapp_*` client ID with `id_token_hint`/`login_hint`. Tokens are stored with `0600` permissions in `<data_dir>/chatgpt.json`, excluded from SQLite and backups.
@@ -103,7 +102,7 @@ Every boundary between **Milah** and any existing **Umbra** or **Lumen** install
 * **Progress (`Progress.tsx`):** Per-language streak hero + flame state (`lit`/`wait`/`out`), daily goal ring + picker (`daily_goal`), period switcher (`Day`, `Week`, `Month`, `All time`), 4 metric cards (`Learning time`, `Words read`, `Listening time`, `New known words`), interactive bar chart (`ActivityChart`), vocabulary breakdown & milestones (`VocabCard`), 26-week heatmap (`LightCalendar`).
 * **Discover (`Discover.tsx`, `Search.tsx`, `Preview.tsx`):** Expandable per-language shelves (`Learn`, `News`, `Culture`, `Music`) filtered by CEFR level (`A1`–`C1`), online YouTube/podcast/lyrics search with sort/date/duration/subtitle filters, live `Preview` modal (playback + known-word percentage meter + "Make it a lesson"), hide/dismiss source items (`discover_hide`).
 * **Playlists (`Playlists.tsx`):** Book & custom playlist grid, drag-to-reorder chapters/lessons (`Reorder`), loop toggle, `LessonPicker` sheet, mark all read/unread, ungroup book vs delete playlist.
-* **Standalone Chat (`Chat.tsx`, `ChatThread.tsx`):** Per-language tutor conversation list, attach active lesson (`/lesson` or `lessonNow`), streaming thoughts + answers, `milah-practice` / `umbra-practice` interactive typed recall with self-grading, retries and optional clipboard export, double-click rename, delete.
+* **Standalone Chat (`Chat.tsx`, `ChatThread.tsx`):** Per-language tutor conversation list, attach active lesson (`/lesson` or `lessonNow`), streaming thoughts + answers, `milah-practice` (including earlier practice formats) interactive typed recall with self-grading, retries and optional clipboard export, double-click rename, delete.
 * **Milestone 1 Status:** **Baseline captured** (`progress-1440x900.png`).
 
 ### 2.7 Settings, Onboarding, Backups & AI Account Flows
