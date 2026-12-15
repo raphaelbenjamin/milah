@@ -64,7 +64,7 @@ export function ShelfItem({ entry, query, actions, selecting, picked, onPick }: 
             editorial
           />
         ) : (
-          <Cover lesson={entry.l!} editable={!selecting} bare editorial />
+          <Cover shelf lesson={entry.l!} editable={!selecting} bare editorial />
         )}
         <button
           type="button"

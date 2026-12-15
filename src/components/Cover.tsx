@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
+import { measureThumbnail } from "../lib/thumbnailFrame";
 import { api, errorText } from "../lib/api";
 import { chooseCover, grainTexture, youtubeId, youtubeThumbs } from "../lib/covers";
 import { formatDuration, useApp } from "../lib/store";
@@ -273,6 +274,7 @@ export function Cover({
   progress = 0,
   editable = false,
   bare = false,
+  shelf = false,
   editorial = false,
   duration = 0,
 }: {
@@ -283,6 +285,7 @@ export function Cover({
   /** image seule, sans étiquette ni avancement (vignettes, mosaïques) */
   bare?: boolean;
   /** cadre éditorial 3:4 uniforme sans dégradés abstraits (Bibliothèque) */
+  shelf?: boolean;
   editorial?: boolean;
   /** durée du son ou de la vidéo, en secondes (0 : rien n'est affiché) */
   duration?: number;
@@ -290,16 +293,21 @@ export function Cover({
   const yt = useMemo(() => youtubeId(lesson.source), [lesson.source]);
   const [failedCover, setFailedCover] = useState<string | null>(null);
   const [stage, setStage] = useState(0);
-  const [shown, setShown] = useState<string | null>(null);
+  const [shown, setShown] = useState<{ src: string; frame?: ReturnType<typeof measureThumbnail> } | null>(null);
+  const [displayOnly, setDisplayOnly] = useState<string | null>(null);
   const custom = lesson.cover_path ? api().mediaUrl(lesson.cover_path) : null;
   const src = (custom !== failedCover ? custom : null) ?? (yt ? youtubeThumbs(yt)[stage] : undefined) ?? null;
   const k = KIND[lesson.kind] ?? KIND.text;
   const ratioClass = editorial ? "milah-cover-editorial" : big ? "" : coverAspectClass(lesson.kind);
-  const hasImg = !!src && shown === src;
+  const hasImg = !!src && shown?.src === src;
+  const youtube = shelf && !!yt && !!src;
+  const sampleRemote = youtube && src !== custom && displayOnly !== src;
+  const framed = hasImg && shown.frame !== undefined;
 
   return (
     <div className={`cover-box ${big ? "big" : ""}`}>
       <div
+        data-thumbnail={framed || undefined}
         className={`cover ${ratioClass} ${editorial && hasImg ? "has-artwork" : ""}`}
         style={
           !editorial && !src
@@ -308,18 +316,29 @@ export function Cover({
         }
       >
         {!hasImg && (editorial ? <EditorialPlaceholder kind={lesson.kind} /> : !src && <CoverArt seed={lesson.id + 19} hue={lesson.hue || 175} />)}
+        {framed && <img className="thumbnail-backdrop" alt="" draggable={false} crossOrigin={sampleRemote ? "anonymous" : undefined} src={src} />}
         {src && (
           <img
-            key={src}
+            key={src + sampleRemote}
+            crossOrigin={sampleRemote ? "anonymous" : undefined}
+            style={framed ? shown.frame : undefined}
             className={`cover-img ${hasImg ? "on" : ""}`}
             src={src}
             alt=""
             draggable={false}
             onLoad={(e) => {
               if (src !== custom && stage === 0 && e.currentTarget.naturalWidth < 200) setStage(1);
-              else setShown(src);
+              else {
+                const image = e.currentTarget;
+                const wide = youtube && image.naturalWidth > image.naturalHeight;
+                setShown({ src, frame: wide ? measureThumbnail(image) : undefined });
+              }
             }}
-            onError={() => (src === custom ? setFailedCover(src) : setStage((s) => s + 1))}
+            onError={() => {
+              if (sampleRemote) setDisplayOnly(src);
+              else if (src === custom) setFailedCover(src);
+              else setStage((s) => s + 1);
+            }}
           />
         )}
         {!bare && (
