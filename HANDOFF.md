@@ -1,5 +1,9 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## macOS search icon
+NSWorkspace.shared.icon(forFile:) reproduced the extra white tile on both the canonical bundle and ~/Applications symlink. Verified full-bleed ICNS on temporary bundle via Swift NSWorkspace render. Other platforms and frontend unchanged. Milah closed before packaging.
+Packaged 7de39e2 with `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → `Finished 1 bundle at:` Milah.app (111.18 MiB). `codesign --verify --deep --strict --verbose=2` → `valid on disk`, `satisfies its Designated Requirement`. iconutil extracted 10 sizes, cmp passed, 4/4 production assets embedded. Both final NSWorkspace renders show no white surround. SHA and timestamp in verified-builds.json. Left closed.
+
 ## Glass book icon — 8a36870
 Original wjtr.jpeg framed for desktop, existing Settings, onboarding and favicon references, plus opaque iOS assets. `iconutil -c iconset` extracted 10 representations. `sips -g hasAlpha` returned `hasAlpha: no` for 18/18 iOS PNGs. Canonical default-profile PID 79530 quit gracefully before packaging.
 `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → `Finished 1 bundle at:` canonical Milah.app (110.67 MiB) from 8a36870. `codesign --verify --deep --strict --verbose=2` → `valid on disk`, `satisfies its Designated Requirement`. 3/3 icon comparisons passed via cmp, 4/4 embedded asset names verified. SHA and timestamp in docs/milah/verified-builds.json. Reopened default profile in background (85113). Native visual review pending.

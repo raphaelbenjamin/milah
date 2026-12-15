@@ -410,5 +410,18 @@
       "128x128@2x-CWSdBoAN.png"
     ],
     "evidence": "Glass book icon. Strict deep codesign passed. Bundled icon.icns and production favicon and in-app PNGs match source byte for byte. Verified all listed assets embedded."
+  },
+  {
+    "revision": "7de39e2e4009a364e3eada28f737bae4c88573c0",
+    "sha256": "3dc2db3be243c75fd0ac8123a1b2b4bbc840f433c1000f402fb77fc7d70f3b6a",
+    "executableModifiedAt": "2026-12-15T16:09:37.979Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-BKqSxa4Z.js",
+      "index-BMJZ_VRu.css",
+      "32x32-BRpCNZk8.png",
+      "128x128@2x-CWSdBoAN.png"
+    ],
+    "evidence": "Verified strict deep codesign, ICNS byte match, embedded frontend assets and NSWorkspace renders of canonical app and Applications symlink without extra white tile. Left closed."
   }
 ]
