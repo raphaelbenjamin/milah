@@ -1,5 +1,9 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Glass book icon — 8a36870
+Original wjtr.jpeg framed for desktop, existing Settings, onboarding and favicon references, plus opaque iOS assets. `iconutil -c iconset` extracted 10 representations. `sips -g hasAlpha` returned `hasAlpha: no` for 18/18 iOS PNGs. Canonical default-profile PID 79530 quit gracefully before packaging.
+`CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → `Finished 1 bundle at:` canonical Milah.app (110.67 MiB) from 8a36870. `codesign --verify --deep --strict --verbose=2` → `valid on disk`, `satisfies its Designated Requirement`. 3/3 icon comparisons passed via cmp, 4/4 embedded asset names verified. SHA and timestamp in docs/milah/verified-builds.json. Reopened default profile in background (85113). Native visual review pending.
+
 ## Current handoff · Streamlined Onboarding, English-Only UI, Liquid Glass Consistency & Legacy Cleanup
 
 - **Committed source:** `47e08295abd6ef51a8a0a3f59b75c3e12567c17e` on `codex/milah-reading-room` (on top of `e0055c5`). Preserved existing `docs/milah/screenshots/latest/` working-tree diffs untouched.

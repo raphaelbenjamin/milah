@@ -397,5 +397,18 @@
       "index-BMJZ_VRu.css"
     ],
     "evidence": "Canonical Milah.app (110.58 MiB) packages English-only UI (removed English/French interface switchers in Onboarding and Settings while preserving all learning languages), streamlined 4-step Onboarding with direct ChatGPT Plus (Recommended) vs Local On-Device Model setup, clear AI setup & always-visible ChatGPT sign-in in Settings > AI & models, Liquid Glass profile avatars (Monogram, Glass, Prism, Mist + Photo with backward-compatible legacy mapping), unified Liquid Glass styling across Settings grouped cards, secondary views, Guided Tour, and Guide (removing legacy amber glow variables and .btn.glow), and GitHub/app cleanup of Umbra/Lumen remnants (README.md, THIRD_PARTY_LICENSES.md, changelog.json, About, Windows CI). Verified strict deep codesign, Info.plist, bundle ID, executable timestamp, SHA-256, embedded entry/chunk assets (index-DwF1ancp.js, index-BMJZ_VRu.css, Onboarding-xRx3L4h2.js, Settings-By8csqGI.js, Reader-C5FYLLQ5.js), 17/17 JS tests, 4/4 Rust tests, and whitespace check. Reopened in the background on the default profile."
+  },
+  {
+    "revision": "8a36870a9da59f82b974ec0f03da3076b14e5f9d",
+    "sha256": "c5463faf05d5e96ea6416c32e0d03e604d8f83720d8730209a5818c8457b8eef",
+    "executableModifiedAt": "2026-12-15T16:04:27.654Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-BKqSxa4Z.js",
+      "index-BMJZ_VRu.css",
+      "32x32-BRpCNZk8.png",
+      "128x128@2x-CWSdBoAN.png"
+    ],
+    "evidence": "Glass book icon. Strict deep codesign passed. Bundled icon.icns and production favicon and in-app PNGs match source byte for byte. Verified all listed assets embedded."
   }
 ]
