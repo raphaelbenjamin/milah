@@ -423,5 +423,16 @@
       "128x128@2x-CWSdBoAN.png"
     ],
     "evidence": "Verified strict deep codesign, ICNS byte match, embedded frontend assets and NSWorkspace renders of canonical app and Applications symlink without extra white tile. Left closed."
+  },
+  {
+    "revision": "a99db6cdb95b7435397d8aa281669ad32aaa9404",
+    "sha256": "b74f8da10f2516353bc92b503c9f982ef849b1d62090d84764c7e9b6590a123d",
+    "executableModifiedAt": "2026-12-15T16:25:14.310Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "index-DmGUcIFR.js",
+      "index-BAPu6u5z.css"
+    ],
+    "evidence": "YouTube Library framing. Strict deep codesign passed. Both production assets contain thumbnail-backdrop and their filenames are embedded. 4 focused tests passed."
   }
 ]

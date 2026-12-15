@@ -1,5 +1,9 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## YouTube Library artwork
+Wide YouTube shelf images use full width, matching bar detection and a soft backdrop. Display-only fallback retains the full image. `node --test scripts/thumbnail-frame.test.mjs scripts/milah-surfaces.test.mjs` → `ℹ tests 4`, `ℹ pass 4`, `ℹ fail 0`. `node_modules/.bin/tsc -b` and `git diff --cached --check` clean.
+Packaged a99db6c with `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → `Finished 1 bundle at:` canonical Milah.app (111.18 MiB). `codesign --verify --deep --strict --verbose=2` → `valid on disk`, `satisfies its Designated Requirement`. 2/2 production assets verified. SHA and timestamp in verified-builds.json. Gracefully quit PID 86991, restored default profile in background. Native review pending.
+
 ## macOS search icon
 NSWorkspace.shared.icon(forFile:) reproduced the extra white tile on both the canonical bundle and ~/Applications symlink. Verified full-bleed ICNS on temporary bundle via Swift NSWorkspace render. Other platforms and frontend unchanged. Milah closed before packaging.
 Packaged 7de39e2 with `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → `Finished 1 bundle at:` Milah.app (111.18 MiB). `codesign --verify --deep --strict --verbose=2` → `valid on disk`, `satisfies its Designated Requirement`. iconutil extracted 10 sizes, cmp passed, 4/4 production assets embedded. Both final NSWorkspace renders show no white surround. SHA and timestamp in verified-builds.json. Left closed.
