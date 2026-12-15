@@ -1,12 +1,12 @@
 # Milah — Shared Agent Instructions (Antigravity & Codex)
 
-Milah (`Milah.app`, executable `milah`, bundle ID `com.raphaelbenjamin.milah`) is an independent macOS desktop language-learning application. Both **Google Antigravity** and **OpenAI Codex** work sequentially on this same repository at `/Users/benjaminlevy/Documents/Milah`.
+Milah (`Milah.app`, executable `milah`, bundle ID `com.raphaelbenjamin.milah`) is an independent macOS desktop language-learning application. Both **Google Antigravity** and **OpenAI Codex** work sequentially on this same repository at `~/Documents/Milah`.
 
 ---
 
 ## Permanent session and delivery protocol
 
-Start in `/Users/benjaminlevy/Documents/Milah` with `npm run session`. Read the current handoff and inspect Git changes relevant to the task. Continue from the latest source and recorded build, preserving both agents’ work and useful uncommitted changes. Investigate historical baselines only when there is a discrepancy. Keep one production frontend and use separate worktrees for concurrent edits.
+Start in `~/Documents/Milah` with `npm run session`. Read the current handoff and inspect Git changes relevant to the task. Continue from the latest source and recorded build, preserving both agents’ work and useful uncommitted changes. Investigate historical baselines only when there is a discrepancy. Keep one production frontend and use separate worktrees for concurrent edits.
 
 ### Non-interference
 
@@ -20,7 +20,7 @@ Use Milah’s established design system, supplied design skills and references, 
 
 ### Build and handoff
 
-The canonical bundle is `/Users/benjaminlevy/Documents/Milah/src-tauri/target/release/bundle/macos/Milah.app`. Automatically build the macOS app once after a batch of verified application changes, including frontend changes, without waiting for a separate request. Skip packaging for documentation-only work or when the user asks to skip it. Use `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production assets and source revision, and record the executable SHA-256 and evidence in `docs/milah/verified-builds.json`. Any explicitly authorized launch must be identified by executable or URL and profile. Use synthetic data with an isolated `MILAH_DATA_DIR` for native testing.
+The canonical bundle is `~/Documents/Milah/src-tauri/target/release/bundle/macos/Milah.app`. Automatically build the macOS app once after a batch of verified application changes, including frontend changes, without waiting for a separate request. Skip packaging for documentation-only work or when the user asks to skip it. Use `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app`, verify the signature, executable timestamp, production assets and source revision, and record the executable SHA-256 and evidence in `docs/milah/verified-builds.json`. Any explicitly authorized launch must be identified by executable or URL and profile. Use synthetic data with an isolated `MILAH_DATA_DIR` for native testing.
 
 Keep the current handoff concise and distinguish committed source from the packaged revision. Record the checks actually run and any remaining issues. Keep historical verification records as evidence of those builds. This protocol supersedes earlier exhaustive verification, capture and native-build requirements in project documentation.
 
@@ -108,4 +108,3 @@ Do **NOT** duplicate or symlink `.agent/skills/impeccable/` into `.agents/skills
 - [`docs/design-rules.md`](docs/design-rules.md) — Deterministic De-sloppify checks and calibration log
 - [`docs/milah/parity_inventory.md`](docs/milah/parity_inventory.md) — Non-negotiable handlers, shortcuts, and Tauri commands
 - [`docs/milah/ux-audit.md`](docs/milah/ux-audit.md) — Phase 2 audit (11/20 baseline) and control decision matrix
-- [`docs/milah/HANDOFF.md`](docs/milah/HANDOFF.md) — Archived Milestone 1 identity/isolation setup record

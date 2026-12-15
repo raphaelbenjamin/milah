@@ -12,7 +12,7 @@
   {
     "revision": "46c65988cff364fa354aa62df037e2360595fefb",
     "sha256": "add54d8b8c9f0580276696274cadfe4a6578387acabb2955840ec9a1be8481a0",
-    "evidence": "Canonical Mila.app (110.07 MiB) with Progress & Settings moved to top-right utility bar across non-Reader views, streamlined bottom dock (Profile removed from overflow), text-only Reader page controls moved to top bar (zero bottom pill), dedicated non-overlapping bottom flex playback lane for audio/video lessons (45px prose clearance verified), and remaining user-facing Umbra/Lumen strings replaced with Mila. Verified codesign, 155/155 Rust tests, 11/11 JS tests, core E2E workflow, and visual overlap assertions."
+    "evidence": "Canonical Mila.app (110.07 MiB) with Progress & Settings moved to top-right utility bar across non-Reader views, streamlined bottom dock (Profile removed from overflow), text-only Reader page controls moved to top bar (zero bottom pill), dedicated non-overlapping bottom flex playback lane for audio/video lessons (45px prose clearance verified), and remaining user-facing legacy strings replaced with Mila. Verified codesign, 155/155 Rust tests, 11/11 JS tests, core E2E workflow, and visual overlap assertions."
   },
   {
     "revision": "bf63f8416f422f7a2066a8ebc9666d3070c7caed",
@@ -297,7 +297,7 @@
       "index-BA0eVt4X.js",
       "index-Dd1Ok87y.css"
     ],
-    "evidence": "Canonical Milah.app packages podcast new-word counts in Library (gallery and list views), the unified Liquid Glass Queue icon extending the bottom dock to the right of + Import (covering imports, preloaded translations with live progress, and preloaded Long Timelines, removing the desktop bottom-right Umbra remnant), and the top-left Back-to-Library arrow across all non-Library pages. Strict deep signature, bundle ID, executable timestamp, exact source revision, and embedded assets verified. TypeScript/Vite build, nine JS Reader tests, and release bundle passed. Native interaction awaits user review."
+    "evidence": "Canonical Milah.app packages podcast new-word counts in Library (gallery and list views), the unified Liquid Glass Queue icon extending the bottom dock to the right of + Import (covering imports, preloaded translations with live progress, and preloaded Long Timelines, removing the desktop bottom-right legacy branding), and the top-left Back-to-Library arrow across all non-Library pages. Strict deep signature, bundle ID, executable timestamp, exact source revision, and embedded assets verified. TypeScript/Vite build, nine JS Reader tests, and release bundle passed. Native interaction awaits user review."
   },
   {
     "revision": "d6de1660c4f4026bfde3cff643f9c179e710c902+working-tree",
@@ -396,7 +396,7 @@
       "index-DwF1ancp.js",
       "index-BMJZ_VRu.css"
     ],
-    "evidence": "Canonical Milah.app (110.58 MiB) packages English-only UI (removed English/French interface switchers in Onboarding and Settings while preserving all learning languages), streamlined 4-step Onboarding with direct ChatGPT Plus (Recommended) vs Local On-Device Model setup, clear AI setup & always-visible ChatGPT sign-in in Settings > AI & models, Liquid Glass profile avatars (Monogram, Glass, Prism, Mist + Photo with backward-compatible legacy mapping), unified Liquid Glass styling across Settings grouped cards, secondary views, Guided Tour, and Guide (removing legacy amber glow variables and .btn.glow), and GitHub/app cleanup of Umbra/Lumen remnants (README.md, THIRD_PARTY_LICENSES.md, changelog.json, About, Windows CI). Verified strict deep codesign, Info.plist, bundle ID, executable timestamp, SHA-256, embedded entry/chunk assets (index-DwF1ancp.js, index-BMJZ_VRu.css, Onboarding-xRx3L4h2.js, Settings-By8csqGI.js, Reader-C5FYLLQ5.js), 17/17 JS tests, 4/4 Rust tests, and whitespace check. Reopened in the background on the default profile."
+    "evidence": "Canonical Milah.app (110.58 MiB) packages English-only UI (removed English/French interface switchers in Onboarding and Settings while preserving all learning languages), streamlined 4-step Onboarding with direct ChatGPT Plus (Recommended) vs Local On-Device Model setup, clear AI setup & always-visible ChatGPT sign-in in Settings > AI & models, Liquid Glass profile avatars (Monogram, Glass, Prism, Mist + Photo with backward-compatible legacy mapping), unified Liquid Glass styling across Settings grouped cards, secondary views, Guided Tour, and Guide (removing legacy amber glow variables and .btn.glow), and GitHub/app cleanup of legacy branding (README.md, THIRD_PARTY_LICENSES.md, changelog.json, About, Windows CI). Verified strict deep codesign, Info.plist, bundle ID, executable timestamp, SHA-256, embedded entry/chunk assets (index-DwF1ancp.js, index-BMJZ_VRu.css, Onboarding-xRx3L4h2.js, Settings-By8csqGI.js, Reader-C5FYLLQ5.js), 17/17 JS tests, 4/4 Rust tests, and whitespace check. Reopened in the background on the default profile."
   },
   {
     "revision": "8a36870a9da59f82b974ec0f03da3076b14e5f9d",

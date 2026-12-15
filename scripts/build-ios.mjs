@@ -5,7 +5,7 @@
 //   node scripts/build-ios.mjs --device       lance Milah sur l'iPhone branché, en développement
 //                                             (l'interface vient de ce Mac, rechargée à chaud)
 //   node scripts/build-ios.mjs --install      installe sur l'iPhone branché la version complète,
-//                                             autonome (comme « Installer Milah sur l'iPhone.command »)
+//                                             See scripts/Install iOS.command.
 //   node scripts/build-ios.mjs --sim-release  la version complète dans le simulateur (essai)
 //
 // Sans compte développeur payant, un identifiant Apple suffit (Xcode › Réglages › Comptes) :

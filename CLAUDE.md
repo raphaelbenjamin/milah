@@ -10,4 +10,3 @@ Read the concise project guide first instead of loading legacy upstream notes:
 - **[`REDESIGN_PROGRESS.md`](REDESIGN_PROGRESS.md)** — Redesign phase tracker (Phases 0–9) and baseline benchmarks
 - **[`docs/design-rules.md`](docs/design-rules.md)** — Deterministic De-sloppify checks and calibrated taste rules
 - **[`docs/milah/parity_inventory.md`](docs/milah/parity_inventory.md)** — Required feature, shortcut, and Tauri command parity matrix
-- **[`docs/milah/HANDOFF.md`](docs/milah/HANDOFF.md)** — Archived Milestone 1 identity/isolation setup record

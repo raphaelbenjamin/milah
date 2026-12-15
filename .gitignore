@@ -35,3 +35,11 @@ cles.tsv
 # iPhone et iPad : framework de sherpa-onnx, téléchargé et copié ici par le crate sherpa-onnx à la compilation
 src-tauri/sherpa-onnx.xcframework
 src-tauri/.sherpa-onnx-xcframework-version
+
+# Local design captures and archived session notes
+/docs/milah/HANDOFF.md
+/docs/milah/screenshots/inspector-review/
+/docs/milah/screenshots/tutor-review/
+/docs/milah/screenshots/polish-review/
+/docs/milah/screenshots/prototypes/
+/docs/milah/screenshots/latest/

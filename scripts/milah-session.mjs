@@ -5,7 +5,7 @@ import path from "node:path";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trimEnd();
 const root = git("rev-parse", "--show-toplevel");
-const canonical = "/Users/benjaminlevy/Documents/Milah";
+const canonical = path.resolve(git("rev-parse", "--path-format=absolute", "--git-common-dir"), "..");
 const executable = path.join(canonical, "src-tauri/target/release/bundle/macos/Milah.app/Contents/MacOS/milah");
 console.log("Checkout", root, root === canonical ? "(authoritative)" : "(alternate; reconcile against authoritative checkout)");
 console.log("Branch", git("branch", "--show-current") || "(detached)", "\nHEAD", git("rev-parse", "HEAD"));

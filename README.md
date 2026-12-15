@@ -1,72 +1,106 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="112" alt="Milah glass book icon">
+  <img src="src-tauri/icons/128x128@2x.png" width="104" alt="">
 </p>
-
 <h1 align="center">Milah</h1>
-<p align="center"><strong>Learn a language with the books, podcasts and videos you already love.</strong></p>
+<p align="center"><strong>Learn a language with the books you keep meaning to read<br>and the podcasts you already listen to.</strong></p>
 <p align="center">
-  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.60/Milah-2.0.60-macOS-arm64.zip"><strong>Download Milah for Mac</strong></a>
-  · <a href="#install-on-your-mac">Installation</a>
-  · <a href="https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.60">Release notes</a>
+  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.60/Milah-2.0.60-macOS-arm64.zip"><strong>↓ Download for Mac</strong></a>
+  &nbsp; · &nbsp; <a href="#install">Install</a>
+  &nbsp; · &nbsp; <a href="#questions">FAQ</a>
+  &nbsp; · &nbsp; <a href="https://github.com/raphaelbenjamin/milah/releases/latest">Release notes</a>
 </p>
-<p align="center">Apple silicon · macOS 13 or later · Version 2.0.60</p>
+<p align="center"><sub>Apple silicon &nbsp; · &nbsp; macOS 13+ &nbsp; · &nbsp; 33 languages &nbsp; · &nbsp; Free and open source</sub></p>
 
-You're halfway through a French mystery when you stumble over *carnet*. Click it and the meaning appears right there in the sentence. Mark it for practice, close the definition and get back to the story. When the word turns up in another chapter, Milah remembers it.
+![Milah’s Italian library with books, podcast episodes, video and reading progress](docs/milah/tour/library.webp)
 
-![Milah in dark mode showing the meaning of carnet in a French story](docs/milah/tour/reader.png)
+**Seven minutes to spare?** Open a podcast episode and see how many words are new to you before you press play. Follow the transcript, look up a phrase, then hear it again in the speaker’s own voice. The next time you open a book in the same language, Milah remembers the words you’ve learned.
 
-## Start with something you want to finish
+## What does it mean *here*?
 
-Paste a paragraph, open an EPUB or PDF, or bring in a web article. Prefer listening? Import a podcast episode, a YouTube link or a recording. Follow the highlighted words as the audio plays, then jump back to hear a difficult line again.
+In Mandarin, **一定** means “definitely.” Add one character and **不一定** means “not necessarily.” Click a word to see how the whole expression works in the sentence. Keep pronunciation, related phrases and translations beside the page, or hide the panel and keep reading.
 
-![The Import window showing text, links, files, audio, video and podcasts](docs/milah/tour/import.png)
+![Chinese Reader with inline meanings, pinyin, a contextual explanation of 不一定 and synchronized audio](docs/milah/tour/chinese.webp)
 
-## Read at your own pace
+## From a first listen to a familiar word
 
-**See what you know.** Blue marks new words and amber marks words you're learning. Known words blend into the page. Open a word or select a phrase to see how it works in context. Ask the tutor about a verb form or why a particular translation fits.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/milah/tour/italian.webp"><img src="docs/milah/tour/italian.webp" alt="Looking up granchi in an Italian podcast transcript"></a>
+      <br><strong>Listen at your own pace</strong><br>
+      Slow down a tricky passage or speed through familiar material. Mark a word as Learning and spot it again in amber.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/milah/tour/training.webp"><img src="docs/milah/tour/training.webp" alt="Italian vocabulary grouped by level with example sentences"></a>
+      <br><strong>Choose what to practice</strong><br>
+      Filter your saved vocabulary by level. Pick individual words, complete sentences or a mix of both for your next drill.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <a href="docs/milah/tour/review.webp"><img src="docs/milah/tour/review.webp" alt="A review card explaining ha nevicato with an example and audio"></a>
+      <br><strong>Hear the difference</strong><br>
+      Try to recall <em>nevicato</em>. Reveal the answer, hear the sentence and see why <em>ha nevicato</em> means “it snowed.”
+    </td>
+    <td valign="top">
+      <a href="docs/milah/tour/progress.webp"><img src="docs/milah/tour/progress.webp" alt="Progress showing listening time, vocabulary milestones and an activity calendar"></a>
+      <br><strong>See what’s changing</strong><br>
+      Compare reading and listening time across the month. See how many words you know and how close you are to your next milestone.
+    </td>
+  </tr>
+</table>
 
-**Change languages without changing tools.** Read Hebrew from right to left with vowel marks, look up Chinese words with pinyin, or explore a French contraction in the sentence where you found it.
+## Install
 
-![Hebrew text with a right-to-left word lookup and pronunciation](docs/milah/tour/reader-hebrew-rtl.png)
+1. [Download Milah 2.0.60 for Apple silicon](https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.60/Milah-2.0.60-macOS-arm64.zip) and unzip the archive.
+2. Drag **Milah.app** into **Applications**. The app requires macOS 13 or later. This build is ad hoc signed and hasn’t been notarized by Apple, so macOS may block the first launch.
+3. Choose a language, select **Import** and paste a paragraph or a YouTube link. Click a word to try your first lookup.
 
-## Turn a chapter into practice
+The [release page](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.60) includes a SHA-256 checksum. Updates are manual.
 
-Find a word in Vocabulary and revisit the sentence where you met it. Practice with typed answers, retry the ones you missed, or pick a topic and level in Training. Progress shows your reading time, listening time and new words over time.
-
-![Training with level filters and vocabulary grouped by difficulty](docs/milah/tour/training.png)
-
-## Choose where the work happens
-
-Milah stores your library and learning progress on your Mac. You can read imported material and use installed dictionaries offline. Download local models for transcription, translation and chat, or connect an online provider such as ChatGPT. Online features send relevant content to the provider you choose and may require an account or paid plan.
-
-## Install on your Mac
-
-1. [Download the Apple silicon ZIP](https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.60/Milah-2.0.60-macOS-arm64.zip) and double-click it to unpack it.
-2. Drag **Milah.app** into **Applications** and open it. This build is ad hoc signed and has not been notarized by Apple. macOS may block the first launch.
-3. Choose a language and open **Import**. For a quick first lesson, paste a few lines from an article and click a word you're curious about.
-
-The [release page](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.60) includes a SHA-256 checksum. Install updates manually from GitHub.
+## Questions
 
 <details>
-<summary>Build from source</summary>
+<summary><strong>What can I bring into Milah?</strong></summary>
 
-On an Apple silicon Mac, install Node.js, Rust via rustup, CMake and the Xcode Command Line Tools. From the repository root, run
+Import EPUBs, PDFs, web articles, pasted text, podcast episodes, YouTube links and local audio or video files. Whisper can transcribe recordings on your Mac and align the words with playback.
+
+</details>
+
+<details>
+<summary><strong>Can I learn more than one language?</strong></summary>
+
+Yes. Switch languages from the dock. Milah tracks vocabulary separately for each language. The Reader supports right-to-left Hebrew with vowel marks, Chinese word segmentation and pinyin, and French contractions.
+
+<img src="docs/milah/tour/languages.webp" width="580" alt="Language choices and offline dictionary availability">
+
+</details>
+
+<details>
+<summary><strong>Do I need a subscription or an internet connection?</strong></summary>
+
+You can read imported material and use installed dictionaries offline without a subscription. Download local models for transcription, translation and chat. Fetching online material and downloading models requires a connection.
+
+If you prefer, connect ChatGPT or another provider for specific tasks. For example, keep word lookups on your Mac and use an online model for longer explanations. Online features send relevant content to your chosen provider and may require a paid plan.
+
+<img src="docs/milah/tour/models.webp" width="640" alt="Choosing local or online models separately for translation, chat and tutor explanations">
+
+</details>
+
+<details>
+<summary><strong>How do I build it myself?</strong></summary>
+
+On an Apple silicon Mac with Node.js, Rust, CMake and Xcode Command Line Tools installed, run the following from the repository root.
 
 ```sh
 npm ci
 npm run app:build -- --bundles app
 ```
 
-The build includes the Whisper sidecar and produces `src-tauri/target/release/bundle/macos/Milah.app`. For a browser preview with mock data, run `npm run dev` and open `http://localhost:1429`.
-
-To try the native build with a disposable profile, run
-
-```sh
-MILAH_DATA_DIR="$(mktemp -d)" src-tauri/target/release/bundle/macos/Milah.app/Contents/MacOS/milah
-```
+The build produces `src-tauri/target/release/bundle/macos/Milah.app` and includes the Whisper sidecar. Run `npm run dev` for a browser preview with mock data. See the [iOS build guide](docs/ios.md) for device testing.
 
 </details>
 
-## License
+---
 
-Milah is licensed under the [GNU GPL v3.0 or later](LICENSE). See [third-party licenses](THIRD_PARTY_LICENSES.md) for fonts, dictionaries, libraries and models.
+<p align="center"><a href="LICENSE">GPL-3.0-or-later</a> &nbsp; · &nbsp; <a href="THIRD_PARTY_LICENSES.md">Third-party licenses</a> &nbsp; · &nbsp; <a href="https://github.com/raphaelbenjamin/milah/issues">Report an issue</a></p>

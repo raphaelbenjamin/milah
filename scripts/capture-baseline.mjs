@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const REPO_DIR = "/Users/benjaminlevy/Documents/Milah";
+const REPO_DIR = fileURLToPath(new URL("../", import.meta.url));
 const SAMPLE_DB = "/tmp/milah-sample-profile/milah-mock-db.json";
-const OUT_DIR = "/Users/benjaminlevy/Documents/Milah/docs/milah/screenshots/baseline";
+const OUT_DIR = join(REPO_DIR, "docs/milah/screenshots/baseline");
 const PORT = 1429;
 const CDP_PORT = 9229;
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";

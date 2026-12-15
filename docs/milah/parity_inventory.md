@@ -24,14 +24,14 @@ Milah keeps its data, backups and app identity separate from other installations
 | **Git Remotes** | `origin` → `raphaelbenjamin/milah` (Private); `upstream` push `DISABLED` | Git config |
 
 > [!NOTE]
-> **ChatGPT OAuth Provider Behavior:** During fresh registration (`client_id = "dynamic_agent_client"`), [chatgpt.rs](file:///Users/benjaminlevy/Documents/Milah/src-tauri/src/chatgpt.rs#L313-L315) sends `agent_name_hint=Milah` to `https://auth.openai.com/api/accounts/authorize`. OpenAI returns a Milah-specific `oaiapp_*` client ID and displays **Milah** on the consent screen. Subsequent reconnections reuse that `oaiapp_*` client ID with `id_token_hint`/`login_hint`. Tokens are stored with `0600` permissions in `<data_dir>/chatgpt.json`, excluded from SQLite and backups.
+> **ChatGPT OAuth Provider Behavior:** During fresh registration (`client_id = "dynamic_agent_client"`), [chatgpt.rs](../../src-tauri/src/chatgpt.rs#L313-L315) sends `agent_name_hint=Milah` to `https://auth.openai.com/api/accounts/authorize`. OpenAI returns a Milah-specific `oaiapp_*` client ID and displays **Milah** on the consent screen. Subsequent reconnections reuse that `oaiapp_*` client ID with `id_token_hint`/`login_hint`. Tokens are stored with `0600` permissions in `<data_dir>/chatgpt.json`, excluded from SQLite and backups.
 
 ---
 
 ## 2. Screen-by-Screen Feature Parity Inventory
 
 ### 2.1 Application Shell, Navigation & Language Workspaces
-* **Entry Points:** [App.tsx](file:///Users/benjaminlevy/Documents/Milah/src/App.tsx), [Sidebar.tsx](file:///Users/benjaminlevy/Documents/Milah/src/components/Sidebar.tsx), [MobileNav.tsx](file:///Users/benjaminlevy/Documents/Milah/src/components/MobileNav.tsx), [WindowControls.tsx](file:///Users/benjaminlevy/Documents/Milah/src/components/WindowControls.tsx), [menu.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/menu.ts), [store.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/store.ts)
+* **Entry Points:** [App.tsx](../../src/App.tsx), [Sidebar.tsx](../../src/components/Sidebar.tsx), [MobileNav.tsx](../../src/components/MobileNav.tsx), [WindowControls.tsx](../../src/components/WindowControls.tsx), [menu.ts](../../src/lib/menu.ts), [store.ts](../../src/lib/store.ts)
 * **States & Interactions:**
   * macOS `titleBarStyle: Overlay` with traffic lights at `(20, 24)` (`tauri.conf.json`) and `.sidebar-top.drag` / `.titlebar.drag` clearance.
   * Language selector (`lang-switch`) listing active studied languages (`langs` setting) + `+ Add a language…` (`openSettings("langs")`), displaying live known-word counter (`CountUp`).
@@ -46,7 +46,7 @@ Milah keeps its data, backups and app identity separate from other installations
 * **Milestone 1 Status:** **Baseline captured** (browser preview); **Native isolation verified** (Rust tests + disposable app launch).
 
 ### 2.2 Library & Organization
-* **Entry Points:** [Library.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/Library.tsx), [LibraryList.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/library/LibraryList.tsx), [entries.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/library/entries.tsx), [Cover.tsx](file:///Users/benjaminlevy/Documents/Milah/src/components/Cover.tsx), [AddToPlaylist.tsx](file:///Users/benjaminlevy/Documents/Milah/src/components/AddToPlaylist.tsx)
+* **Entry Points:** [Library.tsx](../../src/views/Library.tsx), [LibraryList.tsx](../../src/views/library/LibraryList.tsx), [entries.tsx](../../src/views/library/entries.tsx), [Cover.tsx](../../src/components/Cover.tsx), [AddToPlaylist.tsx](../../src/components/AddToPlaylist.tsx)
 * **States & Interactions:**
   * Greeting header + known-word subtitle + Resume banner (`resume` / `resumeBook` showing current chapter or playback position).
   * Search input (`data-find`, matches title, collection, or book chapter titles).
@@ -62,7 +62,7 @@ Milah keeps its data, backups and app identity separate from other installations
 * **Milestone 1 Status:** **Baseline captured** (`library-1440x900.png`, `library-980x640.png`, `library-hebrew-1440x900.png`).
 
 ### 2.3 Reader, Dictionary, Synchronized Media & Chunk Mode
-* **Entry Points:** [Reader.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/Reader.tsx), [WordPanel.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/WordPanel.tsx), [WordFloat.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/WordFloat.tsx), [Player.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/Player.tsx), [VideoStage.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/VideoStage.tsx), [Display.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/Display.tsx), [ChunkReading.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/ChunkReading.tsx), [ChineseStudy.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/ChineseStudy.tsx), [ChinesePageQuiz.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/ChinesePageQuiz.tsx), [ReaderChat.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/ReaderChat.tsx), [ReaderExplain.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/ReaderExplain.tsx), [TimelinePanel.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/TimelinePanel.tsx), [PagePreloadMenu.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/PagePreloadMenu.tsx), [LessonReview.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/LessonReview.tsx), [PlaylistBar.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/reader/PlaylistBar.tsx)
+* **Entry Points:** [Reader.tsx](../../src/views/reader/Reader.tsx), [WordPanel.tsx](../../src/views/reader/WordPanel.tsx), [WordFloat.tsx](../../src/views/reader/WordFloat.tsx), [Player.tsx](../../src/views/reader/Player.tsx), [VideoStage.tsx](../../src/views/reader/VideoStage.tsx), [Display.tsx](../../src/views/reader/Display.tsx), [ChunkReading.tsx](../../src/views/reader/ChunkReading.tsx), [ChineseStudy.tsx](../../src/views/reader/ChineseStudy.tsx), [ChinesePageQuiz.tsx](../../src/views/reader/ChinesePageQuiz.tsx), [ReaderChat.tsx](../../src/views/reader/ReaderChat.tsx), [ReaderExplain.tsx](../../src/views/reader/ReaderExplain.tsx), [TimelinePanel.tsx](../../src/views/reader/TimelinePanel.tsx), [PagePreloadMenu.tsx](../../src/views/reader/PagePreloadMenu.tsx), [LessonReview.tsx](../../src/views/reader/LessonReview.tsx), [PlaylistBar.tsx](../../src/views/reader/PlaylistBar.tsx)
 * **States & Interactions:**
   * Reader Aa owns Page, Playback and Study. Reader AI tools control preload scope, automatic preload, start and stop. Engine and model links open Settings → AI & models.
   * Two layout modes: `pages` (dynamic pagination via `fitPages`) and `scroll` (continuous scrolling with `ReadingSlice` memoization).
@@ -80,7 +80,7 @@ Milah keeps its data, backups and app identity separate from other installations
 * **Milestone 1 Status:** **Baseline captured** (`reader-panel-open-1440x900.png`, `reader-panel-closed-1440x900.png`, `reader-980x640.png`, `reader-hebrew-rtl-1440x900.png`).
 
 ### 2.4 Training & Vocabulary
-* **Entry Points:** [Training.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/Training.tsx), [LightningCards.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/training/LightningCards.tsx), [Vocabulary.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/Vocabulary.tsx), [training.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/training.ts), [reviewQueue.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/reviewQueue.ts)
+* **Entry Points:** [Training.tsx](../../src/views/Training.tsx), [LightningCards.tsx](../../src/views/training/LightningCards.tsx), [Vocabulary.tsx](../../src/views/Vocabulary.tsx), [training.ts](../../src/lib/training.ts), [reviewQueue.ts](../../src/lib/reviewQueue.ts)
 * **States & Interactions:**
   * **Training Deck:** Filter by difficulty (`All`, `Beginner A1–A2`, `Intermediate B1–B2`, `Advanced C1+`, `Misc`) and recall filter (`All`, `Unchecked`, `Checked`); shuffle toggle; card limit; auto-reveal timer (`Off`, `1–5s`); audio content mode (`Word`, `Sentence`, `Both`); autoplay audio; local natural voice vs Azure Speech (`azure_speech_config`, `azure_speech_clip`) vs system voice; batch AI generation (`training_generate` definitions/examples/tiers) & sentence gloss translation (`learning_phrase_glosses`); drill mode with card flip, grading, `LessonClip` audio segment playback, and **Lightning Cards** fast-review mode (`LightningCards.tsx`).
   * **Vocabulary:** Filter segmented control (`Learning`, `Known`, `Phrases`, `Ignored`, `All`), debounced search (`data-find`), paginated list (`PAGE: 60` + `Show more`), pronunciation button per row, inline status `1/2/3/4` radio dots, Anki-compatible CSV export (`export_vocab` via `exportVocabulary`).
@@ -89,7 +89,7 @@ Milah keeps its data, backups and app identity separate from other installations
 * **Milestone 1 Status:** **Baseline captured** (`training-1440x900.png`).
 
 ### 2.5 Import Sheet & Job Queue
-* **Entry Points:** [ImportSheet.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/ImportSheet.tsx), [PodcastTab.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/import/PodcastTab.tsx), [ImportQueueCard.tsx](file:///Users/benjaminlevy/Documents/Milah/src/components/ImportQueueCard.tsx), [imports.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/imports.ts), [importers.ts](file:///Users/benjaminlevy/Documents/Milah/src/lib/importers.ts)
+* **Entry Points:** [ImportSheet.tsx](../../src/views/ImportSheet.tsx), [PodcastTab.tsx](../../src/views/import/PodcastTab.tsx), [ImportQueueCard.tsx](../../src/components/ImportQueueCard.tsx), [imports.ts](../../src/lib/imports.ts), [importers.ts](../../src/lib/importers.ts)
 * **States & Interactions:**
   * 5 tabs: `Text` (paste + auto-detect lone URL), `Link` (article via `@mozilla/readability`, YouTube video/captions/audio-only + 720p/1080p selector, RSS podcast feed with episode search/sort/batch check), `File` (`.txt`, `.md`, `.epub`, `.pdf`, `.srt`/`.vtt` subtitles + matching folder audio/video), `Audio, video` (local transcription via Whisper/Qwen3-ASR/Parakeet + video compression), `Podcast` (custom AI-written & voiced podcast via Gemini).
   * EPUB TOC extraction, cover extraction (`prepareCover`), long-book splitting (`book_create` vs multi-part lessons).
@@ -106,7 +106,7 @@ Milah keeps its data, backups and app identity separate from other installations
 * **Milestone 1 Status:** **Baseline captured** (`progress-1440x900.png`).
 
 ### 2.7 Settings, Onboarding, Backups & AI Account Flows
-* **Entry Points:** [Settings.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/Settings.tsx), [ProfileSection.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/ProfileSection.tsx), [OnlineSection.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/OnlineSection.tsx), [BackupSection.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/BackupSection.tsx), [StorageSection.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/StorageSection.tsx), [LingqSection.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/LingqSection.tsx), [PodcastSection.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/PodcastSection.tsx), [Onboarding.tsx](file:///Users/benjaminlevy/Documents/Milah/src/views/Onboarding.tsx)
+* **Entry Points:** [Settings.tsx](../../src/views/Settings.tsx), [ProfileSection.tsx](../../src/views/ProfileSection.tsx), [OnlineSection.tsx](../../src/views/OnlineSection.tsx), [BackupSection.tsx](../../src/views/BackupSection.tsx), [StorageSection.tsx](../../src/views/StorageSection.tsx), [LingqSection.tsx](../../src/views/LingqSection.tsx), [PodcastSection.tsx](../../src/views/PodcastSection.tsx), [Onboarding.tsx](../../src/views/Onboarding.tsx)
 * **Desktop Settings:** Profile, General (including Learning defaults), Languages, Content, AI & models, Data and About. Search and deep links retain all destinations.
 * **Tabs (all preserved):** `profile`, `general`, `langs`, `reading`, `voice`, `discover`, `podcasts`, `ai`, `videos`, `backup`, `storage`, `lingq`, `about`.
 * **Key Behaviors:**
@@ -133,4 +133,4 @@ Milah keeps its data, backups and app identity separate from other installations
 
 ## 4. Third-Party Asset & License Inventory
 
-All third-party dependencies, bundled fonts (`Geist`, `Inter`, `Literata`, `Newsreader` — OFL-1.1), bundled dictionaries (`en-he.db.gz`, `en-zh-kaikki.db.gz`, `*.db.gz` — CC BY-SA 4.0 / EDRDG), JS libraries, and Rust crates (`whisper.cpp` MIT, `llama.cpp` MIT, `jieba-rs` MIT, `rusqlite` MIT) are catalogued in [THIRD_PARTY_LICENSES.md](file:///Users/benjaminlevy/Documents/Milah/THIRD_PARTY_LICENSES.md). No proprietary assets or paid templates are included.
+All third-party dependencies, bundled fonts (`Geist`, `Inter`, `Literata`, `Newsreader` — OFL-1.1), bundled dictionaries (`en-he.db.gz`, `en-zh-kaikki.db.gz`, `*.db.gz` — CC BY-SA 4.0 / EDRDG), JS libraries, and Rust crates (`whisper.cpp` MIT, `llama.cpp` MIT, `jieba-rs` MIT, `rusqlite` MIT) are catalogued in [THIRD_PARTY_LICENSES.md](../../THIRD_PARTY_LICENSES.md). No proprietary assets or paid templates are included.
