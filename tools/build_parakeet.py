@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Construit le modèle Parakeet de Lumen (texte des transcriptions, 24 langues
-européennes), publié dans la version `parakeet-1` du dépôt lumen.
+"""Construit le modèle Parakeet de Milah (texte des transcriptions, 24 langues
+européennes), publié dans la version `parakeet-1` du modèle.
 
 Point de départ : Parakeet TDT 0.6B v3 de NVIDIA (CC BY 4.0), exporté en ONNX
 en pleine précision par sherpa-onnx (2,5 Go). Seuls les poids des produits de
@@ -15,9 +15,6 @@ dynamique, qui tronque des mots : « ingle » pour « inglese »), à la même v
 
 Le dossier reçoit parakeet-tdt-0.6b-v3-q8.tar (≈ 1 Go, non compressé : les poids
 n'y gagnent que 6 %), sa taille et son empreinte SHA-256 pour `models.rs`.
-Publier (une fois, jamais « latest ») :
-  gh release create parakeet-1 --repo LivingTwice/lumen --latest=false \\
-     --title "Parakeet V3 pour Lumen" --notes "…" <dossier>/parakeet-tdt-0.6b-v3-q8.tar
 """
 import hashlib, os, shutil, subprocess, sys, tarfile
 
@@ -26,7 +23,7 @@ REPO = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3/
 FILES = ["encoder.onnx", "encoder.weights", "decoder.onnx", "joiner.onnx", "tokens.txt"]
 NAME = "parakeet-tdt-0.6b-v3-q8"
 
-README = """Parakeet TDT 0.6B v3, pour Lumen
+README = """Parakeet TDT 0.6B v3, pour Milah
 
 Modèle d'origine : nvidia/parakeet-tdt-0.6b-v3 (NVIDIA), sous licence
 Creative Commons Attribution 4.0 (CC BY 4.0) :
@@ -38,7 +35,7 @@ Export ONNX : sherpa-onnx (k2-fsa), csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6
 Modification : les poids des produits de matrices de l'encodeur sont compressés
 en 8 bits par blocs de 32 (MatMulNBits d'onnxruntime) ; décodeur et joiner
 inchangés. Script : tools/build_parakeet.py du dépôt
-https://github.com/LivingTwice/lumen
+https://github.com/raphaelbenjamin/milah
 """
 
 

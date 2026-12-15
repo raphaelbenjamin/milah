@@ -395,7 +395,7 @@ impl Engine {
         let vocab = model.vocab();
         let mut tokens = vocab.tokenize(prompt.as_bytes(), false, true);
         // jeton de début : attendu par MiniCPM (« <s> »), absent chez Qwen
-        if vocab.should_add_bos() || std::env::var("LUMEN_FORCE_BOS").is_ok() {
+        if vocab.should_add_bos() || std::env::var("MILAH_FORCE_BOS").is_ok() {
             tokens.insert(0, vocab.bos());
         }
         let stop_tokens = vocab.tokenize(THINK_STOP.as_bytes(), false, true);
@@ -1392,11 +1392,11 @@ mod tests {
 #[cfg(test)]
 mod live {
     use super::*;
-    /// Test réel (ignoré par défaut) : LUMEN_TEST_MODEL=/chemin/modele.gguf cargo test --lib -- --ignored
+    /// Test réel (ignoré par défaut) : MILAH_TEST_MODEL=/chemin/modele.gguf cargo test --lib -- --ignored
     #[test]
     #[ignore]
     fn qwen_translates_in_context() {
-        let Ok(path) = std::env::var("LUMEN_TEST_MODEL") else { return };
+        let Ok(path) = std::env::var("MILAH_TEST_MODEL") else { return };
         let engine = Engine::new();
         let cases = [
             ("en", "chose", "She chose the red dress for the party.", "forme de choose : choisir"),
@@ -1434,13 +1434,13 @@ mod live {
     }
 
     /// Carte graphique ou processeur : ce que voit l'IA, où se charge le modèle, et le temps d'un mot.
-    /// LUMEN_TEST_MODEL=/chemin/modele.gguf cargo test --release --lib gpu_live -- --ignored --nocapture
-    /// (LUMEN_TEST_CPU=1 : le processeur seul, comme le réglage de Windows ; essayable sur Mac)
+    /// MILAH_TEST_MODEL=/chemin/modele.gguf cargo test --release --lib gpu_live -- --ignored --nocapture
+    /// (MILAH_TEST_CPU=1 : le processeur seul, comme le réglage de Windows ; essayable sur Mac)
     #[test]
     #[ignore]
     fn gpu_live() {
-        let Ok(path) = std::env::var("LUMEN_TEST_MODEL") else { return };
-        let cpu = std::env::var("LUMEN_TEST_CPU").is_ok();
+        let Ok(path) = std::env::var("MILAH_TEST_MODEL") else { return };
+        let cpu = std::env::var("MILAH_TEST_CPU").is_ok();
         if cpu {
             set_gpu(false);
         }
@@ -1469,11 +1469,11 @@ mod live {
     }
 
     /// Test réel en anglais (apprenant anglophone) : sens en contexte, phrase et chat.
-    /// LUMEN_TEST_MODEL=/chemin/modele.gguf cargo test --release --lib english_live -- --ignored --nocapture
+    /// MILAH_TEST_MODEL=/chemin/modele.gguf cargo test --release --lib english_live -- --ignored --nocapture
     #[test]
     #[ignore]
     fn english_live() {
-        let Ok(path) = std::env::var("LUMEN_TEST_MODEL") else { return };
+        let Ok(path) = std::env::var("MILAH_TEST_MODEL") else { return };
         let engine = Engine::new();
         let cases = [
             ("it", "andavo", "Quando ero piccolo andavo sempre al mare con mio nonno.", "form of andare: to go"),
@@ -1518,11 +1518,11 @@ mod live {
     }
 
     /// Chat réel, sans puis avec réflexion, et arrêt en cours de route :
-    /// LUMEN_TEST_MODEL=/chemin/modele.gguf cargo test --release --lib chat_live -- --ignored --nocapture
+    /// MILAH_TEST_MODEL=/chemin/modele.gguf cargo test --release --lib chat_live -- --ignored --nocapture
     #[test]
     #[ignore]
     fn chat_live() {
-        let Ok(path) = std::env::var("LUMEN_TEST_MODEL") else { return };
+        let Ok(path) = std::env::var("MILAH_TEST_MODEL") else { return };
         let engine = Engine::new();
         let lesson = LessonContext {
             title: "Il faro",
@@ -1591,11 +1591,11 @@ mod live {
 
     /// L'apprenant mène la conversation : les réponses s'arrêtent à ce qui est
     /// demandé, sans offre ni question pour relancer (compte et affiche les fins) :
-    /// LUMEN_TEST_MODEL=/chemin/modele.gguf cargo test --release --lib chat_lead_live -- --ignored --nocapture
+    /// MILAH_TEST_MODEL=/chemin/modele.gguf cargo test --release --lib chat_lead_live -- --ignored --nocapture
     #[test]
     #[ignore]
     fn chat_lead_live() {
-        let Ok(path) = std::env::var("LUMEN_TEST_MODEL") else { return };
+        let Ok(path) = std::env::var("MILAH_TEST_MODEL") else { return };
         let engine = Engine::new();
         let lesson = LessonContext {
             title: "Il faro",
@@ -1647,13 +1647,13 @@ mod live {
     /// Comparaison de modèles sur les mêmes questions, dans les 31 langues : sens en contexte
     /// (interface en français et en anglais), phrases, simplification, chat, et vitesse.
     /// Sert à choisir les modèles proposés (un fichier de résultats par modèle) :
-    /// LUMEN_TEST_MODELS=a.gguf,b.gguf [LUMEN_COMPARE_OUT=dossier] cargo test --release --lib compare_live -- --ignored --nocapture
+    /// MILAH_TEST_MODELS=a.gguf,b.gguf [MILAH_COMPARE_OUT=dossier] cargo test --release --lib compare_live -- --ignored --nocapture
     #[test]
     #[ignore]
     fn compare_live() {
         use std::fmt::Write as _;
-        let Ok(paths) = std::env::var("LUMEN_TEST_MODELS") else { return };
-        let out_dir = std::env::var("LUMEN_COMPARE_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("milah-compare"));
+        let Ok(paths) = std::env::var("MILAH_TEST_MODELS") else { return };
+        let out_dir = std::env::var("MILAH_COMPARE_OUT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("milah-compare"));
         std::fs::create_dir_all(&out_dir).unwrap();
         // (langue, mot, phrase, repère du dictionnaire, réponses acceptées : débuts de mots)
         let words_fr: &[(&str, &str, &str, &str, &[&str])] = &[

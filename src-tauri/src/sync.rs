@@ -427,11 +427,11 @@ mod live {
 
     /// Sur de vraies données, en copie (rien n'est écrit ailleurs que dans un dossier jetable) :
     /// un appareil neuf reçoit une sauvegarde, puis une base reçoit sa propre sauvegarde.
-    /// `LUMEN_SYNC_SNAPSHOT=…/Progression.lumen LUMEN_SYNC_DB=…/lumen.db cargo test --lib sync_live -- --ignored --nocapture`
+    /// `MILAH_SYNC_SNAPSHOT=…/Progression.lumen MILAH_SYNC_DB=…/lumen.db cargo test --lib sync_live -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn sync_live() {
-        let snap = std::env::var("LUMEN_SYNC_SNAPSHOT").expect("LUMEN_SYNC_SNAPSHOT");
+        let snap = std::env::var("MILAH_SYNC_SNAPSHOT").expect("MILAH_SYNC_SNAPSHOT");
         let dir = std::env::temp_dir().join(format!("milah-sync-live-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -454,7 +454,7 @@ mod live {
         let (r2, _) = merge(&mut fresh, &other, &|_| None).unwrap();
         assert!(r2.is_empty(), "deuxième fusion : {r2:?}");
         // une base qui reçoit sa propre sauvegarde (copie)
-        if let Ok(live) = std::env::var("LUMEN_SYNC_DB") {
+        if let Ok(live) = std::env::var("MILAH_SYNC_DB") {
             let copy = dir.join("copie.db");
             let src = Connection::open(&live).unwrap();
             src.execute("VACUUM INTO ?1", [copy.to_string_lossy()]).unwrap();

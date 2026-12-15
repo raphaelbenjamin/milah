@@ -33,14 +33,14 @@ fn main() {
 
 /// Whisper dans l'app (src/whisper.rs) : sur iPhone et iPad, où le programme à part
 /// `milah-whisper` est interdit ; sur Mac, seulement pour l'essayer
-/// (`LUMEN_WHISPER_INAPP=1`). whisper.cpp est compilé avec les en-têtes de la ggml de
+/// (`MILAH_WHISPER_INAPP=1`). whisper.cpp est compilé avec les en-têtes de la ggml de
 /// llama.cpp et se lie à elle : une seule ggml dans le programme.
 fn whisper_inapp(target: &dyn Fn(&str) -> String) {
     println!("cargo::rustc-check-cfg=cfg(whisper_inapp)");
-    println!("cargo:rerun-if-env-changed=LUMEN_WHISPER_INAPP");
+    println!("cargo:rerun-if-env-changed=MILAH_WHISPER_INAPP");
     println!("cargo:rerun-if-changed=whisper");
     let os = target("CARGO_CFG_TARGET_OS");
-    let wanted = os == "ios" || (os == "macos" && std::env::var_os("LUMEN_WHISPER_INAPP").is_some());
+    let wanted = os == "ios" || (os == "macos" && std::env::var_os("MILAH_WHISPER_INAPP").is_some());
     if !wanted {
         return;
     }

@@ -2007,11 +2007,11 @@ mod tests {
     }
 
     /// Un cache d'une version précédente (copie) s'ouvre et se met à niveau :
-    /// `LUMEN_DISCOVER_DB=…/discover.db cargo test --lib old_cache_upgrades -- --ignored --nocapture`.
+    /// `MILAH_DISCOVER_DB=…/discover.db cargo test --lib old_cache_upgrades -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn old_cache_upgrades() {
-        let src = std::path::PathBuf::from(std::env::var("LUMEN_DISCOVER_DB").expect("LUMEN_DISCOVER_DB"));
+        let src = std::path::PathBuf::from(std::env::var("MILAH_DISCOVER_DB").expect("MILAH_DISCOVER_DB"));
         let dir = std::env::temp_dir().join(format!("milah-discover-old-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::copy(&src, dir.join("discover.db")).unwrap();
@@ -2039,11 +2039,11 @@ mod tests {
 
     /// Lecture complète d'une langue comme dans l'app (cache jetable), puis ce que
     /// Découvrir proposerait à chaque niveau :
-    /// `LUMEN_DISCOVER=it cargo test --lib discover_refresh_live -- --ignored --nocapture`.
+    /// `MILAH_DISCOVER=it cargo test --lib discover_refresh_live -- --ignored --nocapture`.
     #[tokio::test]
     #[ignore]
     async fn discover_refresh_live() {
-        let lang = std::env::var("LUMEN_DISCOVER").unwrap_or_else(|_| "it".into());
+        let lang = std::env::var("MILAH_DISCOVER").unwrap_or_else(|_| "it".into());
         let dir = std::env::temp_dir().join(format!("milah-discover-refresh-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = Store::open(&dir);
@@ -2072,21 +2072,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Relit les sources pour de vrai (toutes, ou `LUMEN_DISCOVER=it,de`) et
+    /// Relit les sources pour de vrai (toutes, ou `MILAH_DISCOVER=it,de`) et
     /// affiche ce qu'elles proposent : `cargo test --lib discover_live -- --ignored --nocapture`.
     #[tokio::test]
     #[ignore]
     async fn discover_live() {
-        let only = std::env::var("LUMEN_DISCOVER").unwrap_or_default();
+        let only = std::env::var("MILAH_DISCOVER").unwrap_or_default();
         // quelques sources seulement, par leurs identifiants
-        let ids = std::env::var("LUMEN_DISCOVER_IDS").unwrap_or_default();
+        let ids = std::env::var("MILAH_DISCOVER_IDS").unwrap_or_default();
         let langs: Vec<&str> = if only.is_empty() { crate::text::LANGS.to_vec() } else { only.split(',').collect() };
         let dir = std::env::temp_dir().join("milah-discover-live");
         std::fs::create_dir_all(&dir).unwrap();
         let ytdlp = crate::tools::find_ytdlp(&dir);
         let client = link::client().unwrap();
         let store = Store::open(&dir);
-        let only_kind = std::env::var("LUMEN_DISCOVER_KIND").unwrap_or_default();
+        let only_kind = std::env::var("MILAH_DISCOVER_KIND").unwrap_or_default();
         let mut broken = Vec::new();
         for lang in langs {
             for s in SOURCES.iter().filter(|s| s.lang == lang) {

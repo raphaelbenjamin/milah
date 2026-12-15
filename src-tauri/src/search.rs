@@ -1161,18 +1161,18 @@ mod tests {
     }
 
     /// Recherches réelles sur chaque plateforme (titres et nombres seulement) :
-    /// `LUMEN_SEARCH="it:cucina" cargo test --lib search_live -- --ignored --nocapture`
-    /// (`LUMEN_SEARCH_FILTER="sort=recent"`, `LUMEN_SEARCH_ONLY=youtube,wiki` pour essayer les filtres).
+    /// `MILAH_SEARCH="it:cucina" cargo test --lib search_live -- --ignored --nocapture`
+    /// (`MILAH_SEARCH_FILTER="sort=recent"`, `MILAH_SEARCH_ONLY=youtube,wiki` pour essayer les filtres).
     #[tokio::test]
     #[ignore]
     async fn search_live() {
-        let spec = std::env::var("LUMEN_SEARCH").unwrap_or_else(|_| "it:cucina italiana".into());
+        let spec = std::env::var("MILAH_SEARCH").unwrap_or_else(|_| "it:cucina italiana".into());
         let (lang, q) = spec.split_once(':').unwrap();
         let dir = std::env::temp_dir().join("milah-search-live");
         std::fs::create_dir_all(&dir).unwrap();
         // filtres (« sort=recent;when=week ») et plateformes à essayer (« youtube,wiki ») ; sans eux : tout
-        let filter = std::env::var("LUMEN_SEARCH_FILTER").unwrap_or_default();
-        let only = std::env::var("LUMEN_SEARCH_ONLY").unwrap_or_default();
+        let filter = std::env::var("MILAH_SEARCH_FILTER").unwrap_or_default();
+        let only = std::env::var("MILAH_SEARCH_ONLY").unwrap_or_default();
         for p in ["youtube", "dailymotion", "podcast", "music", "wiki"] {
             if !only.is_empty() && !only.split(',').any(|o| o == p) {
                 continue;

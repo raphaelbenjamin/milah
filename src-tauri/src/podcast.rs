@@ -999,9 +999,9 @@ mod tests {
 
 /// Test réel (clé Gemini personnelle ; écrit et enregistre un podcast de deux
 /// minutes dans un dossier jetable) :
-/// `LUMEN_GEMINI_KEY=… cargo test --lib podcast_live -- --ignored --nocapture`
-/// (`LUMEN_PODCAST=de:B1:story` pour une autre langue, un autre niveau, un autre format ;
-/// `LUMEN_PODCAST_OUT=dossier` pour garder le son et le texte).
+/// `MILAH_GEMINI_KEY=… cargo test --lib podcast_live -- --ignored --nocapture`
+/// (`MILAH_PODCAST=de:B1:story` pour une autre langue, un autre niveau, un autre format ;
+/// `MILAH_PODCAST_OUT=dossier` pour garder le son et le texte).
 #[cfg(test)]
 mod live {
     use super::*;
@@ -1010,8 +1010,8 @@ mod live {
     #[tokio::test]
     #[ignore]
     async fn podcast_live() {
-        let key = std::env::var("LUMEN_GEMINI_KEY").expect("LUMEN_GEMINI_KEY");
-        let spec = std::env::var("LUMEN_PODCAST").unwrap_or_else(|_| "it:A2:talk".into());
+        let key = std::env::var("MILAH_GEMINI_KEY").expect("MILAH_GEMINI_KEY");
+        let spec = std::env::var("MILAH_PODCAST").unwrap_or_else(|_| "it:A2:talk".into());
         let mut it = spec.split(':');
         let lang = it.next().unwrap_or("it").to_string();
         let level = it.next().and_then(|l| ["A1", "A2", "B1", "B2", "C1"].iter().position(|x| *x == l)).unwrap_or(1) as u8 + 1;
@@ -1050,7 +1050,7 @@ mod live {
         );
         assert_eq!(rec.timings.len(), words);
         assert!(rec.timings.windows(2).all(|w| w[1][2] >= w[0][2] - 0.01), "horodatages dans l'ordre");
-        if let Ok(out) = std::env::var("LUMEN_PODCAST_OUT") {
+        if let Ok(out) = std::env::var("MILAH_PODCAST_OUT") {
             let out = PathBuf::from(out);
             std::fs::copy(&rec.path, out.join(rec.path.file_name().unwrap())).unwrap();
             std::fs::write(out.join("podcast.txt"), &rec.text).unwrap();

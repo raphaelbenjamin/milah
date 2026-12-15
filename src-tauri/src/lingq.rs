@@ -701,11 +701,11 @@ mod live {
     use super::*;
 
     /// Essai réel sur un compte (ignoré par défaut), sans toucher à la
-    /// base de Milah : LUMEN_LINGQ_KEY=… cargo test --lib lingq_live -- --ignored --nocapture
+    /// base de Milah : MILAH_LINGQ_KEY=… cargo test --lib lingq_live -- --ignored --nocapture
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn lingq_live() {
-        let Ok(key) = std::env::var("LUMEN_LINGQ_KEY") else { return };
+        let Ok(key) = std::env::var("MILAH_LINGQ_KEY") else { return };
         let account = scan(&key).await.unwrap();
         for a in &account {
             println!("[{}] {} mots connus, {} LingQ, {} cours, {} leçons", a.lang, a.known_words, a.lingqs, a.courses.len(), a.lessons);
@@ -731,7 +731,7 @@ mod live {
         let Some(id) = first else { return };
         let dir = std::env::temp_dir().join(format!("milah-lingq-live-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let db = Mutex::new(db::open(&dir.join("lumen.db")).unwrap());
+        let db = Mutex::new(db::open(&dir.join("test.db")).unwrap());
         let (title, audio_ok) = import_lesson(&c, &db, &dir, &course.0, id, &course.1.title, "lingq:test", true).await.unwrap();
         let lesson = db::lesson_get(&db.lock(), db::lesson_by_ext(&db.lock(), "lingq:test").unwrap().unwrap()).unwrap();
         println!(

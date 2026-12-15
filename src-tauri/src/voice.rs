@@ -488,7 +488,7 @@ mod tests {
 }
 
 /// Test réel (télécharge le moteur dans un dossier jetable) :
-/// `LUMEN_VOICE_MODEL=/chemin/sherpa-onnx-supertonic-3-tts-int8-2026-05-11 cargo test --lib voice_live -- --ignored --nocapture`
+/// `MILAH_VOICE_MODEL=/chemin/sherpa-onnx-supertonic-3-tts-int8-2026-05-11 cargo test --lib voice_live -- --ignored --nocapture`
 #[cfg(test)]
 mod live {
     use super::*;
@@ -499,7 +499,7 @@ mod live {
     #[tokio::test]
     #[ignore]
     async fn voice_live() {
-        let model_src = PathBuf::from(std::env::var("LUMEN_VOICE_MODEL").expect("LUMEN_VOICE_MODEL"));
+        let model_src = PathBuf::from(std::env::var("MILAH_VOICE_MODEL").expect("MILAH_VOICE_MODEL"));
         let data = std::env::temp_dir().join("milah-voice-live");
         let _ = std::fs::remove_dir_all(&data);
         std::fs::create_dir_all(data.join("models")).unwrap();
@@ -522,21 +522,21 @@ mod live {
             let secs = (len - 44) as f32 / 2.0 / 44100.0;
             println!("{lang} « {text} » : {first:.2} s, puis {:.0} ms en cache, son de {secs:.2} s", again * 1000.0);
             assert!(secs > 0.2 && secs < 3.0);
-            if let Ok(out) = std::env::var("LUMEN_VOICE_OUT") {
+            if let Ok(out) = std::env::var("MILAH_VOICE_OUT") {
                 std::fs::copy(&p, PathBuf::from(out).join(format!("{lang}.wav"))).unwrap();
             }
         }
         let _ = std::fs::remove_dir_all(&data);
     }
 
-    /// Audio d'une leçon entière, puis recalage par Whisper si `LUMEN_ASR_MODEL` est donné :
-    /// `LUMEN_VOICE_MODEL=… LUMEN_ASR_MODEL=…/ggml-large-v3-turbo-q5_0.bin cargo test --lib lesson_audio_live -- --ignored --nocapture`
+    /// Audio d'une leçon entière, puis recalage par Whisper si `MILAH_ASR_MODEL` est donné :
+    /// `MILAH_VOICE_MODEL=… MILAH_ASR_MODEL=…/ggml-large-v3-turbo-q5_0.bin cargo test --lib lesson_audio_live -- --ignored --nocapture`
     // liens symboliques du Mac : essai réservé au Mac
     #[cfg(unix)]
     #[tokio::test]
     #[ignore]
     async fn lesson_audio_live() {
-        let model_src = PathBuf::from(std::env::var("LUMEN_VOICE_MODEL").expect("LUMEN_VOICE_MODEL"));
+        let model_src = PathBuf::from(std::env::var("MILAH_VOICE_MODEL").expect("MILAH_VOICE_MODEL"));
         let data = std::env::temp_dir().join("milah-voice-lesson");
         let _ = std::fs::remove_dir_all(&data);
         std::fs::create_dir_all(data.join("models")).unwrap();
@@ -552,7 +552,7 @@ mod live {
         assert_eq!(a.timings.len(), words);
         assert!(a.timings.windows(2).all(|w| w[1][2] >= w[0][2]), "horodatages dans l'ordre");
         assert!(a.path.extension().unwrap() == "m4a");
-        if let Ok(asr) = std::env::var("LUMEN_ASR_MODEL") {
+        if let Ok(asr) = std::env::var("MILAH_ASR_MODEL") {
             let heard = crate::media::transcribe(Path::new(&asr), &a.path, "it", None, |_| {}).await.unwrap();
             let (aligned, found) = crate::media::align_timings(text, "it", &heard);
             println!("Whisper retrouve {:.0} % des mots", found * 100.0);

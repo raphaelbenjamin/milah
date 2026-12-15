@@ -201,7 +201,7 @@ fn load(model: &str, gpu: bool) -> Result<(WhisperContext, whisper_rs::WhisperSt
     if gpu {
         cparams.gpu_device(gpu_device());
     }
-    if std::env::var("LUMEN_W_FA").is_ok() { cparams.flash_attn(true); } else // ESSAI
+    if std::env::var("MILAH_W_FA").is_ok() { cparams.flash_attn(true); } else // ESSAI
     if let Some(model_preset) = dtw_preset(model) {
         // l'alignement DTW exige l'attention classique
         cparams.flash_attn(false);
@@ -252,7 +252,7 @@ fn run() -> Result<()> {
 
     let threads = threads();
     // ESSAI (provisoire)
-    let strategy = match std::env::var("LUMEN_W_BEAM").ok().and_then(|v| v.parse::<i32>().ok()) {
+    let strategy = match std::env::var("MILAH_W_BEAM").ok().and_then(|v| v.parse::<i32>().ok()) {
         Some(0) => SamplingStrategy::Greedy { best_of: 1 },
         Some(b) => SamplingStrategy::BeamSearch { beam_size: b, patience: -1.0 },
         None => SamplingStrategy::BeamSearch { beam_size: 3, patience: -1.0 },
@@ -276,7 +276,7 @@ fn run() -> Result<()> {
 
     emit(serde_json::json!({"type":"stage","stage":"transcribe","duration":duration}));
     state.full(params, &audio).map_err(|e| anyhow!("transcription échouée : {e:?}"))?;
-    if std::env::var("LUMEN_W_TIMINGS").is_ok() {
+    if std::env::var("MILAH_W_TIMINGS").is_ok() {
         ctx.print_timings();
     }
 

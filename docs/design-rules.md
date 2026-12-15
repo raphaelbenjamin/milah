@@ -44,6 +44,6 @@ Append every lasting visual preference discovered during **Design Studio (`⌥�
 
 | Date | Surface | Rule | Rationale |
 | :--- | :--- | :--- | :--- |
-| 2026-12-01 | Global Shell | Favor flat crisp surfaces with 1px borders and clean typography over Lumen's glowing halos and ambient light veils. | Matches Readwise Reader + Linear + shadcn/ui direction in `HANDOFF.md`. |
+| 2026-12-01 | Global Shell | Favor flat crisp surfaces with 1px borders and clean typography over glowing halos and ambient light veils. | Matches Readwise Reader + Linear + shadcn/ui direction in `HANDOFF.md`. |
 | 2026-12-01 | Library | Preserve distinct cover aspect ratios, book grouping, and language switcher clearance from macOS traffic lights. | Prevents cover distortion and titlebar collisions at `980×640` and `1440×900`. |
 | 2026-12-01 | Reader | Keep the reading surface dominant with one unified top toolbar and a collapsible right-hand Dictionary/AI/Chat panel. | Eliminates Reader chrome clutter and duplicate overflow headers. |

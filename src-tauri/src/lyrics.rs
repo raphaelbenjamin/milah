@@ -328,7 +328,7 @@ mod tests {
 
     /// Chaîne complète d'une leçon de chanson, comme `import_song` : paroles, version de
     /// l'album sur YouTube, son téléchargé, mise en page, et recalage par Whisper si
-    /// `LUMEN_ASR_MODEL` est donné (copier d'abord le sidecar en `target/debug/deps/milah-whisper`).
+    /// `MILAH_ASR_MODEL` est donné (copier d'abord le sidecar en `target/debug/deps/milah-whisper`).
     /// N'affiche que des nombres : `cargo test --lib song_import_live -- --ignored --nocapture`.
     #[tokio::test]
     #[ignore]
@@ -345,7 +345,7 @@ mod tests {
         let ytdlp = crate::tools::find_ytdlp(&dir).expect("yt-dlp");
         let (audio, _) = crate::media::yt_audio(&dir, &ytdlp, &url, "song", None, false, &mut |_| {}).await.unwrap();
         println!("son : {} Ko en {:.1} s", std::fs::metadata(&audio).unwrap().len() / 1024, started.elapsed().as_secs_f64());
-        if let Ok(model) = std::env::var("LUMEN_ASR_MODEL") {
+        if let Ok(model) = std::env::var("MILAH_ASR_MODEL") {
             let started = std::time::Instant::now();
             let words = crate::media::transcribe(std::path::Path::new(&model), &audio, lang, None, |_| {}).await.unwrap();
             let (_, found) = crate::media::align_timings(&text, lang, &words);

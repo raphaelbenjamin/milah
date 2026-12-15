@@ -1,5 +1,5 @@
 // Télécommande de développement (seulement `npm run dev`, `tauri ios dev`) : un
-// script envoyé au serveur de Vite s'exécute dans la fenêtre de Lumen, simulateur
+// script envoyé au serveur de Vite s'exécute dans la fenêtre de Milah, simulateur
 // iPhone compris, et son résultat revient. Pour essayer les fonctions natives
 // sans toucher l'écran :
 //   curl -s localhost:1428/__remote/run --data 'return document.title'
@@ -28,7 +28,7 @@ export function remote(): Plugin {
       req.on("end", () => resolve(s));
     });
   return {
-    name: "lumen-remote",
+    name: "milah-remote",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use(async (req, res, next_) => {

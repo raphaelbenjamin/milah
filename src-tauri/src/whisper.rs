@@ -4,7 +4,7 @@
 //! dans le programme, donc aucun conflit de symboles (build.rs). Mêmes réglages et
 //! même minutage des mots que `milah-whisper` (fichier partagé `timing.rs`).
 //!
-//! Sur Mac, ce chemin s'essaie en compilant avec `LUMEN_WHISPER_INAPP=1`
+//! Sur Mac, ce chemin s'essaie en compilant avec `MILAH_WHISPER_INAPP=1`
 //! (`whisper_inapp_live`) ; l'app Mac garde son programme à part.
 
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
@@ -142,15 +142,15 @@ pub fn transcribe(model: &Path, audio: &[f32], lang: &str, gpu: bool, cancel: &A
 
 #[cfg(test)]
 mod tests {
-    /// Whisper dans l'app, sur un vrai son (Mac, compilé avec `LUMEN_WHISPER_INAPP=1`) :
-    /// `LUMEN_WHISPER_INAPP=1 LUMEN_ASR_MODEL=ggml-….bin LUMEN_TEST_AUDIO=son.mp3 LUMEN_TEST_LANG=it
+    /// Whisper dans l'app, sur un vrai son (Mac, compilé avec `MILAH_WHISPER_INAPP=1`) :
+    /// `MILAH_WHISPER_INAPP=1 MILAH_ASR_MODEL=ggml-….bin MILAH_TEST_AUDIO=son.mp3 MILAH_TEST_LANG=it
     /// cargo test --release --lib whisper_inapp_live -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn whisper_inapp_live() {
-        let model = std::env::var("LUMEN_ASR_MODEL").expect("LUMEN_ASR_MODEL");
-        let audio = std::env::var("LUMEN_TEST_AUDIO").expect("LUMEN_TEST_AUDIO");
-        let lang = std::env::var("LUMEN_TEST_LANG").unwrap_or_else(|_| "it".into());
+        let model = std::env::var("MILAH_ASR_MODEL").expect("MILAH_ASR_MODEL");
+        let audio = std::env::var("MILAH_TEST_AUDIO").expect("MILAH_TEST_AUDIO");
+        let lang = std::env::var("MILAH_TEST_LANG").unwrap_or_else(|_| "it".into());
         let started = std::time::Instant::now();
         let pcm = crate::compress::pcm_mono(std::path::Path::new(&audio), 16_000.0).unwrap();
         println!("décodé : {:.1} s de son en {:.1} s", pcm.len() as f64 / 16_000.0, started.elapsed().as_secs_f64());

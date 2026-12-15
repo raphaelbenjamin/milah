@@ -6,7 +6,7 @@
 //! search.rs, discover.rs, link.rs et media.rs ne changent pas.
 //!
 //! Sur Mac et Windows, yt-dlp reste le chemin (il suit YouTube de près) ; ce module
-//! s'y essaie avec `LUMEN_YT_NATIVE=1`, et ses tests réels (`ytnative_live`) passent
+//! s'y essaie avec `MILAH_YT_NATIVE=1`, et ses tests réels (`ytnative_live`) passent
 //! par les vraies adresses de YouTube.
 //!
 //! Mesuré en octobre 2026 : le client « visionOS » de l'API (celui que yt-dlp emploie
@@ -72,7 +72,7 @@ const CHUNK: u64 = 10 << 20;
 
 /// Le module remplace yt-dlp : toujours sur iPhone et iPad, sur demande ailleurs (essais).
 pub fn is_on() -> bool {
-    cfg!(target_os = "ios") || std::env::var_os("LUMEN_YT_NATIVE").is_some()
+    cfg!(target_os = "ios") || std::env::var_os("MILAH_YT_NATIVE").is_some()
 }
 
 // ---------- la ligne de commande de yt-dlp ----------

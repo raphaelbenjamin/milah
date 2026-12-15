@@ -840,7 +840,7 @@ button.thought-head:hover {
 .lesson-pick .icon {
   color: var(--muted);
 }
-/* niveau d'effort : trois barres qui s'allument */
+/* niveau d'effort : trois barres de niveau */
 .effort-level {
   display: inline-flex;
   align-items: flex-end;

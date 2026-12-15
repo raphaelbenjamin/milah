@@ -230,7 +230,7 @@ pub fn icloud_drive() -> Option<PathBuf> {
     p.is_dir().then_some(p)
 }
 
-/// Milah's independent backup folder (`<place>/Milah`). Refuses Umbra or Lumen roots.
+/// Milah's independent backup folder (`<place>/Milah`). Refuses foreign application roots.
 pub fn root(custom: &str) -> Option<PathBuf> {
     resolve_root(custom, true)
 }
@@ -2164,13 +2164,13 @@ mod tests {
 
     /// Sauvegarde puis restauration d'une copie de vraies données, dans un dossier
     /// jetable (rien n'est écrit dans le dossier d'origine ni dans iCloud) :
-    /// `LUMEN_BACKUP_DATA="$HOME/Library/Application Support/app.lumen.reader" cargo test --lib backup_live -- --ignored --nocapture`
+    /// `MILAH_BACKUP_DATA="$HOME/Library/Application Support/com.raphaelbenjamin.milah" cargo test --lib backup_live -- --ignored --nocapture`
     // liens symboliques du Mac : essai réservé au Mac
     #[cfg(unix)]
     #[test]
     #[ignore]
     fn backup_live() {
-        let src = PathBuf::from(std::env::var("LUMEN_BACKUP_DATA").expect("LUMEN_BACKUP_DATA : dossier de données de Lumen"));
+        let src = PathBuf::from(std::env::var("MILAH_BACKUP_DATA").expect("MILAH_BACKUP_DATA : dossier de données de Milah"));
         let a = temp("live-a");
         Connection::open(db::path(&src)).unwrap().execute("VACUUM INTO ?1", [db::path(&a).to_string_lossy()]).unwrap();
         // les médias d'origine, lus à travers un lien, et les chemins de la copie qui y mènent
@@ -2230,11 +2230,11 @@ mod tests {
     #[test]
     fn windows_cloud_places() {
         let home = home().unwrap();
-        let p = place_of(&home.join("OneDrive - Contoso").join("Lumen").display().to_string());
+        let p = place_of(&home.join("OneDrive - Contoso").join("Milah").display().to_string());
         assert_eq!((p.kind.as_str(), p.account.as_deref()), ("onedrive", Some("Contoso")));
         assert_eq!(place_of(&home.join("OneDrive").join("Documents").display().to_string()).kind, "onedrive");
-        assert_eq!(place_of(&home.join("Mon Drive").join("Lumen").display().to_string()).kind, "gdrive");
-        let p = place_of("G:\\Mon Drive\\Lumen");
+        assert_eq!(place_of(&home.join("Mon Drive").join("Milah").display().to_string()).kind, "gdrive");
+        let p = place_of("G:\\Mon Drive\\Milah");
         assert_eq!((p.kind.as_str(), p.path.as_str()), ("gdrive", "G:\\"));
         assert_eq!(place_of("Z:\\Sauvegardes").kind, "drive");
         assert_eq!(place_of(&home.join("Sauvegardes").display().to_string()).kind, "folder");

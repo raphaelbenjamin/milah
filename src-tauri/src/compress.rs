@@ -1523,20 +1523,20 @@ mod tests {
 
     /// Allège toutes les leçons d'une copie des vraies données, comme le bouton
     /// « Alléger » (rien n'est touché dans les données d'origine) :
-    /// `LUMEN_LIGHTEN_DATA="$HOME/Library/Application Support/app.lumen.reader" cargo test --lib lighten_live -- --ignored --nocapture`
+    /// `MILAH_LIGHTEN_DATA="$HOME/Library/Application Support/com.raphaelbenjamin.milah" cargo test --lib lighten_live -- --ignored --nocapture`
     /// Vérifie que chaque leçon cite un fichier qui existe, de même durée.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     #[tokio::test]
     #[ignore]
     async fn lighten_live() {
-        let Ok(data) = std::env::var("LUMEN_LIGHTEN_DATA") else { return };
-        let level = Level::parse(std::env::var("LUMEN_TEST_QUALITY").ok().as_deref());
+        let Ok(data) = std::env::var("MILAH_LIGHTEN_DATA") else { return };
+        let level = Level::parse(std::env::var("MILAH_TEST_QUALITY").ok().as_deref());
         let data = PathBuf::from(data);
         let tmp = std::env::temp_dir().join(format!("milah-lighten-{}", std::process::id()));
         let media = tmp.join("media");
         std::fs::create_dir_all(&media).unwrap();
         // copie cohérente de la base, chemins ramenés vers la copie des médias
-        let db_copy = tmp.join("lumen.db");
+        let db_copy = tmp.join("copy.db");
         {
             let src = rusqlite::Connection::open_with_flags(data.join("lumen.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
             src.execute("VACUUM INTO ?1", [db_copy.to_string_lossy()]).unwrap();
@@ -1608,14 +1608,14 @@ mod tests {
     }
 
     /// Allège de vrais fichiers et vérifie que rien ne bouge dans le temps :
-    /// `LUMEN_TEST_VIDEO=film.mp4 LUMEN_TEST_AUDIO=son.mp3 cargo test --release --lib compress_live -- --ignored --nocapture`
-    /// (`LUMEN_TEST_QUALITY=compact` pour l'autre réglage). Les fichiers allégés
+    /// `MILAH_TEST_VIDEO=film.mp4 MILAH_TEST_AUDIO=son.mp3 cargo test --release --lib compress_live -- --ignored --nocapture`
+    /// (`MILAH_TEST_QUALITY=compact` pour l'autre réglage). Les fichiers allégés
     /// restent dans un dossier jetable, affiché.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     #[tokio::test]
     #[ignore]
     async fn compress_live() {
-        let level = Level::parse(std::env::var("LUMEN_TEST_QUALITY").ok().as_deref());
+        let level = Level::parse(std::env::var("MILAH_TEST_QUALITY").ok().as_deref());
         let dir = std::env::temp_dir().join(format!("milah-compress-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let copy = |var: &str| -> Vec<PathBuf> {
@@ -1632,10 +1632,10 @@ mod tests {
                 .collect()
         };
         let cancel = AtomicBool::new(false);
-        for v in copy("LUMEN_TEST_VIDEO") {
+        for v in copy("MILAH_TEST_VIDEO") {
             let p = probe(&v).unwrap();
             let t0 = std::time::Instant::now();
-            let with_sound = p.audio.is_some() && std::env::var("LUMEN_TEST_SPLIT").is_ok();
+            let with_sound = p.audio.is_some() && std::env::var("MILAH_TEST_SPLIT").is_ok();
             let res = if with_sound { split(&v, level, &cancel, |_| {}).await } else { video(&v, level, &cancel, |_| {}).await };
             let secs = t0.elapsed().as_secs_f64();
             let vi = p.video.as_ref().unwrap();
@@ -1662,7 +1662,7 @@ mod tests {
                 None => println!("{} : rien à gagner ({:.1} s)", v.file_name().unwrap().to_string_lossy(), secs),
             }
         }
-        for a in copy("LUMEN_TEST_AUDIO") {
+        for a in copy("MILAH_TEST_AUDIO") {
             let p = probe(&a).unwrap();
             let ai = p.audio.as_ref().unwrap();
             let t0 = std::time::Instant::now();

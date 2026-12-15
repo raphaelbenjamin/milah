@@ -1288,11 +1288,11 @@ mod tests {
     }
 
     /// Les clés de tools/build_dicts.py (`--keys`) et celles de l'app doivent être identiques :
-    /// LUMEN_KEYS=/chemin/cles.tsv cargo test --lib keys_match_builder -- --ignored --nocapture
+    /// MILAH_KEYS=/chemin/cles.tsv cargo test --lib keys_match_builder -- --ignored --nocapture
     #[test]
     #[ignore]
     fn keys_match_builder() {
-        let path = std::env::var("LUMEN_KEYS").expect("LUMEN_KEYS");
+        let path = std::env::var("MILAH_KEYS").expect("MILAH_KEYS");
         let text = std::fs::read_to_string(path).unwrap();
         let (mut n, mut bad) = (0, Vec::new());
         for line in text.lines() {
@@ -1309,13 +1309,13 @@ mod tests {
 
     /// Téléchargement réel d'un dictionnaire (anglais, portugais : le plus léger), depuis
     /// les versions publiées ou un serveur qui sert les fichiers à sa racine :
-    /// LUMEN_DICT_BASE=http://127.0.0.1:8765 cargo test --lib dict_download_live -- --ignored --nocapture
-    /// (LUMEN_DICT=fr-hu pour un dictionnaire de la version 2)
+    /// MILAH_DICT_BASE=http://127.0.0.1:8765 cargo test --lib dict_download_live -- --ignored --nocapture
+    /// (MILAH_DICT=fr-hu pour un dictionnaire de la version 2)
     #[test]
     #[ignore]
     fn dict_download_live() {
-        let base = std::env::var("LUMEN_DICT_BASE").ok();
-        let which = std::env::var("LUMEN_DICT").unwrap_or_else(|_| "en-pt".into());
+        let base = std::env::var("MILAH_DICT_BASE").ok();
+        let which = std::env::var("MILAH_DICT").unwrap_or_else(|_| "en-pt".into());
         let (native, lang) = which.split_once('-').unwrap();
         let tmp = std::env::temp_dir().join(format!("milah-dict-dl-{}", std::process::id()));
         let d = Dicts::new(PathBuf::from("/nonexistent"), tmp.clone());

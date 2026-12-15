@@ -42,7 +42,7 @@ mod user;
 mod voice;
 #[cfg(windows)]
 mod vulkan;
-// Whisper dans l'app : iPhone et iPad (essais sur Mac : LUMEN_WHISPER_INAPP=1)
+// Whisper dans l'app : iPhone et iPad (essais sur Mac : MILAH_WHISPER_INAPP=1)
 #[cfg(whisper_inapp)]
 mod whisper;
 mod ytnative;
@@ -157,7 +157,7 @@ fn migrate_desktop_profile(current: &std::path::Path) -> std::io::Result<()> {
 
 #[cfg(all(test, desktop))]
 #[test]
-fn desktop_identity_isolates_milah_from_umbra_and_lumen() {
+fn desktop_identity_rejects_foreign_profiles() {
     let base = std::env::temp_dir().join(format!("milah-identity-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let current = base.join("com.raphaelbenjamin.milah");
@@ -171,13 +171,13 @@ fn desktop_identity_isolates_milah_from_umbra_and_lumen() {
     std::fs::create_dir_all(&current).unwrap();
     std::fs::create_dir_all(&disposable).unwrap();
 
-    // Even when Umbra / Lumen directories exist alongside Milah, Milah never redirects to them.
+    // Even when foreign directories exist alongside Milah, Milah never redirects to them.
     assert_eq!(desktop_data_dir_with_override(current.clone(), None).unwrap(), current);
     assert!(desktop_data_dir_with_override(umbra.clone(), None).is_err());
     assert!(desktop_data_dir_with_override(lumen_hebrew.clone(), None).is_err());
     assert!(desktop_data_dir_with_override(official.clone(), None).is_err());
 
-    // MILAH_DATA_DIR supports isolated disposable profiles while still blocking Umbra/Lumen paths.
+    // MILAH_DATA_DIR supports isolated disposable profiles while still blocking foreign app paths.
     assert_eq!(desktop_data_dir_with_override(current.clone(), Some(disposable.clone())).unwrap(), disposable);
     assert!(desktop_data_dir_with_override(current.clone(), Some(umbra)).is_err());
     assert!(desktop_data_dir_with_override(current, Some(official)).is_err());

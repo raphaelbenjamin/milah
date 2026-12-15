@@ -1049,7 +1049,7 @@ fn align_chinese(tokens: &[text::Token], words: &[WWord]) -> (String, f64) {
 }
 
 /// Lance yt-dlp et renvoie les lignes de sortie utiles. La progression
-/// (« LUMEN 42.0% ») est transmise au fur et à mesure.
+/// (« MILAH 42.0% ») est transmise au fur et à mesure.
 async fn run_ytdlp(
     data_dir: &Path,
     ytdlp: &Path,
@@ -1519,13 +1519,13 @@ exit 1
         assert!(p.windows(2).all(|w| w[1].0 > w[0].0 && w[1].1 > w[0].1));
     }
 
-    /// Essai réel (ignoré par défaut) : LUMEN_TEST_TEXT=texte.txt LUMEN_TEST_WORDS=mots.json
-    /// LUMEN_TEST_LANG=it cargo test --lib realign_live -- --ignored --nocapture
+    /// Essai réel (ignoré par défaut) : MILAH_TEST_TEXT=texte.txt MILAH_TEST_WORDS=mots.json
+    /// MILAH_TEST_LANG=it cargo test --lib realign_live -- --ignored --nocapture
     #[test]
     #[ignore]
     fn realign_live() {
-        let (Ok(t), Ok(w)) = (std::env::var("LUMEN_TEST_TEXT"), std::env::var("LUMEN_TEST_WORDS")) else { return };
-        let lang = std::env::var("LUMEN_TEST_LANG").unwrap_or_else(|_| "en".into());
+        let (Ok(t), Ok(w)) = (std::env::var("MILAH_TEST_TEXT"), std::env::var("MILAH_TEST_WORDS")) else { return };
+        let lang = std::env::var("MILAH_TEST_LANG").unwrap_or_else(|_| "en".into());
         let text = std::fs::read_to_string(t).unwrap();
         let words: Vec<WWord> = serde_json::from_str(&std::fs::read_to_string(w).unwrap()).unwrap();
         let (json, found) = align_timings(&text, &lang, &words);
@@ -1665,14 +1665,14 @@ exit 1
         assert_eq!(kept.iter().map(|w| w.w.as_str()).collect::<String>(), " Grazie. Grazie. oh");
     }
 
-    /// Ponctuation reprise sur une vraie transcription : LUMEN_TEST_TEXT=texte.txt
-    /// LUMEN_TEST_WORDS=mots.json (sortie `done` de milah-whisper) LUMEN_TEST_LANG=it
+    /// Ponctuation reprise sur une vraie transcription : MILAH_TEST_TEXT=texte.txt
+    /// MILAH_TEST_WORDS=mots.json (sortie `done` de milah-whisper) MILAH_TEST_LANG=it
     /// cargo test --lib punctuation_live -- --ignored --nocapture
     #[test]
     #[ignore]
     fn punctuation_live() {
-        let (Ok(t), Ok(w)) = (std::env::var("LUMEN_TEST_TEXT"), std::env::var("LUMEN_TEST_WORDS")) else { return };
-        let lang = std::env::var("LUMEN_TEST_LANG").unwrap_or_else(|_| "en".into());
+        let (Ok(t), Ok(w)) = (std::env::var("MILAH_TEST_TEXT"), std::env::var("MILAH_TEST_WORDS")) else { return };
+        let lang = std::env::var("MILAH_TEST_LANG").unwrap_or_else(|_| "en".into());
         let text = std::fs::read_to_string(t).unwrap();
         let words: Vec<WWord> = serde_json::from_str(&std::fs::read_to_string(w).unwrap()).unwrap();
         // comme « Recaler la lanterne » sur une leçon déjà importée
@@ -1693,18 +1693,18 @@ exit 1
             sizes.iter().sum::<usize>() as f64 / sizes.len() as f64
         );
         println!("{}", out.split("\n\n").take(30).collect::<Vec<_>>().join("\n\n"));
-        if let Ok(path) = std::env::var("LUMEN_AIRY_OUT") {
+        if let Ok(path) = std::env::var("MILAH_AIRY_OUT") {
             std::fs::write(path, &out).unwrap();
         }
     }
 
-    /// Mise en page réelle : LUMEN_TEST_TEXT=texte.txt LUMEN_TEST_WORDS=mots.json LUMEN_TEST_LANG=it
+    /// Mise en page réelle : MILAH_TEST_TEXT=texte.txt MILAH_TEST_WORDS=mots.json MILAH_TEST_LANG=it
     /// cargo test --lib airy_live -- --ignored --nocapture
     #[test]
     #[ignore]
     fn airy_live() {
-        let (Ok(t), Ok(w)) = (std::env::var("LUMEN_TEST_TEXT"), std::env::var("LUMEN_TEST_WORDS")) else { return };
-        let lang = std::env::var("LUMEN_TEST_LANG").unwrap_or_else(|_| "en".into());
+        let (Ok(t), Ok(w)) = (std::env::var("MILAH_TEST_TEXT"), std::env::var("MILAH_TEST_WORDS")) else { return };
+        let lang = std::env::var("MILAH_TEST_LANG").unwrap_or_else(|_| "en".into());
         let text = std::fs::read_to_string(t).unwrap();
         let words: Vec<WWord> = serde_json::from_str(&std::fs::read_to_string(w).unwrap()).unwrap();
         let (tm, found) = align_timings(&text, &lang, &words);
@@ -1713,19 +1713,19 @@ exit 1
         let sizes: Vec<usize> = out.split("\n\n").map(|p| p.split_whitespace().count()).collect();
         println!("{:.0} % retrouvés · {} paragraphes · {} à {} mots, {:.1} en moyenne", found * 100.0, sizes.len(), sizes.iter().min().unwrap(), sizes.iter().max().unwrap(), sizes.iter().sum::<usize>() as f64 / sizes.len() as f64);
         println!("{}", out.split("\n\n").take(40).collect::<Vec<_>>().join("\n\n"));
-        if let Ok(path) = std::env::var("LUMEN_AIRY_OUT") {
+        if let Ok(path) = std::env::var("MILAH_AIRY_OUT") {
             std::fs::write(path, &out).unwrap();
         }
     }
 
     /// Texte d'une page gardé si le son le suit, transcription sinon (Whisper seul) :
-    /// LUMEN_ASR_MODEL=ggml-….bin LUMEN_TEST_AUDIO=son.mp3 LUMEN_TEST_LANG=fr cargo test --lib reference_live -- --ignored --nocapture
+    /// MILAH_ASR_MODEL=ggml-….bin MILAH_TEST_AUDIO=son.mp3 MILAH_TEST_LANG=fr cargo test --lib reference_live -- --ignored --nocapture
     /// (copier d'abord binaries/milah-whisper-aarch64-apple-darwin en target/debug/deps/milah-whisper)
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn reference_live() {
-        let (Ok(whisper), Ok(audio)) = (std::env::var("LUMEN_ASR_MODEL"), std::env::var("LUMEN_TEST_AUDIO")) else { return };
-        let lang = std::env::var("LUMEN_TEST_LANG").unwrap_or_else(|_| "fr".into());
+        let (Ok(whisper), Ok(audio)) = (std::env::var("MILAH_ASR_MODEL"), std::env::var("MILAH_TEST_AUDIO")) else { return };
+        let lang = std::env::var("MILAH_TEST_LANG").unwrap_or_else(|_| "fr".into());
         let engine = crate::ai::Engine::new();
         // un texte sans rapport avec le son : Milah transcrit
         let other = "Ogni mattina, Marta saliva le scale strette del vecchio faro. Dall'alto, il mare sembrava infinito e calmo.";
@@ -1743,23 +1743,23 @@ exit 1
     }
 
     /// Import réel de bout en bout (Whisper puis Qwen3-ASR ou Parakeet, recalage, mise en page) :
-    /// LUMEN_ASR_MODEL=ggml-….bin LUMEN_ASR_DIR=dossier de Qwen3-ASR (ou LUMEN_PARAKEET_DIR=dossier
-    /// de Parakeet) LUMEN_TEST_AUDIO=son.mp3 LUMEN_TEST_LANG=it [LUMEN_AIRY_OUT=texte.txt]
+    /// MILAH_ASR_MODEL=ggml-….bin MILAH_ASR_DIR=dossier de Qwen3-ASR (ou MILAH_PARAKEET_DIR=dossier
+    /// de Parakeet) MILAH_TEST_AUDIO=son.mp3 MILAH_TEST_LANG=it [MILAH_AIRY_OUT=texte.txt]
     /// cargo test --release --lib transcript_live -- --ignored --nocapture
     /// (copier d'abord binaries/milah-whisper-aarch64-apple-darwin en target/release/deps/milah-whisper)
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn transcript_live() {
-        let (Ok(whisper), Ok(audio)) = (std::env::var("LUMEN_ASR_MODEL"), std::env::var("LUMEN_TEST_AUDIO")) else { return };
-        let lang = std::env::var("LUMEN_TEST_LANG").unwrap_or_else(|_| "it".into());
-        let fine = if let Ok(model) = std::env::var("LUMEN_PARAKEET_DIR") {
+        let (Ok(whisper), Ok(audio)) = (std::env::var("MILAH_ASR_MODEL"), std::env::var("MILAH_TEST_AUDIO")) else { return };
+        let lang = std::env::var("MILAH_TEST_LANG").unwrap_or_else(|_| "it".into());
+        let fine = if let Ok(model) = std::env::var("MILAH_PARAKEET_DIR") {
             // le moteur dans un dossier jetable
             let data = std::env::temp_dir().join("milah-parakeet-live");
             std::fs::create_dir_all(&data).unwrap();
             crate::sherpa::ensure(&data, crate::sherpa::Tool::Asr, Default::default(), |_, _| {}).await.unwrap();
             Some(Writer::Parakeet { data_dir: data, model: PathBuf::from(model) })
         } else {
-            std::env::var("LUMEN_ASR_DIR").ok().map(|d| {
+            std::env::var("MILAH_ASR_DIR").ok().map(|d| {
                 let files: Vec<PathBuf> = std::fs::read_dir(d).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).collect();
                 let pick = |mm: bool| files.iter().find(|p| {
                     let n = p.file_name().unwrap().to_string_lossy();
@@ -1781,7 +1781,7 @@ exit 1
         let tm: Vec<[f64; 4]> = serde_json::from_str(&timings).unwrap();
         let paras = text.split("\n\n").count();
         println!("{:.0} s · étapes {stages:?} · {} mots minutés · {paras} paragraphes\n{}", t.elapsed().as_secs_f64(), tm.len(), text.split("\n\n").take(12).collect::<Vec<_>>().join("\n\n"));
-        if let Ok(out) = std::env::var("LUMEN_AIRY_OUT") {
+        if let Ok(out) = std::env::var("MILAH_AIRY_OUT") {
             std::fs::write(out, &text).unwrap();
         }
         assert!(paras > 3 && !tm.is_empty());

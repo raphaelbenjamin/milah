@@ -2,7 +2,7 @@
 /**
  * Generates deterministic synthetic sample data for Milah development and testing:
  * 1. Browser preview seed JSON (`milah-mock-db` shape)
- * 2. Umbra/Milah FORMAT=1 compatible backup directory (`Milah/Sample MacBook (...)/Progression.lumen`, `Infos.json`, `Médias/`)
+ * 2. Milah FORMAT=1 compatible backup directory (`Milah/Sample MacBook (...)/Progression.lumen`, `Infos.json`, `Médias/`)
  *
  * Usage:
  *   node scripts/create-sample-data.mjs [--mock-out <path>] [--backup-out <dir>] [--with-missing-media]
@@ -442,7 +442,7 @@ const mockDb = {
 mkdirSync(dirname(mockOut), { recursive: true });
 writeFileSync(mockOut, JSON.stringify(mockDb, null, 2));
 
-// ---------- 2. Write FORMAT=1 Umbra/Milah backup fixture ----------
+// ---------- 2. Write FORMAT=1 Milah backup fixture ----------
 
 const backupRoot = join(backupOut, "Milah");
 const mediaDir = join(backupRoot, "Médias");
@@ -547,7 +547,7 @@ for (const l of lessons) {
     l.kind,
     l.source,
     l.text,
-    l.media_path ? `/Users/sample/Library/Application Support/com.raphaelbenjamin.umbra/media/${l.media_path}` : null,
+    l.media_path ? `/Users/sample/Library/Application Support/com.raphaelbenjamin.milah/media/${l.media_path}` : null,
     l.timings,
     l.hue,
     l.word_count,
@@ -559,7 +559,7 @@ for (const l of lessons) {
     l.position,
     l.anchor,
     l.duration,
-    l.cover_file ? `/Users/sample/Library/Application Support/com.raphaelbenjamin.umbra/media/${l.cover_file}` : null,
+    l.cover_file ? `/Users/sample/Library/Application Support/com.raphaelbenjamin.milah/media/${l.cover_file}` : null,
     l.timing_v,
     uid,
   );

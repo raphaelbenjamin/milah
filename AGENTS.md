@@ -1,6 +1,6 @@
 # Milah — Shared Agent Instructions (Antigravity & Codex)
 
-Milah (`Milah.app`, executable `milah`, bundle ID `com.raphaelbenjamin.milah`) is an independent macOS desktop language-learning application derived from Umbra/Lumen. Both **Google Antigravity** and **OpenAI Codex** work sequentially on this same repository at `/Users/benjaminlevy/Documents/Milah`.
+Milah (`Milah.app`, executable `milah`, bundle ID `com.raphaelbenjamin.milah`) is an independent macOS desktop language-learning application. Both **Google Antigravity** and **OpenAI Codex** work sequentially on this same repository at `/Users/benjaminlevy/Documents/Milah`.
 
 ---
 
@@ -109,4 +109,3 @@ Do **NOT** duplicate or symlink `.agent/skills/impeccable/` into `.agents/skills
 - [`docs/milah/parity_inventory.md`](docs/milah/parity_inventory.md) — Non-negotiable handlers, shortcuts, and Tauri commands
 - [`docs/milah/ux-audit.md`](docs/milah/ux-audit.md) — Phase 2 audit (11/20 baseline) and control decision matrix
 - [`docs/milah/HANDOFF.md`](docs/milah/HANDOFF.md) — Archived Milestone 1 identity/isolation setup record
-- [`docs/upstream-lumen-notes.md`](docs/upstream-lumen-notes.md) — Archived backend notes (targeted search only)

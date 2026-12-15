@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
  * Milah Mobile Sync CLI — safe record-level exporter & bidirectional sync bridge
- * between local Mac Milah SQLite (lumen.db) and the Cloudflare Workers + D1 sync API.
+ * between local Mac Milah SQLite and the Cloudflare Workers + D1 sync API.
  *
  * Guarantees:
- * - Export / push opens lumen.db strictly read-only.
+ * - Export / push opens the database strictly read-only.
  * - Pull / sync only applies record-level changes inside a SQLite transaction
  *   with timestamp conflict checks (never overwrites live DB files or touches AI keys).
  */
@@ -286,7 +286,7 @@ export function resolveLessonGlosses(db, lesson, tokens, settings) {
 }
 
 /**
- * Export selected lesson(s), matching vocabulary terms, and inline pins read-only from lumen.db.
+ * Export selected lesson(s), matching vocabulary terms, and inline pins read-only from the desktop database.
  */
 export function exportFromMilahDb(dbPath, options = {}) {
   const db = new DatabaseSync(dbPath, { readOnly: true });

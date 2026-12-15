@@ -11,7 +11,7 @@ src-tauri/gen/*
 *.log
 .DS_Store
 tsconfig.tsbuildinfo
-Lumen.app
+*.app
 Distribution
 compilation*.log
 publication.log

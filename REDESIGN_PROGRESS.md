@@ -6,7 +6,7 @@
 
 ## 1. Overall Redesign Objective
 
-Milah is a minimalist, macOS-native reimagining of Umbra — preserving **100% of existing functionality, databases, APIs, business logic, and user data** while elevating navigation, visual hierarchy, information density, typography, reading comfort, and native Liquid Glass craft to first-party macOS standards (inspired by Apple Books, Finder, Apple Music, Notes, Dictionary, and Linear's compact efficiency).
+Milah is a minimalist, macOS-native language learning application — preserving **100% of existing functionality, databases, APIs, business logic, and user data** while elevating navigation, visual hierarchy, information density, typography, reading comfort, and native Liquid Glass craft to first-party macOS standards (inspired by Apple Books, Finder, Apple Music, Notes, Dictionary, and Linear's compact efficiency).
 
 ### Design Authority Hierarchy
 1. User's explicitly approved design decisions and functional requirements.
@@ -83,7 +83,7 @@ Milah is a minimalist, macOS-native reimagining of Umbra — preserving **100% o
 * **`macOSPrivateApi: true` (`src-tauri/tauri.conf.json`):** Enables `NSWindow` transparency (`transparent: true`), `WKWebView` transparent backing, and AppKit `windowEffects` / `NSVisualEffectView` / `NSGlassEffectView`. Incompatible with strict Mac App Store sandboxing, acceptable for Milah's independent GPL-3.0 desktop distribution.
 * **`window-vibrancy` Issue #229 (`NSGlassEffectView` in packaged Tauri bundles):** Verified clean on macOS 27.0 (`BuildVersion 26A428`) in packaged `Milah.app` (`110.88 MiB`, `CFBundleIdentifier=com.raphaelbenjamin.milah`):
   * Installed `window-vibrancy = "0.8.1"` (`Apache-2.0 OR MIT`), `open-glass-ui@0.5.1` (`MIT`, zero runtime deps, WebKit-safe `-webkit-backdrop-filter`), `lucide-react@1.85.0` (`ISC`), and removed conflicting `windowEffects` from `src-tauri/tauri.conf.json`.
-  * `MILAH_GLASS_MODE=liquid` (2 launches): stayed alive (`status=ALIVE`), created disposable DB `/tmp/milah-disposable-phase1/lumen.db`, logged `[milah-glass] backend=liquid-glass reduce_transparency=false`, zero `DiagnosticReports` crash logs.
+  * `MILAH_GLASS_MODE=liquid` (2 launches): stayed alive (`status=ALIVE`), created disposable DB `under /tmp/milah-disposable-phase1`, logged `[milah-glass] backend=liquid-glass reduce_transparency=false`, zero `DiagnosticReports` crash logs.
   * `MILAH_GLASS_MODE=vibrancy`: stayed alive cleanly (`[milah-glass] backend=vibrancy-sidebar reduce_transparency=false`).
   * `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline`: **155 passed; 0 failed; 38 ignored**.
   * *Deferred to interactive desktop window check:* visual inspection of native `NSGlassEffectView` backdrop refraction against desktop wallpaper during drag/resize and manual toggle of macOS System Settings -> Reduce Transparency.

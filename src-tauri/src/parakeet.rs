@@ -207,8 +207,8 @@ mod tests {
     }
 }
 
-/// Test réel : LUMEN_PARAKEET_DIR=dossier du modèle (encoder.onnx…) LUMEN_TEST_AUDIO=a.wav,b.wav
-/// (WAV f32 16 kHz mono : afconvert -f WAVE -d LEF32@16000 -c 1) [LUMEN_PARAKEET_OUT=dossier]
+/// Test réel : MILAH_PARAKEET_DIR=dossier du modèle (encoder.onnx…) MILAH_TEST_AUDIO=a.wav,b.wav
+/// (WAV f32 16 kHz mono : afconvert -f WAVE -d LEF32@16000 -c 1) [MILAH_PARAKEET_OUT=dossier]
 /// cargo test --lib parakeet_live -- --ignored --nocapture
 /// Le moteur se télécharge dans un dossier jetable.
 #[cfg(test)]
@@ -233,7 +233,7 @@ mod live {
     #[tokio::test]
     #[ignore]
     async fn parakeet_live() {
-        let (Ok(model), Ok(files)) = (std::env::var("LUMEN_PARAKEET_DIR"), std::env::var("LUMEN_TEST_AUDIO")) else { return };
+        let (Ok(model), Ok(files)) = (std::env::var("MILAH_PARAKEET_DIR"), std::env::var("MILAH_TEST_AUDIO")) else { return };
         let data = std::env::temp_dir().join("milah-parakeet-live");
         std::fs::create_dir_all(&data).unwrap();
         let t = std::time::Instant::now();
@@ -246,7 +246,7 @@ mod live {
             let text = transcribe(&data, Path::new(&model), &pcm, &AtomicBool::new(false), |_| steps += 1).await.unwrap();
             let secs = pcm.len() as f64 / RATE as f64;
             println!("\n=== {f} : {secs:.0} s d'audio, transcrit en {:.1} s ({steps} étapes)\n{text}", t.elapsed().as_secs_f64());
-            if let Ok(out) = std::env::var("LUMEN_PARAKEET_OUT") {
+            if let Ok(out) = std::env::var("MILAH_PARAKEET_OUT") {
                 let name = Path::new(f).file_stem().unwrap().to_string_lossy().to_string();
                 std::fs::write(Path::new(&out).join(format!("{name}.parakeet.txt")), &text).unwrap();
             }
@@ -256,8 +256,8 @@ mod live {
 
     /// Téléchargement complet comme dans l'app (moteur et modèle, ≈ 1 Go), depuis la
     /// version publiée ou un serveur local (`python3 -m http.server 8765` dans le dossier
-    /// de tools/build_parakeet.py) : [LUMEN_PARAKEET_URL=http://127.0.0.1:8765/parakeet-tdt-0.6b-v3-q8.tar]
-    /// [LUMEN_TEST_AUDIO=a.wav] cargo test --lib parakeet_download_live -- --ignored --nocapture
+    /// de tools/build_parakeet.py) : [MILAH_PARAKEET_URL=http://127.0.0.1:8765/parakeet-tdt-0.6b-v3-q8.tar]
+    /// [MILAH_TEST_AUDIO=a.wav] cargo test --lib parakeet_download_live -- --ignored --nocapture
     #[tokio::test]
     #[ignore]
     async fn parakeet_download_live() {
@@ -265,7 +265,7 @@ mod live {
         let data = std::env::temp_dir().join("milah-parakeet-download");
         let _ = std::fs::remove_dir_all(&data);
         let mut m = models::find("parakeet-v3").unwrap().clone();
-        if let Ok(url) = std::env::var("LUMEN_PARAKEET_URL") {
+        if let Ok(url) = std::env::var("MILAH_PARAKEET_URL") {
             m.url = Box::leak(url.into_boxed_str());
         }
         let t = std::time::Instant::now();
@@ -283,7 +283,7 @@ mod live {
         assert!(!models::part_of(&data, &m).exists());
         let model = models::path_of(&data, &m);
         assert!(files(&model).iter().all(|f| f.exists()));
-        if let Ok(f) = std::env::var("LUMEN_TEST_AUDIO") {
+        if let Ok(f) = std::env::var("MILAH_TEST_AUDIO") {
             let pcm = read_wav(&f);
             let text = transcribe(&data, &model, &pcm, &AtomicBool::new(false), |_| {}).await.unwrap();
             println!("{} mots transcrits", text.split_whitespace().count());

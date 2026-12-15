@@ -1840,11 +1840,11 @@ mod tests {
         assert!(String::from_utf8_lossy(&info.stdout).contains("pixelWidth: 1280"));
     }
 
-    /// Essai réel (ignoré par défaut) : LUMEN_TEST_URL="lien1 lien2" cargo test --lib link_live -- --ignored --nocapture
+    /// Essai réel (ignoré par défaut) : MILAH_TEST_URL="lien1 lien2" cargo test --lib link_live -- --ignored --nocapture
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn link_live() {
-        let Ok(urls) = std::env::var("LUMEN_TEST_URL") else { return };
+        let Ok(urls) = std::env::var("MILAH_TEST_URL") else { return };
         let dir = std::env::temp_dir().join("milah-link-live");
         std::fs::create_dir_all(&dir).unwrap();
         for u in urls.split_whitespace() {
