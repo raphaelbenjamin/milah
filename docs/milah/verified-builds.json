@@ -489,5 +489,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Virtualized scroll Reader (O(1) mounted chunks + per-mode height cache + zero-jump scroll anchor), Minecraft-style on-demand chunked pinyin worker (36ms first window / 0ms repeat toggle on 46,800 tokens), chunk-local lantern preventing WebKit 32,768px layer clipping/jump, and single-text-node syllable rendering. Strict deep codesign and 6/6 embedded production assets verified; 19 JS tests passed."
+  },
+  {
+    "revision": "4f8d77d5b27aefd23c518cd5b0d42142075eece4",
+    "sha256": "18105e6ba84b543c12e9e3063cbcfb796e2428789e673b9d304474a70503a8d7",
+    "executableModifiedAt": "2026-12-16T13:57:23.618Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-Bxi3ZHbp.js",
+      "Settings-C16rDqzC.js",
+      "ChineseStudy-B4Gresnt.js",
+      "index-DQS2SpQW.js",
+      "index-DEA5Cv8m.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Translate-with-lantern mode (instant 3-tier lookup for New/Learning words, skipping Known/Ignored, mirroring to right-hand LanternWordPanel and centered under-word gloss, Z shortcut cycling New -> Learning -> Known -> Learning) and reorganized Study & Playback tabs in Display.tsx (grouped sections + 3-way Mandarin script segmented picker). Strict deep codesign and 6/6 embedded production assets verified; 20 JS tests passed."
   }
 ]
