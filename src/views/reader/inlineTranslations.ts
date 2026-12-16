@@ -73,7 +73,8 @@ export function useInlineTranslations(enabled: boolean, lessonId: number | null)
     try {
       const ready = prepared?.[pageWordKey(word, sentence, offset)];
       const answer = (compactWordGloss(ready?.translation) ? ready : undefined)
-        ?? await readPreloadedWord(lang, word, sentence, localOnly && prepared ? offset : undefined)
+        ?? await readPreloadedWord(lang, word, sentence, offset)
+        ?? await readPreloadedWord(lang, word, sentence, undefined)
         ?? await requestWordPreload(lang, word, sentence, {
           localOnly, batchOffset: localOnly && prepared ? offset : undefined, shortGloss: true,
         });

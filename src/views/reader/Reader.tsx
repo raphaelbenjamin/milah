@@ -913,14 +913,26 @@ export function Reader() {
     setVirtualWin(nextWin);
   }, [lessonId, virtualScroll, scrollChunks]);
 
-  // Keep playback chunk mounted and centered if playback scrubs outside the mounted window while following.
+  // Keep playback chunk mounted: silently expand buffer near edge during continuous playback,
+  // and jump directly only if playback scrubbed completely outside the mounted chunks.
   useLayoutEffect(() => {
     if (!virtualScroll || !scrollChunks.length || cursor < 0 || scrollDetached.current || !follow || !mediaPlaying) return;
     const cIdx = chunkIndexOfToken(scrollChunks, cursor);
     if (cIdx < 0) return;
     const cur = virtualWinRef.current;
-    if (cIdx < cur.mountStart + 1 || cIdx > cur.mountEnd - 1) {
+    if (cIdx < cur.mountStart || cIdx > cur.mountEnd) {
       jumpToScrollToken(cursor, (scrollRef.current?.clientHeight ?? 600) * 0.35, pinyinOnly);
+    } else if (cIdx <= cur.mountStart + 1 || cIdx >= cur.mountEnd - 1) {
+      const nextWin: VirtualWindow = {
+        visibleStart: cur.visibleStart,
+        visibleEnd: cur.visibleEnd,
+        mountStart: Math.max(0, cIdx - 3),
+        mountEnd: Math.min(scrollChunks.length - 1, cIdx + 5),
+      };
+      if (nextWin.mountStart !== cur.mountStart || nextWin.mountEnd !== cur.mountEnd) {
+        virtualWinRef.current = nextWin;
+        setVirtualWin(nextWin);
+      }
     }
   }, [virtualScroll, scrollChunks, cursor, follow, mediaPlaying, jumpToScrollToken, pinyinOnly]);
 
@@ -1070,7 +1082,8 @@ export function Reader() {
         if (pinyinReady) {
           pendingAnchorRef.current = null;
           lastVisibleAnchorRef.current = { token: idx, viewportY: pending.viewportY };
-          if (idx === cursorNow.current) {
+          const cur = cursorNow.current;
+          if (cur >= 0 && Math.abs(idx - cur) <= 12) {
             lanternOutRef.current = 0;
             setLanternOut(0);
           }
@@ -2648,7 +2661,7 @@ export function Reader() {
     const lanternRetained = lanternTranslate && lanternWordEligible(st) && lanternPins[t.s]?.word === t.t
       ? lanternPins[t.s].translation : undefined;
     const activeLanternText = i === lanternIndex ? lanternMeaning : undefined;
-    const meaning = i === clicked ? terms[t.k]?.translation || annotation?.gloss : undefined;
+    const meaning = !inlineEnabled && !lanternTranslate && i === clicked ? terms[t.k]?.translation || annotation?.gloss : undefined;
     const brief = meaning?.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split(/[;\n]/)[0].trim();
     const compactBrief = brief && (brief.length <= 30 ? brief : brief.slice(0, 29).trimEnd() + "…");
     const translation = activeLanternText || pin || compactBrief || (i === hoverIndex ? hoverMeaning : undefined) || lanternRetained || retained;
@@ -2947,6 +2960,7 @@ ${question}` : question);
           reading={lanternActive.reading}
           pinyinPrimary={pinyinOnly}
           meaning={lanternActive.meaning}
+          provisionalMeaning={lanternActive.provisionalMeaning}
           pending={lanternActive.pending}
           status={statusOf(lanternActive.key)}
           homophones={lanternHomophones}

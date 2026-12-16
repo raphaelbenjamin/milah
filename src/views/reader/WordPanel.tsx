@@ -280,6 +280,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
   const [aiNote, setAiNote] = useState("");
   const [aiPreloaded, setAiPreloaded] = useState(false);
   const [aiState, setAiState] = useState<"idle" | "loading" | "stream" | "done" | "nomodel" | "error">("idle");
+  const [cacheChecked, setCacheChecked] = useState(false);
   const [aiError, setAiError] = useState("");
   const [slow, setSlow] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
@@ -407,11 +408,12 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
     setAiPreloaded(false);
     setAiError("");
     setAiState("loading");
+    setCacheChecked(false);
     setSlow(false);
     const slowTimer = window.setTimeout(() => id === reqId.current && setSlow(true), 2500);
 
-    const delayMs = onlineWords && online.provider.id === "chatgpt" ? 0 : 30;
-    const lookupTimer = window.setTimeout(async () => {
+    let lookupTimer = 0;
+    const runLiveLookup = async () => {
       let raw = "";
       try {
         // passage de plus de quelques mots : une traduction globale
@@ -452,8 +454,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
           );
         const res = await readerTranslationCache.dedupeWord(wordKey, async () => {
           const pending = pendingTranslation(lang, sel.surface, sel.sentence, lookupOptions);
-          const cached = !pending && singleWord ? await readPreloadedWord(lang, sel.surface, sel.sentence, batchOffset) : undefined;
-          const answer = cached ?? await (pending ?? (shareWordRequest
+          const answer = await (pending ?? (shareWordRequest
             ? requestWordPreload(lang, sel.surface, sel.sentence, lookupOptions)
             : translateWord()));
           return singleWord && !compactWordGloss(answer.translation) ? { ...answer, translation: "", note: "" } : answer;
@@ -469,7 +470,32 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
           setAiError(errorText(e));
         }
       }
-    }, delayMs);
+    };
+
+    const delayMs = onlineWords && online.provider.id === "chatgpt" ? 0 : 30;
+    if (!isPassage && singleWord) {
+      // Check SQLite preloaded cache immediately (0ms delay) BEFORE allowing dictionary fallback to flash.
+      const preloadOffset = batchOffset ?? sel.before.length;
+      void (async () => {
+        const cached =
+          (await readPreloadedWord(lang, sel.surface, sel.sentence, preloadOffset))
+          ?? (await readPreloadedWord(lang, sel.surface, sel.sentence, undefined));
+        if (id !== reqId.current) return;
+        if (cached && compactWordGloss(cached.translation)) {
+          await readerTranslationCache.dedupeWord(wordKey, async () => cached);
+          if (id !== reqId.current) return;
+          showWord(cached);
+          return;
+        }
+        // Not preloaded: allow sidebar instant dictionary fallback while live AI runs.
+        setCacheChecked(true);
+        if (delayMs === 0) void runLiveLookup();
+        else lookupTimer = window.setTimeout(() => void runLiveLookup(), delayMs);
+      })();
+    } else {
+      setCacheChecked(true);
+      lookupTimer = window.setTimeout(() => void runLiveLookup(), delayMs);
+    }
     return () => {
       reqId.current++;
       window.clearTimeout(lookupTimer);
@@ -542,7 +568,9 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
 
   const dictionaryGloss = dict?.breakdown ? "" : dict?.entries[0]?.glosses.find(Boolean);
   const savedGloss = term?.translation;
-  const meaning = ai || (!singleWord || compactWordGloss(savedGloss) ? savedGloss : undefined) || dictionaryGloss || "";
+  const meaning = ai || (aiState === "done" || aiState === "error" || aiState === "nomodel"
+    ? ((!singleWord || compactWordGloss(savedGloss) ? savedGloss : undefined) || dictionaryGloss || "")
+    : "");
   const source = ai && aiPreloaded
       ? t("Préchargé avec ChatGPT", "Preloaded with ChatGPT")
       : ai && onlineWords
@@ -593,7 +621,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
     </div>
   );
 
-  const instantDictGloss = !meaning && aiState === "loading" ? dict?.entries[0]?.glosses.find(Boolean) : undefined;
+  const instantDictGloss = !meaning && aiState === "loading" && cacheChecked ? dict?.entries[0]?.glosses.find(Boolean) : undefined;
   return (
     <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
       <div ref={scroll} key={rootScope} className="wp-scroll wp-lookup">

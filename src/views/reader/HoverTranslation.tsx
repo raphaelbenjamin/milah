@@ -44,6 +44,7 @@ export function LanternWordPanel({
   reading,
   pinyinPrimary,
   meaning,
+  provisionalMeaning,
   pending,
   status,
   homophones,
@@ -58,6 +59,7 @@ export function LanternWordPanel({
   reading?: string;
   pinyinPrimary?: boolean;
   meaning?: string;
+  provisionalMeaning?: string;
   pending: boolean;
   status: number;
   homophones?: LanternHomophone[];
@@ -152,7 +154,14 @@ export function LanternWordPanel({
             </div>
           </div>
 
-          {meaning ? <p className="wp-ai" dir="auto">{meaning}</p> : (
+          {meaning ? (
+            <p className="wp-ai" dir="auto">{meaning}</p>
+          ) : provisionalMeaning && pending ? (
+            <div className="wp-ai-snap">
+              <p className="wp-ai wp-ai-dict" dir="auto">{provisionalMeaning}</p>
+              <span className="wp-ai-refining" role="status">{t("Dictionnaire · affinage IA…", "Dictionary · refining with AI…")}</span>
+            </div>
+          ) : (
             <p className="muted" role="status">{pending
               ? t("Traduction…", "Translating…")
               : t("Aucune traduction rapide.", "No quick translation yet.")}</p>

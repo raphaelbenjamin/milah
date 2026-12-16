@@ -77,7 +77,10 @@ export interface LanternActiveWord {
   word: string;
   sentence: string;
   reading?: string;
+  /** Final authoritative preloaded or AI translation (rendered in sidebar AND under the word). */
   meaning?: string;
+  /** Un-preloaded dictionary/saved fallback shown ONLY in the sidebar while live AI refines (never under the word). */
+  provisionalMeaning?: string;
   pending: boolean;
 }
 
@@ -144,10 +147,15 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
       }
     };
 
-    const publish = (meaning: string | undefined, pending: boolean, final = !pending) => {
+    const publish = (
+      meaning: string | undefined,
+      pending: boolean,
+      final = !pending,
+      provisionalMeaning?: string,
+    ) => {
       if (currentRef.current !== entry) return;
-      if (meaning) {
-        if (final) remember(meaning);
+      if (meaning && final) {
+        remember(meaning);
         target.onReveal?.(meaning);
       }
       setActive({
@@ -157,6 +165,7 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
         sentence: target.sentence,
         reading: target.reading,
         meaning,
+        provisionalMeaning: meaning ? undefined : provisionalMeaning,
         pending,
       });
     };
@@ -181,11 +190,11 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
         publish(cached.translation.trim(), false, true);
         return true;
       }
-      // Not preloaded in SQLite: show saved term gloss (final) or provisional dictionary gloss while AI refines.
+      // Not preloaded in SQLite: show saved/dictionary gloss ONLY in the right sidebar while AI refines.
       const saved = compactWordGloss(target.savedMeaning) ? target.savedMeaning!.trim() : undefined;
       if (saved) {
         provisional = saved;
-        publish(saved, true, false);
+        publish(undefined, true, false, saved);
         return false;
       }
       const fallback = compactWordGloss(target.fallbackMeaning)
@@ -194,7 +203,7 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
       if (currentRef.current !== entry) return true;
       if (compactWordGloss(fallback)) {
         provisional = fallback;
-        publish(fallback, true, false);
+        publish(undefined, true, false, fallback);
       }
       return false;
     };
@@ -207,11 +216,12 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
         aiBusyRef.current = true;
         void target.translate().then((answer) => {
           if (currentRef.current === entry) {
-            const gloss = compactWordGloss(answer.translation) ? answer.translation.trim() : provisional;
-            publish(gloss, false, !!compactWordGloss(answer.translation));
+            const aiGloss = compactWordGloss(answer.translation) ? answer.translation.trim() : undefined;
+            if (aiGloss) publish(aiGloss, false, true);
+            else publish(provisional, false, !!provisional);
           }
         }, () => {
-          if (currentRef.current === entry) publish(provisional, false, false);
+          if (currentRef.current === entry) publish(provisional, false, !!provisional);
         }).finally(() => {
           aiBusyRef.current = false;
           const queued = aiNextRef.current;
