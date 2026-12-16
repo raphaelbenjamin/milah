@@ -594,5 +594,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Eliminated preloaded dictionary flash on word click (WordPanel checks SQLite preloaded cache at 0ms delay with sel.before.length offset before gating instantDictGloss on cacheChecked; inlineTranslations checks offset+offsetless SQLite cache; suppressed legacy compactBrief flash under clicked words when inline/lantern translations are enabled), kept provisional dictionary fallback strictly sidebar-only in LanternWordPanel (never rendered or swapped under words), and prevented abrupt jumpToScrollToken snaps when playback crosses virtual chunk buffer edge during continuous listening. Verified 20/20 JS tests, headless Chromium Reader+WordPanel open (52 words, 0 runtime exceptions), strict deep codesign, and 6/6 embedded production assets."
+  },
+  {
+    "revision": "272c8f30d3a3b9fa2bd603f9ddbe1a4d9c07ad1a",
+    "sha256": "edae39feec6d125a9238555daafd1d0810cb0188d2a8d5aa6b234ce165c320c0",
+    "executableModifiedAt": "2026-12-16T18:24:32.206Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-UEv5JTQV.js",
+      "Settings-PtmCfbUr.js",
+      "ChineseStudy-DmnBl165.js",
+      "index-CPndnvLQ.js",
+      "index-aympUC_g.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Eliminated audio Spacebar play/pause latency by moving the optional resume-rewind to a 180ms background pre-seek while paused (skipped on rapid taps <400ms) and stopping spurious scroll-mode seeks on Play; upgraded virtual-scroll above-viewport height anchoring to CodeMirror/Virtuoso renderedHeightsRef invariant (compensates both newly prepended chunks AND above-viewport chunks that grow when Pinyin arrives); unified Insight + Explore preload into one clean AI Tutor menu with language-tailored unified prompt (note + base + expression + up to 2 related + Mandarin parts) and 150-word online batches (Rust cap 200). Verified 20/20 JS tests, 7/7 Rust tutor tests, strict deep codesign, and 6/6 embedded production assets."
   }
 ]
