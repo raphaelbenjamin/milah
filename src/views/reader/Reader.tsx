@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "motion/react";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Duration, Orb, Sheet } from "../../components/ui";
 import { api, errorText, isNoModel, type TermUpdate } from "../../lib/api";
@@ -22,6 +22,7 @@ import { chooseCover } from "../../lib/covers";
 import { confirmAsk } from "../../lib/dialogs";
 import { useLessonMenu, useMenu } from "../../lib/menu";
 import { AddToPlaylist } from "../../components/AddToPlaylist";
+import { usePinyin } from "./usePinyin";
 import { ChineseWord, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
 import { DisplayMenu } from "./Display";
 import { PlaylistStrip, UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
@@ -85,6 +86,12 @@ const TURN = {
   center: { opacity: 1, x: 0, filter: "blur(0px)" },
   exit: (d: number) => ({ opacity: 0, x: -24 * d, filter: "blur(4px)" }),
 };
+
+const punctuation: Record<string, string> = { "。": ".", "，": ",", "、": ",", "！": "!", "？": "?", "：": ":", "；": ";", "（": "(", "）": ")" };
+function latinPunctuation(text: string, beforeWord: boolean) {
+  const latin = text.replace(/[。，、！？：；（）]/g, c => punctuation[c]);
+  return beforeWord && /[.,!?:;”’)]$/.test(latin) ? latin + " " : latin;
+}
 
 const samePages = (a: PageRange[], b: PageRange[]) => a.length === b.length && a.every((p, i) => p.start === b[i].start && p.end === b[i].end);
 
@@ -203,7 +210,8 @@ export function Reader() {
   useEffect(() => {
     lessonPromotedKnown.current.clear();
   }, [lessonId]);
-  const annotationSpacing = readerAnnotationSpacing(settings);
+  const pinyinOnly = data?.lesson.lang === "zh" && settings.chinese_pinyin_only === "1";
+  const annotationSpacing = pinyinOnly || readerAnnotationSpacing(settings);
   const inline = useInlineTranslations(inlineEnabled, lessonId);
   const look = readerLook(settings, data?.lesson.lang ?? settings.lang);
   const reducedMotion = useReducedMotion();
@@ -460,7 +468,24 @@ export function Reader() {
   const { retained: retainedHover, retain: retainHover } = useRetainedHoverTranslations(lessonId);
   const hover = useWordHover(JSON.stringify([hoverEnabled, keepHoverTranslations, lessonId, page, pr.start, pr.end, aside, lookOpen,
     look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]), lesson?.text);
-  const chineseBeginner = lang === "zh" && settings.chinese_beginner === "1";
+  const review = usePinyin(pinyinOnly, tokens, settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt || "");
+  const readLang = pinyinOnly ? "zh-Latn" : lang;
+  const measuredTokens = useMemo(() => {
+    if (!review.readings.length) return tokens;
+    let sentenceStart = true;
+    return tokens.map((token, i) => {
+      let text = review.readings[i].text;
+      if (token.w) {
+        if (sentenceStart && text !== token.t) text = text[0].toUpperCase() + text.slice(1);
+        sentenceStart = false;
+      } else {
+        if (/[。！？.!?\n]/.test(text)) sentenceStart = true;
+        text = latinPunctuation(text, tokens[i + 1]?.w);
+      }
+      return { ...token, t: text };
+    });
+  }, [tokens, review.readings]);
+  const chineseBeginner = !pinyinOnly && lang === "zh" && settings.chinese_beginner === "1";
   const chineseStudy = !chunkMode && chineseBeginner;
   const showPinyin = chineseStudy && settings.chinese_pinyin !== "0";
   const showGloss = chineseStudy && settings.chinese_gloss !== "0";
@@ -469,7 +494,12 @@ export function Reader() {
     : "";
   const renderStart = paged ? pr.start : 0;
   const renderEnd = paged ? pr.end : tokens.length;
-  const annotations = useChineseAnnotations(showPinyin || showGloss, tokens, renderStart, renderEnd);
+  const clicked = pinyinOnly && range && range.a === range.b ? range.a : -1;
+  const selectedReading = clicked >= 0 ? review.readings[clicked] : undefined;
+  const reviewedAnswer = useMemo(() => selectedReading?.gloss
+    ? { translation: selectedReading.gloss, note: "", cached: true, preloaded: true } : undefined, [selectedReading]);
+  const annotations = useChineseAnnotations(showPinyin || showGloss || clicked >= 0, tokens,
+    pinyinOnly ? clicked : renderStart, pinyinOnly ? clicked + 1 : renderEnd);
   const continuousSections = useMemo(() => {
     const sections: { start: number; end: number }[] = [];
     let start = 0;
@@ -615,7 +645,7 @@ export function Reader() {
       const header = ghostRef.current?.firstElementChild;
       const head = header ? header.getBoundingClientRect().height + (parseFloat(getComputedStyle(header).marginBottom) || 0) : 0;
       const available = height - annotationClearance;
-      const next = fitPages(box, tokens, { height: available, first: available - head, line, chineseStudy });
+      const next = fitPages(box, measuredTokens, { height: available, first: available - head, line, chineseStudy });
       setFitted((prev) => (prev && prev.tokens === tokens && samePages(prev.pages, next) ? prev : { tokens, pages: next }));
     };
     // très longue leçon (chapitre de livre) déjà composée : le texte change de taille tout de suite,
@@ -626,7 +656,7 @@ export function Reader() {
     }
     fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paged, data?.lesson.id, tokens, look.size, look.lineHeight, look.width, look.font.id, fitTick, studyClass, chineseStudy, chunkMode, chunkSize, annotationSpacing]);
+  }, [paged, data?.lesson.id, tokens, look.size, look.lineHeight, look.width, look.font.id, fitTick, measuredTokens, readLang, studyClass, chineseStudy, chunkMode, chunkSize, annotationSpacing]);
 
   // fenêtre, vidéo ou barre latérale qui changent la place du texte ; police arrivée après coup
   useEffect(() => {
@@ -686,12 +716,13 @@ export function Reader() {
   }, [resumeAt]);
 
   const [relayout, setRelayout] = useState(0);
-  const previousLayout = useRef({ paged, chunkMode });
+  const previousLayout = useRef({ paged, chunkMode, measuredTokens, tokens });
   const layoutAnchor = useRef<{ lessonId: number | null; token: number } | null>(null);
   useLayoutEffect(() => {
     const previous = previousLayout.current;
-    previousLayout.current = { paged, chunkMode };
-    if (previous.paged !== paged || previous.chunkMode !== chunkMode) {
+    previousLayout.current = { paged, chunkMode, measuredTokens, tokens };
+    const reflow = !paged && previous.measuredTokens !== measuredTokens && previous.tokens === tokens;
+    if (previous.paged !== paged || previous.chunkMode !== chunkMode || reflow) {
       layoutAnchor.current = { lessonId, token: keepTok.current };
       window.clearTimeout(scrollTimer.current);
     }
@@ -714,7 +745,7 @@ export function Reader() {
     ignoreScrollUntil.current = performance.now() + 550;
     sc.scrollTo({ top: Math.max(0, top), behavior: "instant" });
     layoutAnchor.current = null;
-  }, [data, paged, chunkMode, pages, page, tokens, fittedOk, relayout, lessonId]);
+  }, [data, paged, chunkMode, pages, page, tokens, measuredTokens, fittedOk, relayout, lessonId]);
 
   const onManualScroll = (event: React.WheelEvent | React.TouchEvent) => {
     hover.suspend();
@@ -1915,7 +1946,10 @@ export function Reader() {
     const ph = phraseCover.get(i);
     const inPhrase = ph && i > ph.a && i <= ph.b;
     const inSel = range && range.a !== range.b && i > range.a && i < range.b;
-    const visible = displayText(source, lang);
+    const reading = review.readings[i];
+    const visible = reading
+      ? t.w ? measuredTokens[i].t : latinPunctuation(source, tokens[i + 1]?.w)
+      : displayText(source, lang);
     if (!t.w) {
       return {
         known: blurKnown && !inSel && blurLiteral(visible),
@@ -1948,15 +1982,20 @@ export function Reader() {
     const pin = inlineEnabled && !hoverKnown && !(clickKnownCycle && st === 4) && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
     const retained = keepHoverTranslations && hoverWordEligible(st) && retainedHover[t.s]?.word === t.t
       ? retainedHover[t.s].translation : undefined;
-    const translation = pin || (i === hoverIndex ? hoverMeaning : undefined) || retained;
+    const meaning = i === clicked ? reading?.gloss || terms[t.k]?.translation || annotation?.gloss : undefined;
+    const brief = meaning?.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split(/[;\n]/)[0].trim();
+    const translation = (brief && (brief.length <= 30 ? brief : brief.slice(0, 29).trimEnd() + "…")) || pin || (i === hoverIndex ? hoverMeaning : undefined) || retained;
+    const title = pinyinOnly ? [t.t, reading?.uncertain ? "Reading uncertain" : reading?.gloss].filter(Boolean).join(" · ")
+      : [pinyin, gloss].filter(Boolean).join(" · ") || undefined;
+    if (reading?.uncertain) cls += " pinyin-uncertain";
     if (translation) cls += " has-inline-translation";
     return {
       known: blurKnown && !translation && !selected && i !== studyFocus && !(highlightWord && i === cursor) && (st === 4 || blurLiteral(visible)),
-      node: <span key={i} className={cls} data-i={i} title={[pinyin, gloss].filter(Boolean).join(" · ") || undefined} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
+      node: <Fragment key={i}><span className={cls} data-i={i} title={title} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
         {chineseStudy ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} /> : visible}
         {translation && <span className={`reader-inline-translation${pin ? "" : " transient"}`}
           data-inline-position={pin ? t.s : undefined} dir="auto" title={pin}>{translation}</span>}
-      </span>,
+      </span>{pinyinOnly && tokens[i + 1]?.w && " "}</Fragment>,
     };
   };
   const renderParagraphs = (first: number, last: number) => {
@@ -2070,7 +2109,7 @@ export function Reader() {
       onPointerMove={onWordHover}
       onPointerLeave={clearHover}
       onContextMenu={onWordContextMenu}
-      lang={lang}
+      lang={readLang}
       dir={li.rtl ? "rtl" : undefined}
     >
       {timelineAnchors.length > 0 && (
@@ -2095,7 +2134,7 @@ export function Reader() {
           const selected = range && range.a < end && range.b >= start ? range : null;
           const currentChunk = chunkMode && start === pr.start;
           return <ReadingSlice key={start} values={[
-            tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
+            tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations, pinyinOnly, review.readings,
             blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
             glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
             clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
@@ -2192,8 +2231,9 @@ ${question}` : question);
       term={selection ? terms[selection.key] : undefined}
       preparedQuickNote={selectedWord ? quickTutor.answers[selectedWord] : undefined}
       preparedDeepExplanation={selectedWord ? deepTutor.answers[selectedWord] : undefined}
+      mandarinReading={selectedReading?.text !== selection?.surface ? selectedReading?.text : undefined}
       preparedTranslation={selection?.words === 1
-        ? clickedPreview?.answer
+        ? reviewedAnswer ?? clickedPreview?.answer
           ?? (clickedPreview || (terms[selection.key]?.status ?? 0) < 4
             ? translations.answers[pageWordKey(selection.surface, selection.sentence, selection.before.length)] : undefined)
         : undefined}
@@ -2421,7 +2461,7 @@ ${question}` : question);
                   A<small>a</small>
                 </span>
               </button>
-              <DisplayMenu open={lookOpen} onClose={closeLook} lang={lang} media={!!lesson.media_path} onPlaybackHost={setPlaybackHost} />
+              <DisplayMenu review={review} open={lookOpen} onClose={closeLook} lang={lang} media={!!lesson.media_path} onPlaybackHost={setPlaybackHost} />
           </div>
           <PagePreloadMenu
             key={lesson.id}
@@ -2522,7 +2562,7 @@ ${question}` : question);
                 <div className="leaf-ghost" ref={ghostRef} aria-hidden="true" inert>
                   {header}
                 </div>
-                <div className={`page leaf-measure ${markClass}${chineseStudy ? studyClass : ""}${chunkMode ? " chunk-page" : ""}${annotationSpacing ? " annotation-spacing" : ""}`} ref={measureRef} lang={lang} dir={li.rtl ? "rtl" : undefined} aria-hidden="true" />
+                <div className={`page leaf-measure ${markClass}${chineseStudy ? studyClass : ""}${chunkMode ? " chunk-page" : ""}${annotationSpacing ? " annotation-spacing" : ""}`} ref={measureRef} lang={readLang} dir={li.rtl ? "rtl" : undefined} aria-hidden="true" />
                 <AnimatePresence mode="wait" initial={false} custom={turn * flip}>
                   <motion.div key={page} className="leaf-page" {...turnProps}>
                     {page === 0 && header}

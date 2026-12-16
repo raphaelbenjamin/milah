@@ -866,6 +866,10 @@ export function createMockApi(): Api {
       if (!d) return { entries: [] };
       return { entries: [{ word: normalize(word), pos: t(d[0], d[3]), ipa: d[1], glosses: [t(d[2], d[4])] }] };
     },
+    async reviewPinyin(_batch, _model, cachedOnly) {
+      if (cachedOnly) return null;
+      throw new Error("Open Milah to review pinyin with ChatGPT.");
+    },
     async chineseAnnotations(words) {
       const sample: Record<string, { pinyin: string; gloss: string }> = {
         今天: { pinyin: "jīntiān", gloss: t("aujourd’hui", "today") },

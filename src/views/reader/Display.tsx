@@ -14,7 +14,8 @@ import {
 } from "../../lib/reading";
 import { MilahSegmented } from "../../components/milah";
 import { useApp } from "../../lib/store";
-import { ChineseStudyOptions } from "./ChineseStudy";
+import type { PinyinReview } from "./usePinyin";
+import { ChineseStudyOptions, PinyinOptions } from "./ChineseStudy";
 
 export function ChunkModeOptions({ compact = false }: { compact?: boolean }) {
   const enabled = useApp((s) => s.settings.chunk_mode === "1");
@@ -157,7 +158,8 @@ export function widthOptions() {
  * Menu « Aa » de la leçon : tout l'affichage, appliqué à la page en direct.
  * Les choix valent pour toutes les leçons.
  */
-export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
+export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review }: {
+  review: PinyinReview;
   open: boolean;
   onClose(): void;
   lang: string;
@@ -285,7 +287,10 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost }: {
         <div ref={onPlaybackHost} className="reader-playback-settings" />
       </section>}
       {tab === "study" && <section className="reader-preference-section">
-        {lang === "zh" && <ChineseStudyOptions compact />}
+        {lang === "zh" && <>
+          <PinyinOptions review={review} />
+          {settings.chinese_pinyin_only !== "1" && <ChineseStudyOptions compact />}
+        </>}
         {toggle("reader_hover_translation", t("Traduire au survol", "Translate on hover"))}
         {settings.reader_hover_translation === "1" && (
           <div className="reader-hover-preference">

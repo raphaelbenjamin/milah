@@ -169,6 +169,7 @@ interface Props {
   onExplore?: (word: string, sentence?: string) => void;
   terms: Record<string, Term>;
   onSavedExpression(term: Term): void;
+  mandarinReading?: string;
   preparedTranslation?: WordAnswer;
   shareWordRequest?: boolean;
   localWordLookup?: boolean;
@@ -260,7 +261,7 @@ function DictionaryDefinitions({ dict, lang, surface, onGloss }: {
   );
 }
 
-export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, onSavedExpression, preparedQuickNote, preparedDeepExplanation, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
+export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, onSavedExpression, preparedQuickNote, preparedDeepExplanation, mandarinReading, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
   const settings = useApp((s) => s.settings);
   const openSettings = useApp((s) => s.openSettings);
   const llmReady = useApp((s) => s.models.some((m) => m.kind === "llm" && m.installed));
@@ -596,7 +597,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
         )}
         <div hidden={!!related} className="word-entry">
           <WordHeading lang={lang} word={surface}
-            reading={quickTutor.answer?.reading || deepTutor.answer?.reading || dict?.pinyin} onClose={onClose} />
+            reading={mandarinReading || quickTutor.answer?.reading || deepTutor.answer?.reading || dict?.pinyin} onClose={onClose} />
           {meaning ? <p className={`wp-ai${aiState === "stream" ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
 
           {(!sel.isPhrase || term) && (

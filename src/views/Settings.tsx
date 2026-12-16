@@ -1,3 +1,5 @@
+import pinyinLicense from "pinyin-pro/LICENSE?raw";
+import { PinyinOptions } from "./reader/ChineseStudy";
 import appIcon from "../../src-tauri/icons/128x128@2x.png";
 import { canUpdate, useUpdate } from "../lib/updater";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -69,7 +71,7 @@ const settingsTabs = (): Tab[] => [
     icon: "book",
     label: t("Apprentissage", "Learning"),
     keys:
-      "lecture page pages defilement mise en page police taille texte couleur papier sepia crepuscule nuit encre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color paper sepia dusk night ink line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa apprentissage learning sauvegarder clips training progress pronunciation",
+      "lecture page pages defilement mise en page police taille texte couleur papier sepia crepuscule nuit encre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color paper sepia dusk night ink line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa apprentissage learning sauvegarder clips training progress pronunciation chinese mandarin pinyin hanzi",
   },
   {
     id: "voice",
@@ -488,6 +490,9 @@ function ReadingPane() {
           {option("auto_pronounce", t("Prononcer la sélection", "Pronounce the selection"), true,
             t("Uniquement en pause.", "Only when playback is paused."))}
         </div>
+      </Section>
+      <Section title={t("Chinois mandarin", "Mandarin Chinese")}>
+        <div className="set-card"><PinyinOptions /></div>
       </Section>
       <Section title={t("Progression et entraînement", "Progress and training")}>
         <div className="set-card">
@@ -1134,6 +1139,10 @@ function AboutPane() {
             "Dictionaries: Wiktionary via Kaikki / Wiktextract, CC-CEDICT (MDBG), CFDICT (Chine Informations); JMdict and KANJIDIC2, used under the Electronic Dictionary Research and Development Group licence; Universal Dependencies treebanks (all CC BY-SA 4.0). Translation: Qwen3.5 (Apache 2.0) with llama.cpp (MIT). Transcription: Qwen3-ASR (Apache 2.0) with llama.cpp, NVIDIA's Parakeet TDT 0.6B v3 (CC BY 4.0) with sherpa-onnx, and Whisper (MIT) with whisper.cpp. Voice: Supertonic 3 with sherpa-onnx (Apache 2.0). Fonts: Literata, Newsreader, Geist (OFL).",
           )}
         </p>
+        <details className="set-credits">
+          <summary>Mandarin pronunciation · pinyin-pro (MIT) and @pinyin-pro/data (ISC)</summary>
+          <p style={{ whiteSpace: "pre-line" }}>{pinyinLicense}</p>
+        </details>
       </Section>
     </>
   );

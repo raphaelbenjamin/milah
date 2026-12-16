@@ -559,6 +559,15 @@ function OnlineFeatureSettings() {
           Choose whether each feature uses your connected ChatGPT plan, another online provider, or a downloaded local model on this Mac.
         </p>
         <div className="set-card">
+          <div className="set-row ai-route ai-feature-row">
+            <span className="grow">
+              <strong>Pinyin review</strong>
+              <span>Check Mandarin readings and English meanings when you request a lesson review in Aa › Study.</span>
+            </span>
+            <div className="ai-feature-controls">
+              {chatgpt.modelControl("online_model_chatgpt_pinyin", "Pinyin review model")}
+            </div>
+          </div>
           {roles.map(({ key, modelKey, title, description, value, remote, label }) => (
             <div className="set-row ai-route ai-feature-row" key={key}>
               <span className="grow">
@@ -578,7 +587,7 @@ function OnlineFeatureSettings() {
           ))}
         </div>
         <p className="ai-footnote">
-          Adjust preload triggers and page counts inside the Reader’s AI tools menu. Online features send only the selected words and their surrounding sentences.
+          Adjust preload triggers and page counts inside the Reader’s AI tools menu. Pinyin review sends the current lesson in batches when you start it.
         </p>
       </section>
 

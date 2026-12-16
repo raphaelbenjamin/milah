@@ -1,5 +1,10 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Chinese pinyin Reader
+Implementation based on 3315dfb. Settings › Learning or Chinese Aa › Study toggles Read in pinyin. Settings › AI selects a dedicated ChatGPT model. Original tokens retain vocabulary and timing identity. Contextual ChatGPT batches use the existing translation cache. `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline pinyin_review` → `1 passed; 0 failed; 0 ignored; 0 measured; 214 filtered out`. No live model calls.
+`node --test scripts/{pinyin,reader-chunks,reader-dictionary,translation-cache}.test.mjs` → `ℹ tests 17`, `ℹ pass 17`, `ℹ fail 0`. `node_modules/.bin/tsc -b` and `git diff --check` exited 0. `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline chinese` → `6 passed; 0 failed; 0 ignored; 0 measured; 209 filtered out`.
+`node /tmp/milah-pinyin-headless.mjs` temporary synthetic harness after Vite warmup and fixing the harness React import: 96/64 visible words at 1440×900/980×640, seeded 今天 retained `w s1` in both scripts. Mock review `[ 0, 1, '1/1 batches reviewed', { text: 'jīntiān', gloss: 'test' } ]` before progress copy polish. Native visual review and live model accuracy untested.
+
 ## GitHub project page
 
 Replaced the old gallery with eight WebP exports. Account and profile regions were excluded before encoding. Generated review captures remain local. English launchers live in scripts. No app or release change. The full earlier handoff remains in commit 5001e74 and prior build receipts remain in docs/milah/verified-builds.json.

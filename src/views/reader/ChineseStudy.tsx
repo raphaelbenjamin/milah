@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
+import { Icon } from "../../components/Icon";
+import type { PinyinReview } from "./usePinyin";
 import { Switch } from "../../components/ui";
 import type { ChineseAnnotation, Token } from "../../lib/types";
 
@@ -88,5 +90,41 @@ export function ChineseWord({ text, pinyin, gloss }: { text: string; pinyin?: st
     {pinyin && <span className="zh-study-pinyin" aria-hidden="true">{pinyin}</span>}
     <span className="zh-study-hanzi">{text}</span>
     {gloss && <span className="zh-study-gloss" aria-hidden="true">{gloss}</span>}
+  </>;
+}
+
+export function PinyinOptions({ review }: { review?: PinyinReview }) {
+  const settings = useApp(s => s.settings);
+  const setSetting = useApp(s => s.setSetting);
+  const on = settings.chinese_pinyin_only === "1";
+  const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
+  const uncertain = useMemo(() => review?.readings.filter(r => r.uncertain).length, [review?.readings]);
+  return <>
+    <div className={review ? "look-row" : "set-row"}>
+      <div className="grow">
+        <strong>Read in pinyin</strong>
+        {!review && <span>Show tone-marked Mandarin in place of characters. Both views share your vocabulary and progress.</span>}
+      </div>
+      <Switch label="Read in pinyin" on={on} onChange={value => void setSetting("chinese_pinyin_only", value ? "1" : "0")} />
+    </div>
+    {on && <div className={review ? "pinyin-help" : "set-row"}>
+      <div className="grow pinyin-guide">
+        <span lang="zh-Latn" className="pinyin-example">Wǒ xǐhuan hē chá.</span>
+        <span>Click a word for its English meaning. Hover to see the characters.</span>
+        <details>
+          <summary>Tones and syllables</summary>
+          <p>mā high · má rising · mǎ dipping · mà falling · ma neutral</p>
+          <p>In xī’ān, the apostrophe starts a new syllable. The same sound can mean different things, like shì in 是 (to be) and 市 (city).</p>
+        </details>
+        {!review && <span>For a contextual check, open Aa › Study in a lesson. Choose your model in Settings › AI.</span>}
+      </div>
+      {review && <div className="pinyin-review">
+        <button type="button" className="btn sm soft" onClick={review.stop ?? review.run} disabled={!review.stop && !review.run}>
+          <Icon name="sparkle" size={15} />{review.stop ? "Stop review" : review.complete ? "AI review complete" : "Review with AI"}
+        </button>
+        <span>{model ? `Sends this lesson to ChatGPT (${model}) in batches. AI can make mistakes.` : "Connect ChatGPT in Settings › AI."}</span>
+        <span role="status">{review.status}{!!uncertain && ` · ${uncertain} uncertain. Check dotted words.`}</span>
+      </div>}
+    </div>}
   </>;
 }

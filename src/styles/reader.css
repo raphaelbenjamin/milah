@@ -2536,3 +2536,29 @@ span.player-voice .icon-btn {
 .timeline-margin-bubble p { margin: 4px 0 0; color: var(--milah-ink-secondary); }
 
 .wp-float-at.passive, .wp-float-at.passive .wp-float { pointer-events: none; }
+
+/* The visible page and its measuring copy use the same Latin metrics. */
+.page[lang="zh-Latn"] {
+  word-spacing: 0.06em;
+  font-kerning: normal;
+}
+.page[lang="zh-Latn"] .pinyin-uncertain {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.21em;
+}
+.pinyin-help, .pinyin-guide, .pinyin-review {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: var(--muted);
+  font: 400 13px/1.45 var(--font-ui);
+}
+.pinyin-help { gap: 12px; }
+.pinyin-guide .pinyin-example, .set-row .grow .pinyin-example {
+  color: var(--text);
+  font: 500 18px/1.5 var(--read-font, var(--font-ui));
+}
+.pinyin-guide summary { cursor: pointer; color: var(--text); }
+.pinyin-guide p { margin: 6px 0 0; }
+.pinyin-review { justify-items: start; overflow-wrap: anywhere; }
+.pinyin-review [role="status"]:empty { display: none; }

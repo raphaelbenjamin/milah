@@ -39,6 +39,7 @@ function compose(tokens: Token[], a: number, b: number, lang: string, chineseStu
       p += chineseStudy
         ? `<span class="w zh-study-word" data-k="${i}"><span class="zh-study-hanzi">${esc(visible)}</span></span>`
         : `<span class="w" data-k="${i}">${esc(visible)}</span>`;
+      if (lang === "zh-Latn" && tokens[i + 1]?.w) p += " ";
       continue;
     }
     const parts = visible.split(/\n+/);

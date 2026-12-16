@@ -369,6 +369,7 @@ pub fn run() {
             commands::export_vocab,
             commands::dict_lookup,
             commands::chinese_annotations,
+            commands::review_pinyin,
             commands::dict_status,
             commands::ai_word,
             commands::preload_word_batch,

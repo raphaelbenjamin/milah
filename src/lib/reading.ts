@@ -152,6 +152,7 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   read_paper: "auto",
   word_style: "line",
   blur_known_words: "0",
+  chinese_pinyin_only: "0",
   chinese_pinyin: "1",
   chinese_gloss: "1",
   chunk_mode: "0",
@@ -215,7 +216,7 @@ export function readerLook(s: Record<string, string>, lang: string): Look {
   const lineHeight = Math.max(
     preferredLineHeight,
     lang === "he" ? 1.8 : 0,
-    readerAnnotationSpacing(s) ? ANNOTATION_LINE_HEIGHT : 0,
+    (readerAnnotationSpacing(s) || (lang === "zh" && s.chinese_pinyin_only === "1")) ? ANNOTATION_LINE_HEIGHT : 0,
   );
   const width = WIDTHS[widthKey] ?? WIDTHS.normal;
   return {
