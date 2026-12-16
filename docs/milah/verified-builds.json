@@ -519,5 +519,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Added Rewind slightly on resume toggle (reader_resume_rewind, default on) in Reader Aa › Playback › Audio & controls and wired Player.tsx resume behavior. Strict deep codesign and 6/6 embedded production assets verified; 20 JS tests passed."
+  },
+  {
+    "revision": "64400471c37d48fd6b822bfc2cbc5055a6af62bd",
+    "sha256": "dcc0a21ad5f206dfdcdd4765172bb0c5be3c80aa2232251f4b4719d570dc13cd",
+    "executableModifiedAt": "2026-12-16T14:27:55.183Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-Xl3MVFV8.js",
+      "Settings-B9rzIs9Q.js",
+      "ChineseStudy-Ph19NUFl.js",
+      "index-Bi17jIaU.js",
+      "index-DiB6SqNl.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Implemented Pillars B–F (skipped A per user): off-lock cached Rust lesson_open tokenization + lightweight lesson_terms sync + narrow useSetting selector; Mandarin rolling audio lookahead pre-translation, Shift+R Sentence Shadow Loop (750ms repeat pause), and homophone chips in LanternWordPanel; wider align_chinese mid-sentence gap interpolation (<=16 missing / <=4.0s); instant dictionary fallback snapping into contextual AI in WordPanel + E Quick Sentence Gloss in LanternWordPanel; consolidated 5-group desktop Settings and collapsed ChatGPT per-feature routing with Google AI Pro Gemini credit hint. Strict deep codesign and 6/6 embedded production assets verified; 20 JS tests, 7 targeted Rust Chinese/pinyin tests, and 13 Rust media tests passed."
   }
 ]
