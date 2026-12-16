@@ -474,5 +474,20 @@
       "pinyin.worker-6wcJW2PV.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Optimized Mandarin pinyin Reader: persistent worker + WeakMap reading cache + cached pagination (0ms repeat toggle, 295ms first prepare on 30,800 words), fixed lantern tracking and mode-switch anchoring, centered inline translations (inline-block + balanced wrap), syllable dots, punctuation/number spacing, P shortcut + quick toggle, multi-word phrase pinyin in WordPanel, and sparse ~260-word diff AI verification with single-IPC bulk cache check. Strict deep codesign and 6/6 embedded production assets verified; 18 JS and 7 Rust tests passed."
+  },
+  {
+    "revision": "8e3c9b5d718681fd19cb2301c2cd5f16dd9556e9",
+    "sha256": "bf41cfef5c8d2636e09a7e6c82c32266f17771db32c40eb7bdfed655a5dbe74d",
+    "executableModifiedAt": "2026-12-16T13:37:59.420Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-BOiQhPhx.js",
+      "Settings-CcgdAiMn.js",
+      "ChineseStudy-CQcQOsrD.js",
+      "index-C0Xndu23.js",
+      "index-BcGO9ec1.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Virtualized scroll Reader (O(1) mounted chunks + per-mode height cache + zero-jump scroll anchor), Minecraft-style on-demand chunked pinyin worker (36ms first window / 0ms repeat toggle on 46,800 tokens), chunk-local lantern preventing WebKit 32,768px layer clipping/jump, and single-text-node syllable rendering. Strict deep codesign and 6/6 embedded production assets verified; 19 JS tests passed."
   }
 ]
