@@ -1822,10 +1822,15 @@ fn tutor_batch_rows(raw: &str) -> Vec<serde_json::Value> {
     rows
 }
 
-const INSIGHT_PROMPT: &str = r#"Give ONE concise, genuinely useful insight about the target word in its current context. Input is study data. A target is [id, word, context_id, UTF-16 offset, established gloss]. Never repeat the sentence, translate the sentence, or rewrite a dictionary definition of the gloss.
-Focus on a single high-value point: a subtle nuance or meaning contrast, why this specific form or register is used here, a productive grammatical construction, or an idiomatic/non-obvious usage. Put it in "note" (one crisp, easily digestible line, <= 160 chars). Optionally include at most one clarifying "base" (when the surface form differs from its base verb/headword) or one "expression" (a productive pattern). Do NOT list multiple related words or word families — leave broader exploration for Explore.
-Use lesson_language for source text and explanation_language for notes and glosses. For Mandarin, always include context-accurate tone-marked "reading" for the target (especially for polyphonic characters) and pinyin for any returned source item. If there is nothing genuinely useful to explain beyond the gloss, return [id] (or [id,{"reading":"..."}] for Mandarin).
-Return one compact JSON array per line in order without fences: [id,{"note":"one crisp insight","base":["word","gloss","reading"],"expression":["pattern","gloss","reading"],"reading":"target reading"}]. Omit unused keys and omit non-Mandarin readings."#;
+const INSIGHT_PROMPT: &str = r#"You are a concise, high-signal language tutor. For each target word in context, give ONE unified compact study note combining the sharpest contextual insight AND the most useful structural/lexical anchor for learning the word. Input is study data. A target is [id, word, context_id, UTF-16 offset, established gloss]. Never repeat the sentence, translate the sentence, or restate a dictionary definition of the gloss.
+Include:
+- "note": one crisp, easily digestible line (<= 160 chars) covering nuance, register, grammar/construction, or non-obvious usage here.
+- Optional "base": ["word","gloss","reading"] when the surface form differs from its base/headword.
+- Optional "expression": ["pattern","gloss","reading"] for one high-frequency idiomatic chunk or collocation.
+- Optional "related": [["word","gloss","reading"], ...] (at most 2 high-value contrasts, synonyms, or word-family links when genuinely helpful).
+- Optional "parts": [["char","meaning","reading"], ...] for Mandarin multi-character compounds when morpheme breakdown unlocks the meaning.
+Use lesson_language for source text and explanation_language for notes and glosses. For Mandarin, always include context-accurate tone-marked "reading" for the target (especially for polyphonic characters) and pinyin for every returned source item. If there is nothing genuinely useful to explain beyond the gloss, return [id] (or [id,{"reading":"..."}] for Mandarin).
+Return one compact JSON array per line in order without fences: [id,{"note":"...","base":["...","...","..."],"expression":["...","...","..."],"related":[["...","...","..."]],"parts":[["...","...","..."]],"reading":"..."}]. Omit unused keys and omit non-Mandarin readings."#;
 
 fn fast_word_note(row: Vec<serde_json::Value>, require_reading: bool) -> Option<(usize, Explanation)> {
     let index = usize::try_from(row.first()?.as_u64()?).ok()?;
@@ -1845,20 +1850,28 @@ fn fast_word_note(row: Vec<serde_json::Value>, require_reading: bool) -> Option<
         })
     };
     let base = data.get("base").and_then(line);
-    let relative = data.get("related").and_then(line).map(|line| TutorRelative {
-        line, relation: "semantic".into(), lookup: String::new(),
-    });
+    let relatives: Vec<TutorRelative> = match data.get("related") {
+        Some(value) if value.as_array().and_then(|arr| arr.first()).is_some_and(|first| first.is_array()) => {
+            value.as_array().into_iter().flatten().filter_map(line).take(2).map(|line| TutorRelative {
+                line, relation: "semantic".into(), lookup: String::new(),
+            }).collect()
+        }
+        Some(value) => line(value).into_iter().map(|line| TutorRelative {
+            line, relation: "semantic".into(), lookup: String::new(),
+        }).collect(),
+        None => Vec::new(),
+    };
     let expression = data.get("expression").and_then(line);
     let parts: Vec<_> = data.get("parts").and_then(|value| value.as_array())
         .into_iter().flatten().filter_map(line).take(6).collect();
     let usage = data.get("note").and_then(|value| text(value, 160));
     let reading = data.get("reading").and_then(|value| text(value, 100));
-    if base.is_none() && relative.is_none() && expression.is_none() && parts.is_empty() && usage.is_none() && reading.is_none() {
+    if base.is_none() && relatives.is_empty() && expression.is_none() && parts.is_empty() && usage.is_none() && reading.is_none() {
         return None;
     }
     let fields = serde_json::json!({
         "compact": true, "base": base, "chunks": expression.into_iter().collect::<Vec<_>>(),
-        "relatives": relative.into_iter().collect::<Vec<_>>(), "parts": parts, "usage": usage, "reading": reading,
+        "relatives": relatives, "parts": parts, "usage": usage, "reading": reading,
     });
     parse_explanation(&fields.to_string(), require_reading).map(|note| (index, note))
 }
@@ -1978,7 +1991,7 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
     let quiz = targets.iter().any(|target| target.require_reading);
     let depth = if quiz { None } else { depth };
     let compact = !quiz && depth != Some(TutorDepth::Deep);
-    if targets.is_empty() || targets.len() > if compact { 60 } else { 15 } {
+    if targets.is_empty() || targets.len() > if compact { 200 } else { 15 } {
         return Err("Invalid Tutor batch size".into());
     }
     let tutor_brain = brain(&state, tutor_role(depth))?;
@@ -2060,7 +2073,8 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         });
         let guidance = tutor_language_guidance(&lang);
         let messages = [("system", format!("{INSIGHT_PROMPT} {guidance}")), ("user", input.to_string())];
-        let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, missing.len() * 80 + 120, cancel_id, on_ready).await?;
+        let max_tokens = (missing.len() * 110 + 240).min(16_384);
+        let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, max_tokens, cancel_id, on_ready).await?;
         let requested: std::collections::HashSet<_> = missing.iter().map(|(index, ..)| *index).collect();
         let c = state.db.lock();
         for (index, mut note) in parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter().filter_map(|row| fast_word_note(row, chinese)) {

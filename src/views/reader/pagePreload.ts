@@ -422,7 +422,7 @@ export function useTutorLookahead({ scope, lessonId, auto, count, depth, engine,
 }) {
   const loadBatch = useCallback((lang: LangCode, targets: Target[], signal: AbortSignal) =>
     requestExplanationBatch(lang, targets, depth, signal), [depth]);
-  const batchSize = engine === "local" ? 3 : depth === "quick" ? 40 : 4;
+  const batchSize = engine === "local" ? 3 : depth === "quick" ? 150 : 8;
   const job = usePagePreload(scope, requestExplanation, loadBatch, false, batchSize, depth === "deep");
   const [plan, setPlan] = useState<{ scope: string; count: number | null; from: number } | null>(null);
   const currentPlan = plan?.scope === scope ? plan : null;

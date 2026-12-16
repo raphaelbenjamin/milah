@@ -192,6 +192,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const replayEnd = useRef<number | null>(null);
+  const playedAtRef = useRef(0);
+  const pauseRewindTimer = useRef(0);
   const shadowLoopRef = useRef<{ start: number; end: number } | null>(null);
   const shadowTimerRef = useRef(0);
   const [shadowLooping, setShadowLooping] = useState(false);
@@ -610,7 +612,10 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const playMedia = (userInitiated = false) => {
     const m = master();
     if (!m) return;
+    window.clearTimeout(pauseRewindTimer.current);
+    pauseRewindTimer.current = 0;
     pausedMediaAt.current = null;
+    playedAtRef.current = performance.now();
     void m.play().catch((error: unknown) => {
       if (!userInitiated || master() !== m || (error instanceof DOMException && error.name === "AbortError")) return;
       const code = m.error?.code;
@@ -624,14 +629,37 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const pauseMedia = () => {
     replayEnd.current = null;
     clearShadowLoop();
+    window.clearTimeout(pauseRewindTimer.current);
+    pauseRewindTimer.current = 0;
     const m = master();
-    if (m && !m.paused && !m.ended) {
+    const playedForMs = performance.now() - playedAtRef.current;
+    const wasPlaying = !!(m && !m.paused && !m.ended);
+    if (wasPlaying) {
       pausedMediaAt.current = m.currentTime;
       markPause();
     }
     m?.pause();
     if (dual) videoRef.current?.pause();
+    // Pre-rewind quietly while paused (never on rapid Spacebar taps < 400ms) so the next Play
+    // starts instantly from an already-primed AVFoundation buffer with zero seek latency.
+    const rewindOnResume = useApp.getState().settings.reader_resume_rewind !== "0";
+    if (wasPlaying && rewindOnResume && playedForMs >= 400 && m) {
+      const targetTime = Math.max(0, m.currentTime - RESUME_REWIND);
+      const expectedAt = m.currentTime;
+      pauseRewindTimer.current = window.setTimeout(() => {
+        pauseRewindTimer.current = 0;
+        const cur = master();
+        if (!cur || !cur.paused || cur.ended || Math.abs(cur.currentTime - expectedAt) > 0.05) return;
+        cur.currentTime = targetTime;
+        if (dual && videoRef.current) videoRef.current.currentTime = targetTime;
+        pausedMediaAt.current = targetTime;
+        updateMediaTime(cur, true);
+      }, 180);
+    }
   };
+  useEffect(() => () => {
+    window.clearTimeout(pauseRewindTimer.current);
+  }, []);
   const markPause = () => {
     pausedOn.current = pagesRef.current[pageRef.current]?.start ?? null;
   };
@@ -650,10 +678,9 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       if (m.paused) {
         const cur = cursorRef.current;
         const r = pages[pageRef.current];
-        const rewindOnResume = useApp.getState().settings.reader_resume_rewind !== "0";
-        if (rewindOnResume && pausedMediaAt.current === m.currentTime && pausedOn.current === r?.start) {
-          seekTo(m.currentTime - RESUME_REWIND);
-        } else if (timing && r && !resumesAway(cur) && (cur < r.start || cur >= r.end)) {
+        const isPaged = useApp.getState().settings.reader_flow !== "scroll";
+        // Never seek before play on rapid toggles or in scroll mode — keeps Spacebar latency instant like YouTube.
+        if (isPaged && timing && r && !resumesAway(cur) && pausedOn.current !== r.start && (cur < r.start || cur >= r.end)) {
           seekToToken(r.start);
         }
         playMedia(true);

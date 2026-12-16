@@ -298,7 +298,7 @@ export function Reader() {
   const headerHeightRef = useRef(0);
   const topSpacerRef = useRef<HTMLDivElement | null>(null);
   const bottomSpacerRef = useRef<HTMLDivElement | null>(null);
-  const prevMountStartRef = useRef<number | null>(null);
+  const renderedHeightsRef = useRef<Map<number, number>>(new Map());
   const pendingAnchorRef = useRef<{ token: number; viewportY: number; awaitPinyin?: boolean } | null>(null);
   const lastVisibleAnchorRef = useRef<{ token: number; viewportY: number } | null>(null);
   const beforeChunkPaint = useRef<(() => void) | null>(null);
@@ -899,7 +899,7 @@ export function Reader() {
 
   // Reset virtual window when switching lessons.
   useLayoutEffect(() => {
-    prevMountStartRef.current = null;
+    renderedHeightsRef.current.clear();
     if (!virtualScroll || !scrollChunks.length) return;
     const target = keepTok.current;
     const chunkIdx = chunkIndexOfToken(scrollChunks, target);
@@ -1016,7 +1016,8 @@ export function Reader() {
     layoutAnchor.current = null;
   }, [data, paged, chunkMode, virtualScroll, pages, page, tokens, measuredTokens, pinyinOnly, pinyinSyllableDots, scrollLayoutKey, fittedOk, relayout, lessonId, jumpToScrollToken]);
 
-  // Measure only the ~9 mounted scroll chunks, compensate ONLY newly prepended above-viewport chunks,
+  // Measure only the ~9 mounted scroll chunks, compensate exact above-viewport DOM height deltas
+  // (both newly prepended chunks AND above-viewport chunks that grew when Pinyin arrived),
   // and settle any pending exact scroll anchor synchronously before paint.
   useLayoutEffect(() => {
     if (!virtualScroll || !scrollChunks.length || waitingInitialPinyin) return;
@@ -1024,13 +1025,13 @@ export function Reader() {
     const source = pageRef.current;
     if (!sc || !source) return;
 
-    const prevMountStart = prevMountStartRef.current;
-    prevMountStartRef.current = mountStart;
-
+    const scRect = sc.getBoundingClientRect();
     const headerH = headerRef.current?.offsetHeight ?? headerHeightRef.current;
     headerHeightRef.current = headerH;
     const heights = heightsRef.current;
-    let deltaPrepended = 0;
+    const prevRendered = renderedHeightsRef.current;
+    const nextRendered = new Map<number, number>();
+    let deltaAboveViewport = 0;
     let changed = false;
 
     const hosts = source.querySelectorAll<HTMLElement>("[data-chunk]");
@@ -1038,15 +1039,23 @@ export function Reader() {
       const idx = Number(host.dataset.chunk);
       if (idx < 0 || idx >= heights.length) continue;
       const measured = host.offsetHeight;
-      if (measured > 0 && Math.abs(measured - heights[idx]) > 0.5) {
-        // Only chunks that just transitioned out of topSpacer into the DOM actually shift content below them.
-        if (!pendingAnchorRef.current && prevMountStart !== null && idx < prevMountStart) {
-          deltaPrepended += measured - heights[idx];
+      if (measured <= 0) continue;
+      nextRendered.set(idx, measured);
+      // Previous DOM height: what it rendered at on the last frame, or its reserved spacer height if just mounted.
+      const prevH = prevRendered.get(idx) ?? heights[idx];
+      if (!pendingAnchorRef.current && Math.abs(measured - prevH) > 0.5) {
+        const rect = host.getBoundingClientRect();
+        // Only chunks strictly above the viewport push visible content down/up when their height changes.
+        if (rect.bottom <= scRect.top + 1) {
+          deltaAboveViewport += measured - prevH;
         }
+      }
+      if (Math.abs(measured - heights[idx]) > 0.5) {
         heights[idx] = measured;
         changed = true;
       }
     }
+    renderedHeightsRef.current = nextRendered;
 
     if (changed) {
       const nextOffsets = computePrefixOffsets(heights);
@@ -1057,12 +1066,12 @@ export function Reader() {
         const mountedEndH = nextOffsets[Math.min(scrollChunks.length, mountEnd + 1)] ?? totalH;
         bottomSpacerRef.current.style.height = `${Math.max(0, totalH - mountedEndH)}px`;
       }
-      if (!pendingAnchorRef.current && Math.abs(deltaPrepended) > 0.5) {
-        const nextTop = Math.max(0, sc.scrollTop + deltaPrepended);
-        ignoreScrollUntil.current = performance.now() + 140;
-        sc.scrollTop = nextTop;
-        programmaticScrollTop.current = sc.scrollTop;
-      }
+    }
+    if (!pendingAnchorRef.current && Math.abs(deltaAboveViewport) > 0.5) {
+      const nextTop = Math.max(0, sc.scrollTop + deltaAboveViewport);
+      ignoreScrollUntil.current = performance.now() + 140;
+      sc.scrollTop = nextTop;
+      programmaticScrollTop.current = sc.scrollTop;
     }
 
     const pending = pendingAnchorRef.current;
