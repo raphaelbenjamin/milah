@@ -564,5 +564,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Fixed Translate-with-lantern lookup priority so SQLite preloaded ChatGPT/AI translations always take precedence over raw CC-CEDICT glosses (1-to-1 parity with clicking a word), retained revealed lantern translations under words during playback, and added automatic layout-time overlap removal (6px breathing room, newest/active lantern word always wins). Verified 20/20 JS tests (including resolveOverlappingPositions), headless Chromium Reader open (52 words, 0 runtime exceptions), strict deep codesign, and 6/6 embedded production assets."
+  },
+  {
+    "revision": "e7a4594f50fa541c712d8a74bc0d78935414a06f",
+    "sha256": "936c3dff656d85f1f53fea8bdff856cfe06fca48ecee072df9af65a9b73149c0",
+    "executableModifiedAt": "2026-12-16T15:49:13.088Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-Cubd3fm9.js",
+      "Settings-DjKzovEU.js",
+      "ChineseStudy-CDq9eOAz.js",
+      "index-DMBQycpU.js",
+      "index-aympUC_g.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Fixed virtual scroll teleports (deltaAbove now compensates only newly prepended chunks idx < prevMountStart instead of already-mounted chunks), Back-to-current blank flash and wrong-paragraph jumps (jumpToScrollToken uses exact DOM rect fast path and never scrolls to unmeasured estimates before mount; onReaderScroll ignores programmatic/pending scrolls; lanternOut checks real DOM word rect), Pinyin initial Chinese-character flash (holds skeleton until first ~30ms worker slice resolves), under-word line jitter (consistent inline-block/line-height in annotation-spacing mode), and un-preloaded CC-CEDICT fallback trimming + seek-aware lookahead. Verified 20/20 JS tests, headless Chromium Reader open (52 words, 0 runtime exceptions), strict deep codesign, and 6/6 embedded production assets."
   }
 ]
