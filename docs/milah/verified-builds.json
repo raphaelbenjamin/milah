@@ -549,5 +549,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Fixed blank-window Reader crash on lesson open caused by lanternHomophones useMemo being placed below Reader.tsx early loading return. Verified headless Chromium lesson open (52 words rendered, WordPanel click opened, 0 runtime exceptions), 20/20 JS tests, strict deep codesign, and 6/6 embedded production assets."
+  },
+  {
+    "revision": "f70d3c329b03b905a4a5e506b4b49d04a7c0eab5",
+    "sha256": "63023c0516d304507f6b99ed4dd3d113d7ca6d05d5400128b2595dce7c3841ba",
+    "executableModifiedAt": "2026-12-16T14:55:14.610Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-DsFcS-w6.js",
+      "Settings-CSrda_7I.js",
+      "ChineseStudy-4v73stKi.js",
+      "index-8BV-CcE8.js",
+      "index-DiB6SqNl.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Fixed Translate-with-lantern lookup priority so SQLite preloaded ChatGPT/AI translations always take precedence over raw CC-CEDICT glosses (1-to-1 parity with clicking a word), retained revealed lantern translations under words during playback, and added automatic layout-time overlap removal (6px breathing room, newest/active lantern word always wins). Verified 20/20 JS tests (including resolveOverlappingPositions), headless Chromium Reader open (52 words, 0 runtime exceptions), strict deep codesign, and 6/6 embedded production assets."
   }
 ]
