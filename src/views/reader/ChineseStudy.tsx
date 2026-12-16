@@ -97,33 +97,70 @@ export function PinyinOptions({ review }: { review?: PinyinReview }) {
   const settings = useApp(s => s.settings);
   const setSetting = useApp(s => s.setSetting);
   const on = settings.chinese_pinyin_only === "1";
+  const syllableDots = settings.chinese_pinyin_syllables !== "0";
   const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
-  const uncertain = useMemo(() => review?.readings.filter(r => r.uncertain).length, [review?.readings]);
+  const uncertain = useMemo(() => review?.readings.filter(r => r.uncertain).length ?? 0, [review?.readings]);
+  const corrections = useMemo(() => review?.readings.filter(r => r.correction).length ?? 0, [review?.readings]);
+  const row = review ? "look-row" : "set-row";
   return <>
-    <div className={review ? "look-row" : "set-row"}>
+    <div className={row}>
       <div className="grow">
         <strong>Read in pinyin</strong>
-        {!review && <span>Show tone-marked Mandarin in place of characters. Both views share your vocabulary and progress.</span>}
+        {!review && <span>Show tone-marked Mandarin in place of characters. Both views share your vocabulary and progress (shortcut: P).</span>}
       </div>
       <Switch label="Read in pinyin" on={on} onChange={value => void setSetting("chinese_pinyin_only", value ? "1" : "0")} />
     </div>
+    {on && <div className={row}>
+      <div className="grow">
+        <span>Syllable dots</span>
+        {!review && <span>Separate syllables inside multi-syllable words (tú·shū·guǎn) so word boundaries stand out.</span>}
+      </div>
+      <Switch label="Syllable dots" on={syllableDots} onChange={value => void setSetting("chinese_pinyin_syllables", value ? "1" : "0")} />
+    </div>}
     {on && <div className={review ? "pinyin-help" : "set-row"}>
       <div className="grow pinyin-guide">
-        <span lang="zh-Latn" className="pinyin-example">Wǒ xǐhuan hē chá.</span>
-        <span>Click a word for its English meaning. Hover to see the characters.</span>
+        <span lang="zh-Latn" className="pinyin-example">{syllableDots ? "Wǒ xǐ·huan hē chá." : "Wǒ xǐhuan hē chá."}</span>
+        <span>Press P to switch with characters anytime. Vocabulary stays linked by meaning, so shì in 是 (to be) and 市 (city) stay separate.</span>
         <details>
-          <summary>Tones and syllables</summary>
+          <summary>Tones and listening tips</summary>
           <p>mā high · má rising · mǎ dipping · mà falling · ma neutral</p>
-          <p>In xī’ān, the apostrophe starts a new syllable. The same sound can mean different things, like shì in 是 (to be) and 市 (city).</p>
+          <p>Spoken tone changes for 一 and 不 (yígè, yìqǐ, búshì) match what you hear in audiobooks. Press R to replay the current phrase, or Option-click any word to play from there.</p>
         </details>
-        {!review && <span>For a contextual check, open Aa › Study in a lesson. Choose your model in Settings › AI.</span>}
+        {!review && <span>For an optional AI accuracy pass on polyphones and ASR typos, open Aa › Study inside a lesson.</span>}
       </div>
       {review && <div className="pinyin-review">
-        <button type="button" className="btn sm soft" onClick={review.stop ?? review.run} disabled={!review.stop && !review.run}>
-          <Icon name="sparkle" size={15} />{review.stop ? "Stop review" : review.complete ? "AI review complete" : "Review with AI"}
-        </button>
-        <span>{model ? `Sends this lesson to ChatGPT (${model}) in batches. AI can make mistakes.` : "Connect ChatGPT in Settings › AI."}</span>
-        <span role="status">{review.status}{!!uncertain && ` · ${uncertain} uncertain. Check dotted words.`}</span>
+        <div className="pinyin-review-actions">
+          {review.stop ? (
+            <button type="button" className="btn sm soft" onClick={review.stop}>
+              <Icon name="sparkle" size={15} />Stop verification
+            </button>
+          ) : review.complete ? (
+            <button type="button" className="btn sm soft" disabled>
+              <Icon name="sparkle" size={15} />AI verification complete
+            </button>
+          ) : (
+            <>
+              {review.runUpcoming && (
+                <button type="button" className="btn sm soft" onClick={review.runUpcoming}>
+                  <Icon name="sparkle" size={15} />Verify next ~1,000 words
+                </button>
+              )}
+              <button type="button" className="btn sm soft" onClick={review.run} disabled={!review.run}>
+                <Icon name="sparkle" size={15} />{review.runUpcoming ? "Verify whole lesson" : "Verify with AI"}
+              </button>
+            </>
+          )}
+        </div>
+        <span>{model
+          ? `Checks polyphones and spoken tones with ChatGPT (${model}) in ~260-word batches, returning corrections only. Results are cached permanently.`
+          : "Connect ChatGPT in Settings › AI."}</span>
+        <span role="status">
+          {[
+            review.status,
+            uncertain ? `${uncertain} uncertain (dotted)` : "",
+            corrections ? `${corrections} likely transcription ${corrections === 1 ? "fix" : "fixes"}` : "",
+          ].filter(Boolean).join(" · ")}
+        </span>
       </div>}
     </div>}
   </>;

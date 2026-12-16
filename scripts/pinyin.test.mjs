@@ -1,19 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepare, applyReview } from "../src/lib/pinyin.ts";
+import {
+  applyReview,
+  buildPinyinTokens,
+  formatPinyinNonWord,
+  needsPinyinSpaceAfterWord,
+  prepare,
+} from "../src/lib/pinyin.ts";
 
 function tokens(text) {
   let s = 0;
-  return text.split(" ").map(t => {
+  return text.split(" ").map((t) => {
     const w = /\p{L}/u.test(t);
-    return Object.freeze({ t, w, k: w ? t : "", s, e: s += t.length });
+    return Object.freeze({ t, w, k: w ? t : "", s, e: (s += t.length) });
   });
 }
 
-test("Mandarin tone marks, neutral syllables, traditional forms and syllable boundaries", () => {
-  const input = tokens("西安 女儿 重庆 银行 音乐 。 我 喜欢 喝 茶 。 銀行 裡 有 很 多 人 。");
-  assert.equal(prepare(input).readings.map(r => r.text).join(" "),
-    "xī’ān nǚ’ér chóngqìng yínháng yīnyuè 。 wǒ xǐhuan hē chá 。 yínháng lǐ yǒu hěn duō rén 。");
+test("Mandarin tone marks, neutral syllables, traditional forms, custom fixes and contextual 得", () => {
+  const input = tokens("西安 女儿 重庆 银行 音乐 。 我 喜欢 喝 茶 。 銀行 裡 有 很 多 人 。 漂亮 他 得 去 跑 得 很 快 还给 我 。");
+  const { readings } = prepare(input);
+  assert.equal(
+    readings.map((r) => r.text).join(" "),
+    "xī’ān nǚ’ér chóngqìng yínháng yīnyuè 。 wǒ xǐhuan hē chá 。 yínháng lǐ yǒu hěn duō rén 。 piàoliang tā děi qù pǎo de hěn kuài huángěi wǒ 。",
+  );
+});
+
+test("syllable dots, punctuation normalization, and spacing around quotes and numbers", () => {
+  const input = tokens("我 说 ： “ 你 好 ！ 我 有 3 个 iPhone 手机 。 ”");
+  const { readings } = prepare(input);
+  const dotted = buildPinyinTokens(input, readings, true);
+  const joined = buildPinyinTokens(input, readings, false);
+  const render = (toks) =>
+    toks.map((tk, i) => tk.t + (tk.w && needsPinyinSpaceAfterWord(toks[i + 1]) ? " " : "")).join("");
+  assert.equal(render(dotted), "Wǒ shuō: “nǐ hǎo! Wǒ yǒu 3 gè iPhone shǒu·jī.”");
+  assert.equal(render(joined), "Wǒ shuō: “nǐ hǎo! Wǒ yǒu 3 gè iPhone shǒujī.”");
+  assert.equal(formatPinyinNonWord("——", input[0]), " — ");
+  assert.equal(formatPinyinNonWord("……", input[0]), "… ");
 });
 
 test("source vocabulary and UTF-16 offsets survive mixed scripts, homophones and unknown Han", () => {
@@ -31,20 +53,31 @@ test("source vocabulary and UTF-16 offsets survive mixed scripts, homophones and
   assert.deepEqual(input, original);
 });
 
-test("review binds a gloss and correction to one occurrence and preserves uncertain readings", () => {
-  const { readings, batches } = prepare(tokens("还 要 还 钱 。 还"));
-  assert.deepEqual(readings.slice(0, 4).map(r => r.text), ["hái", "yào", "huán", "qián"]);
-  assert.ok(batches[0].words.at(-1)[2][0].includes("huán"));
-  applyReview(readings, [[0, "还", ["hái"], "still"], [2, "还", [], ""], [5, "还", ["huán"], "return"]]);
-  assert.equal(readings[0].gloss, "still");
-  assert.deepEqual(readings[2], { text: "huán", uncertain: true });
-  assert.deepEqual(readings[5], { text: "huán", gloss: "return" });
+test("sparse review applies corrections and transcription notes while leaving untouched tokens intact", () => {
+  const input = tokens("还 要 还 钱 。 还 在");
+  const { readings, batches } = prepare(input);
+  assert.deepEqual(readings.slice(0, 4).map((r) => r.text), ["hái", "yào", "huán", "qián"]);
+  assert.ok(batches[0].words.some((w) => w[0] === 5 && w[3][0].includes("huán")));
+  const updated = applyReview(readings, [
+    [2, []],
+    [5, ["huán"]],
+    [6, ["zài"], "再"],
+  ]);
+  assert.equal(updated[0].text, "hái");
+  assert.equal(updated[2].uncertain, true);
+  assert.equal(updated[2].text, "huán");
+  assert.equal(updated[5].text, "huán");
+  assert.deepEqual(updated[5].syllables, ["huán"]);
+  assert.equal(updated[6].correction, "再");
 });
 
-test("long lessons retain context across batches without duplicating targets", () => {
-  const input = tokens(Array(90).fill("我 喜欢 喝 茶 。").join(" "));
+test("long lessons batch up to 260 words with compact inline annotations and zero duplicate targets", () => {
+  const input = tokens(Array(120).fill("我 喜欢 喝 茶 。").join(" "));
   const { batches } = prepare(input);
-  assert.ok(batches.length > 1);
-  assert.ok(batches.every(b => b.words.length <= 48 && b.context.includes("⟦")));
-  assert.deepEqual(batches.flatMap(b => b.words.map(w => w[0])), input.flatMap((t, i) => t.w ? [i] : []));
+  assert.ok(batches.length >= 2 && batches.length <= 4);
+  assert.ok(batches.every((b) => b.words.length <= 260 && b.annotated.includes("⟦") && b.annotated.includes("⟧")));
+  assert.deepEqual(
+    batches.flatMap((b) => b.words.map((w) => w[0])),
+    input.flatMap((t, i) => (t.w ? [i] : [])),
+  );
 });

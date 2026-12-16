@@ -23,6 +23,7 @@ import { confirmAsk } from "../../lib/dialogs";
 import { useLessonMenu, useMenu } from "../../lib/menu";
 import { AddToPlaylist } from "../../components/AddToPlaylist";
 import { usePinyin } from "./usePinyin";
+import { buildPinyinTokens, formatPinyinNonWord, formatReadingText, needsPinyinSpaceAfterWord } from "../../lib/pinyinFormat";
 import { ChineseWord, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
 import { DisplayMenu } from "./Display";
 import { PlaylistStrip, UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
@@ -87,17 +88,11 @@ const TURN = {
   exit: (d: number) => ({ opacity: 0, x: -24 * d, filter: "blur(4px)" }),
 };
 
-const punctuation: Record<string, string> = { "。": ".", "，": ",", "、": ",", "！": "!", "？": "?", "：": ":", "；": ";", "（": "(", "）": ")" };
-function latinPunctuation(text: string, beforeWord: boolean) {
-  const latin = text.replace(/[。，、！？：；（）]/g, c => punctuation[c]);
-  return beforeWord && /[.,!?:;”’)]$/.test(latin) ? latin + " " : latin;
-}
-
 const samePages = (a: PageRange[], b: PageRange[]) => a.length === b.length && a.every((p, i) => p.start === b[i].start && p.end === b[i].end);
 
 const fontMarks = new Map<string, { ascent: number; capMid: number; half: number }>();
 
-// Fit the glow around the letters, independent of the reader's line spacing.
+// Fit the glow around the letters (including tone marks), independent of line spacing.
 function readingMarks(el: HTMLElement) {
   const style = getComputedStyle(el);
   const key = `${style.fontSize}|${style.fontFamily}|${style.fontWeight}`;
@@ -107,7 +102,10 @@ function readingMarks(el: HTMLElement) {
     if (!ctx) return null;
     ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const size = parseFloat(style.fontSize) || 23;
-    const cap = ctx.measureText("H").actualBoundingBoxAscent;
+    const cap = Math.max(
+      ctx.measureText("H").actualBoundingBoxAscent,
+      ctx.measureText("ĀǙ").actualBoundingBoxAscent,
+    );
     const desc = ctx.measureText("gpqyj").actualBoundingBoxDescent;
     marks = { ascent: ctx.measureText("Hg").fontBoundingBoxAscent, capMid: cap / 2, half: cap / 2 + desc + size * 0.06 };
     if (document.fonts.status === "loaded") fontMarks.set(key, marks);
@@ -211,6 +209,7 @@ export function Reader() {
     lessonPromotedKnown.current.clear();
   }, [lessonId]);
   const pinyinOnly = data?.lesson.lang === "zh" && settings.chinese_pinyin_only === "1";
+  const pinyinSyllableDots = pinyinOnly && settings.chinese_pinyin_syllables !== "0";
   const annotationSpacing = pinyinOnly || readerAnnotationSpacing(settings);
   const inline = useInlineTranslations(inlineEnabled, lessonId);
   const look = readerLook(settings, data?.lesson.lang ?? settings.lang);
@@ -468,23 +467,13 @@ export function Reader() {
   const { retained: retainedHover, retain: retainHover } = useRetainedHoverTranslations(lessonId);
   const hover = useWordHover(JSON.stringify([hoverEnabled, keepHoverTranslations, lessonId, page, pr.start, pr.end, aside, lookOpen,
     look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]), lesson?.text);
-  const review = usePinyin(pinyinOnly, tokens, settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt || "");
-  const readLang = pinyinOnly ? "zh-Latn" : lang;
-  const measuredTokens = useMemo(() => {
-    if (!review.readings.length) return tokens;
-    let sentenceStart = true;
-    return tokens.map((token, i) => {
-      let text = review.readings[i].text;
-      if (token.w) {
-        if (sentenceStart && text !== token.t) text = text[0].toUpperCase() + text.slice(1);
-        sentenceStart = false;
-      } else {
-        if (/[。！？.!?\n]/.test(text)) sentenceStart = true;
-        text = latinPunctuation(text, tokens[i + 1]?.w);
-      }
-      return { ...token, t: text };
-    });
-  }, [tokens, review.readings]);
+  const review = usePinyin(pinyinOnly, tokens, settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt || "", cursor >= 0 ? cursor : pr.start);
+  const pinyinPending = pinyinOnly && tokens.length > 0 && review.readings.length !== tokens.length;
+  const readLang = pinyinOnly && !pinyinPending ? "zh-Latn" : lang;
+  const measuredTokens = useMemo(
+    () => (pinyinOnly && review.readings.length === tokens.length ? buildPinyinTokens(tokens, review.readings, pinyinSyllableDots) : tokens),
+    [pinyinOnly, tokens, review.readings, pinyinSyllableDots],
+  );
   const chineseBeginner = !pinyinOnly && lang === "zh" && settings.chinese_beginner === "1";
   const chineseStudy = !chunkMode && chineseBeginner;
   const showPinyin = chineseStudy && settings.chinese_pinyin !== "0";
@@ -496,8 +485,22 @@ export function Reader() {
   const renderEnd = paged ? pr.end : tokens.length;
   const clicked = pinyinOnly && range && range.a === range.b ? range.a : -1;
   const selectedReading = clicked >= 0 ? review.readings[clicked] : undefined;
-  const reviewedAnswer = useMemo(() => selectedReading?.gloss
-    ? { translation: selectedReading.gloss, note: "", cached: true, preloaded: true } : undefined, [selectedReading]);
+  const selectedPinyin = useMemo(() => {
+    if (!pinyinOnly || !range || review.readings.length !== tokens.length) return undefined;
+    if (range.a === range.b) {
+      const r = review.readings[range.a];
+      if (!r) return undefined;
+      const text = formatReadingText(r, pinyinSyllableDots);
+      return text !== tokens[range.a]?.t ? text : undefined;
+    }
+    const parts: string[] = [];
+    for (let i = range.a; i <= range.b; i++) {
+      if (!tokens[i]?.w) continue;
+      const r = review.readings[i];
+      if (r) parts.push(formatReadingText(r, pinyinSyllableDots));
+    }
+    return parts.length ? parts.join(" ") : undefined;
+  }, [pinyinOnly, range, review.readings, tokens, pinyinSyllableDots]);
   const annotations = useChineseAnnotations(showPinyin || showGloss || clicked >= 0, tokens,
     pinyinOnly ? clicked : renderStart, pinyinOnly ? clicked + 1 : renderEnd);
   const continuousSections = useMemo(() => {
@@ -625,8 +628,9 @@ export function Reader() {
   // ---------- mode pages : des pages qui tiennent dans l'écran ----------
   const [fitTick, setFitTick] = useState(0);
   const lastFit = useRef({ w: 0, h: 0 });
+  const fittedCache = useRef<{ tokens: Token[]; map: Map<string, PageRange[]> }>({ tokens: [], map: new Map() });
   useLayoutEffect(() => {
-    if (!paged || chunkMode || !data) return;
+    if (!paged || chunkMode || !data || pinyinPending) return;
     const view = viewRef.current;
     const box = measureRef.current;
     if (!view || !box) return;
@@ -640,12 +644,26 @@ export function Reader() {
     // zone cachée (plein écran vidéo) ou minuscule : les pages d'avant restent
     if (height < line * 2 || box.clientWidth < 60) return;
     lastFit.current = { w: view.clientWidth, h: view.clientHeight };
+    const header = ghostRef.current?.firstElementChild;
+    const head = header ? header.getBoundingClientRect().height + (parseFloat(getComputedStyle(header).marginBottom) || 0) : 0;
+    const available = height - annotationClearance;
+    if (fittedCache.current.tokens !== tokens) {
+      fittedCache.current = { tokens, map: new Map() };
+    }
+    const cacheKey = `${readLang}|${chineseStudy}|${pinyinSyllableDots}|${review.version}|${look.size}|${look.lineHeight}|${look.width}|${look.font.id}|${Math.round(available)}|${Math.round(head)}|${box.clientWidth}|${annotationSpacing}`;
+    const hit = fittedCache.current.map.get(cacheKey);
+    if (hit) {
+      setFitted((prev) => (prev && prev.tokens === tokens && samePages(prev.pages, hit) ? prev : { tokens, pages: hit }));
+      return;
+    }
     const fit = () => {
-      // la première page porte le titre de la leçon
-      const header = ghostRef.current?.firstElementChild;
-      const head = header ? header.getBoundingClientRect().height + (parseFloat(getComputedStyle(header).marginBottom) || 0) : 0;
-      const available = height - annotationClearance;
       const next = fitPages(box, measuredTokens, { height: available, first: available - head, line, chineseStudy });
+      const cache = fittedCache.current.map;
+      cache.set(cacheKey, next);
+      if (cache.size > 10) {
+        const oldest = cache.keys().next().value;
+        if (oldest !== undefined) cache.delete(oldest);
+      }
       setFitted((prev) => (prev && prev.tokens === tokens && samePages(prev.pages, next) ? prev : { tokens, pages: next }));
     };
     // très longue leçon (chapitre de livre) déjà composée : le texte change de taille tout de suite,
@@ -656,7 +674,7 @@ export function Reader() {
     }
     fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paged, data?.lesson.id, tokens, look.size, look.lineHeight, look.width, look.font.id, fitTick, measuredTokens, readLang, studyClass, chineseStudy, chunkMode, chunkSize, annotationSpacing]);
+  }, [paged, data?.lesson.id, tokens, look.size, look.lineHeight, look.width, look.font.id, fitTick, measuredTokens, readLang, studyClass, chineseStudy, chunkMode, chunkSize, annotationSpacing, pinyinPending, pinyinSyllableDots, review.version]);
 
   // fenêtre, vidéo ou barre latérale qui changent la place du texte ; police arrivée après coup
   useEffect(() => {
@@ -683,6 +701,9 @@ export function Reader() {
   // pages recomposées (ou autre mise en page) : on reste sur la page qui porte le même mot
   useLayoutEffect(() => {
     if (!data) return;
+    if (cursorNow.current >= 0 && !scrollDetached.current) {
+      keepTok.current = cursorNow.current;
+    }
     const p = pageOfToken(pages, keepTok.current);
     setPage((cur) => (cur === p ? cur : p));
   }, [pages, data]);
@@ -716,12 +737,22 @@ export function Reader() {
   }, [resumeAt]);
 
   const [relayout, setRelayout] = useState(0);
-  const previousLayout = useRef({ paged, chunkMode, measuredTokens, tokens });
+  const previousLayout = useRef({ paged, chunkMode, measuredTokens, tokens, pinyinOnly, pinyinSyllableDots });
   const layoutAnchor = useRef<{ lessonId: number | null; token: number } | null>(null);
   useLayoutEffect(() => {
     const previous = previousLayout.current;
-    previousLayout.current = { paged, chunkMode, measuredTokens, tokens };
-    const reflow = !paged && previous.measuredTokens !== measuredTokens && previous.tokens === tokens;
+    previousLayout.current = { paged, chunkMode, measuredTokens, tokens, pinyinOnly, pinyinSyllableDots };
+    const modeChanged = previous.tokens === tokens && (
+      previous.measuredTokens !== measuredTokens ||
+      previous.pinyinOnly !== pinyinOnly ||
+      previous.pinyinSyllableDots !== pinyinSyllableDots
+    );
+    const reflow = !paged && modeChanged;
+    if (modeChanged && cursorNow.current >= 0 && !scrollDetached.current) {
+      keepTok.current = cursorNow.current;
+      seekLantern.current = true;
+      ignoreScrollUntil.current = performance.now() + 700;
+    }
     if (previous.paged !== paged || previous.chunkMode !== chunkMode || reflow) {
       layoutAnchor.current = { lessonId, token: keepTok.current };
       window.clearTimeout(scrollTimer.current);
@@ -745,7 +776,7 @@ export function Reader() {
     ignoreScrollUntil.current = performance.now() + 550;
     sc.scrollTo({ top: Math.max(0, top), behavior: "instant" });
     layoutAnchor.current = null;
-  }, [data, paged, chunkMode, pages, page, tokens, measuredTokens, fittedOk, relayout, lessonId]);
+  }, [data, paged, chunkMode, pages, page, tokens, measuredTokens, pinyinOnly, pinyinSyllableDots, fittedOk, relayout, lessonId]);
 
   const onManualScroll = (event: React.WheelEvent | React.TouchEvent) => {
     hover.suspend();
@@ -1554,6 +1585,11 @@ export function Reader() {
         if (!e.repeat) void setSetting("blur_known_words", settings.blur_known_words === "1" ? "0" : "1");
         return;
       }
+      if (e.key.toLowerCase() === "p" && !e.altKey && !e.shiftKey && lang === "zh") {
+        e.preventDefault();
+        if (!e.repeat) void setSetting("chinese_pinyin_only", settings.chinese_pinyin_only === "1" ? "0" : "1");
+        return;
+      }
       if (settings.arrow_seek === "1" && lesson?.media_path && !e.shiftKey && !e.altKey &&
           (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         e.preventDefault();
@@ -1790,7 +1826,8 @@ export function Reader() {
       void lantern.start({ ...target, transition: { type: "spring", stiffness: 760, damping: 50, mass: 0.5 } });
     }
     setLanternOn(true);
-  }, [lantern, cursor, page, relayout, chunkMode, paged, highlightWord, lang, chineseStudy,
+  }, [lantern, cursor, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy,
+    pinyinOnly, pinyinSyllableDots, measuredTokens, review.version,
     chunkSize, showChunkNotes, breakdown.saved, look.size, look.lineHeight, look.width, look.font.id, annotations]);
 
   useLayoutEffect(() => () => {
@@ -1839,15 +1876,15 @@ export function Reader() {
       }
     }
     setLanternOut(target === undefined ? lanternSide() : 0);
-  }, [cursor, page, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
-    mediaPlaying, follow, reducedMotion, studyClass]);
+  }, [cursor, page, pages, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
+    mediaPlaying, follow, reducedMotion, studyClass, pinyinOnly, pinyinSyllableDots, measuredTokens, readLang]);
 
   useLayoutEffect(() => {
     const element = pageRef.current;
     if (!inlineEnabled || !element || element.dataset.readerPage !== String(page)) return;
     inline.removeOverlaps(element);
   }, [inline.removeOverlaps, inlineEnabled, page, pr.start, pr.end, relayout, look.size, look.lineHeight,
-    look.font.id, look.width, chunkSize, breakdown.chunks, chineseStudy]);
+    look.font.id, look.width, chunkSize, breakdown.chunks, chineseStudy, pinyinOnly, pinyinSyllableDots, measuredTokens]);
 
   /** Mode défilement : la lanterne est-elle au-dessus (-1), en vue (0) ou au-dessous (1) ? */
   function lanternSide() {
@@ -1946,9 +1983,9 @@ export function Reader() {
     const ph = phraseCover.get(i);
     const inPhrase = ph && i > ph.a && i <= ph.b;
     const inSel = range && range.a !== range.b && i > range.a && i < range.b;
-    const reading = review.readings[i];
+    const reading = pinyinOnly && !pinyinPending ? review.readings[i] : undefined;
     const visible = reading
-      ? t.w ? measuredTokens[i].t : latinPunctuation(source, tokens[i + 1]?.w)
+      ? t.w ? measuredTokens[i].t : formatPinyinNonWord(source, tokens[i + 1])
       : displayText(source, lang);
     if (!t.w) {
       return {
@@ -1982,20 +2019,27 @@ export function Reader() {
     const pin = inlineEnabled && !hoverKnown && !(clickKnownCycle && st === 4) && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
     const retained = keepHoverTranslations && hoverWordEligible(st) && retainedHover[t.s]?.word === t.t
       ? retainedHover[t.s].translation : undefined;
-    const meaning = i === clicked ? reading?.gloss || terms[t.k]?.translation || annotation?.gloss : undefined;
+    const meaning = i === clicked ? terms[t.k]?.translation || annotation?.gloss : undefined;
     const brief = meaning?.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split(/[;\n]/)[0].trim();
-    const translation = (brief && (brief.length <= 30 ? brief : brief.slice(0, 29).trimEnd() + "…")) || pin || (i === hoverIndex ? hoverMeaning : undefined) || retained;
-    const title = pinyinOnly ? [t.t, reading?.uncertain ? "Reading uncertain" : reading?.gloss].filter(Boolean).join(" · ")
+    const compactBrief = brief && (brief.length <= 30 ? brief : brief.slice(0, 29).trimEnd() + "…");
+    const translation = pin || compactBrief || (i === hoverIndex ? hoverMeaning : undefined) || retained;
+    const title = pinyinOnly ? [t.t, reading?.correction ? `Likely “${reading.correction}”` : undefined, reading?.uncertain ? "Reading uncertain" : undefined].filter(Boolean).join(" · ")
       : [pinyin, gloss].filter(Boolean).join(" · ") || undefined;
     if (reading?.uncertain) cls += " pinyin-uncertain";
+    if (reading?.correction) cls += " pinyin-correction";
     if (translation) cls += " has-inline-translation";
+    const renderedWord = chineseStudy
+      ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} />
+      : pinyinSyllableDots && reading && visible.includes("·")
+        ? visible.split("·").map((part, idx) => idx ? <Fragment key={idx}><span className="pinyin-dot" aria-hidden="true">·</span>{part}</Fragment> : part)
+        : visible;
     return {
       known: blurKnown && !translation && !selected && i !== studyFocus && !(highlightWord && i === cursor) && (st === 4 || blurLiteral(visible)),
       node: <Fragment key={i}><span className={cls} data-i={i} title={title} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
-        {chineseStudy ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} /> : visible}
+        {renderedWord}
         {translation && <span className={`reader-inline-translation${pin ? "" : " transient"}`}
           data-inline-position={pin ? t.s : undefined} dir="auto" title={pin}>{translation}</span>}
-      </span>{pinyinOnly && tokens[i + 1]?.w && " "}</Fragment>,
+      </span>{pinyinOnly && !pinyinPending && needsPinyinSpaceAfterWord(tokens[i + 1]) && " "}</Fragment>,
     };
   };
   const renderParagraphs = (first: number, last: number) => {
@@ -2134,7 +2178,7 @@ export function Reader() {
           const selected = range && range.a < end && range.b >= start ? range : null;
           const currentChunk = chunkMode && start === pr.start;
           return <ReadingSlice key={start} values={[
-            tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations, pinyinOnly, review.readings,
+            tokens, measuredTokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations, pinyinOnly, pinyinSyllableDots, review.readings, review.version,
             blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
             glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
             clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
@@ -2231,9 +2275,11 @@ ${question}` : question);
       term={selection ? terms[selection.key] : undefined}
       preparedQuickNote={selectedWord ? quickTutor.answers[selectedWord] : undefined}
       preparedDeepExplanation={selectedWord ? deepTutor.answers[selectedWord] : undefined}
-      mandarinReading={selectedReading?.text !== selection?.surface ? selectedReading?.text : undefined}
+      mandarinReading={selectedPinyin}
+      pinyinPrimary={pinyinOnly}
+      pinyinCorrection={selectedReading?.correction}
       preparedTranslation={selection?.words === 1
-        ? reviewedAnswer ?? clickedPreview?.answer
+        ? clickedPreview?.answer
           ?? (clickedPreview || (terms[selection.key]?.status ?? 0) < 4
             ? translations.answers[pageWordKey(selection.surface, selection.sentence, selection.before.length)] : undefined)
         : undefined}
@@ -2325,7 +2371,7 @@ ${question}` : question);
     exit: "exit",
     transition: { duration: reducedMotion ? 0 : 0.32, ease: [0.2, 0.8, 0.2, 1] },
     onAnimationComplete: (phase: string) => {
-      if (phase === "center" && (seekLantern.current || scrollRef.current || inlineEnabled)) setRelayout((n) => n + 1);
+      if (phase === "center" && (cursorNow.current >= 0 || seekLantern.current || scrollRef.current || inlineEnabled)) setRelayout((n) => n + 1);
     },
   } as const;
 
@@ -2447,6 +2493,17 @@ ${question}` : question);
           </AnimatePresence>
           {topPageControls}
           <div className="folio-tools no-drag">
+          {lang === "zh" && (
+            <button
+              type="button"
+              className={`btn sm soft no-drag pinyin-mode-btn${pinyinOnly ? " on" : ""}`}
+              aria-pressed={pinyinOnly}
+              onClick={() => void setSetting("chinese_pinyin_only", pinyinOnly ? "0" : "1")}
+              title={t("Basculer entre pinyin et caractères (P)", "Switch between Pinyin and Chinese characters (P)")}
+            >
+              Pinyin
+            </button>
+          )}
           <div className="look-anchor no-drag">
               <button
                 className={`icon-btn look-btn ${lookOpen ? "on" : ""}`}

@@ -92,7 +92,8 @@ export interface LessonPatch {
 }
 
 export interface Api {
-  reviewPinyin(batch: import("./pinyin").Batch, model: string, cachedOnly: boolean): Promise<import("./pinyin").Review | null>;
+  checkPinyinCache(batches: string[], model: string): Promise<(import("./pinyinFormat").Review | null)[]>;
+  reviewPinyin(batch: import("./pinyinFormat").Batch, model: string, cachedOnly: boolean): Promise<import("./pinyinFormat").Review | null>;
   appInfo(): Promise<AppInfo>;
   /** Relance Milah (après une mise à jour), au premier plan. */
   appRelaunch(): Promise<void>;
@@ -310,7 +311,8 @@ async function createTauriApi(): Promise<Api> {
     activityAdd: (lang, wordsRead, listenSecs, learnSecs = 0) => invoke("activity_add", { lang, wordsRead, listenSecs, learnSecs }),
     exportVocab: (lang, path) => invoke("export_vocab", { lang, path }),
     dictLookup: (lang, word, after) => invoke("dict_lookup", { lang, word, after: after ?? null }),
-    reviewPinyin: (batch, model, cachedOnly) => invoke("review_pinyin", { ...batch, model, cachedOnly }),
+    checkPinyinCache: (batches, model) => invoke("check_pinyin_cache", { batches, model }),
+    reviewPinyin: (batch, model, cachedOnly) => invoke("review_pinyin", { annotated: batch.annotated, words: batch.words, model, cachedOnly }),
     chineseAnnotations: (words) => invoke("chinese_annotations", { words }),
     dictStatus: (lang) => invoke("dict_status", { lang }),
     dictListen: async (onChange) => {

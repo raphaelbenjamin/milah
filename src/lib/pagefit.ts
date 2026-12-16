@@ -1,3 +1,4 @@
+import { needsPinyinSpaceAfterWord } from "./pinyinFormat";
 import { displayText, type PageRange } from "./tokenize";
 import type { Token } from "./types";
 
@@ -39,7 +40,7 @@ function compose(tokens: Token[], a: number, b: number, lang: string, chineseStu
       p += chineseStudy
         ? `<span class="w zh-study-word" data-k="${i}"><span class="zh-study-hanzi">${esc(visible)}</span></span>`
         : `<span class="w" data-k="${i}">${esc(visible)}</span>`;
-      if (lang === "zh-Latn" && tokens[i + 1]?.w) p += " ";
+      if (lang === "zh-Latn" && needsPinyinSpaceAfterWord(tokens[i + 1])) p += " ";
       continue;
     }
     const parts = visible.split(/\n+/);

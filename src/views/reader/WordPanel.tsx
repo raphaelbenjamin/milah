@@ -78,16 +78,19 @@ function WordStatus({ status, onChange }: { status: number; onChange(status: num
   );
 }
 
-function WordHeading({ lang, word, pronunciation, reading, onClose }: {
-  lang: LangCode; word: string; pronunciation?: string; reading?: string; onClose?: () => void;
+function WordHeading({ lang, word, pronunciation, reading, pinyinPrimary, onClose }: {
+  lang: LangCode; word: string; pronunciation?: string; reading?: string; pinyinPrimary?: boolean; onClose?: () => void;
 }) {
   const voice = useApp((state) => state.settings[`voice_${lang}`]);
+  const showPinyinFirst = !!pinyinPrimary && !!reading;
   return (
     <div className="word-heading">
       <div className="wp-word">
-        <h2 className={word.length > 36 ? "long" : ""} lang={lang} dir="auto">
-          {displayText(word, lang)}
-          {reading && <bdi className="wp-pinyin" lang={`${lang}-Latn`}>{reading}</bdi>}
+        <h2 className={(showPinyinFirst ? reading! : word).length > 36 ? "long" : ""} lang={showPinyinFirst ? `${lang}-Latn` : lang} dir="auto">
+          {showPinyinFirst ? reading : displayText(word, lang)}
+          {showPinyinFirst
+            ? <bdi className="wp-pinyin wp-hanzi-ref" lang={lang}>{displayText(word, lang)}</bdi>
+            : reading && <bdi className="wp-pinyin" lang={`${lang}-Latn`}>{reading}</bdi>}
         </h2>
         <div className="wp-word-actions">
           <MilahIconButton size="sm" onClick={() => void pronounce(pronunciation ?? word, lang, voice)} aria-label={t("Prononcer", "Pronounce")} title={t("Prononcer", "Pronounce")}>
@@ -170,6 +173,8 @@ interface Props {
   terms: Record<string, Term>;
   onSavedExpression(term: Term): void;
   mandarinReading?: string;
+  pinyinPrimary?: boolean;
+  pinyinCorrection?: string;
   preparedTranslation?: WordAnswer;
   shareWordRequest?: boolean;
   localWordLookup?: boolean;
@@ -261,7 +266,7 @@ function DictionaryDefinitions({ dict, lang, surface, onGloss }: {
   );
 }
 
-export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, onSavedExpression, preparedQuickNote, preparedDeepExplanation, mandarinReading, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
+export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, onSavedExpression, preparedQuickNote, preparedDeepExplanation, mandarinReading, pinyinPrimary, pinyinCorrection, preparedTranslation, shareWordRequest, localWordLookup, batchLookup, passageChunk, onSaveClip, onCopyPage, onPreloadWhole, wholePreloadActive, wholePreloadDisabled, sentenceTutorOpen, onToggleSentenceTutor, onSelectChunkText, onStatus, onTranslation, onSelectPhrase, onClose }: Props) {
   const settings = useApp((s) => s.settings);
   const openSettings = useApp((s) => s.openSettings);
   const llmReady = useApp((s) => s.models.some((m) => m.kind === "llm" && m.installed));
@@ -597,7 +602,13 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
         )}
         <div hidden={!!related} className="word-entry">
           <WordHeading lang={lang} word={surface}
+            pinyinPrimary={pinyinPrimary}
             reading={mandarinReading || quickTutor.answer?.reading || deepTutor.answer?.reading || dict?.pinyin} onClose={onClose} />
+          {pinyinCorrection && (
+            <p className="wp-note" role="note">
+              {t(`Transcription probable : ${pinyinCorrection}`, `Likely transcription: ${pinyinCorrection}`)}
+            </p>
+          )}
           {meaning ? <p className={`wp-ai${aiState === "stream" ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
 
           {(!sel.isPhrase || term) && (
