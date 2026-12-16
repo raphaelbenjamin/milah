@@ -42,7 +42,7 @@ import { resolveClickKnownCycle } from "./clickKnownCycle";
 import { useInlineTranslations, useRetainedHoverTranslations } from "./inlineTranslations";
 import { HoverTranslationPanel, LanternWordPanel } from "./HoverTranslation";
 import { hoverClickStatus, hoverWordEligible, useWordHover } from "./wordHover";
-import { lanternWordEligible, resolveLanternZStatus, useLanternTranslate } from "./lanternTranslate";
+import { lanternWordEligible, resolveLanternZStatus, resolveOverlappingPositions, useLanternTranslate } from "./lanternTranslate";
 import { ChinesePageQuiz } from "./ChinesePageQuiz";
 import { TimelinePanel } from "./TimelinePanel";
 import { TimelineMargin, type TimelineAnchor } from "./TimelineMargin";
@@ -1762,15 +1762,51 @@ export function Reader() {
     return () => ro.disconnect();
   }, [data, need]);
   const [lanternSentenceOpen, setLanternSentenceOpen] = useState(false);
+  const [lanternPins, setLanternPins] = useState<Record<number, { word: string; translation: string; revealedAt: number }>>({});
+  const [lanternHiddenPins, setLanternHiddenPins] = useState<ReadonlySet<number>>(() => new Set());
+  const lanternSeqRef = useRef(0);
   const lanternAheadCache = useRef(new Map<string, string>());
   const lanternAheadInFlight = useRef(false);
   const lanternAheadHorizon = useRef(-1);
+  const retainLantern = useCallback((token: Token, translation: string) => {
+    const clean = translation.trim();
+    if (!clean) return;
+    const now = Math.max(Date.now(), lanternSeqRef.current + 1);
+    lanternSeqRef.current = now;
+    setLanternPins((prev) => {
+      const existing = prev[token.s];
+      if (existing?.word === token.t && existing.translation === clean) return prev;
+      const next = { ...prev, [token.s]: { word: token.t, translation: clean, revealedAt: now } };
+      const keys = Object.keys(next);
+      if (keys.length > 180) {
+        let oldestKey = -1;
+        let oldestTime = Infinity;
+        for (const k of keys) {
+          const n = Number(k);
+          if (n !== token.s && next[n].revealedAt < oldestTime) {
+            oldestTime = next[n].revealedAt;
+            oldestKey = n;
+          }
+        }
+        if (oldestKey >= 0) delete next[oldestKey];
+      }
+      return next;
+    });
+    setLanternHiddenPins((prev) => {
+      if (!prev.has(token.s)) return prev;
+      const next = new Set(prev);
+      next.delete(token.s);
+      return next;
+    });
+  }, []);
   useEffect(() => {
     lanternAheadCache.current.clear();
     lanternAheadHorizon.current = -1;
     lanternAheadInFlight.current = false;
     setLanternSentenceOpen(false);
-  }, [lessonId]);
+    setLanternPins({});
+    setLanternHiddenPins(new Set());
+  }, [lessonId, lanternTranslate]);
 
   // Rolling audio lookahead pre-translation for Translate-with-lantern: silently keeps the next ~120
   // New/Learning words ahead of playback ready in memory for 0ms contextual glosses.
@@ -1827,17 +1863,22 @@ export function Reader() {
       word,
       sentence,
       reading: reading && reading !== word ? reading : undefined,
-      immediateMeaning: saved || prepared || zhAnn?.gloss,
-      cached: async () => await readPreloadedWord(lang, word, sentence, options.batchOffset)
+      immediateMeaning: prepared,
+      savedMeaning: saved,
+      fallbackMeaning: zhAnn?.gloss,
+      cached: async () =>
+        (await readPreloadedWord(lang, word, sentence, offset))
+        ?? (await readPreloadedWord(lang, word, sentence, undefined))
         ?? (localOnly ? undefined : await api().aiWord(lang, word, sentence, () => {}, true, { cachedOnly: true, shortGloss: true })),
       dictionary: async () => {
         const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
         return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
       },
       translate: () => requestWordPreload(lang, word, sentence, options),
+      onReveal: (meaning) => retainLantern(token, meaning),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lanternTranslate, cursor, lesson, lessonId, tokens, lang, translationEngine, translations.answers, annotations, review.version, pinyinSyllableDots, mediaPlaying, lanternInspect, setRange]);
+  }, [lanternTranslate, cursor, lesson, lessonId, tokens, lang, translationEngine, translations.answers, annotations, review.version, pinyinSyllableDots, mediaPlaying, lanternInspect, retainLantern, setRange]);
 
   const wanted = panelMode(settings.word_panel);
   const floating = (wanted === "float" || (wanted === "auto" && (narrow || aside === "word"))) && !cinema && tour === null && !(lanternTranslate && !narrow);
@@ -2320,6 +2361,51 @@ export function Reader() {
   }, [inline.removeOverlaps, inlineEnabled, page, pr.start, pr.end, relayout, look.size, look.lineHeight,
     look.font.id, look.width, chunkSize, breakdown.chunks, chineseStudy, pinyinOnly, pinyinSyllableDots, measuredTokens]);
 
+  // Keep previous lantern translations visible unless a newer/current translation would overlap them.
+  useLayoutEffect(() => {
+    const element = pageRef.current;
+    if (!lanternTranslate || !element) return;
+    const labels = element.querySelectorAll<HTMLElement>("[data-trans-pos]");
+    if (labels.length < 2) return;
+    const activePos = lanternSync.active ? tokens[lanternSync.active.index]?.s : undefined;
+    const items = Array.from(labels, (label) => {
+      const position = Number(label.dataset.transPos);
+      const box = label.getBoundingClientRect();
+      const priority = position === activePos
+        ? Number.MAX_SAFE_INTEGER
+        : lanternPins[position]?.revealedAt
+          ?? inline.pins[position]?.pinnedAt
+          ?? 0;
+      return { position, priority, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+    });
+    const overlaps = resolveOverlappingPositions(items, 6);
+    if (!overlaps.length) return;
+    const removeFromLantern = overlaps.filter((pos) => pos in lanternPins);
+    const hideOther = overlaps.filter((pos) => !(pos in lanternPins) && !lanternHiddenPins.has(pos));
+    if (removeFromLantern.length) {
+      setLanternPins((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const pos of removeFromLantern) {
+          if (pos in next) {
+            delete next[pos];
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+    if (hideOther.length) {
+      setLanternHiddenPins((prev) => {
+        const next = new Set(prev);
+        for (const pos of hideOther) next.add(pos);
+        return next;
+      });
+    }
+  }, [lanternTranslate, lanternPins, lanternHiddenPins, lanternSync.active, inline.pins, retainedHover,
+    tokens, mountStart, mountEnd, page, pr.start, pr.end, relayout, look.size, look.lineHeight,
+    look.font.id, look.width, chineseStudy, pinyinOnly, pinyinSyllableDots, measuredTokens]);
+
   /** Mode défilement : la lanterne est-elle au-dessus (-1), en vue (0) ou au-dessous (1) ? */
   function lanternSide() {
     const c = cursorNow.current;
@@ -2484,13 +2570,17 @@ export function Reader() {
     const annotation = annotations[t.t];
     const pinyin = showPinyin ? annotation?.pinyin : undefined;
     const gloss = showGloss && annotation?.gloss ? shortChineseGloss(annotation.gloss) : undefined;
-    const pin = inlineEnabled && !hoverKnown && !(clickKnownCycle && st === 4) && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
-    const retained = keepHoverTranslations && hoverWordEligible(st) && retainedHover[t.s]?.word === t.t
+    const hiddenByLantern = lanternTranslate && lanternHiddenPins.has(t.s);
+    const pin = !hiddenByLantern && inlineEnabled && !hoverKnown && !(clickKnownCycle && st === 4) && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
+    const retained = !hiddenByLantern && keepHoverTranslations && hoverWordEligible(st) && retainedHover[t.s]?.word === t.t
       ? retainedHover[t.s].translation : undefined;
+    const lanternRetained = lanternTranslate && lanternWordEligible(st) && lanternPins[t.s]?.word === t.t
+      ? lanternPins[t.s].translation : undefined;
+    const activeLanternText = i === lanternIndex ? lanternMeaning : undefined;
     const meaning = i === clicked ? terms[t.k]?.translation || annotation?.gloss : undefined;
     const brief = meaning?.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split(/[;\n]/)[0].trim();
     const compactBrief = brief && (brief.length <= 30 ? brief : brief.slice(0, 29).trimEnd() + "…");
-    const translation = pin || compactBrief || (i === hoverIndex ? hoverMeaning : undefined) || (i === lanternIndex ? lanternMeaning : undefined) || retained;
+    const translation = activeLanternText || pin || compactBrief || (i === hoverIndex ? hoverMeaning : undefined) || lanternRetained || retained;
     const title = pinyinOnly ? [t.t, reading?.correction ? `Likely “${reading.correction}”` : undefined, reading?.uncertain ? "Reading uncertain" : undefined].filter(Boolean).join(" · ")
       : [pinyin, gloss].filter(Boolean).join(" · ") || undefined;
     if (reading?.uncertain) cls += " pinyin-uncertain";
@@ -2502,7 +2592,7 @@ export function Reader() {
       node: <Fragment key={i}><span className={cls} data-i={i} title={title} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
         {renderedWord}
         {translation && <span className={`reader-inline-translation${pin ? "" : " transient"}`}
-          data-inline-position={pin ? t.s : undefined} dir="auto" title={pin}>{translation}</span>}
+          data-inline-position={pin ? t.s : undefined} data-trans-pos={t.s} dir="auto" title={pin}>{translation}</span>}
       </span>{pinyinOnly && reading && needsPinyinSpaceAfterWord(tokens[i + 1]) && " "}</Fragment>,
     };
   };
@@ -2658,12 +2748,24 @@ export function Reader() {
                 ? `${review.readings[start]?.text ?? ""}|${review.readings[end - 1]?.text ?? ""}|${review.reviewedCount ?? 0}`
                 : "";
               const chunkHasLantern = chunkIdx === cursorChunk;
+              const chunkStartChar = tokens[start]?.s ?? 0;
+              const chunkEndChar = tokens[end - 1]?.e ?? chunkStartChar;
+              let chunkLanternSig = "";
+              if (lanternTranslate) {
+                for (const [posStr, entry] of Object.entries(lanternPins)) {
+                  const pos = Number(posStr);
+                  if (pos >= chunkStartChar && pos < chunkEndChar) chunkLanternSig += `${pos}:${entry.translation}|`;
+                }
+                for (const pos of lanternHiddenPins) {
+                  if (pos >= chunkStartChar && pos < chunkEndChar) chunkLanternSig += `h${pos}|`;
+                }
+              }
               return (
                 <div key={chunkIdx} className="reader-chunk-host" data-chunk={chunkIdx}>
                   {chunkHasLantern && lanternNode}
                   <ReadingSlice values={[
                     tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
-                    pinyinOnly, pinyinSyllableDots, chunkPinyinSig,
+                    pinyinOnly, pinyinSyllableDots, chunkPinyinSig, chunkLanternSig,
                     blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
                     glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
                     clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,

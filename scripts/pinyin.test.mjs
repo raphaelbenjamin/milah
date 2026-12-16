@@ -18,6 +18,7 @@ import {
 import {
   lanternWordEligible,
   resolveLanternZStatus,
+  resolveOverlappingPositions,
 } from "../src/views/reader/lanternTranslate.ts";
 
 function tokens(text) {
@@ -129,4 +130,13 @@ test("lantern-translate skips Known/Ignored words and Z cycles New -> Learning -
   assert.equal(resolveLanternZStatus(3), 4);
   assert.equal(resolveLanternZStatus(4), 1);
   assert.equal(resolveLanternZStatus(5), 1);
+
+  // Non-overlapping previous translations stay; overlapping older translation disappears while newer stays.
+  const overlaps = resolveOverlappingPositions([
+    { position: 10, priority: 100, left: 0, right: 90, top: 20, bottom: 36 },     // "someone else" (older)
+    { position: 20, priority: 200, left: 88, right: 160, top: 20, bottom: 36 },   // "surname" (newer, overlaps 10)
+    { position: 30, priority: 150, left: 200, right: 260, top: 20, bottom: 36 },  // far right same line (safe)
+    { position: 40, priority: 50, left: 10, right: 120, top: 60, bottom: 76 },    // next line (safe)
+  ], 6);
+  assert.deepEqual(overlaps, [10]);
 });

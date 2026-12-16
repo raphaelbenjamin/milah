@@ -21,16 +21,54 @@ export function resolveLanternZStatus(status: number): 1 | 4 {
   return 1;
 }
 
+export interface InlineLabelBox {
+  position: number;
+  priority: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Given measured under-word translation boxes, keeps the newest/highest-priority label
+ * in every collision and returns the older positions that would overlap it.
+ */
+export function resolveOverlappingPositions(items: InlineLabelBox[], padX = 6): number[] {
+  const ordered = [...items]
+    .filter((item) => item.right > item.left && item.bottom > item.top)
+    .sort((a, b) => b.priority - a.priority);
+  const kept: InlineLabelBox[] = [];
+  const overlaps: number[] = [];
+  for (const item of ordered) {
+    const collides = kept.some((other) =>
+      item.left - padX < other.right &&
+      item.right + padX > other.left &&
+      item.top < other.bottom &&
+      item.bottom > other.top,
+    );
+    if (collides) overlaps.push(item.position);
+    else kept.push(item);
+  }
+  return overlaps;
+}
+
 export interface LanternLookupTarget {
   index: number;
   key: string;
   word: string;
   sentence: string;
   reading?: string;
+  /** Authoritative in-memory preloaded contextual AI gloss (0ms sync). */
   immediateMeaning?: string;
+  /** Saved vocabulary gloss (used only if no preloaded contextual AI gloss exists in SQLite). */
+  savedMeaning?: string;
+  /** Provisional offline gloss (e.g. CC-CEDICT) shown only while AI refines; never short-circuits SQLite or AI. */
+  fallbackMeaning?: string;
   cached(): Promise<WordAnswer | undefined>;
   dictionary(): Promise<string | undefined>;
   translate(): Promise<WordAnswer>;
+  onReveal?(meaning: string): void;
 }
 
 export interface LanternActiveWord {
@@ -45,9 +83,9 @@ export interface LanternActiveWord {
 
 /**
  * Instant, non-blocking word translator synced to the playback lantern:
- * - Tier 0 (0ms sync): saved/preloaded/dictionary/in-memory cache hit on the same frame
- * - Tier 1 (<2ms local IPC): SQLite translation cache or offline dictionary
- * - Tier 2 (debounced 140ms, single in-flight, latest-wins): AI translation fallback
+ * - Tier 0 (0ms sync): in-memory preloaded contextual AI or session LRU cache
+ * - Tier 1 (<1ms local IPC): SQLite preloaded AI cache (exact parity with WordPanel click)
+ * - Tier 2 (if not preloaded): saved gloss or provisional dictionary gloss while debounced AI refines and snaps in
  * Never clears on Known/Ignored words; retains the last eligible word when paused or over Known words.
  */
 export function useLanternTranslate(enabled: boolean, scope: string) {
@@ -79,12 +117,15 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
   const inspect = useCallback((target: LanternLookupTarget) => {
     if (!enabled) return;
     if (currentRef.current?.token === target.index) {
-      // Refresh reading/meaning if it became available (e.g. pinyin loaded) without restarting lookup.
+      // Refresh reading/authoritative preloaded meaning if it arrived without restarting lookup.
+      const freshPreload = compactWordGloss(target.immediateMeaning) ? target.immediateMeaning!.trim() : undefined;
+      if (freshPreload) target.onReveal?.(freshPreload);
       setActive((prev) => prev && prev.index === target.index
         ? {
             ...prev,
             reading: target.reading ?? prev.reading,
-            meaning: prev.meaning || (compactWordGloss(target.immediateMeaning) ? target.immediateMeaning : undefined),
+            meaning: freshPreload || prev.meaning,
+            pending: freshPreload ? false : prev.pending,
           }
         : prev);
       return;
@@ -94,7 +135,7 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
     const entry = { token: target.index, target };
     currentRef.current = entry;
 
-    const cacheKey = `${target.key}\u001f${target.sentence}`;
+    const cacheKey = `${target.index}\u001f${target.key}\u001f${target.sentence}`;
     const remember = (meaning: string) => {
       cacheRef.current.set(cacheKey, meaning);
       if (cacheRef.current.size > 512) {
@@ -103,9 +144,12 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
       }
     };
 
-    const publish = (meaning: string | undefined, pending: boolean) => {
+    const publish = (meaning: string | undefined, pending: boolean, final = !pending) => {
       if (currentRef.current !== entry) return;
-      if (meaning) remember(meaning);
+      if (meaning) {
+        if (final) remember(meaning);
+        target.onReveal?.(meaning);
+      }
       setActive({
         index: target.index,
         key: target.key,
@@ -117,29 +161,40 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
       });
     };
 
-    // Tier 0: 0ms synchronous hit (saved term, preloaded translation, local cache, or Chinese annotation).
-    const syncGloss = (compactWordGloss(target.immediateMeaning) ? target.immediateMeaning : undefined)
+    // Tier 0: 0ms synchronous hit (authoritative in-memory preloaded AI or session cache).
+    const syncGloss = (compactWordGloss(target.immediateMeaning) ? target.immediateMeaning!.trim() : undefined)
       ?? cacheRef.current.get(cacheKey);
     if (syncGloss) {
-      publish(syncGloss, false);
+      publish(syncGloss, false, true);
       return;
     }
 
-    // Show the word in the sidebar immediately with zero frame delay while Tier 1 resolves (<2ms).
-    publish(undefined, true);
+    // Show the word in the sidebar immediately while Tier 1 (<1ms SQLite preloaded AI cache) resolves.
+    publish(undefined, true, false);
 
+    let provisional: string | undefined;
     const resolveLocal = async (): Promise<boolean> => {
+      // Tier 1: SQLite preloaded contextual AI cache (exact same source as clicking the word in WordPanel).
       const cached = await target.cached().catch(() => undefined);
       if (currentRef.current !== entry) return true;
       if (cached && compactWordGloss(cached.translation)) {
-        publish(cached.translation.trim(), false);
+        publish(cached.translation.trim(), false, true);
         return true;
       }
-      const dictGloss = await target.dictionary().catch(() => undefined);
+      // Not preloaded in SQLite: show saved term gloss (final) or provisional dictionary gloss while AI refines.
+      const saved = compactWordGloss(target.savedMeaning) ? target.savedMeaning!.trim() : undefined;
+      if (saved) {
+        provisional = saved;
+        publish(saved, true, false);
+        return false;
+      }
+      const fallback = compactWordGloss(target.fallbackMeaning)
+        ? target.fallbackMeaning!.trim()
+        : (await target.dictionary().catch(() => undefined))?.trim();
       if (currentRef.current !== entry) return true;
-      if (compactWordGloss(dictGloss)) {
-        publish(dictGloss!.trim(), false);
-        return true;
+      if (compactWordGloss(fallback)) {
+        provisional = fallback;
+        publish(fallback, true, false);
       }
       return false;
     };
@@ -152,10 +207,11 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
         aiBusyRef.current = true;
         void target.translate().then((answer) => {
           if (currentRef.current === entry) {
-            publish(compactWordGloss(answer.translation) ? answer.translation.trim() : undefined, false);
+            const gloss = compactWordGloss(answer.translation) ? answer.translation.trim() : provisional;
+            publish(gloss, false, !!compactWordGloss(answer.translation));
           }
         }, () => {
-          if (currentRef.current === entry) publish(undefined, false);
+          if (currentRef.current === entry) publish(provisional, false, false);
         }).finally(() => {
           aiBusyRef.current = false;
           const queued = aiNextRef.current;
