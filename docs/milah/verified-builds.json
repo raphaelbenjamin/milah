@@ -445,5 +445,19 @@
       "index-BAPu6u5z.css"
     ],
     "evidence": "Milah 2.0.60 arm64. Verified strict deep codesign and embedded production entry assets. 21 JS and 13 Rust tests passed, two ignored."
+  },
+  {
+    "revision": "d14bcd8aabffab0027e62eb324cd675dff4b832c",
+    "sha256": "33df03d08d0fff475e3feda8730364ff20b83d28a5171f90fe3d87aa3e46e883",
+    "executableModifiedAt": "2026-12-16T12:37:10.249Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-AF-FoJqz.js",
+      "Settings-DFOx9JkS.js",
+      "index-BnfGkovl.js",
+      "index-DSjkmN5a.css",
+      "pinyin.worker-GK81ZhnE.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Mandarin pinyin Reader. Strict deep codesign and embedded entry, Reader, Settings and worker assets verified. Production worker mock review passed, 17 JS and 7 focused Rust tests passed."
   }
 ]
