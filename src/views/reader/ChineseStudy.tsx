@@ -99,8 +99,8 @@ export function PinyinOptions({ review }: { review?: PinyinReview }) {
   const on = settings.chinese_pinyin_only === "1";
   const syllableDots = settings.chinese_pinyin_syllables !== "0";
   const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
-  const uncertain = useMemo(() => review?.readings.filter(r => r.uncertain).length ?? 0, [review?.readings]);
-  const corrections = useMemo(() => review?.readings.filter(r => r.correction).length ?? 0, [review?.readings]);
+  const uncertain = useMemo(() => review?.readings.filter(r => r?.uncertain).length ?? 0, [review?.readings, review?.version]);
+  const corrections = useMemo(() => review?.readings.filter(r => r?.correction).length ?? 0, [review?.readings, review?.version]);
   const row = review ? "look-row" : "set-row";
   return <>
     <div className={row}>

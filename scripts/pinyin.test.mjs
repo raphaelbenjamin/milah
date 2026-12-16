@@ -6,7 +6,15 @@ import {
   formatPinyinNonWord,
   needsPinyinSpaceAfterWord,
   prepare,
+  prepareRange,
 } from "../src/lib/pinyin.ts";
+import {
+  buildScrollChunks,
+  chunkIndexOfToken,
+  computePrefixOffsets,
+  estimateChunkHeights,
+  visibleChunkRange,
+} from "../src/views/reader/virtualScroll.ts";
 
 function tokens(text) {
   let s = 0;
@@ -80,4 +88,25 @@ test("long lessons batch up to 260 words with compact inline annotations and zer
     batches.flatMap((b) => b.words.map((w) => w[0])),
     input.flatMap((t, i) => (t.w ? [i] : [])),
   );
+});
+
+test("on-demand prepareRange matches full prepare and virtualScroll windows 4-hour lessons in O(1)", () => {
+  const input = tokens(Array(60).fill("我 喜欢 听 有声书 ， 他 得 去 买 东西 ， 跑 得 很 快 。").join(" "));
+  const full = prepare(input).readings;
+  const slice = prepareRange(input, 200, 420);
+  assert.equal(slice.length, 220);
+  assert.deepEqual(slice.map((r) => r.text), full.slice(200, 420).map((r) => r.text));
+
+  const chunks = buildScrollChunks(input);
+  assert.ok(chunks.length >= 4);
+  assert.equal(chunks[0].start, 0);
+  assert.equal(chunks.at(-1).end, input.length);
+  for (let i = 0; i < input.length; i += 37) {
+    const idx = chunkIndexOfToken(chunks, i);
+    assert.ok(i >= chunks[idx].start && i < chunks[idx].end);
+  }
+  const heights = estimateChunkHeights(chunks, { width: 640, fontSize: 18, lineHeight: 2.85, pinyinOnly: true, chineseStudy: false });
+  const offsets = computePrefixOffsets(heights);
+  const win = visibleChunkRange(offsets, offsets[Math.floor(chunks.length / 2)], 720, 120);
+  assert.ok(win.mountEnd - win.mountStart <= 12);
 });

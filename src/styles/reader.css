@@ -199,6 +199,13 @@
   position: relative;
   z-index: 1;
 }
+.reader-chunk-host {
+  position: relative;
+  display: flow-root;
+}
+.virtual-spacer {
+  pointer-events: none;
+}
 .page.chunk-page {
   font-size: var(--chunk-size, var(--read-size));
 }

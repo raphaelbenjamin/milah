@@ -87,11 +87,16 @@ export function formatReadingText(reading: Reading, syllableDots: boolean): stri
  * Derive display tokens for pagination and rendering without mutating source
  * tokens (vocabulary keys and UTF-16 offsets remain tied to the Hanzi text).
  */
-export function buildPinyinTokens(tokens: Token[], readings: Reading[], syllableDots: boolean): Token[] {
-  if (readings.length !== tokens.length) return tokens;
+export function buildPinyinTokens(tokens: Token[], readings: (Reading | undefined)[], syllableDots: boolean): Token[] {
+  if (!readings.length) return tokens;
   let sentenceStart = true;
   return tokens.map((token, i) => {
     const reading = readings[i];
+    if (!reading) {
+      if (!token.w && /[。！？.!?\n]/.test(token.t)) sentenceStart = true;
+      else if (token.w) sentenceStart = false;
+      return token;
+    }
     let text = formatReadingText(reading, syllableDots);
     if (token.w) {
       if (sentenceStart && text !== token.t) text = capitalizePinyin(text);
@@ -102,6 +107,36 @@ export function buildPinyinTokens(tokens: Token[], readings: Reading[], syllable
     }
     return { ...token, t: text };
   });
+}
+
+/**
+ * Determine whether token `i` begins a sentence by looking back over adjacent
+ * non-word tokens (O(1) — avoids scanning the whole 4-hour lesson!).
+ */
+export function isPinyinSentenceStart(tokens: Token[], index: number): boolean {
+  for (let i = index - 1; i >= 0; i--) {
+    const tk = tokens[i];
+    if (tk.w) return false;
+    if (/[。！？.!?\n]/.test(tk.t)) return true;
+  }
+  return true;
+}
+
+export function formatPinyinTokenText(
+  tokens: Token[],
+  index: number,
+  reading: Reading | undefined,
+  syllableDots: boolean,
+): string | undefined {
+  if (!reading) return undefined;
+  const token = tokens[index];
+  if (!token) return undefined;
+  if (!token.w) return formatPinyinNonWord(token.t, tokens[index + 1]);
+  const text = formatReadingText(reading, syllableDots);
+  if (text !== token.t && isPinyinSentenceStart(tokens, index)) {
+    return capitalizePinyin(text);
+  }
+  return text;
 }
 
 export function applyReview(readings: Reading[], rows: Review): Reading[] {

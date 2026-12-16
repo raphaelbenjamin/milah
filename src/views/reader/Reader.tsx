@@ -23,7 +23,8 @@ import { confirmAsk } from "../../lib/dialogs";
 import { useLessonMenu, useMenu } from "../../lib/menu";
 import { AddToPlaylist } from "../../components/AddToPlaylist";
 import { usePinyin } from "./usePinyin";
-import { buildPinyinTokens, formatPinyinNonWord, formatReadingText, needsPinyinSpaceAfterWord } from "../../lib/pinyinFormat";
+import { buildPinyinTokens, formatPinyinNonWord, formatPinyinTokenText, formatReadingText, needsPinyinSpaceAfterWord } from "../../lib/pinyinFormat";
+import { buildScrollChunks, chunkIndexOfToken, computePrefixOffsets, estimateChunkHeights, visibleChunkRange, type VirtualWindow } from "./virtualScroll";
 import { ChineseWord, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
 import { DisplayMenu } from "./Display";
 import { PlaylistStrip, UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
@@ -287,7 +288,17 @@ export function Reader() {
   const anchorRef = useRef({ id: 0, want: 0, saved: 0 });
   const restoredFor = useRef<number | null>(null);
   const scrollTimer = useRef(0);
+  const scrollRaf = useRef(0);
   const ignoreScrollUntil = useRef(0);
+  const programmaticScrollTop = useRef<number | null>(null);
+  const scrolledRef = useRef(false);
+  const lanternOutRef = useRef(0);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const headerHeightRef = useRef(0);
+  const topSpacerRef = useRef<HTMLDivElement | null>(null);
+  const bottomSpacerRef = useRef<HTMLDivElement | null>(null);
+  const pendingAnchorRef = useRef<{ token: number; viewportY: number; awaitPinyin?: boolean } | null>(null);
+  const lastVisibleAnchorRef = useRef<{ token: number; viewportY: number } | null>(null);
   const beforeChunkPaint = useRef<(() => void) | null>(null);
   const chunkScrollAnchor = useRef<{ token: number; y: number } | null>(null);
   const cursorNow = useRef(-1);
@@ -467,13 +478,12 @@ export function Reader() {
   const { retained: retainedHover, retain: retainHover } = useRetainedHoverTranslations(lessonId);
   const hover = useWordHover(JSON.stringify([hoverEnabled, keepHoverTranslations, lessonId, page, pr.start, pr.end, aside, lookOpen,
     look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]), lesson?.text);
-  const review = usePinyin(pinyinOnly, tokens, settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt || "", cursor >= 0 ? cursor : pr.start);
-  const pinyinPending = pinyinOnly && tokens.length > 0 && review.readings.length !== tokens.length;
-  const readLang = pinyinOnly && !pinyinPending ? "zh-Latn" : lang;
-  const measuredTokens = useMemo(
-    () => (pinyinOnly && review.readings.length === tokens.length ? buildPinyinTokens(tokens, review.readings, pinyinSyllableDots) : tokens),
-    [pinyinOnly, tokens, review.readings, pinyinSyllableDots],
-  );
+  const virtualScroll = !paged && !chunkMode;
+  const scrollChunks = useMemo(() => buildScrollChunks(tokens), [tokens]);
+  const [virtualWin, setVirtualWin] = useState<VirtualWindow>({ visibleStart: 0, visibleEnd: 0, mountStart: 0, mountEnd: 0 });
+  const virtualWinRef = useRef(virtualWin);
+  virtualWinRef.current = virtualWin;
+
   const chineseBeginner = !pinyinOnly && lang === "zh" && settings.chinese_beginner === "1";
   const chineseStudy = !chunkMode && chineseBeginner;
   const showPinyin = chineseStudy && settings.chinese_pinyin !== "0";
@@ -481,12 +491,67 @@ export function Reader() {
   const studyClass = chineseBeginner
     ? ` zh-study${settings.chinese_pinyin === "0" ? " zh-no-pinyin" : ""}${settings.chinese_gloss === "0" ? " zh-no-gloss" : ""}`
     : "";
-  const renderStart = paged ? pr.start : 0;
-  const renderEnd = paged ? pr.end : tokens.length;
+
+  const scrollLayoutKey = `${pinyinOnly ? "zh-Latn" : lang}|${chineseStudy}|${pinyinSyllableDots}|${look.size}|${look.lineHeight}|${look.width}|${look.font.id}|${annotationSpacing}`;
+  const chunkHeightsCache = useRef<{ tokens: Token[]; map: Map<string, Float64Array> }>({ tokens: [], map: new Map() });
+  const scrollMetrics = useMemo(() => {
+    if (chunkHeightsCache.current.tokens !== tokens) {
+      chunkHeightsCache.current = { tokens, map: new Map() };
+    }
+    let heights = chunkHeightsCache.current.map.get(scrollLayoutKey);
+    if (!heights || heights.length !== scrollChunks.length) {
+      heights = estimateChunkHeights(scrollChunks, {
+        width: look.width,
+        fontSize: look.size,
+        lineHeight: look.lineHeight,
+        pinyinOnly,
+        chineseStudy,
+      });
+      chunkHeightsCache.current.map.set(scrollLayoutKey, heights);
+    }
+    return { heights, offsets: computePrefixOffsets(heights) };
+  }, [tokens, scrollChunks, scrollLayoutKey, look.width, look.size, look.lineHeight, pinyinOnly, chineseStudy]);
+  const heightsRef = useRef(scrollMetrics.heights);
+  const offsetsRef = useRef(scrollMetrics.offsets);
+  heightsRef.current = scrollMetrics.heights;
+  offsetsRef.current = scrollMetrics.offsets;
+
+  const lastChunkIdx = Math.max(0, scrollChunks.length - 1);
+  const mountStart = virtualScroll && scrollChunks.length ? Math.max(0, Math.min(lastChunkIdx, virtualWin.mountStart)) : 0;
+  const mountEnd = virtualScroll && scrollChunks.length ? Math.max(mountStart, Math.min(lastChunkIdx, virtualWin.mountEnd)) : lastChunkIdx;
+  const mountedTokenStart = scrollChunks[mountStart]?.start ?? 0;
+  const mountedTokenEnd = scrollChunks[mountEnd]?.end ?? tokens.length;
+
+  // Minecraft-style pinyin preload window: compute ONLY visible chunks + a small buffer ahead/behind.
+  const pinyinWinStart = virtualScroll && scrollChunks.length
+    ? scrollChunks[Math.max(0, mountStart - 2)].start
+    : pr.start;
+  const pinyinWinEnd = virtualScroll && scrollChunks.length
+    ? scrollChunks[Math.min(lastChunkIdx, mountEnd + 6)].end
+    : pr.end;
+
+  const review = usePinyin(
+    pinyinOnly,
+    tokens,
+    settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt || "",
+    pinyinWinStart,
+    pinyinWinEnd,
+    paged,
+  );
+  const pinyinPending = paged && pinyinOnly && tokens.length > 0 && !review.fullReady;
+  const readLang = pinyinOnly && !pinyinPending ? "zh-Latn" : lang;
+  const measuredTokens = useMemo(
+    () => (paged && pinyinOnly && review.fullReady ? buildPinyinTokens(tokens, review.readings, pinyinSyllableDots) : tokens),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paged, pinyinOnly, tokens, review.fullReady, review.version, pinyinSyllableDots],
+  );
+  const renderStart = paged ? pr.start : virtualScroll ? mountedTokenStart : 0;
+  const renderEnd = paged ? pr.end : virtualScroll ? mountedTokenEnd : tokens.length;
+  const cursorChunk = virtualScroll && cursor >= 0 && scrollChunks.length ? chunkIndexOfToken(scrollChunks, cursor) : -1;
   const clicked = pinyinOnly && range && range.a === range.b ? range.a : -1;
   const selectedReading = clicked >= 0 ? review.readings[clicked] : undefined;
   const selectedPinyin = useMemo(() => {
-    if (!pinyinOnly || !range || review.readings.length !== tokens.length) return undefined;
+    if (!pinyinOnly || !range) return undefined;
     if (range.a === range.b) {
       const r = review.readings[range.a];
       if (!r) return undefined;
@@ -500,21 +565,10 @@ export function Reader() {
       if (r) parts.push(formatReadingText(r, pinyinSyllableDots));
     }
     return parts.length ? parts.join(" ") : undefined;
-  }, [pinyinOnly, range, review.readings, tokens, pinyinSyllableDots]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinyinOnly, range, review.version, tokens, pinyinSyllableDots]);
   const annotations = useChineseAnnotations(showPinyin || showGloss || clicked >= 0, tokens,
     pinyinOnly ? clicked : renderStart, pinyinOnly ? clicked + 1 : renderEnd);
-  const continuousSections = useMemo(() => {
-    const sections: { start: number; end: number }[] = [];
-    let start = 0;
-    for (let index = 0; index < tokens.length; index++) {
-      if (index - start >= 200 && /\n[^\S\n]*$/.test(tokens[index].t)) {
-        sections.push({ start, end: index + 1 });
-        start = index + 1;
-      }
-    }
-    if (start < tokens.length) sections.push({ start, end: tokens.length });
-    return sections;
-  }, [tokens]);
   const pl = usePlaylist(lesson);
   pageNow.current = page;
 
@@ -708,28 +762,145 @@ export function Reader() {
     setPage((cur) => (cur === p ? cur : p));
   }, [pages, data]);
 
+  const syncVirtualWindowForScroll = useCallback((sc: HTMLDivElement) => {
+    if (!virtualScroll || !scrollChunks.length) return;
+    const headerH = headerRef.current?.offsetHeight ?? headerHeightRef.current;
+    headerHeightRef.current = headerH;
+    const next = visibleChunkRange(offsetsRef.current, sc.scrollTop, sc.clientHeight, headerH);
+    const cur = virtualWinRef.current;
+    if (next.mountStart !== cur.mountStart || next.mountEnd !== cur.mountEnd ||
+        next.visibleStart !== cur.visibleStart || next.visibleEnd !== cur.visibleEnd) {
+      virtualWinRef.current = next;
+      setVirtualWin(next);
+    }
+    if (cursorNow.current >= 0) {
+      const cChunk = chunkIndexOfToken(scrollChunks, cursorNow.current);
+      const side = cChunk < next.visibleStart ? -1 : cChunk > next.visibleEnd ? 1 : 0;
+      if (side !== lanternOutRef.current) {
+        lanternOutRef.current = side;
+        setLanternOut(side);
+      }
+    }
+  }, [virtualScroll, scrollChunks]);
+
+  const jumpToScrollToken = useCallback((tokenIndex: number, viewportY?: number, awaitPinyin = false) => {
+    if (!virtualScroll || !scrollChunks.length) return;
+    const sc = scrollRef.current;
+    const chunkIdx = chunkIndexOfToken(scrollChunks, tokenIndex);
+    if (chunkIdx < 0) return;
+    const y = viewportY ?? (sc ? sc.clientHeight * READ_LINE : 200);
+    pendingAnchorRef.current = { token: tokenIndex, viewportY: y, awaitPinyin };
+    const nextWin: VirtualWindow = {
+      visibleStart: chunkIdx,
+      visibleEnd: Math.min(scrollChunks.length - 1, chunkIdx + 1),
+      mountStart: Math.max(0, chunkIdx - 3),
+      mountEnd: Math.min(scrollChunks.length - 1, chunkIdx + 5),
+    };
+    virtualWinRef.current = nextWin;
+    setVirtualWin(nextWin);
+    if (sc) {
+      const headerH = headerRef.current?.offsetHeight ?? headerHeightRef.current;
+      headerHeightRef.current = headerH;
+      const est = Math.max(0, headerH + (offsetsRef.current[chunkIdx] ?? 0) - y);
+      programmaticScrollTop.current = est;
+      ignoreScrollUntil.current = performance.now() + 80;
+      sc.scrollTop = est;
+    }
+  }, [virtualScroll, scrollChunks]);
+
+  const captureScrollAnchor = useCallback((): { token: number; viewportY: number } | null => {
+    const sc = scrollRef.current;
+    const pg = pageRef.current;
+    if (!virtualScroll || !sc || !pg) return null;
+    const box = sc.getBoundingClientRect();
+    if (!scrollDetached.current && cursorNow.current >= 0) {
+      const curEl = pg.querySelector<HTMLElement>(`[data-i="${cursorNow.current}"]`);
+      if (curEl) {
+        const r = curEl.getBoundingClientRect();
+        if (r.bottom > box.top && r.top < box.bottom) {
+          return { token: cursorNow.current, viewportY: Math.max(16, Math.min(box.height - 40, r.top - box.top)) };
+        }
+      }
+      return { token: cursorNow.current, viewportY: box.height * READ_LINE };
+    }
+    const line = box.top + sc.clientHeight * READ_LINE;
+    const word = wordAbove(pg.querySelectorAll<HTMLElement>("[data-i]"), line);
+    if (word !== undefined) {
+      const el = pg.querySelector<HTMLElement>(`[data-i="${word}"]`);
+      const y = el ? Math.max(16, Math.min(box.height - 40, el.getBoundingClientRect().top - box.top)) : box.height * READ_LINE;
+      return { token: word, viewportY: y };
+    }
+    return lastVisibleAnchorRef.current ?? { token: keepTok.current, viewportY: box.height * READ_LINE };
+  }, [virtualScroll]);
+
+  const togglePinyinMode = useCallback(() => {
+    const nextOn = settings.chinese_pinyin_only !== "1";
+    if (virtualScroll) {
+      const anchor = captureScrollAnchor();
+      if (anchor) {
+        lastVisibleAnchorRef.current = anchor;
+        keepTok.current = anchor.token;
+        pendingAnchorRef.current = { ...anchor, awaitPinyin: nextOn };
+      }
+    }
+    void setSetting("chinese_pinyin_only", nextOn ? "1" : "0");
+  }, [settings.chinese_pinyin_only, virtualScroll, captureScrollAnchor, setSetting]);
+
+  // Reset virtual window when switching lessons.
+  useLayoutEffect(() => {
+    if (!virtualScroll || !scrollChunks.length) return;
+    const target = keepTok.current;
+    const chunkIdx = chunkIndexOfToken(scrollChunks, target);
+    const nextWin: VirtualWindow = {
+      visibleStart: Math.max(0, chunkIdx),
+      visibleEnd: Math.min(scrollChunks.length - 1, Math.max(0, chunkIdx) + 1),
+      mountStart: Math.max(0, chunkIdx - 3),
+      mountEnd: Math.min(scrollChunks.length - 1, chunkIdx + 5),
+    };
+    virtualWinRef.current = nextWin;
+    setVirtualWin(nextWin);
+  }, [lessonId, virtualScroll, scrollChunks]);
+
+  // Keep playback chunk mounted when following playback in virtual scroll mode.
+  useLayoutEffect(() => {
+    if (!virtualScroll || !scrollChunks.length || cursor < 0 || scrollDetached.current || !follow || !mediaPlaying) return;
+    const cIdx = chunkIndexOfToken(scrollChunks, cursor);
+    if (cIdx < 0) return;
+    const cur = virtualWinRef.current;
+    if (cIdx < cur.mountStart + 1 || cIdx > cur.mountEnd - 1) {
+      const nextWin: VirtualWindow = {
+        visibleStart: cIdx,
+        visibleEnd: Math.min(scrollChunks.length - 1, cIdx + 1),
+        mountStart: Math.max(0, cIdx - 3),
+        mountEnd: Math.min(scrollChunks.length - 1, cIdx + 5),
+      };
+      virtualWinRef.current = nextWin;
+      setVirtualWin(nextWin);
+    }
+  }, [virtualScroll, scrollChunks, cursor, follow, mediaPlaying]);
+
   // à l'ouverture : retour au mot où l'on s'était arrêté, signalé par un bref halo
   useLayoutEffect(() => {
     if (!data || restoredFor.current === data.lesson.id) return;
     // en mode pages, on attend les vraies pages et la page qui porte le mot
     if (paged && !chunkMode && !fittedOk) return;
-    if (pageOfToken(pages, keepTok.current) !== page) return;
+    if (paged && pageOfToken(pages, keepTok.current) !== page) return;
     restoredFor.current = data.lesson.id;
     const a = data.lesson.anchor;
-    const range = pages[page];
-    if (!range || a < range.start || a >= range.end || a === 0) return;
-    if (!paged || chunkMode) {
+    if (a <= 0 || a >= tokens.length) return;
+    if (virtualScroll) {
+      jumpToScrollToken(a, undefined, pinyinOnly);
+    } else if (!paged || chunkMode) {
       const sc = scrollRef.current;
       const el = pageRef.current?.querySelector(`[data-i="${a}"]`);
       if (!sc || !el) return;
       const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
-      // ce défilement automatique ne doit pas déplacer le point de reprise
-      ignoreScrollUntil.current = performance.now() + 600;
+      ignoreScrollUntil.current = performance.now() + 200;
       sc.scrollTo({ top: Math.max(0, top - sc.clientHeight * READ_LINE), behavior: "instant" });
     }
     // avec un média, la lanterne montre déjà l'endroit
     if (!(data.lesson.media_path && data.lesson.position > 0.5)) setResumeAt(a);
-  }, [data, pages, page, paged, fittedOk, chunkMode]);
+  }, [data, pages, page, paged, fittedOk, chunkMode, virtualScroll, tokens.length, jumpToScrollToken, pinyinOnly]);
   useEffect(() => {
     if (resumeAt < 0) return;
     const t = window.setTimeout(() => setResumeAt(-1), 2600);
@@ -737,23 +908,31 @@ export function Reader() {
   }, [resumeAt]);
 
   const [relayout, setRelayout] = useState(0);
-  const previousLayout = useRef({ paged, chunkMode, measuredTokens, tokens, pinyinOnly, pinyinSyllableDots });
+  const previousLayout = useRef({ paged, chunkMode, measuredTokens, tokens, pinyinOnly, pinyinSyllableDots, scrollLayoutKey });
   const layoutAnchor = useRef<{ lessonId: number | null; token: number } | null>(null);
   useLayoutEffect(() => {
     const previous = previousLayout.current;
-    previousLayout.current = { paged, chunkMode, measuredTokens, tokens, pinyinOnly, pinyinSyllableDots };
+    previousLayout.current = { paged, chunkMode, measuredTokens, tokens, pinyinOnly, pinyinSyllableDots, scrollLayoutKey };
     const modeChanged = previous.tokens === tokens && (
       previous.measuredTokens !== measuredTokens ||
       previous.pinyinOnly !== pinyinOnly ||
-      previous.pinyinSyllableDots !== pinyinSyllableDots
+      previous.pinyinSyllableDots !== pinyinSyllableDots ||
+      previous.scrollLayoutKey !== scrollLayoutKey
     );
-    const reflow = !paged && modeChanged;
+    if (virtualScroll && previous.tokens === tokens && (previous.paged !== paged || previous.chunkMode !== chunkMode || previous.scrollLayoutKey !== scrollLayoutKey)) {
+      const anchor = pendingAnchorRef.current ?? lastVisibleAnchorRef.current ?? {
+        token: !scrollDetached.current && cursorNow.current >= 0 ? cursorNow.current : keepTok.current,
+        viewportY: (scrollRef.current?.clientHeight ?? 600) * READ_LINE,
+      };
+      jumpToScrollToken(anchor.token, anchor.viewportY, pinyinOnly);
+      window.clearTimeout(scrollTimer.current);
+      return;
+    }
     if (modeChanged && cursorNow.current >= 0 && !scrollDetached.current) {
       keepTok.current = cursorNow.current;
-      seekLantern.current = true;
-      ignoreScrollUntil.current = performance.now() + 700;
+      if (paged) seekLantern.current = true;
     }
-    if (previous.paged !== paged || previous.chunkMode !== chunkMode || reflow) {
+    if (previous.paged !== paged || previous.chunkMode !== chunkMode || (!paged && !virtualScroll && modeChanged)) {
       layoutAnchor.current = { lessonId, token: keepTok.current };
       window.clearTimeout(scrollTimer.current);
     }
@@ -773,16 +952,91 @@ export function Reader() {
       ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight * READ_LINE
       : 0;
     if ((!paged || chunkMode) && !word) return;
-    ignoreScrollUntil.current = performance.now() + 550;
+    ignoreScrollUntil.current = performance.now() + 200;
     sc.scrollTo({ top: Math.max(0, top), behavior: "instant" });
     layoutAnchor.current = null;
-  }, [data, paged, chunkMode, pages, page, tokens, measuredTokens, pinyinOnly, pinyinSyllableDots, fittedOk, relayout, lessonId]);
+  }, [data, paged, chunkMode, virtualScroll, pages, page, tokens, measuredTokens, pinyinOnly, pinyinSyllableDots, scrollLayoutKey, fittedOk, relayout, lessonId, jumpToScrollToken]);
+
+  // Measure only the ~9 mounted scroll chunks, compensate above-viewport height deltas, and settle exact scroll anchor.
+  useLayoutEffect(() => {
+    if (!virtualScroll || !scrollChunks.length) return;
+    const sc = scrollRef.current;
+    const source = pageRef.current;
+    if (!sc || !source) return;
+
+    const headerH = headerRef.current?.offsetHeight ?? headerHeightRef.current;
+    headerHeightRef.current = headerH;
+    const heights = heightsRef.current;
+    const oldOffsets = offsetsRef.current;
+    const anchorLine = sc.scrollTop + sc.clientHeight * READ_LINE;
+    let deltaAbove = 0;
+    let changed = false;
+
+    const hosts = source.querySelectorAll<HTMLElement>("[data-chunk]");
+    for (const host of hosts) {
+      const idx = Number(host.dataset.chunk);
+      if (idx < 0 || idx >= heights.length) continue;
+      const measured = host.offsetHeight;
+      if (measured > 0 && Math.abs(measured - heights[idx]) > 0.5) {
+        if (!pendingAnchorRef.current && headerH + oldOffsets[idx] + heights[idx] <= anchorLine) {
+          deltaAbove += measured - heights[idx];
+        }
+        heights[idx] = measured;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      const nextOffsets = computePrefixOffsets(heights);
+      offsetsRef.current = nextOffsets;
+      if (topSpacerRef.current) topSpacerRef.current.style.height = `${nextOffsets[mountStart] ?? 0}px`;
+      if (bottomSpacerRef.current) {
+        const totalH = nextOffsets[scrollChunks.length] ?? 0;
+        const mountedEndH = nextOffsets[Math.min(scrollChunks.length, mountEnd + 1)] ?? totalH;
+        bottomSpacerRef.current.style.height = `${Math.max(0, totalH - mountedEndH)}px`;
+      }
+      if (!pendingAnchorRef.current && Math.abs(deltaAbove) > 0.5) {
+        const nextTop = Math.max(0, sc.scrollTop + deltaAbove);
+        programmaticScrollTop.current = nextTop;
+        ignoreScrollUntil.current = performance.now() + 60;
+        sc.scrollTop = nextTop;
+      }
+    }
+
+    const pending = pendingAnchorRef.current;
+    if (pending) {
+      const idx = tokens[pending.token]?.w ? pending.token : tokens.findIndex((tk, i) => i >= pending.token && tk.w);
+      const wordEl = idx >= 0 ? source.querySelector<HTMLElement>(`[data-i="${idx}"]`) : null;
+      if (wordEl) {
+        const scRect = sc.getBoundingClientRect();
+        const wordRect = wordEl.getBoundingClientRect();
+        const nextTop = Math.max(0, sc.scrollTop + wordRect.top - scRect.top - pending.viewportY);
+        if (Math.abs(nextTop - sc.scrollTop) > 1) {
+          programmaticScrollTop.current = nextTop;
+          ignoreScrollUntil.current = performance.now() + 60;
+          sc.scrollTop = nextTop;
+        }
+        const pinyinReady = !pending.awaitPinyin || review.readings[idx] !== undefined;
+        if (pinyinReady) {
+          pendingAnchorRef.current = null;
+          lastVisibleAnchorRef.current = { token: idx, viewportY: pending.viewportY };
+          syncVirtualWindowForScroll(sc);
+        }
+      }
+    }
+  }, [virtualScroll, scrollChunks, mountStart, mountEnd, scrollLayoutKey, review.version, relayout, tokens, syncVirtualWindowForScroll, review.readings]);
+
+  useEffect(() => () => {
+    cancelAnimationFrame(scrollRaf.current);
+  }, []);
 
   const onManualScroll = (event: React.WheelEvent | React.TouchEvent) => {
     hover.suspend();
     if ("deltaY" in event && (event.ctrlKey || event.deltaY === 0)) return;
     studyStartAtViewport.current = true;
     pendingStudyScroll.current = null;
+    pendingAnchorRef.current = null;
+    programmaticScrollTop.current = null;
     setStudyFocus(null);
     // Cancel even a return that is still waiting for a page transition.
     seekLantern.current = false;
@@ -794,13 +1048,37 @@ export function Reader() {
   const onReaderScroll = (e: React.UIEvent<HTMLDivElement>) => {
     hover.suspend();
     const sc = e.currentTarget;
-    setScrolled(sc.scrollTop > 90);
+    const nowScrolled = sc.scrollTop > 90;
+    if (nowScrolled !== scrolledRef.current) {
+      scrolledRef.current = nowScrolled;
+      setScrolled(nowScrolled);
+    }
+    if (virtualScroll) {
+      if (!scrollRaf.current) {
+        scrollRaf.current = requestAnimationFrame(() => {
+          scrollRaf.current = 0;
+          if (scrollRef.current === sc) syncVirtualWindowForScroll(sc);
+        });
+      }
+    }
+    if (programmaticScrollTop.current !== null && Math.abs(sc.scrollTop - programmaticScrollTop.current) <= 2) {
+      programmaticScrollTop.current = null;
+      return;
+    }
+    programmaticScrollTop.current = null;
     if (performance.now() < ignoreScrollUntil.current) return;
+    pendingAnchorRef.current = null;
     studyStartAtViewport.current = true;
     pendingStudyScroll.current = null;
     setStudyFocus(null);
     setScrollDetached(true);
-    setLanternOut(lanternSide());
+    if (!virtualScroll) {
+      const side = lanternSide();
+      if (side !== lanternOutRef.current) {
+        lanternOutRef.current = side;
+        setLanternOut(side);
+      }
+    }
     window.clearTimeout(scrollTimer.current);
     scrollTimer.current = window.setTimeout(() => {
       const range = pages[page];
@@ -808,10 +1086,16 @@ export function Reader() {
       if (!range || !pg) return;
       const box = sc.getBoundingClientRect();
       if (!paged || chunkMode) {
-        const word = wordAbove(pg.querySelectorAll<HTMLElement>("[data-i]"), box.top + sc.clientHeight * READ_LINE);
+        const line = box.top + sc.clientHeight * READ_LINE;
+        const word = wordAbove(pg.querySelectorAll<HTMLElement>("[data-i]"), line);
         if (word !== undefined) {
           keepTok.current = word;
           anchorRef.current.want = word;
+          const el = pg.querySelector<HTMLElement>(`[data-i="${word}"]`);
+          lastVisibleAnchorRef.current = {
+            token: word,
+            viewportY: el ? Math.max(16, Math.min(box.height - 40, el.getBoundingClientRect().top - box.top)) : box.height * READ_LINE,
+          };
           if (aside === "timeline" && lesson) setTimelineScroll({ lesson: lesson.id, token: word });
           if (!paged) setPage(pageOfToken(pages, word));
         }
@@ -1204,16 +1488,20 @@ export function Reader() {
       const playingAt = cursorNow.current;
       if (playingAt >= 0 || lesson.media_path) setScrollDetached(true);
       window.clearTimeout(scrollTimer.current);
-      ignoreScrollUntil.current = performance.now() + 550;
-      const sc = scrollRef.current;
-      const word = !paged ? pageRef.current?.querySelector<HTMLElement>(`[data-i="${pages[p].start}"]`) : null;
-      const top = sc && word ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0;
-      sc?.scrollTo({ top, behavior: "instant" });
+      if (virtualScroll) {
+        jumpToScrollToken(pages[p].start, 16);
+      } else {
+        ignoreScrollUntil.current = performance.now() + 200;
+        const sc = scrollRef.current;
+        const word = !paged ? pageRef.current?.querySelector<HTMLElement>(`[data-i="${pages[p].start}"]`) : null;
+        const top = sc && word ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0;
+        sc?.scrollTo({ top, behavior: "instant" });
+      }
       anchorRef.current.want = pages[p].start;
       keepTok.current = pages[p].start;
       savePage(p);
     },
-    [lesson, pages, paged, logRead, creditPage, savePage, nextChapter, openLesson, pl, setScrollDetached],
+    [lesson, pages, paged, virtualScroll, jumpToScrollToken, logRead, creditPage, savePage, nextChapter, openLesson, pl, setScrollDetached],
   );
 
   const onPlayerPage = useCallback(
@@ -1587,7 +1875,7 @@ export function Reader() {
       }
       if (e.key.toLowerCase() === "p" && !e.altKey && !e.shiftKey && lang === "zh") {
         e.preventDefault();
-        if (!e.repeat) void setSetting("chinese_pinyin_only", settings.chinese_pinyin_only === "1" ? "0" : "1");
+        if (!e.repeat) togglePinyinMode();
         return;
       }
       if (settings.arrow_seek === "1" && lesson?.media_path && !e.shiftKey && !e.altKey &&
@@ -1798,15 +2086,18 @@ export function Reader() {
 
   useLayoutEffect(() => {
     const source = pageRef.current;
-    const word = source && (!paged || source.dataset.readerPage === String(page)) && cursor >= 0
-      ? source.querySelector<HTMLElement>(`[data-i="${cursor}"]`) : null;
-    if (!highlightWord || !source || !word) {
+    const trackHost = virtualScroll && cursorChunk >= 0
+      ? source?.querySelector<HTMLElement>(`[data-chunk="${cursorChunk}"]`) ?? null
+      : source;
+    const word = trackHost && (!paged || source?.dataset.readerPage === String(page)) && cursor >= 0
+      ? trackHost.querySelector<HTMLElement>(`[data-i="${cursor}"]`) : null;
+    if (!highlightWord || !trackHost || !word) {
       lantern.stop();
       lanternPosition.current = null;
       setLanternOn(false);
       return;
     }
-    const box = source.getBoundingClientRect();
+    const box = trackHost.getBoundingClientRect();
     const rect = word.getBoundingClientRect();
     const marks = chineseStudy ? null : readingMarks(word);
     const center = marks ? rect.top - box.top + marks.padTop + marks.ascent - marks.capMid : 0;
@@ -1817,8 +2108,8 @@ export function Reader() {
       height: marks ? marks.half * 2 : rect.height + 3,
     };
     const previous = lanternPosition.current;
-    lanternPosition.current = { source, y: target.y };
-    if (lang === "zh" || !previous || previous.source !== source ||
+    lanternPosition.current = { source: trackHost, y: target.y };
+    if (lang === "zh" || !previous || previous.source !== trackHost ||
         Math.abs(target.y - previous.y) > target.height * 0.5) {
       lantern.stop();
       lantern.set(target);
@@ -1826,7 +2117,7 @@ export function Reader() {
       void lantern.start({ ...target, transition: { type: "spring", stiffness: 760, damping: 50, mass: 0.5 } });
     }
     setLanternOn(true);
-  }, [lantern, cursor, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy,
+  }, [lantern, cursor, cursorChunk, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy,
     pinyinOnly, pinyinSyllableDots, measuredTokens, review.version,
     chunkSize, showChunkNotes, breakdown.saved, look.size, look.lineHeight, look.width, look.font.id, annotations]);
 
@@ -1876,7 +2167,7 @@ export function Reader() {
       }
     }
     setLanternOut(target === undefined ? lanternSide() : 0);
-  }, [cursor, page, pages, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
+  }, [cursor, cursorChunk, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
     mediaPlaying, follow, reducedMotion, studyClass, pinyinOnly, pinyinSyllableDots, measuredTokens, readLang]);
 
   useLayoutEffect(() => {
@@ -1888,12 +2179,22 @@ export function Reader() {
 
   /** Mode défilement : la lanterne est-elle au-dessus (-1), en vue (0) ou au-dessous (1) ? */
   function lanternSide() {
+    const c = cursorNow.current;
+    if (c < 0) return 0;
     const sc = scrollRef.current;
-    const el = cursorNow.current >= 0 ? pageRef.current?.querySelector(`[data-i="${cursorNow.current}"]`) : null;
-    if (!sc || !el) return 0;
-    const sr = sc.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    return r.bottom <= sr.top ? -1 : r.top >= sr.bottom ? 1 : 0;
+    if (!sc) return 0;
+    const el = pageRef.current?.querySelector(`[data-i="${c}"]`);
+    if (el) {
+      const sr = sc.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return r.bottom <= sr.top ? -1 : r.top >= sr.bottom ? 1 : 0;
+    }
+    if (virtualScroll && scrollChunks.length) {
+      const cChunk = chunkIndexOfToken(scrollChunks, c);
+      const win = virtualWinRef.current;
+      return cChunk < win.visibleStart ? -1 : cChunk > win.visibleEnd ? 1 : 0;
+    }
+    return 0;
   }
 
   /** Rejoint la lanterne : la page où la lecture en est, et le mot lu. */
@@ -1908,8 +2209,12 @@ export function Reader() {
     if (!follow) void setSetting("auto_turn", "1").catch((error) => toast(errorText(error), "error"));
     keepTok.current = c;
     anchorRef.current.want = c;
-    seekLantern.current = true;
-    if (!turned) setRelayout((n) => n + 1);
+    if (virtualScroll) {
+      jumpToScrollToken(c, (scrollRef.current?.clientHeight ?? 600) * 0.35, pinyinOnly);
+    } else {
+      seekLantern.current = true;
+      if (!turned) setRelayout((n) => n + 1);
+    }
   };
 
   // la visite guidée arrête la lecture à voix haute quand elle passe à la suite
@@ -1985,7 +2290,9 @@ export function Reader() {
     const inSel = range && range.a !== range.b && i > range.a && i < range.b;
     const reading = pinyinOnly && !pinyinPending ? review.readings[i] : undefined;
     const visible = reading
-      ? t.w ? measuredTokens[i].t : formatPinyinNonWord(source, tokens[i + 1])
+      ? t.w
+        ? (paged ? measuredTokens[i].t : formatPinyinTokenText(tokens, i, reading, pinyinSyllableDots) ?? displayText(source, lang))
+        : formatPinyinNonWord(source, tokens[i + 1])
       : displayText(source, lang);
     if (!t.w) {
       return {
@@ -2028,18 +2335,14 @@ export function Reader() {
     if (reading?.uncertain) cls += " pinyin-uncertain";
     if (reading?.correction) cls += " pinyin-correction";
     if (translation) cls += " has-inline-translation";
-    const renderedWord = chineseStudy
-      ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} />
-      : pinyinSyllableDots && reading && visible.includes("·")
-        ? visible.split("·").map((part, idx) => idx ? <Fragment key={idx}><span className="pinyin-dot" aria-hidden="true">·</span>{part}</Fragment> : part)
-        : visible;
+    const renderedWord = chineseStudy ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} /> : visible;
     return {
       known: blurKnown && !translation && !selected && i !== studyFocus && !(highlightWord && i === cursor) && (st === 4 || blurLiteral(visible)),
       node: <Fragment key={i}><span className={cls} data-i={i} title={title} style={illum && st === 0 ? ({ "--d": `${((i - pr.start) / total) * 0.375}s` } as React.CSSProperties) : undefined}>
         {renderedWord}
         {translation && <span className={`reader-inline-translation${pin ? "" : " transient"}`}
           data-inline-position={pin ? t.s : undefined} dir="auto" title={pin}>{translation}</span>}
-      </span>{pinyinOnly && !pinyinPending && needsPinyinSpaceAfterWord(tokens[i + 1]) && " "}</Fragment>,
+      </span>{pinyinOnly && reading && needsPinyinSpaceAfterWord(tokens[i + 1]) && " "}</Fragment>,
     };
   };
   const renderParagraphs = (first: number, last: number) => {
@@ -2142,6 +2445,19 @@ export function Reader() {
     </>;
   };
 
+  const lanternNode = (
+    <div className="reader-lantern-track" aria-hidden="true">
+      <motion.div className="lantern" animate={lantern} style={{ opacity: lanternOn ? 1 : 0 }} />
+    </div>
+  );
+
+  const offsetsNow = offsetsRef.current;
+  const totalVirtualHeight = offsetsNow[scrollChunks.length] ?? 0;
+  const topSpacerHeight = virtualScroll ? (offsetsNow[mountStart] ?? 0) : 0;
+  const bottomSpacerHeight = virtualScroll
+    ? Math.max(0, totalVirtualHeight - (offsetsNow[Math.min(scrollChunks.length, mountEnd + 1)] ?? totalVirtualHeight))
+    : 0;
+
   const pageEl = (
     <div
       ref={pageRef}
@@ -2160,9 +2476,7 @@ export function Reader() {
         <TimelineMargin anchors={timelineAnchors} rtl={!!li.rtl}
           layout={`${relayout}:${look.size}:${look.lineHeight}:${look.width}:${look.font.id}:${studyClass}`} />
       )}
-      <div className="reader-lantern-track" aria-hidden="true">
-        <motion.div className="lantern" animate={lantern} style={{ opacity: lanternOn ? 1 : 0 }} />
-      </div>
+      {!virtualScroll && lanternNode}
       {illum && (
         <motion.div
           className="sweep"
@@ -2172,13 +2486,44 @@ export function Reader() {
         />
       )}
       {paged ? chunkMode ? renderChunkSegment(pr) : renderParagraphs(renderStart, renderEnd)
-        : (chunkMode ? basePages : continuousSections).map((segment) => {
+        : virtualScroll ? (
+          <>
+            <div ref={topSpacerRef} className="virtual-spacer" style={{ height: topSpacerHeight }} aria-hidden="true" />
+            {scrollChunks.slice(mountStart, mountEnd + 1).map((segment) => {
+              const { start, end, index: chunkIdx } = segment;
+              const contains = (idx: number) => idx >= start && idx < end;
+              const selected = range && range.a < end && range.b >= start ? range : null;
+              const chunkPinyinSig = pinyinOnly
+                ? `${review.readings[start]?.text ?? ""}|${review.readings[end - 1]?.text ?? ""}|${review.reviewedCount ?? 0}`
+                : "";
+              const chunkHasLantern = chunkIdx === cursorChunk;
+              return (
+                <div key={chunkIdx} className="reader-chunk-host" data-chunk={chunkIdx}>
+                  {chunkHasLantern && lanternNode}
+                  <ReadingSlice values={[
+                    tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
+                    pinyinOnly, pinyinSyllableDots, chunkPinyinSig,
+                    blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
+                    glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
+                    clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
+                    hoverIndex !== undefined && contains(hoverIndex) ? hoverIndex : undefined,
+                    hoverIndex !== undefined && contains(hoverIndex) ? hoverMeaning : undefined,
+                    studyFocus !== null && contains(studyFocus) ? studyFocus : null,
+                    contains(cursor) ? cursor : -1, highlightWord, highlightParagraph,
+                  ]} draw={() => renderParagraphs(start, end)} />
+                </div>
+              );
+            })}
+            <div ref={bottomSpacerRef} className="virtual-spacer" style={{ height: bottomSpacerHeight }} aria-hidden="true" />
+          </>
+        )
+        : basePages.map((segment) => {
           const { start, end } = segment;
           const contains = (index: number) => index >= start && index < end;
           const selected = range && range.a < end && range.b >= start ? range : null;
           const currentChunk = chunkMode && start === pr.start;
           return <ReadingSlice key={start} values={[
-            tokens, measuredTokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations, pinyinOnly, pinyinSyllableDots, review.readings, review.version,
+            tokens, measuredTokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations, pinyinOnly, pinyinSyllableDots, review.version,
             blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
             glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
             clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
@@ -2188,9 +2533,7 @@ export function Reader() {
             contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, chunkMode, showChunkNotes, revealChunkNotes,
             chunkMode ? breakdown.get(segmentText(segment)) : null, currentChunk,
             currentChunk && breakdown.error, currentChunk && breakdown.stopped, currentChunk && breakdown.pending,
-          ]} draw={() => chunkMode
-            ? <div className="reader-chunk-segment">{renderChunkSegment(segment)}</div>
-            : renderParagraphs(start, end)} />;
+          ]} draw={() => <div className="reader-chunk-segment">{renderChunkSegment(segment)}</div>} />;
         })}
     </div>
   );
@@ -2325,7 +2668,12 @@ ${question}` : question);
   const jumpToTimelineEvent = (offset: number) => {
     const index = tokens.findIndex((token) => token.w && token.e > offset);
     if (index < 0) return;
-    goPage(pageOfToken(pages, index));
+    if (virtualScroll) {
+      setPage(pageOfToken(pages, index));
+      jumpToScrollToken(index);
+    } else {
+      goPage(pageOfToken(pages, index));
+    }
     setRange(null);
     setScrollDetached(true);
     studyStartAtViewport.current = false;
@@ -2498,7 +2846,7 @@ ${question}` : question);
               type="button"
               className={`btn sm soft no-drag pinyin-mode-btn${pinyinOnly ? " on" : ""}`}
               aria-pressed={pinyinOnly}
-              onClick={() => void setSetting("chinese_pinyin_only", pinyinOnly ? "0" : "1")}
+              onClick={togglePinyinMode}
               title={t("Basculer entre pinyin et caractères (P)", "Switch between Pinyin and Chinese characters (P)")}
             >
               Pinyin
@@ -2633,7 +2981,7 @@ ${question}` : question);
         ) : (
           <div className="reader-scroll" ref={scrollRef} onScroll={onReaderScroll} onWheelCapture={onManualScroll} onTouchMoveCapture={onManualScroll} onPointerDown={onVoidDown} {...touchProps}>
             <div className="reader-inner">
-              {header}
+              <div ref={headerRef}>{header}</div>
 
               {pageEl}
 

@@ -1,0 +1,151 @@
+import type { Token } from "../../lib/types";
+
+export interface ScrollChunk {
+  index: number;
+  start: number;
+  end: number;
+  hanChars: number;
+  otherChars: number;
+  paragraphs: number;
+}
+
+const HAN_RE = /\p{Script=Han}/u;
+const TARGET_TOKENS = 160;
+const HARD_MAX_TOKENS = 280;
+
+/**
+ * Partition tokens into stable paragraph/sentence-aligned chunks (~160 tokens each)
+ * so scroll mode only mounts the ~9 chunks near the viewport (O(1) live DOM nodes).
+ */
+export function buildScrollChunks(tokens: Token[]): ScrollChunk[] {
+  const chunks: ScrollChunk[] = [];
+  if (!tokens.length) return chunks;
+
+  let start = 0;
+  let hanChars = 0;
+  let otherChars = 0;
+  let paragraphs = 1;
+
+  const flush = (end: number) => {
+    if (end <= start) return;
+    chunks.push({ index: chunks.length, start, end, hanChars, otherChars, paragraphs });
+    start = end;
+    hanChars = 0;
+    otherChars = 0;
+    paragraphs = 1;
+  };
+
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i];
+    if (tk.w) {
+      if (HAN_RE.test(tk.t)) hanChars += Array.from(tk.t).length;
+      else otherChars += tk.t.length;
+    } else {
+      otherChars += tk.t.length;
+      if (tk.t.includes("\n")) paragraphs++;
+    }
+
+    const len = i - start + 1;
+    const isParaBreak = !tk.w && /\n[^\S\n]*$/.test(tk.t);
+    const isSentenceBreak = !tk.w && /[。！？.!?;]/.test(tk.t);
+    if ((len >= TARGET_TOKENS && isParaBreak) || (len >= HARD_MAX_TOKENS && (isParaBreak || isSentenceBreak)) || len >= HARD_MAX_TOKENS + 80) {
+      flush(i + 1);
+    }
+  }
+  flush(tokens.length);
+  return chunks;
+}
+
+export function chunkIndexOfToken(chunks: ScrollChunk[], tokenIndex: number): number {
+  if (!chunks.length) return -1;
+  if (tokenIndex <= 0) return 0;
+  let lo = 0;
+  let hi = chunks.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (tokenIndex < chunks[mid].start) hi = mid - 1;
+    else if (tokenIndex >= chunks[mid].end) lo = mid + 1;
+    else return mid;
+  }
+  return chunks.length - 1;
+}
+
+export function estimateChunkHeights(
+  chunks: ScrollChunk[],
+  opts: { width: number; fontSize: number; lineHeight: number; pinyinOnly: boolean; chineseStudy: boolean },
+): Float64Array {
+  const out = new Float64Array(chunks.length);
+  const colWidth = Math.max(240, opts.width);
+  const linePx = opts.fontSize * (opts.chineseStudy ? Math.max(opts.lineHeight, 2.7) : opts.lineHeight);
+  const hanWidthPx = opts.fontSize * (opts.pinyinOnly ? 2.5 : opts.chineseStudy ? 2.2 : 1.04);
+  const otherWidthPx = opts.fontSize * 0.56;
+  const paraGapPx = opts.fontSize * 0.95;
+
+  for (let i = 0; i < chunks.length; i++) {
+    const c = chunks[i];
+    const totalPx = c.hanChars * hanWidthPx + c.otherChars * otherWidthPx;
+    const lines = Math.max(c.paragraphs, Math.ceil(totalPx / colWidth) + Math.max(0, c.paragraphs - 1) * 0.5);
+    out[i] = Math.max(linePx, Math.round(lines * linePx + c.paragraphs * paraGapPx));
+  }
+  return out;
+}
+
+export function computePrefixOffsets(heights: Float64Array): Float64Array {
+  const offsets = new Float64Array(heights.length + 1);
+  let acc = 0;
+  for (let i = 0; i < heights.length; i++) {
+    offsets[i] = acc;
+    acc += heights[i];
+  }
+  offsets[heights.length] = acc;
+  return offsets;
+}
+
+export interface VirtualWindow {
+  visibleStart: number;
+  visibleEnd: number;
+  mountStart: number;
+  mountEnd: number;
+}
+
+export function visibleChunkRange(
+  offsets: Float64Array,
+  scrollTop: number,
+  viewportHeight: number,
+  headerHeight: number,
+  overscanBefore = 3,
+  overscanAfter = 5,
+): VirtualWindow {
+  const n = offsets.length - 1;
+  if (n <= 0) return { visibleStart: 0, visibleEnd: 0, mountStart: 0, mountEnd: 0 };
+
+  const viewTop = Math.max(0, scrollTop - headerHeight);
+  const viewBottom = Math.max(viewTop + 1, scrollTop + viewportHeight - headerHeight);
+
+  // First chunk whose bottom (offsets[i + 1]) > viewTop
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (offsets[mid + 1] <= viewTop) lo = mid + 1;
+    else hi = mid;
+  }
+  const visibleStart = lo;
+
+  // Last chunk whose top (offsets[i]) < viewBottom
+  lo = visibleStart;
+  hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (offsets[mid] < viewBottom) lo = mid;
+    else hi = mid - 1;
+  }
+  const visibleEnd = lo;
+
+  return {
+    visibleStart,
+    visibleEnd,
+    mountStart: Math.max(0, visibleStart - overscanBefore),
+    mountEnd: Math.min(n - 1, visibleEnd + overscanAfter),
+  };
+}

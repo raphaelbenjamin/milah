@@ -35,6 +35,7 @@ customPinyin({
   多少: "duō shao",
   多少钱: "duō shao qián",
   漂亮: "piào liang",
+  喜欢: "xǐ huan",
   听得懂: "tīng de dǒng",
   看得懂: "kàn de dǒng",
   看得见: "kàn de jiàn",
@@ -82,13 +83,80 @@ function contextualDe(tokens: Token[], index: number): string | null {
 }
 
 const HAN_RE = /\p{Script=Han}/u;
-const BLOCK_MAX_TOKENS = 1600;
+const BLOCK_MAX_TOKENS = 420;
 const BATCH_MIN_WORDS = 180;
 const BATCH_MAX_WORDS = 260;
 const BATCH_MAX_TOKENS = 600;
 const CONTEXT_PAD_TOKENS = 16;
 
-// Derive display labels from large contiguous passages in a single fast pass.
+function computeBlock(tokens: Token[], blockStart: number, blockEnd: number, targetStart: number, targetEnd: number, out: Reading[], targetByIndex?: Map<number, PinyinTarget>) {
+  let text = "";
+  for (let i = blockStart; i < blockEnd; i++) text += tokens[i].t;
+  const chars = pinyin(text, { type: "all", traditional: true, segmentit: 2 });
+
+  let offset = 0;
+  for (let i = blockStart; i < blockEnd; i++) {
+    const { t, w } = tokens[i];
+    const length = Array.from(t).length;
+    const slice = chars.slice(offset, offset + length);
+    offset += length;
+    if (i < targetStart || i >= targetEnd) continue;
+
+    if (!w || !HAN_RE.test(t)) {
+      out[i - targetStart] = { text: t };
+      continue;
+    }
+
+    if (slice.map((c) => c.origin).join("") !== t || slice.some((c) => !c.isZh)) {
+      out[i - targetStart] = { text: t, uncertain: true };
+      continue;
+    }
+
+    const syllables = slice.map((c) => c.pinyin);
+    if (t === "得" && syllables.length === 1) {
+      const refined = contextualDe(tokens, i);
+      if (refined) syllables[0] = refined;
+    }
+    const joined = spellSyllables(syllables, false);
+    out[i - targetStart] = { text: joined, syllables };
+    if (targetByIndex) {
+      targetByIndex.set(i, [i, t, joined, slice.map((c) => alternatives(c.pinyin, c.polyphonic))]);
+    }
+  }
+}
+
+/**
+ * Fast on-demand pinyin conversion for a slice of tokens [start, end) with
+ * surrounding context for accurate segmentation. Returns ONLY readings (no AI
+ * batch metadata) so chunk preparation takes ~1ms with tiny postMessage payloads.
+ */
+export function prepareRange(tokens: Token[], start: number, end: number): Reading[] {
+  const safeStart = Math.max(0, start);
+  const safeEnd = Math.min(tokens.length, end);
+  if (safeEnd <= safeStart) return [];
+  const readings: Reading[] = new Array(safeEnd - safeStart);
+  const pad = 12;
+
+  for (let pos = safeStart; pos < safeEnd;) {
+    let chunkEnd = Math.min(safeEnd, pos + BLOCK_MAX_TOKENS);
+    if (chunkEnd < safeEnd) {
+      let split = chunkEnd;
+      while (split > pos + BLOCK_MAX_TOKENS * 0.6 && !/[。！？\n]/.test(tokens[split - 1].t)) {
+        split--;
+      }
+      if (split > pos + BLOCK_MAX_TOKENS * 0.6) chunkEnd = split;
+    }
+    const blockStart = Math.max(0, pos - pad);
+    const blockEnd = Math.min(tokens.length, chunkEnd + pad);
+    const sliceOut: Reading[] = new Array(chunkEnd - pos);
+    computeBlock(tokens, blockStart, blockEnd, pos, chunkEnd, sliceOut);
+    for (let i = 0; i < sliceOut.length; i++) readings[pos - safeStart + i] = sliceOut[i];
+    pos = chunkEnd;
+  }
+  return readings;
+}
+
+// Derive display labels and AI verification batches from contiguous passages.
 // Never mutate or retokenize source tokens: vocabulary keys and timings stay tied to Hanzi.
 export function prepare(tokens: Token[]) {
   const readings: Reading[] = new Array(tokens.length);
@@ -103,37 +171,9 @@ export function prepare(tokens: Token[]) {
       }
       if (split > blockStart + BLOCK_MAX_TOKENS * 0.6) blockEnd = split;
     }
-
-    let text = "";
-    for (let i = blockStart; i < blockEnd; i++) text += tokens[i].t;
-    const chars = pinyin(text, { type: "all", traditional: true, segmentit: 2 });
-
-    let offset = 0;
-    for (let i = blockStart; i < blockEnd; i++) {
-      const { t, w } = tokens[i];
-      const length = Array.from(t).length;
-      const slice = chars.slice(offset, offset + length);
-      offset += length;
-
-      if (!w || !HAN_RE.test(t)) {
-        readings[i] = { text: t };
-        continue;
-      }
-
-      if (slice.map((c) => c.origin).join("") !== t || slice.some((c) => !c.isZh)) {
-        readings[i] = { text: t, uncertain: true };
-        continue;
-      }
-
-      const syllables = slice.map((c) => c.pinyin);
-      if (t === "得" && syllables.length === 1) {
-        const refined = contextualDe(tokens, i);
-        if (refined) syllables[0] = refined;
-      }
-      const joined = spellSyllables(syllables, false);
-      readings[i] = { text: joined, syllables };
-      targetByIndex.set(i, [i, t, joined, slice.map((c) => alternatives(c.pinyin, c.polyphonic))]);
-    }
+    const sliceOut: Reading[] = new Array(blockEnd - blockStart);
+    computeBlock(tokens, blockStart, blockEnd, blockStart, blockEnd, sliceOut, targetByIndex);
+    for (let i = 0; i < sliceOut.length; i++) readings[blockStart + i] = sliceOut[i];
     blockStart = blockEnd;
   }
 
