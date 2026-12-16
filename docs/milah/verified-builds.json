@@ -459,5 +459,20 @@
       "pinyin.worker-GK81ZhnE.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Mandarin pinyin Reader. Strict deep codesign and embedded entry, Reader, Settings and worker assets verified. Production worker mock review passed, 17 JS and 7 focused Rust tests passed."
+  },
+  {
+    "revision": "127d3d2bfad386acc114d3065ff22983ca3ce15f",
+    "sha256": "7e5def602b384a61d8aa4018bcb89403e4290eb710f500a6feba71b3052551dc",
+    "executableModifiedAt": "2026-12-16T13:19:15.363Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-DOwBDEmP.js",
+      "Settings-B8YzISZt.js",
+      "ChineseStudy-DeVJAnme.js",
+      "index-BfeaVqm5.js",
+      "index-CuRivbae.css",
+      "pinyin.worker-6wcJW2PV.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Optimized Mandarin pinyin Reader: persistent worker + WeakMap reading cache + cached pagination (0ms repeat toggle, 295ms first prepare on 30,800 words), fixed lantern tracking and mode-switch anchoring, centered inline translations (inline-block + balanced wrap), syllable dots, punctuation/number spacing, P shortcut + quick toggle, multi-word phrase pinyin in WordPanel, and sparse ~260-word diff AI verification with single-IPC bulk cache check. Strict deep codesign and 6/6 embedded production assets verified; 18 JS and 7 Rust tests passed."
   }
 ]
