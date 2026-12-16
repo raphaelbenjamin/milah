@@ -504,5 +504,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Translate-with-lantern mode (instant 3-tier lookup for New/Learning words, skipping Known/Ignored, mirroring to right-hand LanternWordPanel and centered under-word gloss, Z shortcut cycling New -> Learning -> Known -> Learning) and reorganized Study & Playback tabs in Display.tsx (grouped sections + 3-way Mandarin script segmented picker). Strict deep codesign and 6/6 embedded production assets verified; 20 JS tests passed."
+  },
+  {
+    "revision": "6dc13a2af6ac5aba621732bedc8cd57999e1f3a1",
+    "sha256": "c3deec2a29276bbbca5762099971aaded44f716ff3ee0733c56bcf5031279db1",
+    "executableModifiedAt": "2026-12-16T14:08:51.675Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-Bg9PufEE.js",
+      "Settings-yBsccS_X.js",
+      "ChineseStudy-DFlAWcc1.js",
+      "index-DqdX8DMG.js",
+      "index-DEA5Cv8m.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Added Rewind slightly on resume toggle (reader_resume_rewind, default on) in Reader Aa › Playback › Audio & controls and wired Player.tsx resume behavior. Strict deep codesign and 6/6 embedded production assets verified; 20 JS tests passed."
   }
 ]

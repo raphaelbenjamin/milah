@@ -1,5 +1,9 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Rewind-on-resume toggle
+Implementation `6dc13a2` (based on `f05f325`). Added `reader_resume_rewind` (default `"1"`) in `src/lib/reading.ts`, `src/views/reader/Display.tsx` (`Aa › Playback › Audio & controls`), and `src/views/reader/Player.tsx`. `node --test scripts/{pinyin,reader-chunks,reader-dictionary,translation-cache}.test.mjs` → `20 pass, 0 fail`; `npm run build` exited 0 (`built in 633ms`).
+Packaged `6dc13a2` (`111.90 MiB`): `codesign --verify --deep --strict --verbose=2` passed, 6/6 embedded production assets verified (`Reader-Bg9PufEE.js`, `Settings-yBsccS_X.js`, `ChineseStudy-DFlAWcc1.js`, `index-DqdX8DMG.js`, `index-DEA5Cv8m.css`, `pinyin.worker-818jGI1f.js`), SHA-256 `c3deec2a29276bbbca5762099971aaded44f716ff3ee0733c56bcf5031279db1` in `docs/milah/verified-builds.json`. Reopened canonical executable in background on default profile.
+
 ## Translate-with-lantern mode & Reader settings reorganization
 Implementation `4f8d77d` (based on `ce9a8f6`).
 - **Translate with lantern (`src/views/reader/lanternTranslate.ts`, `src/views/reader/HoverTranslation.tsx`, `src/views/reader/Reader.tsx`, `src/lib/reading.ts`):** Added `reader_lantern_translate` mode with 3-tier instant lookup (0 ms synchronous hit from saved terms / preloaded answers / in-memory cache / CC-CEDICT, <2 ms local SQLite/dictionary fallback, single in-flight 140 ms debounced AI fallback). Skips Known (`4`) and Ignored (`5`) words so the right-hand sidebar (`LanternWordPanel`) retains the last New/Learning word during speech or pause. Automatically docks the right-hand sidebar on wide viewports when active, shows the English translation centered under the active New/Learning word, and binds **`Z`** to cycle the active sidebar word `New (0) → Learning (1) → Known (4) → Learning (1)` (also supporting `K` / `0`–`4` / `X`).
