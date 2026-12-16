@@ -1,4 +1,4 @@
-import pinyinLicense from "pinyin-pro/LICENSE?raw";
+import pinyinLicense from "../lib/pinyin-license.txt?raw";
 import { PinyinOptions } from "./reader/ChineseStudy";
 import appIcon from "../../src-tauri/icons/128x128@2x.png";
 import { canUpdate, useUpdate } from "../lib/updater";
