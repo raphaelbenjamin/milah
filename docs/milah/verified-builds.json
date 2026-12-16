@@ -579,5 +579,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Fixed virtual scroll teleports (deltaAbove now compensates only newly prepended chunks idx < prevMountStart instead of already-mounted chunks), Back-to-current blank flash and wrong-paragraph jumps (jumpToScrollToken uses exact DOM rect fast path and never scrolls to unmeasured estimates before mount; onReaderScroll ignores programmatic/pending scrolls; lanternOut checks real DOM word rect), Pinyin initial Chinese-character flash (holds skeleton until first ~30ms worker slice resolves), under-word line jitter (consistent inline-block/line-height in annotation-spacing mode), and un-preloaded CC-CEDICT fallback trimming + seek-aware lookahead. Verified 20/20 JS tests, headless Chromium Reader open (52 words, 0 runtime exceptions), strict deep codesign, and 6/6 embedded production assets."
+  },
+  {
+    "revision": "b3e331e30a1a6a7dcfaa6f6b9e10bfdbe58645b9",
+    "sha256": "bdf7bd3cc7c9c47ca806ddc906895e219c4aef4c7cd25aa6ee6af919c5380206",
+    "executableModifiedAt": "2026-12-16T16:26:53.085Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-Dlzchla6.js",
+      "Settings-DMK9L3Ff.js",
+      "ChineseStudy-BGpfjGjH.js",
+      "index-8P6J8PHH.js",
+      "index-aympUC_g.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Eliminated preloaded dictionary flash on word click (WordPanel checks SQLite preloaded cache at 0ms delay with sel.before.length offset before gating instantDictGloss on cacheChecked; inlineTranslations checks offset+offsetless SQLite cache; suppressed legacy compactBrief flash under clicked words when inline/lantern translations are enabled), kept provisional dictionary fallback strictly sidebar-only in LanternWordPanel (never rendered or swapped under words), and prevented abrupt jumpToScrollToken snaps when playback crosses virtual chunk buffer edge during continuous listening. Verified 20/20 JS tests, headless Chromium Reader+WordPanel open (52 words, 0 runtime exceptions), strict deep codesign, and 6/6 embedded production assets."
   }
 ]
