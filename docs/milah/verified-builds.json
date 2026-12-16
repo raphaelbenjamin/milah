@@ -534,5 +534,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Implemented Pillars B–F (skipped A per user): off-lock cached Rust lesson_open tokenization + lightweight lesson_terms sync + narrow useSetting selector; Mandarin rolling audio lookahead pre-translation, Shift+R Sentence Shadow Loop (750ms repeat pause), and homophone chips in LanternWordPanel; wider align_chinese mid-sentence gap interpolation (<=16 missing / <=4.0s); instant dictionary fallback snapping into contextual AI in WordPanel + E Quick Sentence Gloss in LanternWordPanel; consolidated 5-group desktop Settings and collapsed ChatGPT per-feature routing with Google AI Pro Gemini credit hint. Strict deep codesign and 6/6 embedded production assets verified; 20 JS tests, 7 targeted Rust Chinese/pinyin tests, and 13 Rust media tests passed."
+  },
+  {
+    "revision": "bc141d64c380ad841cfefc8537faf6068a6798fd",
+    "sha256": "320c5382f69fa37ef5cc58b10819ad3236d9912b6be9acf97638811fade5cd3f",
+    "executableModifiedAt": "2026-12-16T14:37:26.960Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Reader-jUjpOSBI.js",
+      "Settings-BA-5wYcd.js",
+      "ChineseStudy-B4YkPNEl.js",
+      "index-Co6_FCFC.js",
+      "index-DiB6SqNl.css",
+      "pinyin.worker-818jGI1f.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Fixed blank-window Reader crash on lesson open caused by lanternHomophones useMemo being placed below Reader.tsx early loading return. Verified headless Chromium lesson open (52 words rendered, WordPanel click opened, 0 runtime exceptions), 20/20 JS tests, strict deep codesign, and 6/6 embedded production assets."
   }
 ]

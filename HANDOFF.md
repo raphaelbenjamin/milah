@@ -1,5 +1,10 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Fix Reader hook-order crash on lesson open
+Implementation `bc141d6` (based on `2af738f`). Moved `lanternHomophones` `useMemo` (and `lanternActive`) above `if (!lessonId)` / `if (!data || !lesson)` early returns in `src/views/reader/Reader.tsx` (previously triggered React `Rendered more hooks than during the previous render` when a lesson finished loading, blanking the window). Audited all 6 modified view files to confirm zero other hooks follow early returns.
+- **Checks:** `npm run build` (`tsc -b && vite build`) exited 0 (`built in 660ms`); `node --test scripts/{pinyin,reader-chunks,reader-dictionary,translation-cache}.test.mjs` → `20 pass, 0 fail`; headless Chromium smoke test on `dist/` verified lesson open (52 words rendered), WordPanel click open, and **0** `Runtime.exceptionThrown` errors.
+- **Packaged `bc141d6` (`112.04 MiB`):** `Milah.app` was already closed before packaging and left closed per non-interference protocol. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` succeeded. `codesign --verify --deep --strict --verbose=2` passed (ad hoc, no notarization); 6/6 embedded production assets verified (`Reader-jUjpOSBI.js`, `Settings-BA-5wYcd.js`, `ChineseStudy-B4YkPNEl.js`, `index-Co6_FCFC.js`, `index-DiB6SqNl.css`, `pinyin.worker-818jGI1f.js`), SHA-256 `320c5382f69fa37ef5cc58b10819ad3236d9912b6be9acf97638811fade5cd3f` (`2026-12-16T14:37:26.960Z`) recorded in `docs/milah/verified-builds.json`. Native visual verification reserved for the user.
+
 ## Speed, Mandarin audio tools, AI snap-in & 5-group Settings (Pillars B–F)
 Implementation `6440047` (based on `794acd9`; pillar A per-language profiles intentionally skipped per user).
 - **B — App-wide speed (`src-tauri/src/{state,lib,commands}.rs`, `src/lib/{api,mock,store}.ts`, `src/views/reader/Reader.tsx`):** Off-lock `spawn_blocking` tokenization with a 12-lesson LRU `token_cache` keyed by lesson ID + text fingerprint in `lesson_open`, lightweight `<1 ms` `lesson_terms(id)` for background sync refreshes instead of re-sending full lesson text/tokens, and narrow `useSetting(key)` Zustand selector.
