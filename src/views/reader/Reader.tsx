@@ -298,6 +298,7 @@ export function Reader() {
   const headerHeightRef = useRef(0);
   const topSpacerRef = useRef<HTMLDivElement | null>(null);
   const bottomSpacerRef = useRef<HTMLDivElement | null>(null);
+  const prevMountStartRef = useRef<number | null>(null);
   const pendingAnchorRef = useRef<{ token: number; viewportY: number; awaitPinyin?: boolean } | null>(null);
   const lastVisibleAnchorRef = useRef<{ token: number; viewportY: number } | null>(null);
   const beforeChunkPaint = useRef<(() => void) | null>(null);
@@ -770,6 +771,7 @@ export function Reader() {
 
   const syncVirtualWindowForScroll = useCallback((sc: HTMLDivElement) => {
     if (!virtualScroll || !scrollChunks.length) return;
+    if (pendingAnchorRef.current) return;
     const headerH = headerRef.current?.offsetHeight ?? headerHeightRef.current;
     headerHeightRef.current = headerH;
     const next = visibleChunkRange(offsetsRef.current, sc.scrollTop, sc.clientHeight, headerH);
@@ -779,9 +781,18 @@ export function Reader() {
       virtualWinRef.current = next;
       setVirtualWin(next);
     }
-    if (cursorNow.current >= 0) {
-      const cChunk = chunkIndexOfToken(scrollChunks, cursorNow.current);
-      const side = cChunk < next.visibleStart ? -1 : cChunk > next.visibleEnd ? 1 : 0;
+    const c = cursorNow.current;
+    if (c >= 0) {
+      let side = 0;
+      const el = pageRef.current?.querySelector<HTMLElement>(`[data-i="${c}"]`);
+      if (el) {
+        const sr = sc.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        side = r.bottom <= sr.top ? -1 : r.top >= sr.bottom ? 1 : 0;
+      } else {
+        const cChunk = chunkIndexOfToken(scrollChunks, c);
+        side = cChunk < next.visibleStart ? -1 : cChunk > next.visibleEnd ? 1 : 0;
+      }
       if (side !== lanternOutRef.current) {
         lanternOutRef.current = side;
         setLanternOut(side);
@@ -792,10 +803,52 @@ export function Reader() {
   const jumpToScrollToken = useCallback((tokenIndex: number, viewportY?: number, awaitPinyin = false) => {
     if (!virtualScroll || !scrollChunks.length) return;
     const sc = scrollRef.current;
+    const source = pageRef.current;
     const chunkIdx = chunkIndexOfToken(scrollChunks, tokenIndex);
     if (chunkIdx < 0) return;
+    cancelAnimationFrame(followFrame.current);
+    followFrame.current = 0;
+    cancelAnimationFrame(scrollRaf.current);
+    scrollRaf.current = 0;
+    window.clearTimeout(scrollTimer.current);
+
     const y = viewportY ?? (sc ? sc.clientHeight * READ_LINE : 200);
-    pendingAnchorRef.current = { token: tokenIndex, viewportY: y, awaitPinyin };
+    const idx = tokens[tokenIndex]?.w ? tokenIndex : tokens.findIndex((tk, i) => i >= tokenIndex && tk.w);
+    const resolvedIdx = idx >= 0 ? idx : tokenIndex;
+
+    // Fast path: target word is already mounted in the DOM — scroll directly to its exact pixel position.
+    const existing = sc && source ? source.querySelector<HTMLElement>(`[data-i="${resolvedIdx}"]`) : null;
+    const pinyinReadyNow = !awaitPinyin || review.readings[resolvedIdx] !== undefined;
+    if (sc && existing && pinyinReadyNow) {
+      pendingAnchorRef.current = null;
+      const scRect = sc.getBoundingClientRect();
+      const wordRect = existing.getBoundingClientRect();
+      const nextTop = Math.max(0, sc.scrollTop + wordRect.top - scRect.top - y);
+      ignoreScrollUntil.current = performance.now() + 260;
+      sc.scrollTop = nextTop;
+      programmaticScrollTop.current = sc.scrollTop;
+      lastVisibleAnchorRef.current = { token: resolvedIdx, viewportY: y };
+      lanternOutRef.current = 0;
+      setLanternOut(0);
+      // Ensure mount window surrounds chunkIdx without jumping away.
+      const cur = virtualWinRef.current;
+      if (chunkIdx < cur.mountStart + 1 || chunkIdx > cur.mountEnd - 1) {
+        const nextWin: VirtualWindow = {
+          visibleStart: chunkIdx,
+          visibleEnd: Math.min(scrollChunks.length - 1, chunkIdx + 1),
+          mountStart: Math.max(0, chunkIdx - 3),
+          mountEnd: Math.min(scrollChunks.length - 1, chunkIdx + 5),
+        };
+        virtualWinRef.current = nextWin;
+        setVirtualWin(nextWin);
+      }
+      return;
+    }
+
+    // Jump path: mount target window first WITHOUT scrolling to an unmeasured estimate (prevents blank flash).
+    // The measure useLayoutEffect settles sc.scrollTop onto the exact DOM element before the browser paints.
+    pendingAnchorRef.current = { token: resolvedIdx, viewportY: y, awaitPinyin };
+    ignoreScrollUntil.current = performance.now() + 320;
     const nextWin: VirtualWindow = {
       visibleStart: chunkIdx,
       visibleEnd: Math.min(scrollChunks.length - 1, chunkIdx + 1),
@@ -804,15 +857,7 @@ export function Reader() {
     };
     virtualWinRef.current = nextWin;
     setVirtualWin(nextWin);
-    if (sc) {
-      const headerH = headerRef.current?.offsetHeight ?? headerHeightRef.current;
-      headerHeightRef.current = headerH;
-      const est = Math.max(0, headerH + (offsetsRef.current[chunkIdx] ?? 0) - y);
-      programmaticScrollTop.current = est;
-      ignoreScrollUntil.current = performance.now() + 80;
-      sc.scrollTop = est;
-    }
-  }, [virtualScroll, scrollChunks]);
+  }, [virtualScroll, scrollChunks, tokens, review.readings]);
 
   const captureScrollAnchor = useCallback((): { token: number; viewportY: number } | null => {
     const sc = scrollRef.current;
@@ -854,6 +899,7 @@ export function Reader() {
 
   // Reset virtual window when switching lessons.
   useLayoutEffect(() => {
+    prevMountStartRef.current = null;
     if (!virtualScroll || !scrollChunks.length) return;
     const target = keepTok.current;
     const chunkIdx = chunkIndexOfToken(scrollChunks, target);
@@ -867,27 +913,22 @@ export function Reader() {
     setVirtualWin(nextWin);
   }, [lessonId, virtualScroll, scrollChunks]);
 
-  // Keep playback chunk mounted when following playback in virtual scroll mode.
+  // Keep playback chunk mounted and centered if playback scrubs outside the mounted window while following.
   useLayoutEffect(() => {
     if (!virtualScroll || !scrollChunks.length || cursor < 0 || scrollDetached.current || !follow || !mediaPlaying) return;
     const cIdx = chunkIndexOfToken(scrollChunks, cursor);
     if (cIdx < 0) return;
     const cur = virtualWinRef.current;
     if (cIdx < cur.mountStart + 1 || cIdx > cur.mountEnd - 1) {
-      const nextWin: VirtualWindow = {
-        visibleStart: cIdx,
-        visibleEnd: Math.min(scrollChunks.length - 1, cIdx + 1),
-        mountStart: Math.max(0, cIdx - 3),
-        mountEnd: Math.min(scrollChunks.length - 1, cIdx + 5),
-      };
-      virtualWinRef.current = nextWin;
-      setVirtualWin(nextWin);
+      jumpToScrollToken(cursor, (scrollRef.current?.clientHeight ?? 600) * 0.35, pinyinOnly);
     }
-  }, [virtualScroll, scrollChunks, cursor, follow, mediaPlaying]);
+  }, [virtualScroll, scrollChunks, cursor, follow, mediaPlaying, jumpToScrollToken, pinyinOnly]);
+
+  const waitingInitialPinyin = pinyinOnly && lang === "zh" && tokens.length > 0 && review.version === 0 && !review.status;
 
   // à l'ouverture : retour au mot où l'on s'était arrêté, signalé par un bref halo
   useLayoutEffect(() => {
-    if (!data || restoredFor.current === data.lesson.id) return;
+    if (!data || waitingInitialPinyin || restoredFor.current === data.lesson.id) return;
     // en mode pages, on attend les vraies pages et la page qui porte le mot
     if (paged && !chunkMode && !fittedOk) return;
     if (paged && pageOfToken(pages, keepTok.current) !== page) return;
@@ -906,7 +947,7 @@ export function Reader() {
     }
     // avec un média, la lanterne montre déjà l'endroit
     if (!(data.lesson.media_path && data.lesson.position > 0.5)) setResumeAt(a);
-  }, [data, pages, page, paged, fittedOk, chunkMode, virtualScroll, tokens.length, jumpToScrollToken, pinyinOnly]);
+  }, [data, waitingInitialPinyin, pages, page, paged, fittedOk, chunkMode, virtualScroll, tokens.length, jumpToScrollToken, pinyinOnly]);
   useEffect(() => {
     if (resumeAt < 0) return;
     const t = window.setTimeout(() => setResumeAt(-1), 2600);
@@ -963,19 +1004,21 @@ export function Reader() {
     layoutAnchor.current = null;
   }, [data, paged, chunkMode, virtualScroll, pages, page, tokens, measuredTokens, pinyinOnly, pinyinSyllableDots, scrollLayoutKey, fittedOk, relayout, lessonId, jumpToScrollToken]);
 
-  // Measure only the ~9 mounted scroll chunks, compensate above-viewport height deltas, and settle exact scroll anchor.
+  // Measure only the ~9 mounted scroll chunks, compensate ONLY newly prepended above-viewport chunks,
+  // and settle any pending exact scroll anchor synchronously before paint.
   useLayoutEffect(() => {
-    if (!virtualScroll || !scrollChunks.length) return;
+    if (!virtualScroll || !scrollChunks.length || waitingInitialPinyin) return;
     const sc = scrollRef.current;
     const source = pageRef.current;
     if (!sc || !source) return;
 
+    const prevMountStart = prevMountStartRef.current;
+    prevMountStartRef.current = mountStart;
+
     const headerH = headerRef.current?.offsetHeight ?? headerHeightRef.current;
     headerHeightRef.current = headerH;
     const heights = heightsRef.current;
-    const oldOffsets = offsetsRef.current;
-    const anchorLine = sc.scrollTop + sc.clientHeight * READ_LINE;
-    let deltaAbove = 0;
+    let deltaPrepended = 0;
     let changed = false;
 
     const hosts = source.querySelectorAll<HTMLElement>("[data-chunk]");
@@ -984,8 +1027,9 @@ export function Reader() {
       if (idx < 0 || idx >= heights.length) continue;
       const measured = host.offsetHeight;
       if (measured > 0 && Math.abs(measured - heights[idx]) > 0.5) {
-        if (!pendingAnchorRef.current && headerH + oldOffsets[idx] + heights[idx] <= anchorLine) {
-          deltaAbove += measured - heights[idx];
+        // Only chunks that just transitioned out of topSpacer into the DOM actually shift content below them.
+        if (!pendingAnchorRef.current && prevMountStart !== null && idx < prevMountStart) {
+          deltaPrepended += measured - heights[idx];
         }
         heights[idx] = measured;
         changed = true;
@@ -1001,11 +1045,11 @@ export function Reader() {
         const mountedEndH = nextOffsets[Math.min(scrollChunks.length, mountEnd + 1)] ?? totalH;
         bottomSpacerRef.current.style.height = `${Math.max(0, totalH - mountedEndH)}px`;
       }
-      if (!pendingAnchorRef.current && Math.abs(deltaAbove) > 0.5) {
-        const nextTop = Math.max(0, sc.scrollTop + deltaAbove);
-        programmaticScrollTop.current = nextTop;
-        ignoreScrollUntil.current = performance.now() + 60;
+      if (!pendingAnchorRef.current && Math.abs(deltaPrepended) > 0.5) {
+        const nextTop = Math.max(0, sc.scrollTop + deltaPrepended);
+        ignoreScrollUntil.current = performance.now() + 140;
         sc.scrollTop = nextTop;
+        programmaticScrollTop.current = sc.scrollTop;
       }
     }
 
@@ -1018,19 +1062,22 @@ export function Reader() {
         const wordRect = wordEl.getBoundingClientRect();
         const nextTop = Math.max(0, sc.scrollTop + wordRect.top - scRect.top - pending.viewportY);
         if (Math.abs(nextTop - sc.scrollTop) > 1) {
-          programmaticScrollTop.current = nextTop;
-          ignoreScrollUntil.current = performance.now() + 60;
+          ignoreScrollUntil.current = performance.now() + 260;
           sc.scrollTop = nextTop;
+          programmaticScrollTop.current = sc.scrollTop;
         }
         const pinyinReady = !pending.awaitPinyin || review.readings[idx] !== undefined;
         if (pinyinReady) {
           pendingAnchorRef.current = null;
           lastVisibleAnchorRef.current = { token: idx, viewportY: pending.viewportY };
-          syncVirtualWindowForScroll(sc);
+          if (idx === cursorNow.current) {
+            lanternOutRef.current = 0;
+            setLanternOut(0);
+          }
         }
       }
     }
-  }, [virtualScroll, scrollChunks, mountStart, mountEnd, scrollLayoutKey, review.version, relayout, tokens, syncVirtualWindowForScroll, review.readings]);
+  }, [virtualScroll, waitingInitialPinyin, scrollChunks, mountStart, mountEnd, scrollLayoutKey, review.version, relayout, tokens, review.readings]);
 
   useEffect(() => () => {
     cancelAnimationFrame(scrollRaf.current);
@@ -1059,6 +1106,25 @@ export function Reader() {
       scrolledRef.current = nowScrolled;
       setScrolled(nowScrolled);
     }
+    const isProgrammatic =
+      !!pendingAnchorRef.current ||
+      !!followFrame.current ||
+      performance.now() < ignoreScrollUntil.current ||
+      (programmaticScrollTop.current !== null && Math.abs(sc.scrollTop - programmaticScrollTop.current) <= 4);
+    if (isProgrammatic) {
+      if (programmaticScrollTop.current !== null && Math.abs(sc.scrollTop - programmaticScrollTop.current) <= 4) {
+        programmaticScrollTop.current = null;
+      }
+      // Still keep virtual window synced during smooth playback auto-follow (not during pending anchor jump).
+      if (virtualScroll && !pendingAnchorRef.current && followFrame.current && !scrollRaf.current) {
+        scrollRaf.current = requestAnimationFrame(() => {
+          scrollRaf.current = 0;
+          if (scrollRef.current === sc) syncVirtualWindowForScroll(sc);
+        });
+      }
+      return;
+    }
+    programmaticScrollTop.current = null;
     if (virtualScroll) {
       if (!scrollRaf.current) {
         scrollRaf.current = requestAnimationFrame(() => {
@@ -1067,12 +1133,6 @@ export function Reader() {
         });
       }
     }
-    if (programmaticScrollTop.current !== null && Math.abs(sc.scrollTop - programmaticScrollTop.current) <= 2) {
-      programmaticScrollTop.current = null;
-      return;
-    }
-    programmaticScrollTop.current = null;
-    if (performance.now() < ignoreScrollUntil.current) return;
     pendingAnchorRef.current = null;
     studyStartAtViewport.current = true;
     pendingStudyScroll.current = null;
@@ -1767,7 +1827,7 @@ export function Reader() {
   const lanternSeqRef = useRef(0);
   const lanternAheadCache = useRef(new Map<string, string>());
   const lanternAheadInFlight = useRef(false);
-  const lanternAheadHorizon = useRef(-1);
+  const lanternAheadRange = useRef({ start: -1, end: -1 });
   const retainLantern = useCallback((token: Token, translation: string) => {
     const clean = translation.trim();
     if (!clean) return;
@@ -1801,7 +1861,7 @@ export function Reader() {
   }, []);
   useEffect(() => {
     lanternAheadCache.current.clear();
-    lanternAheadHorizon.current = -1;
+    lanternAheadRange.current = { start: -1, end: -1 };
     lanternAheadInFlight.current = false;
     setLanternSentenceOpen(false);
     setLanternPins({});
@@ -1809,14 +1869,15 @@ export function Reader() {
   }, [lessonId, lanternTranslate]);
 
   // Rolling audio lookahead pre-translation for Translate-with-lantern: silently keeps the next ~120
-  // New/Learning words ahead of playback ready in memory for 0ms contextual glosses.
+  // New/Learning words ahead of playback ready in memory for 0ms contextual glosses (also re-arms on seek).
   useEffect(() => {
     if (!lanternTranslate || !mediaPlaying || translationEngine !== "chatgpt" || !lesson || lesson.id !== lessonId || cursor < 0) return;
-    if (lanternAheadInFlight.current || cursor + 40 < lanternAheadHorizon.current) return;
+    const r = lanternAheadRange.current;
+    if (lanternAheadInFlight.current || (cursor >= r.start && cursor + 40 < r.end)) return;
     const end = Math.min(tokens.length, cursor + 360);
     const targetsMap = collectPreloadTargets(lesson.text, tokens, cursor, end, termsRef.current, true, lanternAheadCache.current);
     const entries = [...targetsMap.entries()].slice(0, 120);
-    lanternAheadHorizon.current = end;
+    lanternAheadRange.current = { start: cursor, end };
     if (!entries.length) return;
     let alive = true;
     lanternAheadInFlight.current = true;
@@ -1865,14 +1926,15 @@ export function Reader() {
       reading: reading && reading !== word ? reading : undefined,
       immediateMeaning: prepared,
       savedMeaning: saved,
-      fallbackMeaning: zhAnn?.gloss,
+      fallbackMeaning: zhAnn?.gloss ? shortChineseGloss(zhAnn.gloss) : undefined,
       cached: async () =>
         (await readPreloadedWord(lang, word, sentence, offset))
         ?? (await readPreloadedWord(lang, word, sentence, undefined))
         ?? (localOnly ? undefined : await api().aiWord(lang, word, sentence, () => {}, true, { cachedOnly: true, shortGloss: true })),
       dictionary: async () => {
         const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
-        return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
+        const raw = dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
+        return raw ? (lang === "zh" ? shortChineseGloss(raw) : raw.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split(/[;\n]/)[0].trim()) : undefined;
       },
       translate: () => requestWordPreload(lang, word, sentence, options),
       onReveal: (meaning) => retainLantern(token, meaning),
@@ -2331,10 +2393,11 @@ export function Reader() {
     if (target !== undefined) {
       window.clearTimeout(scrollTimer.current);
       cancelAnimationFrame(followFrame.current);
-      ignoreScrollUntil.current = now + 120;
+      ignoreScrollUntil.current = now + 260;
       if (reducedMotion) {
         followFrame.current = 0;
         scroller.scrollTo({ top: target, behavior: "instant" });
+        programmaticScrollTop.current = scroller.scrollTop;
       } else {
         // Own every frame so WebKit has no native smooth scroll left to finish after takeover.
         const initial = scroller.scrollTop;
@@ -2343,14 +2406,17 @@ export function Reader() {
           if (scrollDetached.current || scrollRef.current !== scroller) return;
           const progress = Math.min(1, (time - now) / 340);
           const eased = 1 - (1 - progress) ** 3;
-          ignoreScrollUntil.current = performance.now() + 120;
+          ignoreScrollUntil.current = performance.now() + 260;
           scroller.scrollTo({ top: initial + (target - initial) * eased, behavior: "instant" });
+          programmaticScrollTop.current = scroller.scrollTop;
           if (progress < 1) followFrame.current = requestAnimationFrame(advance);
         };
         followFrame.current = requestAnimationFrame(advance);
       }
     }
-    setLanternOut(target === undefined ? lanternSide() : 0);
+    const nextSide = target === undefined ? lanternSide() : 0;
+    lanternOutRef.current = nextSide;
+    setLanternOut(nextSide);
   }, [cursor, cursorChunk, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
     mediaPlaying, follow, reducedMotion, studyClass, pinyinOnly, pinyinSyllableDots, measuredTokens, readLang]);
 
@@ -2434,7 +2500,12 @@ export function Reader() {
     const turned = paged && p !== pageNow.current;
     if (turned) goPage(p);
     else if (!paged) setPage(p);
+    cancelAnimationFrame(followFrame.current);
+    followFrame.current = 0;
+    window.clearTimeout(scrollTimer.current);
     setScrollDetached(false);
+    lanternOutRef.current = 0;
+    setLanternOut(0);
     if (!follow) void setSetting("auto_turn", "1").catch((error) => toast(errorText(error), "error"));
     keepTok.current = c;
     anchorRef.current.want = c;
@@ -2492,7 +2563,7 @@ export function Reader() {
     );
   }
 
-  if (!data || !lesson) {
+  if (!data || !lesson || waitingInitialPinyin) {
     return (
       <div className={`reader ${look.className}`} style={look.style}>
         <div className="reader-col">

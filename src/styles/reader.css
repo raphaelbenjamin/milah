@@ -289,6 +289,7 @@
 .page .has-inline-translation {
   position: relative;
 }
+.page.annotation-spacing:not(.zh-study) .w,
 .page:not(.zh-study) .w.has-inline-translation {
   display: inline-block;
   line-height: 1.24;
