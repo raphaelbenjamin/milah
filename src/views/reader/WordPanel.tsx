@@ -593,6 +593,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
     </div>
   );
 
+  const instantDictGloss = !meaning && aiState === "loading" ? dict?.entries[0]?.glosses.find(Boolean) : undefined;
   return (
     <div className="wp-pane" aria-label={t("Détail du mot", "Word details")}>
       <div ref={scroll} key={rootScope} className="wp-scroll wp-lookup">
@@ -609,7 +610,14 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
               {t(`Transcription probable : ${pinyinCorrection}`, `Likely transcription: ${pinyinCorrection}`)}
             </p>
           )}
-          {meaning ? <p className={`wp-ai${aiState === "stream" ? " stream" : ""}`} dir="auto">{meaning}</p> : translationFeedback}
+          {meaning ? (
+            <p className={`wp-ai${aiState === "stream" ? " stream" : ""}`} dir="auto">{meaning}</p>
+          ) : instantDictGloss ? (
+            <div className="wp-ai-snap">
+              <p className="wp-ai wp-ai-dict" dir="auto">{instantDictGloss}</p>
+              <span className="wp-ai-refining" role="status">{t("Dictionnaire · affinage IA…", "Dictionary · refining with AI…")}</span>
+            </div>
+          ) : translationFeedback}
 
           {(!sel.isPhrase || term) && (
             <WordStatus status={term?.status ?? 0} onChange={(status) => onStatus(sel.key, status, meaning, sentence)} />

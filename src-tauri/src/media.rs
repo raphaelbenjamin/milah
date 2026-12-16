@@ -1022,9 +1022,9 @@ fn align_chinese(tokens: &[text::Token], words: &[WWord]) -> (String, f64) {
         let [(left, a), (right, b)] = [window[0], window[1]];
         let missing = right - left - 1;
         let gap = spans[b].0 - spans[a].1;
-        // A small mismatch inside speech is usually a recognition error. Long
-        // gaps and unmatched ends cannot be placed reliably.
-        if missing == 0 || missing > 6 || gap <= 0.0 || gap > 1.2 || b - a > 8 { continue; }
+        // Interpolate across missed characters inside an aligned sentence span so
+        // fast Mandarin phrases don't freeze the lantern mid-sentence.
+        if missing == 0 || missing > 16 || gap <= 0.0 || gap > 4.0 || b - a > 20 { continue; }
         let step = gap / missing as f64;
         for i in 0..missing {
             chars[left + 1 + i] = Some((spans[a].1 + i as f64 * step, spans[a].1 + (i + 1) as f64 * step));

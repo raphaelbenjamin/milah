@@ -34,7 +34,7 @@ import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreferences, tutorSettingsKey, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
+import { pageWordKey, collectPreloadTargets, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreferences, tutorSettingsKey, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
@@ -359,7 +359,7 @@ export function Reader() {
     };
   }, [lessonId, toast, go]);
 
-  // Live refresh of vocabulary statuses when background mobile/iCloud sync merges updates
+  // Live refresh of vocabulary statuses when background mobile/iCloud sync merges updates (<1ms, no re-tokenization).
   const libraryVersion = useApp((s) => s.libraryVersion);
   const lastSeenLibVer = useRef(libraryVersion);
   useEffect(() => {
@@ -368,16 +368,16 @@ export function Reader() {
     if (lessonId === null) return;
     let alive = true;
     void api()
-      .lessonOpen(lessonId)
-      .then((d) => {
+      .lessonTerms(lessonId)
+      .then((updated) => {
         if (!alive) return;
-        setTerms(d.terms);
+        setTerms(updated);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [libraryVersion, lessonId]);
+  }, [libraryVersion, lessonId, setTerms]);
 
   const lesson = data?.lesson;
   const tokens = useMemo(() => data?.tokens ?? [], [data]);
@@ -1761,6 +1761,45 @@ export function Reader() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [data, need]);
+  const [lanternSentenceOpen, setLanternSentenceOpen] = useState(false);
+  const lanternAheadCache = useRef(new Map<string, string>());
+  const lanternAheadInFlight = useRef(false);
+  const lanternAheadHorizon = useRef(-1);
+  useEffect(() => {
+    lanternAheadCache.current.clear();
+    lanternAheadHorizon.current = -1;
+    lanternAheadInFlight.current = false;
+    setLanternSentenceOpen(false);
+  }, [lessonId]);
+
+  // Rolling audio lookahead pre-translation for Translate-with-lantern: silently keeps the next ~120
+  // New/Learning words ahead of playback ready in memory for 0ms contextual glosses.
+  useEffect(() => {
+    if (!lanternTranslate || !mediaPlaying || translationEngine !== "chatgpt" || !lesson || lesson.id !== lessonId || cursor < 0) return;
+    if (lanternAheadInFlight.current || cursor + 40 < lanternAheadHorizon.current) return;
+    const end = Math.min(tokens.length, cursor + 360);
+    const targetsMap = collectPreloadTargets(lesson.text, tokens, cursor, end, termsRef.current, true, lanternAheadCache.current);
+    const entries = [...targetsMap.entries()].slice(0, 120);
+    lanternAheadHorizon.current = end;
+    if (!entries.length) return;
+    let alive = true;
+    lanternAheadInFlight.current = true;
+    void api()
+      .preloadWordBatch(lang, entries.map(([, target]) => target))
+      .then((results) => {
+        if (!alive) return;
+        for (let i = 0; i < entries.length; i++) {
+          const gloss = results[i]?.translation?.trim();
+          if (gloss) lanternAheadCache.current.set(entries[i][0], gloss);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        lanternAheadInFlight.current = false;
+      });
+    return () => { alive = false; };
+  }, [lanternTranslate, mediaPlaying, translationEngine, lesson, lessonId, cursor, tokens, lang]);
+
   // Automatically translate New & Learning words as the lantern moves over them (0ms sync hits first).
   const lanternInspect = lanternSync.inspect;
   useEffect(() => {
@@ -1775,7 +1814,8 @@ export function Reader() {
     const localOnly = translationEngine === "chatgpt";
     const options = { localOnly, batchOffset: localOnly ? offset : undefined, shortGloss: true };
     const saved = termsRef.current[token.k]?.translation;
-    const prepared = translations.answers[pageWordKey(word, sentence, offset)]?.translation;
+    const pKey = pageWordKey(word, sentence, offset);
+    const prepared = translations.answers[pKey]?.translation || lanternAheadCache.current.get(pKey);
     const zhAnn = lang === "zh" ? annotations[token.t] : undefined;
     const readingObj = lang === "zh" ? review.readings[cursor] : undefined;
     const reading = readingObj
@@ -1840,6 +1880,20 @@ export function Reader() {
     const clip = bounds && player?.phraseTime(...bounds);
     if (clip) player?.replayPhrase(clip.start, clip.end);
     else toast(t("Aucun audio minuté ici.", "No timed audio here."));
+  };
+  const toggleShadowSentence = () => {
+    const player = playerRef.current;
+    const selected = rangeRef.current;
+    const i = !player?.isPlaying() && selected ? selected.a : cursor >= 0 ? cursor :
+      tokens.findIndex((token, index) => index >= pr.start && token.w);
+    const bounds = i >= 0 ? sentenceBounds(tokens, i) : null;
+    const clip = bounds && player?.phraseTime(bounds[0], bounds[1], true);
+    if (clip) {
+      const started = player?.toggleShadowLoop(clip.start, clip.end);
+      toast(started ? t("Boucle de phrase activée (Maj+R pour arrêter)", "Sentence shadow loop on (Shift+R to stop)") : t("Boucle arrêtée", "Shadow loop off"), "light");
+    } else {
+      toast(t("Aucun audio minuté ici.", "No timed audio here."));
+    }
   };
   const navigateStudyWords = (key: "w" | "a" | "s" | "d") => {
     if (lesson?.id !== lessonId) return;
@@ -1907,9 +1961,17 @@ export function Reader() {
       if ((e.key === " " || e.key === "Enter") &&
           t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button, .reader-timeline button, .reader-timeline summary, .timeline-margin-marker")) return;
       if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || pageQuiz || complete || lookOpen || adding) return;
-      if (e.key.toLowerCase() === "r" && !e.altKey && !e.shiftKey && lesson?.media_path) {
+      if (e.key.toLowerCase() === "r" && !e.altKey && lesson?.media_path) {
         e.preventDefault();
-        if (!e.repeat) replayCurrentPhrase();
+        if (!e.repeat) {
+          if (e.shiftKey) toggleShadowSentence();
+          else replayCurrentPhrase();
+        }
+        return;
+      }
+      if (e.key.toLowerCase() === "e" && !e.altKey && !e.shiftKey && lanternTranslate && lanternSync.active && !rangeRef.current) {
+        e.preventDefault();
+        if (!e.repeat) setLanternSentenceOpen((v) => !v);
         return;
       }
       if (e.key.toLowerCase() === "h" && !e.altKey && !e.shiftKey) {
@@ -2686,6 +2748,21 @@ ${question}` : question);
       focus();
     });
   };
+  const lanternHomophones = useMemo(() => {
+    if (!lanternActive || lang !== "zh" || !lanternActive.reading) return undefined;
+    const norm = lanternActive.reading.replace(/·/g, "").toLowerCase();
+    if (!norm) return undefined;
+    const found: { word: string; gloss?: string }[] = [];
+    for (const [w, ann] of Object.entries(annotations)) {
+      if (w === lanternActive.word) continue;
+      if (ann.pinyin.replace(/\s+/g, "").toLowerCase() === norm) {
+        found.push({ word: w, gloss: shortChineseGloss(ann.gloss || terms[w]?.translation || "") || undefined });
+        if (found.length >= 2) break;
+      }
+    }
+    return found.length ? found : undefined;
+  }, [lanternActive, lang, annotations, terms]);
+
   const passiveWordPanel = hoverPreview && aside === "word" && hoverIndex !== selection?.tokenIndex
     ? <HoverTranslationPanel word={hoverPreview.target.word} lang={lang} meaning={hoverPreview.meaning} pending={hoverPreview.pending} />
     : lanternActive && aside === "word" && !selection && !floating
@@ -2698,6 +2775,9 @@ ${question}` : question);
           meaning={lanternActive.meaning}
           pending={lanternActive.pending}
           status={statusOf(lanternActive.key)}
+          homophones={lanternHomophones}
+          sentenceOpen={lanternSentenceOpen}
+          onToggleSentence={() => setLanternSentenceOpen((v) => !v)}
           onStatus={(next) => setStatus(
             lanternActive.key,
             next,

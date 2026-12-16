@@ -198,7 +198,7 @@ const requestLocalPreload = (lang: LangCode, word: string, sentence: string) =>
 const requestChatGptPreload = (lang: LangCode, targets: Target[]) => api().preloadWordBatch(lang, targets);
 
 export function collectPreloadTargets(text: string, tokens: Token[], start: number, end: number,
-  terms: Record<string, Term>, translation: boolean, cached?: ReadonlySet<string>, learningOnly = false) {
+  terms: Record<string, Term>, translation: boolean, cached?: { has(key: string): boolean }, learningOnly = false) {
   const targets = new Map<string, Target>();
   let sentence = "";
   let sentenceEnd = start;

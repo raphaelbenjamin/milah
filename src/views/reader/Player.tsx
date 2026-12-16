@@ -18,6 +18,8 @@ import type { Lesson, Resynced, Token, VoicedLesson } from "../../lib/types";
 export interface PlayerHandle {
   phraseTime(a: number, b: number, full?: boolean): { start: number; end: number } | null;
   replayPhrase(start: number, end: number): void;
+  toggleShadowLoop(start: number, end: number): boolean;
+  stopShadowLoop(): void;
   toggle(): void;
   playFrom(tokenIndex: number): void;
   pause(): void;
@@ -190,6 +192,15 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const replayEnd = useRef<number | null>(null);
+  const shadowLoopRef = useRef<{ start: number; end: number } | null>(null);
+  const shadowTimerRef = useRef(0);
+  const [shadowLooping, setShadowLooping] = useState(false);
+  const clearShadowLoop = useCallback(() => {
+    window.clearTimeout(shadowTimerRef.current);
+    shadowTimerRef.current = 0;
+    shadowLoopRef.current = null;
+    setShadowLooping(false);
+  }, []);
   const master = (): HTMLMediaElement | null => (single ? videoRef.current : audioRef.current);
   // image seule et fermée : elle ne suit plus le son (une vidéo qui porte le son, elle, continue)
   const idle = dual && !!videoOff;
@@ -409,7 +420,22 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       const el = single ? videoRef.current : audioRef.current;
       if (el) {
         const t = el.currentTime;
-        if (replayEnd.current !== null && t >= replayEnd.current) {
+        if (shadowLoopRef.current && t >= shadowLoopRef.current.end) {
+          const loop = shadowLoopRef.current;
+          el.pause();
+          if (dual) videoRef.current?.pause();
+          window.clearTimeout(shadowTimerRef.current);
+          // 750ms shadow pause so the learner can speak the sentence aloud before it repeats.
+          shadowTimerRef.current = window.setTimeout(() => {
+            if (!shadowLoopRef.current || shadowLoopRef.current !== loop) return;
+            const m = master();
+            if (!m) return;
+            m.currentTime = Math.max(0, loop.start);
+            if (dual && videoRef.current) videoRef.current.currentTime = m.currentTime;
+            void m.play().catch(() => {});
+            if (dual && !idleRef.current) void videoRef.current?.play().catch(() => {});
+          }, 750);
+        } else if (replayEnd.current !== null && t >= replayEnd.current) {
           replayEnd.current = null;
           el.pause();
         }
@@ -467,6 +493,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     () => () => {
       if (listenSecs.current > 0) void api().activityAdd(lesson.lang, 0, listenSecs.current);
       window.clearTimeout(nextSpeech.current);
+      window.clearTimeout(shadowTimerRef.current);
       speakRef.current?.stop();
     },
     [lesson.lang],
@@ -486,6 +513,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     (start: number) => {
       if (!canSpeak) return false;
       window.clearTimeout(nextSpeech.current);
+      window.clearTimeout(shadowTimerRef.current);
       speakRef.current?.stop();
       // le mot touché se tait : la leçon reprend la parole
       stopPronunciation();
@@ -556,6 +584,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       const m = master();
       if (!m) return;
       replayEnd.current = null;
+      clearShadowLoop();
       pausedMediaAt.current = null;
       m.currentTime = Math.max(0, t);
       if (dual && videoRef.current) videoRef.current.currentTime = m.currentTime;
@@ -594,6 +623,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   };
   const pauseMedia = () => {
     replayEnd.current = null;
+    clearShadowLoop();
     const m = master();
     if (m && !m.paused && !m.ended) {
       pausedMediaAt.current = m.currentTime;
@@ -645,6 +675,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     }
     if (playing) {
       window.clearTimeout(nextSpeech.current);
+      window.clearTimeout(shadowTimerRef.current);
       speakRef.current?.stop();
       setPlaying(false);
       markPause();
@@ -683,6 +714,19 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         replayEnd.current = end;
         playMedia(true);
       },
+      toggleShadowLoop(start, end) {
+        if (shadowLoopRef.current) {
+          clearShadowLoop();
+          return false;
+        }
+        if (!master() || end <= start) return false;
+        seekTo(start);
+        shadowLoopRef.current = { start, end };
+        setShadowLooping(true);
+        playMedia(true);
+        return true;
+      },
+      stopShadowLoop: clearShadowLoop,
       playFrom(i: number) {
         if (hasMedia) {
           seekToToken(i);
@@ -868,6 +912,16 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
                   title="+15s"
                 >
                   <RotateCw size={15} strokeWidth={1.6} />
+                </button>
+              )}
+              {hasMedia && shadowLooping && (
+                <button
+                  type="button"
+                  className="btn sm soft player-shadow-loop"
+                  onClick={clearShadowLoop}
+                  title={t("Arrêter la boucle de phrase (Maj+R)", "Stop sentence shadow loop (Shift+R)")}
+                >
+                  {t("Boucle", "Loop")} ×
                 </button>
               )}
               {hasMedia && <span className="time num">{formatDuration(time)}</span>}

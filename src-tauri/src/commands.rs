@@ -163,15 +163,41 @@ pub struct OpenedLesson {
     terms: HashMap<String, db::Term>,
 }
 
+fn text_fingerprint(lang: &str, text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    lang.hash(&mut h);
+    text.hash(&mut h);
+    h.finish()
+}
+
+async fn cached_tokens(state: &AppState, id: i64, lang: String, text: String) -> Arc<Vec<text::Token>> {
+    let fp = text_fingerprint(&lang, &text);
+    if let Some((cached_fp, tokens)) = state.token_cache.lock().get(&id) {
+        if *cached_fp == fp {
+            return Arc::clone(tokens);
+        }
+    }
+    let tokens = tokio::task::spawn_blocking(move || Arc::new(text::tokenize(&text, &lang)))
+        .await
+        .unwrap_or_else(|_| Arc::new(Vec::new()));
+    let mut cache = state.token_cache.lock();
+    if cache.len() >= 12 && !cache.contains_key(&id) {
+        if let Some(&evict) = cache.keys().next() {
+            cache.remove(&evict);
+        }
+    }
+    cache.insert(id, (fp, Arc::clone(&tokens)));
+    tokens
+}
+
 #[tauri::command]
 pub async fn lesson_open(app: tauri::AppHandle, state: State<'_, AppState>, id: i64, background: Option<bool>) -> R<OpenedLesson> {
-    let conn = state.db.lock();
-    let lesson = db::lesson_get(&conn, id).map_err(err)?;
-    let tokens = text::tokenize(&lesson.text, &lesson.lang);
-    let keys: Vec<String> = tokens.iter().filter(|t| t.w).map(|t| t.k.clone()).collect();
-    let terms = db::terms_for_keys(&conn, &lesson.lang, &keys).map_err(err)?;
+    let lesson = db::lesson_get(&state.db.lock(), id).map_err(err)?;
     let lang = lesson.lang.clone();
-    drop(conn);
+    let tokens = cached_tokens(&state, id, lang.clone(), lesson.text.clone()).await;
+    let keys: Vec<String> = tokens.iter().filter(|t| t.w).map(|t| t.k.clone()).collect();
+    let terms = db::terms_for_keys(&state.db.lock(), &lang, &keys).map_err(err)?;
     // prépare le dictionnaire en arrière-plan (ou le télécharge)
     if !background.unwrap_or(false) {
         if state.dicts.available(&lang) {
@@ -180,7 +206,20 @@ pub async fn lesson_open(app: tauri::AppHandle, state: State<'_, AppState>, id: 
             fetch_dict(&app, &lang);
         }
     }
-    Ok(OpenedLesson { lesson, tokens, terms })
+    Ok(OpenedLesson { lesson, tokens: (*tokens).clone(), terms })
+}
+
+/// Lightweight vocabulary refresh for background sync (avoids re-sending or re-tokenizing lesson text).
+#[tauri::command]
+pub async fn lesson_terms(state: State<'_, AppState>, id: i64) -> R<HashMap<String, db::Term>> {
+    let (lang, text) = {
+        let conn = state.db.lock();
+        let lesson = db::lesson_get(&conn, id).map_err(err)?;
+        (lesson.lang, lesson.text)
+    };
+    let tokens = cached_tokens(&state, id, lang.clone(), text).await;
+    let keys: Vec<String> = tokens.iter().filter(|t| t.w).map(|t| t.k.clone()).collect();
+    db::terms_for_keys(&state.db.lock(), &lang, &keys).map_err(err)
 }
 
 #[tauri::command]

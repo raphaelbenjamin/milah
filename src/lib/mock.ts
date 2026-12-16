@@ -545,6 +545,7 @@ export function createMockApi(): Api {
         .sort((a, b) => (b.opened_at ?? b.created_at) - (a.opened_at ?? a.created_at));
     },
     async lessonAudioSource(id) { return (await this.lessonOpen(id)).lesson.media_path; },
+    async lessonTerms(id) { return (await this.lessonOpen(id, true)).terms; },
     async lessonOpen(id, background) {
       const l = db.lessons.find((x) => x.id === id);
       if (!l) throw t("Leçon introuvable", "Lesson not found");

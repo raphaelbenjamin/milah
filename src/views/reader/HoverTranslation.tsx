@@ -1,11 +1,15 @@
+import { useEffect, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { MilahIconButton } from "../../components/milah";
+import { api, errorText } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
 import { displayText } from "../../lib/tokenize";
 import type { LangCode } from "../../lib/types";
 import { cachedExplanationMemory } from "./pagePreload";
+
+const sentenceGlossCache = new Map<string, string>();
 
 export function HoverTranslationPanel({ word, lang, meaning, pending }: {
   word: string; lang: LangCode; meaning?: string; pending: boolean;
@@ -28,6 +32,11 @@ export function HoverTranslationPanel({ word, lang, meaning, pending }: {
   );
 }
 
+export interface LanternHomophone {
+  word: string;
+  gloss?: string;
+}
+
 export function LanternWordPanel({
   word,
   lang,
@@ -37,6 +46,9 @@ export function LanternWordPanel({
   meaning,
   pending,
   status,
+  homophones,
+  sentenceOpen,
+  onToggleSentence,
   onStatus,
   onInspect,
 }: {
@@ -48,6 +60,9 @@ export function LanternWordPanel({
   meaning?: string;
   pending: boolean;
   status: number;
+  homophones?: LanternHomophone[];
+  sentenceOpen: boolean;
+  onToggleSentence(): void;
   onStatus(next: 0 | 1 | 4): void;
   onInspect(): void;
 }) {
@@ -58,10 +73,55 @@ export function LanternWordPanel({
   const isLearning = status >= 1 && status <= 3;
   const isKnown = status === 4;
   const zHint = isNew
-    ? t("Z : marquer en apprentissage", "Press Z to mark Learning")
+    ? t("marquer en apprentissage", "mark Learning")
     : isLearning
-      ? t("Z : marquer comme connu", "Press Z to mark Known")
-      : t("Z : remettre en apprentissage", "Press Z to switch back to Learning");
+      ? t("marquer comme connu", "mark Known")
+      : t("remettre en apprentissage", "switch back to Learning");
+
+  const sentKey = `${lang}\u001f${sentence.trim()}`;
+  const [sentGloss, setSentGloss] = useState<string>(() => sentenceGlossCache.get(sentKey) ?? "");
+  const [sentBusy, setSentBusy] = useState(false);
+  const [sentErr, setSentErr] = useState("");
+
+  useEffect(() => {
+    setSentErr("");
+    if (!sentenceOpen || !sentence.trim()) return;
+    const hit = sentenceGlossCache.get(sentKey);
+    if (hit) {
+      setSentGloss(hit);
+      setSentBusy(false);
+      return;
+    }
+    let alive = true;
+    let acc = "";
+    setSentGloss("");
+    setSentBusy(true);
+    void api()
+      .aiSentence(lang, sentence, (chunk) => {
+        if (!alive) return;
+        acc += chunk;
+        setSentGloss(acc);
+      })
+      .then((res) => {
+        if (!alive) return;
+        const text = (res || acc).trim();
+        if (text) {
+          sentenceGlossCache.set(sentKey, text);
+          if (sentenceGlossCache.size > 256) {
+            const oldest = sentenceGlossCache.keys().next().value;
+            if (oldest !== undefined) sentenceGlossCache.delete(oldest);
+          }
+          setSentGloss(text);
+        }
+      })
+      .catch((e) => {
+        if (alive) setSentErr(errorText(e));
+      })
+      .finally(() => {
+        if (alive) setSentBusy(false);
+      });
+    return () => { alive = false; };
+  }, [sentenceOpen, sentKey, lang, sentence]);
 
   return (
     <div className="wp-pane lantern-word-pane" aria-label={t("Mot suivi par la lanterne", "Lantern word")}>
@@ -114,13 +174,45 @@ export function LanternWordPanel({
             <kbd>Z</kbd> {zHint}
           </p>
 
+          {homophones && homophones.length > 0 && (
+            <div className="lantern-homophones">
+              <span>{t("Même son :", "Same sound:")}</span>
+              {homophones.map((h) => (
+                <span key={h.word} className="lantern-homophone-chip" lang={lang}>
+                  <strong>{h.word}</strong>{h.gloss ? ` · ${h.gloss}` : ""}
+                </span>
+              ))}
+            </div>
+          )}
+
           {cachedNote?.usage && (
             <p className="wp-explanation-usage" dir="auto">{cachedNote.usage}</p>
           )}
 
+          {sentenceOpen && (
+            <div className="lantern-sentence-gloss">
+              <div className="lantern-sentence-head">
+                <span>{t("Phrase", "Sentence")}</span>
+                <button type="button" className="icon-btn" onClick={onToggleSentence} aria-label={t("Fermer", "Close")}>
+                  <Icon name="close" size={13} />
+                </button>
+              </div>
+              {sentGloss ? (
+                <p dir="auto">{sentGloss}</p>
+              ) : sentErr ? (
+                <p className="muted">{sentErr}</p>
+              ) : (
+                <p className="muted" role="status">{sentBusy ? t("Traduction de la phrase…", "Translating sentence…") : "…"}</p>
+              )}
+            </div>
+          )}
+
           <div className="lantern-pane-footer">
+            <button type="button" className="btn sm soft" onClick={onToggleSentence} title={t("Traduire la phrase (E)", "Quick sentence meaning (E)")}>
+              {sentenceOpen ? t("Masquer phrase", "Hide sentence") : t("Phrase (E)", "Sentence (E)")}
+            </button>
             <button type="button" className="btn sm soft" onClick={onInspect}>
-              {t("Détails du mot", "Full word details")}
+              {t("Détails", "Full details")}
             </button>
           </div>
         </div>

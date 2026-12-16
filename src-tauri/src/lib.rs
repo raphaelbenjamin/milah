@@ -320,6 +320,7 @@ pub fn run() {
                 levels: Mutex::new(HashMap::new()),
                 codecs: Mutex::new(Vec::new()),
                 glass_backend: Mutex::new(glass_backend),
+                token_cache: Mutex::new(HashMap::new()),
             });
             // barre des menus (construite par l'interface, lib/menu.ts) : l'élément choisi lui
             // revient par son identifiant ; les actions JavaScript des éléments de sous-menus
@@ -344,6 +345,7 @@ pub fn run() {
             commands::settings_set,
             commands::lessons_list,
             commands::lesson_open,
+            commands::lesson_terms,
             commands::lesson_audio_source,
             commands::lesson_create,
             commands::lesson_update,

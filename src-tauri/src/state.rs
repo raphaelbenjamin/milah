@@ -33,4 +33,7 @@ pub struct AppState {
     pub codecs: Mutex<Vec<String>>,
     /// active macOS window glass backend ("liquid-glass", "vibrancy-sidebar", "none")
     pub glass_backend: Mutex<String>,
+    /// in-memory token cache keyed by lesson_id -> (text_fingerprint, tokens) so reopening
+    /// long podcasts skips Jieba/UAX29 re-tokenization and never stalls SQLite
+    pub token_cache: Mutex<HashMap<i64, (u64, Arc<Vec<crate::text::Token>>)>>,
 }

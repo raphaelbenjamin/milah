@@ -204,7 +204,7 @@ function useOnlineControls(p: OnlineProvider) {
               {hostOf(p.keyUrl)} <Icon name="external" size={12} stroke={2} />
             </a>
             {p.id === "gemini"
-              ? t(". C'est la même clé que pour les podcasts ; elle reste sur ce Mac.", ". It's the same key as for podcasts; it stays on this Mac.")
+              ? t(". Comprend les crédits mensuels Gemini API de Google AI Pro dans AI Studio ; même clé que pour les podcasts, gardée sur ce Mac.", ". Google AI Pro plans include monthly Gemini API credits in AI Studio; shares the key with Podcasts and stays on this Mac.")
               : t(". Elle reste sur ce Mac, jamais dans la sauvegarde.", ". It stays on this Mac, never in the backup.")}
           </>
         ) : (
@@ -553,43 +553,45 @@ function OnlineFeatureSettings() {
         </div>
       </section>
 
-      <section className="set-section">
-        <h3>{t("IA par fonction", "AI by feature")}</h3>
-        <p>
-          Choose whether each feature uses your connected ChatGPT plan, another online provider, or a downloaded local model on this Mac.
-        </p>
-        <div className="set-card">
-          <div className="set-row ai-route ai-feature-row">
-            <span className="grow">
-              <strong>Pinyin review</strong>
-              <span>Check Mandarin readings and English meanings when you request a lesson review in Aa › Study.</span>
-            </span>
-            <div className="ai-feature-controls">
-              {chatgpt.modelControl("online_model_chatgpt_pinyin", "Pinyin review model")}
-            </div>
-          </div>
-          {roles.map(({ key, modelKey, title, description, value, remote, label }) => (
-            <div className="set-row ai-route ai-feature-row" key={key}>
+      <details className="model-details" open={!allUsingChatGpt}>
+        <summary>{t("Routage et modèles par fonction", "Per-feature routing & models")}{allUsingChatGpt ? " · All on ChatGPT" : ""}</summary>
+        <section className="set-section">
+          <p>
+            Choose whether each feature uses your connected ChatGPT plan, another online provider, or a downloaded local model on this Mac.
+          </p>
+          <div className="set-card">
+            <div className="set-row ai-route ai-feature-row">
               <span className="grow">
-                <strong>{title}</strong>
-                {description && <span>{description}</span>}
+                <strong>Pinyin review</strong>
+                <span>Check Mandarin readings in compact correction-only batches from Aa › Study.</span>
               </span>
               <div className="ai-feature-controls">
-                <select className="select" aria-label={t(`Moteur · ${title}`, `Engine · ${title}`)} value={value}
-                  onChange={(e) => void setSetting(key, e.target.value)}>
-                  <option value="local">{local}</option>
-                  <option value={remote}>{label}</option>
-                </select>
-                {value !== "local" && (remote === "chatgpt" || chatgptProvider) &&
-                  chatgpt.modelControl(modelKey, t(`Modèle · ${title}`, `Model · ${title}`))}
+                {chatgpt.modelControl("online_model_chatgpt_pinyin", "Pinyin review model")}
               </div>
             </div>
-          ))}
-        </div>
-        <p className="ai-footnote">
-          Adjust preload triggers and page counts inside the Reader’s AI tools menu. Pinyin review sends the current lesson in batches when you start it.
-        </p>
-      </section>
+            {roles.map(({ key, modelKey, title, description, value, remote, label }) => (
+              <div className="set-row ai-route ai-feature-row" key={key}>
+                <span className="grow">
+                  <strong>{title}</strong>
+                  {description && <span>{description}</span>}
+                </span>
+                <div className="ai-feature-controls">
+                  <select className="select" aria-label={t(`Moteur · ${title}`, `Engine · ${title}`)} value={value}
+                    onChange={(e) => void setSetting(key, e.target.value)}>
+                    <option value="local">{local}</option>
+                    <option value={remote}>{label}</option>
+                  </select>
+                  {value !== "local" && (remote === "chatgpt" || chatgptProvider) &&
+                    chatgpt.modelControl(modelKey, t(`Modèle · ${title}`, `Model · ${title}`))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="ai-footnote">
+            Adjust preload triggers and page counts inside the Reader’s AI tools menu.
+          </p>
+        </section>
+      </details>
 
       <details className="model-details" open={usingOtherProvider}>
         <summary>Other online providers &amp; local servers</summary>

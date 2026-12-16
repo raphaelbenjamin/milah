@@ -191,15 +191,13 @@ export function Settings() {
   const current = tabs.find((x) => x.id === tab) ?? tabs[0];
   const found = query.trim() ? tabs.filter((x) => matches(x, query)) : tabs;
 
-  // Desktop groups related destinations without changing existing deep links.
+  // Desktop consolidates 13 destinations into 5 clear groups while preserving all deep links.
   const sections: { label: string; ids: SettingsTab[] }[] = [
-    { label: t("Profil", "Profile"), ids: ["profile"] },
-    { label: t("Général", "General"), ids: ["general", "reading"] },
-    { label: t("Langues", "Languages"), ids: ["langs", "voice"] },
-    { label: t("Contenu", "Content"), ids: ["discover", "podcasts", "videos", "lingq"] },
-    { label: t("IA et modèles", "AI & models"), ids: ["ai"] },
-    { label: t("Données", "Data"), ids: ["backup", "storage"] },
-    { label: t("À propos", "About"), ids: ["about"] },
+    { label: t("Général", "General"), ids: ["general", "reading", "profile"] },
+    { label: t("Langues et voix", "Languages & Voice"), ids: ["langs", "voice"] },
+    { label: t("Contenu et import", "Content & Import"), ids: ["discover", "podcasts", "videos", "lingq"] },
+    { label: t("IA et modèles", "AI & Models"), ids: ["ai"] },
+    { label: t("Données et à propos", "Data & About"), ids: ["backup", "storage", "about"] },
   ];
   const section = sections.find((g) => g.ids.includes(current.id))!;
   const grouped = !compact && !query.trim();

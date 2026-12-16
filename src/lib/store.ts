@@ -468,6 +468,11 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 }));
 
+/** Narrow selector for one setting key so unrelated setSetting calls never re-render the caller. */
+export function useSetting(key: string): string {
+  return useApp((s) => s.settings[key] ?? DEFAULTS[key] ?? "");
+}
+
 export function formatBytes(n: number): string {
   if (n >= 1e9) return t(`${(n / 1e9).toFixed(1).replace(".", ",")} Go`, `${(n / 1e9).toFixed(1)} GB`);
   if (n >= 1e6) return t(`${Math.round(n / 1e6)} Mo`, `${Math.round(n / 1e6)} MB`);
