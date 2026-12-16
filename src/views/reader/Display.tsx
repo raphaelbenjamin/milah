@@ -295,6 +295,12 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review
 
         <div className="look-group">
           <span className="look-group-title">{t("Audio et raccourcis", "Audio & controls")}</span>
+          {media && toggle(
+            "reader_resume_rewind",
+            t("Reculer légèrement à la reprise", "Rewind slightly on resume"),
+            true,
+            t("Recule de 0,2 s en reprenant après une pause.", "Steps back 0.2 s when resuming from pause."),
+          )}
           {media && toggle("arrow_seek", t("Avancer ou reculer de 3 s avec ← →", "Seek 3 s with ← →"))}
           {toggle("reader_read_aloud", t("Lire les leçons sans audio", "Read text-only lessons aloud"))}
         </div>

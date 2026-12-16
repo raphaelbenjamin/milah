@@ -620,7 +620,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       if (m.paused) {
         const cur = cursorRef.current;
         const r = pages[pageRef.current];
-        if (pausedMediaAt.current === m.currentTime && pausedOn.current === r?.start) {
+        const rewindOnResume = useApp.getState().settings.reader_resume_rewind !== "0";
+        if (rewindOnResume && pausedMediaAt.current === m.currentTime && pausedOn.current === r?.start) {
           seekTo(m.currentTime - RESUME_REWIND);
         } else if (timing && r && !resumesAway(cur) && (cur < r.start || cur >= r.end)) {
           seekToToken(r.start);
