@@ -15,7 +15,7 @@ import {
 import { MilahSegmented } from "../../components/milah";
 import { useApp } from "../../lib/store";
 import type { PinyinReview } from "./usePinyin";
-import { ChineseStudyOptions, PinyinOptions } from "./ChineseStudy";
+import { MandarinReaderStudy } from "./ChineseStudy";
 
 export function ChunkModeOptions({ compact = false }: { compact?: boolean }) {
   const enabled = useApp((s) => s.settings.chunk_mode === "1");
@@ -172,9 +172,12 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review
   const [tab, setTab] = useState("appearance");
   const profile = readerProfile(settings, lang);
   const set = (key: string) => (value: string) => void setSetting(key, value);
-  const toggle = (key: string, label: string, initial = false) => (
+  const toggle = (key: string, label: string, initial = false, hint?: string) => (
     <div className="look-row">
-      <span>{label}</span>
+      <div className="look-row-label">
+        <span>{label}</span>
+        {hint && <small>{hint}</small>}
+      </div>
       <Switch label={label} on={settings[key] === undefined ? initial : settings[key] === "1"}
         onChange={(value) => set(key)(value ? "1" : "0")} />
     </div>
@@ -267,50 +270,96 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review
         </div>
       </section>}
       {tab === "playback" && <section className="reader-preference-section">
-        {toggle("reader_read_aloud", t("Lire les leçons sans audio", "Read text-only lessons aloud"))}
-        {media && toggle("arrow_seek", t("Avancer ou reculer de 3 s avec ← →", "Seek 3 seconds with ← →"))}
-        {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true)}
-        <div className="look-row">
-          <span>{t("Suivi", "Playback marker")}</span>
-          <MilahSegmented<string>
-            label={t("Suivi", "Playback marker")}
-            value={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
-            onChange={set("reader_lantern_style")}
-            options={[
-              { value: "highlight", label: t("Surligné", "Highlight") },
-              { value: "underline", label: t("Souligné", "Underline") },
-            ]}
-          />
+        <div className="look-group">
+          <span className="look-group-title">{t("Suivi et surbrillance", "Follow & highlights")}</span>
+          {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true, t("Fait défiler ou tourner les pages avec l’audio.", "Scrolls or turns pages automatically."))}
+          {toggle("reader_highlight_word", t("Surligner le mot lu", "Highlight current word"), true)}
+          {settings.reader_highlight_word !== "0" && (
+            <div className="look-sub">
+              <div className="look-row">
+                <span>{t("Style de la lanterne", "Marker style")}</span>
+                <MilahSegmented<string>
+                  label={t("Style de la lanterne", "Marker style")}
+                  value={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
+                  onChange={set("reader_lantern_style")}
+                  options={[
+                    { value: "highlight", label: t("Surligné", "Highlight") },
+                    { value: "underline", label: t("Souligné", "Underline") },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
+          {toggle("reader_highlight_paragraph", t("Surligner le paragraphe lu", "Highlight current paragraph"))}
         </div>
-        {toggle("reader_highlight_word", t("Surligner le mot lu", "Highlight current word"), true)}
-        {toggle("reader_highlight_paragraph", t("Surligner le paragraphe lu", "Highlight current paragraph"))}
+
+        <div className="look-group">
+          <span className="look-group-title">{t("Audio et raccourcis", "Audio & controls")}</span>
+          {media && toggle("arrow_seek", t("Avancer ou reculer de 3 s avec ← →", "Seek 3 s with ← →"))}
+          {toggle("reader_read_aloud", t("Lire les leçons sans audio", "Read text-only lessons aloud"))}
+        </div>
+
         <div ref={onPlaybackHost} className="reader-playback-settings" />
       </section>}
       {tab === "study" && <section className="reader-preference-section">
-        {lang === "zh" && <>
-          <PinyinOptions review={review} />
-          {settings.chinese_pinyin_only !== "1" && <ChineseStudyOptions compact />}
-        </>}
-        {toggle("reader_hover_translation", t("Traduire au survol", "Translate on hover"))}
-        {settings.reader_hover_translation === "1" && (
-          <div className="reader-hover-preference">
-            {toggle("reader_keep_hover_translations", t("Garder les traductions affichées", "Keep hover translations visible"))}
+        <div className="look-group">
+          <span className="look-group-title">{t("Traductions instantanées", "Instant translations")}</span>
+          {toggle(
+            "reader_lantern_translate",
+            t("Traduire avec la lanterne", "Translate with lantern"),
+            false,
+            t("Traduit les mots nouveaux/en cours dans la barre droite et dessous (Z bascule Connu).", "Shows New & Learning words below text & in sidebar (Z toggles status)."),
+          )}
+          {toggle(
+            "reader_hover_translation",
+            t("Traduire au survol", "Translate on hover"),
+            false,
+            t("Aperçu rapide en pointant un mot nouveau ou en cours.", "Preview meaning while pointing at a word."),
+          )}
+          {settings.reader_hover_translation === "1" && (
+            <div className="look-sub">
+              {toggle("reader_keep_hover_translations", t("Garder visibles après le survol", "Keep hovered translations visible"))}
+            </div>
+          )}
+          {toggle(
+            "reader_inline_translations",
+            t("Épingler sous les mots cliqués", "Pin translations below clicked words"),
+          )}
+        </div>
+
+        <div className="look-group">
+          <span className="look-group-title">{t("Vocabulaire et panneau", "Vocabulary & clicks")}</span>
+          {toggle(
+            "reader_click_known_cycle",
+            t("Cliquer pour passer en Connu", "Click to mark Known"),
+            false,
+            t("Cycle Nouveau → En cours → Connu au clic.", "Click cycles New → Learning → Known."),
+          )}
+          {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"), false, t("Raccourci : H", "Shortcut: H"))}
+          <div className="look-row">
+            <span>{t("Marquage des mots", "Vocabulary marks")}</span>
+            <MilahSegmented<string>
+              label={t("Marquage des mots", "Vocabulary marks")}
+              value={settings.word_style === "tint" ? "tint" : "line"}
+              onChange={set("word_style")}
+              options={[
+                { value: "tint", label: t("Teinte", "Tint") },
+                { value: "line", label: t("Soulignés", "Underlined") },
+              ]}
+            />
           </div>
-        )}
-        {toggle("reader_inline_translations", t("Traductions sous les mots", "Translations below words"))}
-        {toggle("reader_click_known_cycle", t("Cliquer pour passer en Connu", "Click to mark Known"))}
-        {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"))}
-        <div className="look-row panel-choice">
-          <span>{t("Panneau du mot", "Word panel")}</span>
-          <Segmented id="pop-wp" value={profile.panel} onChange={set("word_panel")} options={panelOptions()} />
+          <div className="look-row panel-choice">
+            <span>{t("Panneau du mot", "Word panel")}</span>
+            <MilahSegmented<string>
+              label={t("Panneau du mot", "Word panel")}
+              value={profile.panel}
+              onChange={set("word_panel")}
+              options={panelOptions()}
+            />
+          </div>
         </div>
-        <div className="look-row">
-          <span>{t("Marquage des mots", "Vocabulary marks")}</span>
-          <Segmented id="pop-ws" value={settings.word_style} onChange={set("word_style")} options={[
-            { value: "tint", label: t("Teinte", "Tint") },
-            { value: "line", label: t("Soulignés", "Underlined") },
-          ]} />
-        </div>
+
+        {lang === "zh" && <MandarinReaderStudy review={review} />}
       </section>}
     </div>
   );

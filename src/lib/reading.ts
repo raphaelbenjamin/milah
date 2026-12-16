@@ -128,7 +128,7 @@ export const roomForSidePanel = (colW: number) => colW + 620;
 export const ANNOTATION_LINE_HEIGHT = 2.85;
 
 export function readerAnnotationSpacing(settings: Record<string, string>) {
-  return settings.reader_inline_translations === "1" || settings.reader_hover_translation === "1";
+  return settings.reader_inline_translations === "1" || settings.reader_hover_translation === "1" || settings.reader_lantern_translate === "1";
 }
 
 export const SIZE_MIN = 16;
@@ -147,6 +147,7 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   reader_inline_translations: "0",
   reader_hover_translation: "0",
   reader_keep_hover_translations: "0",
+  reader_lantern_translate: "0",
   read_width: "normal",
   // couleur de la page : "auto" suit le thème de Milah
   read_paper: "auto",

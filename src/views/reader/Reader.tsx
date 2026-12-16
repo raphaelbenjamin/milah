@@ -40,8 +40,9 @@ import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
 import { resolveClickKnownCycle } from "./clickKnownCycle";
 import { useInlineTranslations, useRetainedHoverTranslations } from "./inlineTranslations";
-import { HoverTranslationPanel } from "./HoverTranslation";
+import { HoverTranslationPanel, LanternWordPanel } from "./HoverTranslation";
 import { hoverClickStatus, hoverWordEligible, useWordHover } from "./wordHover";
+import { lanternWordEligible, resolveLanternZStatus, useLanternTranslate } from "./lanternTranslate";
 import { ChinesePageQuiz } from "./ChinesePageQuiz";
 import { TimelinePanel } from "./TimelinePanel";
 import { TimelineMargin, type TimelineAnchor } from "./TimelineMargin";
@@ -475,9 +476,14 @@ export function Reader() {
   }, [lesson, lessonId, lang, tokens, translations.answers, translationEngine, inline.toggle]);
   const hoverEnabled = settings.reader_hover_translation === "1";
   const keepHoverTranslations = hoverEnabled && settings.reader_keep_hover_translations === "1";
+  const lanternTranslate = settings.reader_lantern_translate === "1";
   const { retained: retainedHover, retain: retainHover } = useRetainedHoverTranslations(lessonId);
   const hover = useWordHover(JSON.stringify([hoverEnabled, keepHoverTranslations, lessonId, page, pr.start, pr.end, aside, lookOpen,
     look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]), lesson?.text);
+  const lanternSync = useLanternTranslate(
+    lanternTranslate,
+    JSON.stringify([lessonId, settings.ui_lang, settings.llm_model, translationEngine, translationModel]),
+  );
   const virtualScroll = !paged && !chunkMode;
   const scrollChunks = useMemo(() => buildScrollChunks(tokens), [tokens]);
   const [virtualWin, setVirtualWin] = useState<VirtualWindow>({ visibleStart: 0, visibleEnd: 0, mountStart: 0, mountEnd: 0 });
@@ -567,8 +573,8 @@ export function Reader() {
     return parts.length ? parts.join(" ") : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinyinOnly, range, review.version, tokens, pinyinSyllableDots]);
-  const annotations = useChineseAnnotations(showPinyin || showGloss || clicked >= 0, tokens,
-    pinyinOnly ? clicked : renderStart, pinyinOnly ? clicked + 1 : renderEnd);
+  const annotations = useChineseAnnotations(showPinyin || showGloss || clicked >= 0 || (lanternTranslate && lang === "zh"), tokens,
+    pinyinOnly && !lanternTranslate ? clicked : renderStart, pinyinOnly && !lanternTranslate ? clicked + 1 : renderEnd);
   const pl = usePlaylist(lesson);
   pageNow.current = page;
 
@@ -1755,8 +1761,46 @@ export function Reader() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [data, need]);
+  // Automatically translate New & Learning words as the lantern moves over them (0ms sync hits first).
+  const lanternInspect = lanternSync.inspect;
+  useEffect(() => {
+    if (!lanternTranslate || cursor < 0 || !lesson || lesson.id !== lessonId) return;
+    const token = tokens[cursor];
+    if (!token?.w) return;
+    const status = termsRef.current[token.k]?.status ?? 0;
+    if (!lanternWordEligible(status)) return;
+    if (mediaPlaying && rangeRef.current) setRange(null);
+    const { sentence, offset } = selectionContext(lesson.text, tokens, cursor, cursor);
+    const word = token.t.replace(/\s+/g, " ");
+    const localOnly = translationEngine === "chatgpt";
+    const options = { localOnly, batchOffset: localOnly ? offset : undefined, shortGloss: true };
+    const saved = termsRef.current[token.k]?.translation;
+    const prepared = translations.answers[pageWordKey(word, sentence, offset)]?.translation;
+    const zhAnn = lang === "zh" ? annotations[token.t] : undefined;
+    const readingObj = lang === "zh" ? review.readings[cursor] : undefined;
+    const reading = readingObj
+      ? formatReadingText(readingObj, pinyinSyllableDots)
+      : zhAnn?.pinyin;
+    lanternInspect({
+      index: cursor,
+      key: token.k,
+      word,
+      sentence,
+      reading: reading && reading !== word ? reading : undefined,
+      immediateMeaning: saved || prepared || zhAnn?.gloss,
+      cached: async () => await readPreloadedWord(lang, word, sentence, options.batchOffset)
+        ?? (localOnly ? undefined : await api().aiWord(lang, word, sentence, () => {}, true, { cachedOnly: true, shortGloss: true })),
+      dictionary: async () => {
+        const dict = await api().dictLookup(lang, word, sentence.slice(offset + word.length).trim());
+        return dict.breakdown ? undefined : dict.entries[0]?.glosses.find(Boolean);
+      },
+      translate: () => requestWordPreload(lang, word, sentence, options),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lanternTranslate, cursor, lesson, lessonId, tokens, lang, translationEngine, translations.answers, annotations, review.version, pinyinSyllableDots, mediaPlaying, lanternInspect, setRange]);
+
   const wanted = panelMode(settings.word_panel);
-  const floating = (wanted === "float" || (wanted === "auto" && (narrow || aside === "word"))) && !cinema && tour === null;
+  const floating = (wanted === "float" || (wanted === "auto" && (narrow || aside === "word"))) && !cinema && tour === null && !(lanternTranslate && !narrow);
   // le panneau revient à droite : son contenu attend qu'il ait fini de s'ouvrir
   const dockFade = useRef(false);
   useEffect(() => {
@@ -1886,19 +1930,56 @@ export function Reader() {
       }
       const range = rangeRef.current;
       const key = e.key.toLowerCase();
+      if (lanternTranslate && !e.altKey && !e.shiftKey && key === "z") {
+        const activeLantern = lanternSync.active;
+        if (range && range.a === range.b && tokens[range.a]?.w) {
+          e.preventDefault();
+          if (!e.repeat) {
+            const tk = tokens[range.a];
+            const next = resolveLanternZStatus(termsRef.current[tk.k]?.status ?? 0);
+            setStatus(tk.k, next);
+          }
+          return;
+        }
+        if (activeLantern) {
+          e.preventDefault();
+          if (!e.repeat) {
+            const cur = termsRef.current[activeLantern.key]?.status ?? 0;
+            const next = resolveLanternZStatus(cur);
+            setStatus(
+              activeLantern.key,
+              next,
+              next === 1 ? { translation: activeLantern.meaning, context: activeLantern.sentence } : undefined,
+            );
+          }
+          return;
+        }
+      }
       if (!e.altKey && !e.shiftKey && (key === "w" || key === "a" || key === "s" || key === "d")) {
         e.preventDefault();
         if ((key !== "s" && key !== "w") || !e.repeat) navigateStudyWords(key);
         return;
       }
       const status = statusShortcuts.get(key);
-      if (status !== undefined && range) {
-        const selected = tokens.slice(range.a, range.b + 1).filter((token) => token.w);
-        if (selected.length > 0 && selected.length <= EXPR_MAX_WORDS) {
-          e.preventDefault();
-          setStatus(selected.map((token) => token.k).join(" "), status);
+      if (status !== undefined) {
+        if (range) {
+          const selected = tokens.slice(range.a, range.b + 1).filter((token) => token.w);
+          if (selected.length > 0 && selected.length <= EXPR_MAX_WORDS) {
+            e.preventDefault();
+            setStatus(selected.map((token) => token.k).join(" "), status);
+          }
+          return;
         }
-        return;
+        if (lanternTranslate && lanternSync.active) {
+          e.preventDefault();
+          const activeLantern = lanternSync.active;
+          setStatus(
+            activeLantern.key,
+            status,
+            status >= 1 && status <= 3 ? { translation: activeLantern.meaning, context: activeLantern.sentence } : undefined,
+          );
+          return;
+        }
       }
       const words: number[] = [];
       for (let i = pr.start; i < pr.end; i++) if (tokens[i].w) words.push(i);
@@ -2283,6 +2364,9 @@ export function Reader() {
   const hoverPreview = candidateToken && hoverWordEligible(statusOf(candidateToken.k)) ? candidateHover : undefined;
   const hoverIndex = hoverPreview?.target.index;
   const hoverMeaning = hoverPreview?.meaning;
+  const lanternActive = lanternTranslate ? lanternSync.active : undefined;
+  const lanternIndex = lanternActive && lanternWordEligible(statusOf(lanternActive.key)) ? lanternActive.index : undefined;
+  const lanternMeaning = lanternIndex !== undefined ? lanternActive?.meaning : undefined;
   const tokenPart = (i: number, source: string): ReaderPart => {
     const t = tokens[i];
     const ph = phraseCover.get(i);
@@ -2329,7 +2413,7 @@ export function Reader() {
     const meaning = i === clicked ? terms[t.k]?.translation || annotation?.gloss : undefined;
     const brief = meaning?.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split(/[;\n]/)[0].trim();
     const compactBrief = brief && (brief.length <= 30 ? brief : brief.slice(0, 29).trimEnd() + "…");
-    const translation = pin || compactBrief || (i === hoverIndex ? hoverMeaning : undefined) || retained;
+    const translation = pin || compactBrief || (i === hoverIndex ? hoverMeaning : undefined) || (i === lanternIndex ? lanternMeaning : undefined) || retained;
     const title = pinyinOnly ? [t.t, reading?.correction ? `Likely “${reading.correction}”` : undefined, reading?.uncertain ? "Reading uncertain" : undefined].filter(Boolean).join(" · ")
       : [pinyin, gloss].filter(Boolean).join(" · ") || undefined;
     if (reading?.uncertain) cls += " pinyin-uncertain";
@@ -2508,6 +2592,8 @@ export function Reader() {
                     clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
                     hoverIndex !== undefined && contains(hoverIndex) ? hoverIndex : undefined,
                     hoverIndex !== undefined && contains(hoverIndex) ? hoverMeaning : undefined,
+                    lanternIndex !== undefined && contains(lanternIndex) ? lanternIndex : undefined,
+                    lanternIndex !== undefined && contains(lanternIndex) ? lanternMeaning : undefined,
                     studyFocus !== null && contains(studyFocus) ? studyFocus : null,
                     contains(cursor) ? cursor : -1, highlightWord, highlightParagraph,
                   ]} draw={() => renderParagraphs(start, end)} />
@@ -2602,7 +2688,24 @@ ${question}` : question);
   };
   const passiveWordPanel = hoverPreview && aside === "word" && hoverIndex !== selection?.tokenIndex
     ? <HoverTranslationPanel word={hoverPreview.target.word} lang={lang} meaning={hoverPreview.meaning} pending={hoverPreview.pending} />
-    : undefined;
+    : lanternActive && aside === "word" && !selection && !floating
+      ? <LanternWordPanel
+          word={lanternActive.word}
+          lang={lang}
+          sentence={lanternActive.sentence}
+          reading={lanternActive.reading}
+          pinyinPrimary={pinyinOnly}
+          meaning={lanternActive.meaning}
+          pending={lanternActive.pending}
+          status={statusOf(lanternActive.key)}
+          onStatus={(next) => setStatus(
+            lanternActive.key,
+            next,
+            next === 1 ? { translation: lanternActive.meaning, context: lanternActive.sentence } : undefined,
+          )}
+          onInspect={() => select(lanternActive.index, lanternActive.index, false)}
+        />
+      : undefined;
   const clickedPreview = selection && clickedHover.current?.index === selection.tokenIndex ? clickedHover.current : null;
   const wordPanel = (
     <WordPanel

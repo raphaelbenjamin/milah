@@ -3,6 +3,7 @@ import { api } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
 import { Icon } from "../../components/Icon";
+import { MilahSegmented } from "../../components/milah";
 import type { PinyinReview } from "./usePinyin";
 import { Switch } from "../../components/ui";
 import type { ChineseAnnotation, Token } from "../../lib/types";
@@ -164,4 +165,118 @@ export function PinyinOptions({ review }: { review?: PinyinReview }) {
       </div>}
     </div>}
   </>;
+}
+
+type MandarinMode = "hanzi" | "study" | "pinyin";
+
+/** Clean, compact Mandarin script switcher for the Reader Aa › Study tab. */
+export function MandarinReaderStudy({ review }: { review: PinyinReview }) {
+  const settings = useApp((s) => s.settings);
+  const setSetting = useApp((s) => s.setSetting);
+  const mode: MandarinMode = settings.chinese_pinyin_only === "1"
+    ? "pinyin"
+    : settings.chinese_beginner === "1"
+      ? "study"
+      : "hanzi";
+  const syllableDots = settings.chinese_pinyin_syllables !== "0";
+  const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
+  const uncertain = useMemo(() => review.readings.filter((r) => r?.uncertain).length, [review.readings, review.version]);
+  const corrections = useMemo(() => review.readings.filter((r) => r?.correction).length, [review.readings, review.version]);
+  const statusLine = [
+    review.status,
+    uncertain ? `${uncertain} uncertain` : "",
+    corrections ? `${corrections} likely ${corrections === 1 ? "typo" : "typos"}` : "",
+  ].filter(Boolean).join(" · ");
+
+  const chooseMode = (next: MandarinMode) => {
+    if (next === "pinyin") {
+      void setSetting("chinese_pinyin_only", "1");
+    } else if (next === "study") {
+      void setSetting("chinese_pinyin_only", "0");
+      void setSetting("chinese_beginner", "1");
+    } else {
+      void setSetting("chinese_pinyin_only", "0");
+      void setSetting("chinese_beginner", "0");
+    }
+  };
+
+  return (
+    <div className="look-group">
+      <span className="look-group-title">{t("Écriture chinoise", "Mandarin script")}</span>
+      <MilahSegmented<MandarinMode>
+        label={t("Écriture chinoise", "Mandarin script")}
+        value={mode}
+        onChange={chooseMode}
+        options={[
+          { value: "hanzi", label: t("Caractères", "Characters") },
+          { value: "study", label: t("Débutant", "Study") },
+          { value: "pinyin", label: "Pinyin" },
+        ]}
+      />
+      {mode === "study" && (
+        <div className="look-sub">
+          <div className="look-row">
+            <span>{t("Pinyin au-dessus", "Show pinyin")}</span>
+            <Switch label={t("Pinyin au-dessus", "Show pinyin")} on={settings.chinese_pinyin !== "0"}
+              onChange={(v) => void setSetting("chinese_pinyin", v ? "1" : "0")} />
+          </div>
+          <div className="look-row">
+            <span>{t("Traduction dessous", "Show English gloss")}</span>
+            <Switch label={t("Traduction dessous", "Show English gloss")} on={settings.chinese_gloss !== "0"}
+              onChange={(v) => void setSetting("chinese_gloss", v ? "1" : "0")} />
+          </div>
+        </div>
+      )}
+      {mode === "pinyin" && (
+        <div className="look-sub">
+          <div className="look-row">
+            <div className="look-row-label">
+              <span>{t("Points de syllabes", "Syllable dots")}</span>
+              <small lang="zh-Latn">{syllableDots ? "Wǒ xǐ·huan hē chá." : "Wǒ xǐhuan hē chá."}</small>
+            </div>
+            <Switch label={t("Points de syllabes", "Syllable dots")} on={syllableDots}
+              onChange={(v) => void setSetting("chinese_pinyin_syllables", v ? "1" : "0")} />
+          </div>
+          <details className="reader-preference-details" open={!!review.stop}>
+            <summary>
+              {t("Vérification IA du pinyin", "AI pronunciation check")}
+              {review.complete && <span className="look-badge">Done</span>}
+            </summary>
+            <div className="pinyin-review" style={{ marginTop: 8 }}>
+              <div className="pinyin-review-actions">
+                {review.stop ? (
+                  <button type="button" className="btn sm soft" onClick={review.stop}>
+                    <Icon name="sparkle" size={14} />Stop verification
+                  </button>
+                ) : review.complete ? (
+                  <button type="button" className="btn sm soft" disabled>
+                    <Icon name="sparkle" size={14} />Verified
+                  </button>
+                ) : (
+                  <>
+                    {review.runUpcoming && (
+                      <button type="button" className="btn sm soft" onClick={review.runUpcoming}>
+                        <Icon name="sparkle" size={14} />Next ~1,000 words
+                      </button>
+                    )}
+                    <button type="button" className="btn sm soft" onClick={review.run} disabled={!review.run}>
+                      <Icon name="sparkle" size={14} />{review.runUpcoming ? "Whole lesson" : "Verify with AI"}
+                    </button>
+                  </>
+                )}
+              </div>
+              <small className="muted">
+                {model ? `Checks polyphones & spoken tones with ChatGPT (${model}). Cached permanently.` : "Connect ChatGPT in Settings › AI."}
+              </small>
+              {statusLine && <small role="status" className="muted">{statusLine}</small>}
+            </div>
+          </details>
+          <details className="reader-preference-details">
+            <summary>{t("Tons et raccourcis", "Tones & shortcuts")}</summary>
+            <p className="look-tip">mā high · má rising · mǎ dipping · mà falling · ma neutral. Press P to switch script, R to replay phrase, Option-click to play from a word.</p>
+          </details>
+        </div>
+      )}
+    </div>
+  );
 }

@@ -2455,8 +2455,97 @@ span.player-voice .icon-btn {
 }
 .reader-preferences .reader-preference-section {
   display: flex;
-  gap: 12px;
-  padding-block: 5px 2px;
+  flex-direction: column;
+  gap: 14px;
+  padding-block: 4px 2px;
+}
+.look-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.look-group + .look-group {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.look-group-title {
+  font: 600 11px/1.2 var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.look-row-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-inline-end: 8px;
+}
+.look-row-label small {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.look-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--border);
+}
+.look-badge {
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.look-tip {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.lantern-pane-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 550 11.5px/1.2 var(--font-ui);
+  color: var(--muted);
+}
+.lantern-pane-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lantern-pane-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lantern-pane-hint kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--chip);
+  color: var(--text);
+  font: 600 11px/1 var(--font-ui);
+}
+.lantern-pane-footer {
+  display: flex;
+  align-items: center;
+  padding-top: 2px;
 }
 .reader-hover-preference { padding-inline-start: 14px; }
 .reader-preferences .input { max-width: 63%; font-size: 13px; }

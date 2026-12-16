@@ -15,6 +15,10 @@ import {
   estimateChunkHeights,
   visibleChunkRange,
 } from "../src/views/reader/virtualScroll.ts";
+import {
+  lanternWordEligible,
+  resolveLanternZStatus,
+} from "../src/views/reader/lanternTranslate.ts";
 
 function tokens(text) {
   let s = 0;
@@ -109,4 +113,20 @@ test("on-demand prepareRange matches full prepare and virtualScroll windows 4-ho
   const offsets = computePrefixOffsets(heights);
   const win = visibleChunkRange(offsets, offsets[Math.floor(chunks.length / 2)], 720, 120);
   assert.ok(win.mountEnd - win.mountStart <= 12);
+});
+
+test("lantern-translate skips Known/Ignored words and Z cycles New -> Learning -> Known -> Learning", () => {
+  assert.equal(lanternWordEligible(0), true);
+  assert.equal(lanternWordEligible(1), true);
+  assert.equal(lanternWordEligible(2), true);
+  assert.equal(lanternWordEligible(3), true);
+  assert.equal(lanternWordEligible(4), false);
+  assert.equal(lanternWordEligible(5), false);
+
+  assert.equal(resolveLanternZStatus(0), 1);
+  assert.equal(resolveLanternZStatus(1), 4);
+  assert.equal(resolveLanternZStatus(2), 4);
+  assert.equal(resolveLanternZStatus(3), 4);
+  assert.equal(resolveLanternZStatus(4), 1);
+  assert.equal(resolveLanternZStatus(5), 1);
 });
