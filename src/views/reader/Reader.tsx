@@ -2377,6 +2377,22 @@ export function Reader() {
     return () => window.removeEventListener("milah:tour-word", show);
   }, [tokens, select]);
 
+  const lanternActive = lanternTranslate ? lanternSync.active : undefined;
+  const lanternHomophones = useMemo(() => {
+    if (!lanternActive || lang !== "zh" || !lanternActive.reading) return undefined;
+    const norm = lanternActive.reading.replace(/·/g, "").toLowerCase();
+    if (!norm) return undefined;
+    const found: { word: string; gloss?: string }[] = [];
+    for (const [w, ann] of Object.entries(annotations)) {
+      if (w === lanternActive.word) continue;
+      if (ann.pinyin.replace(/\s+/g, "").toLowerCase() === norm) {
+        found.push({ word: w, gloss: shortChineseGloss(ann.gloss || terms[w]?.translation || "") || undefined });
+        if (found.length >= 2) break;
+      }
+    }
+    return found.length ? found : undefined;
+  }, [lanternActive, lang, annotations, terms]);
+
   if (!lessonId) {
     return (
       <div className="empty" style={{ flex: 1, justifyContent: "center" }}>
@@ -2426,7 +2442,6 @@ export function Reader() {
   const hoverPreview = candidateToken && hoverWordEligible(statusOf(candidateToken.k)) ? candidateHover : undefined;
   const hoverIndex = hoverPreview?.target.index;
   const hoverMeaning = hoverPreview?.meaning;
-  const lanternActive = lanternTranslate ? lanternSync.active : undefined;
   const lanternIndex = lanternActive && lanternWordEligible(statusOf(lanternActive.key)) ? lanternActive.index : undefined;
   const lanternMeaning = lanternIndex !== undefined ? lanternActive?.meaning : undefined;
   const tokenPart = (i: number, source: string): ReaderPart => {
@@ -2748,20 +2763,6 @@ ${question}` : question);
       focus();
     });
   };
-  const lanternHomophones = useMemo(() => {
-    if (!lanternActive || lang !== "zh" || !lanternActive.reading) return undefined;
-    const norm = lanternActive.reading.replace(/·/g, "").toLowerCase();
-    if (!norm) return undefined;
-    const found: { word: string; gloss?: string }[] = [];
-    for (const [w, ann] of Object.entries(annotations)) {
-      if (w === lanternActive.word) continue;
-      if (ann.pinyin.replace(/\s+/g, "").toLowerCase() === norm) {
-        found.push({ word: w, gloss: shortChineseGloss(ann.gloss || terms[w]?.translation || "") || undefined });
-        if (found.length >= 2) break;
-      }
-    }
-    return found.length ? found : undefined;
-  }, [lanternActive, lang, annotations, terms]);
 
   const passiveWordPanel = hoverPreview && aside === "word" && hoverIndex !== selection?.tokenIndex
     ? <HoverTranslationPanel word={hoverPreview.target.word} lang={lang} meaning={hoverPreview.meaning} pending={hoverPreview.pending} />
