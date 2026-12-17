@@ -669,5 +669,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Refined Mandarin contextual glosses (w5/w5en, word-preload-3), unified Tutor phrase breakdowns/context_note/productive patterns/strict compound parts (tutor-unified-v2), contextual pinyin for 地 (de vs dì) and 长得 (zhǎng de) plus review_pinyin (mandarin-review-3), and sidebar hierarchy. 31 JS tests and 22 Rust tests passed, tsc -b and vite build clean. Strict deep ad hoc signature and 6/6 embedded production asset names verified (built cleanly from 4568633). No live AI or native visual tests."
+  },
+  {
+    "revision": "a3e7501fa15d551aa04a5c4cb555dec1d93573d0",
+    "sha256": "e841822e2d673825431437e4a7b1404048b484aa9ad47d45d07c37d675897f77",
+    "executableModifiedAt": "2026-12-17T09:51:18.604Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-B10vMWze.js",
+      "Reader-CmV5xuXS.js",
+      "Settings-DhtUAMmN.js",
+      "index-Di3ETA9B.js",
+      "index-DtsYLc8s.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. First-principles Reader scroll, playback-follow, and lantern architecture rebuild: single-truth VirtualScrollLedger with anchor-chunk zero-jump compensation (eliminating stale-offset spacer resets and upward-scroll teleports), unified following/browsing state machine with geometric Back-to-current visibility and seamless auto-reattach, explicit Player onSeek follow while paused, direct-ref lantern positioning (zero useAnimationControls chunk-boundary mount races), and non-shifting 3-column centered player lane. 35/35 JS tests passed (including 4 new VirtualScrollLedger/visibility invariant tests), tsc -b and vite build clean, strict deep ad hoc signature and 6/6 embedded production assets verified from a3e7501."
   }
 ]
