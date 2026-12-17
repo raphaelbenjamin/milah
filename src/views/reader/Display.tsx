@@ -353,7 +353,7 @@ export function ReaderOptionsMenu({ open, onClose, media }: {
           {media && toggle(
             "reader_resume_rewind",
             t("Reculer légèrement à la reprise", "Rewind slightly on resume"),
-            true,
+            false,
             t("Recule de 0,2 s en reprenant après une pause.", "Steps back 0.2 s when resuming from pause."),
           )}
           {media && toggle("arrow_seek", t("Avancer ou reculer de 3 s avec ← →", "Seek 3 s with ← →"))}

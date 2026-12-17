@@ -7,7 +7,8 @@ import { Icon } from "../../components/Icon";
 import { api, errorText, isNoModel, isTauri } from "../../lib/api";
 import { confirmAsk } from "../../lib/dialogs";
 import { t } from "../../lib/i18n";
-import { isIOS } from "../../lib/platform";
+import { NativeReaderAudio } from "./NativeReaderAudio";
+import { isIOS, isWindows } from "../../lib/platform";
 import { naturalVoiceSpeaks, stopPronunciation } from "../../lib/pronounce";
 import { playbackRates } from "../../lib/reading";
 import { formatDuration, useApp } from "../../lib/store";
@@ -194,7 +195,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const replayEnd = useRef<number | null>(null);
-  const playedAtRef = useRef(0);
+  const playStartSeconds = useRef(0);
   const pauseRewindTimer = useRef(0);
   const shadowLoopRef = useRef<{ start: number; end: number } | null>(null);
   const shadowTimerRef = useRef(0);
@@ -205,14 +206,15 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     shadowLoopRef.current = null;
     setShadowLooping(false);
   }, []);
-  const master = (): HTMLMediaElement | null => (single ? videoRef.current : audioRef.current);
+  const nativeRef = useRef<NativeReaderAudio | null>(null);
+  const master = () => nativeRef.current ?? (single ? videoRef.current : audioRef.current);
   // image seule et fermée : elle ne suit plus le son (une vidéo qui porte le son, elle, continue)
   const idle = dual && !!videoOff;
   const idleRef = useRef(idle);
   idleRef.current = idle;
   useEffect(() => {
     const v = videoRef.current;
-    const a = audioRef.current;
+    const a = master();
     if (!dual || !v) return;
     if (idle) v.pause();
     else if (a) {
@@ -242,7 +244,6 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   // début de la page affichée quand la lecture s'est arrêtée : la page n'a pas
   // bougé depuis, la lecture reprend là où elle en était, même sur une autre page
   const pausedOn = useRef<number | null>(null);
-  const pausedMediaAt = useRef<number | null>(null);
   const listenSecs = useRef(0);
   // lu une seule fois, à l'ouverture de la leçon
   const autoplayRef = useRef(!!autoplay);
@@ -435,7 +436,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
 
   const trackRef = useRef<HTMLDivElement>(null);
   const displayedSecond = useRef(0);
-  const updateMediaTime = useCallback((media: HTMLMediaElement, exact = false) => {
+  const updateMediaTime = useCallback((media: HTMLMediaElement | NativeReaderAudio, exact = false) => {
     const seconds = media.currentTime;
     const fraction = Number.isFinite(media.duration) && media.duration > 0 ? seconds / media.duration : 0;
     const percent = `${(Math.min(1, Math.max(0, fraction)) * 100).toFixed(2)}%`;
@@ -455,8 +456,9 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     if (!hasMedia || !playing) return;
     let raf = 0;
     const tick = () => {
-      const el = single ? videoRef.current : audioRef.current;
-      if (el) {
+      const el = master();
+      if (el && !el.paused) {
+        nativeRef.current?.poll();
         const t = el.currentTime;
         if (shadowLoopRef.current && t >= shadowLoopRef.current.end) {
           const loop = shadowLoopRef.current;
@@ -470,6 +472,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
             if (!m) return;
             m.currentTime = Math.max(0, loop.start);
             if (dual && videoRef.current) videoRef.current.currentTime = m.currentTime;
+            if (nativeRef.current) setPlaying(true);
             void m.play().catch(() => {});
             if (dual && !idleRef.current) void videoRef.current?.play().catch(() => {});
           }, 750);
@@ -621,9 +624,9 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     (t: number) => {
       const m = master();
       if (!m) return;
+      window.clearTimeout(pauseRewindTimer.current);
       replayEnd.current = null;
       clearShadowLoop();
-      pausedMediaAt.current = null;
       m.currentTime = Math.max(0, t);
       if (dual && videoRef.current) videoRef.current.currentTime = m.currentTime;
       updateMediaTime(m, true);
@@ -650,8 +653,11 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     if (!m) return;
     window.clearTimeout(pauseRewindTimer.current);
     pauseRewindTimer.current = 0;
-    pausedMediaAt.current = null;
-    playedAtRef.current = performance.now();
+    playStartSeconds.current = m.currentTime;
+    if (nativeRef.current) {
+      stopPronunciation();
+      setPlaying(true);
+    }
     void m.play().catch((error: unknown) => {
       if (!userInitiated || master() !== m || (error instanceof DOMException && error.name === "AbortError")) return;
       const code = m.error?.code;
@@ -668,27 +674,25 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     window.clearTimeout(pauseRewindTimer.current);
     pauseRewindTimer.current = 0;
     const m = master();
-    const playedForMs = performance.now() - playedAtRef.current;
+    const playedForMs = ((m?.currentTime ?? 0) - playStartSeconds.current) * 1000;
     const wasPlaying = !!(m && !m.paused && !m.ended);
     if (wasPlaying) {
-      pausedMediaAt.current = m.currentTime;
       markPause();
     }
     m?.pause();
+    if (nativeRef.current) setPlaying(false);
     if (dual) videoRef.current?.pause();
-    // Pre-rewind quietly while paused (never on rapid Spacebar taps < 400ms) so the next Play
-    // starts instantly from an already-primed AVFoundation buffer with zero seek latency.
-    const rewindOnResume = useApp.getState().settings.reader_resume_rewind !== "0";
+    // Optional study preference. Normal resume never seeks.
+    const rewindOnResume = useApp.getState().settings.reader_resume_rewind === "1";
     if (wasPlaying && rewindOnResume && playedForMs >= 400 && m) {
-      const targetTime = Math.max(0, m.currentTime - RESUME_REWIND);
       const expectedAt = m.currentTime;
       pauseRewindTimer.current = window.setTimeout(() => {
         pauseRewindTimer.current = 0;
         const cur = master();
         if (!cur || !cur.paused || cur.ended || Math.abs(cur.currentTime - expectedAt) > 0.05) return;
+        const targetTime = Math.max(0, cur.currentTime - RESUME_REWIND);
         cur.currentTime = targetTime;
         if (dual && videoRef.current) videoRef.current.currentTime = targetTime;
-        pausedMediaAt.current = targetTime;
         updateMediaTime(cur, true);
       }, 180);
     }
@@ -814,7 +818,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         pauseMedia();
         setPlaying(false);
       },
-      isPlaying: () => playing,
+      isPlaying: () => nativeRef.current ? !nativeRef.current.paused : playing,
       skip: (secs: number) => skip(secs),
       forget() {
         posRef.current = 0;
@@ -837,7 +841,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     const m = master();
     if (m) {
       m.playbackRate = rate;
-      (m as HTMLMediaElement & { preservesPitch?: boolean }).preservesPitch = true;
+      if ("preservesPitch" in m) m.preservesPitch = true;
     }
     if (videoRef.current) videoRef.current.playbackRate = rate;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -872,26 +876,26 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const progress = hasMedia ? (duration ? time / duration : 0) : ttsPos;
 
   const masterEvents = {
-    onPlay: () => {
+    onPlay: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      if (e.currentTarget.paused || nativeRef.current) return;
       // le mot touché se tait : la leçon reprend la parole (bouton, Espace ou touches du Mac)
       stopPronunciation();
       setPlaying(true);
     },
     onPause: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      if (!e.currentTarget.paused || nativeRef.current) return;
       setPlaying(false);
       markPause();
       if (dual) videoRef.current?.pause();
       const media = e.currentTarget;
       updateMediaTime(media, true);
       if (!media.ended) {
-        if (media.paused) pausedMediaAt.current = media.currentTime;
         remember(media.currentTime, true);
       }
     },
     // écoutée jusqu'au bout : la prochaine fois, on repart du début
     onEnded: (e: React.SyntheticEvent<HTMLMediaElement>) => {
       updateMediaTime(e.currentTarget, true);
-      pausedMediaAt.current = null;
       setPlaying(false);
       remember(0, true);
       finishedRef.current?.();
@@ -905,6 +909,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         savedDuration.current = d;
         void api().lessonUpdate(lesson.id, { duration: Math.round(d * 10) / 10 });
       }
+      if (nativeRef.current) return;
       // reprise exacte là où l'écoute s'était arrêtée
       const p = posRef.current;
       if (p > 0 && (!d || p < d - 0.5)) {
@@ -922,9 +927,70 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       }
     },
     onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => {
-      if (!playing) updateMediaTime(e.currentTarget, true);
+      if (!playing && !nativeRef.current) updateMediaTime(e.currentTarget, true);
     },
   };
+
+  // Use the native sample clock for local audio. Keep the media element as
+  // fallback for unsupported codecs, other platforms and muxed video.
+  const nativeCallbacks = useRef({ markPause, playMedia, rate });
+  nativeCallbacks.current = { markPause, playMedia, rate };
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!isTauri || isIOS || isWindows || single || !audio || !lesson.media_path) return;
+    let disposed = false;
+    const native = new NativeReaderAudio(lesson.id, () => {
+      nativeCallbacks.current.markPause();
+      setPlaying(false);
+      videoRef.current?.pause();
+      updateMediaTime(native, true);
+      remember(native.currentTime, true);
+    }, () => {
+      setPlaying(false);
+      videoRef.current?.pause();
+      updateMediaTime(native, true);
+      remember(0, true);
+      finishedRef.current?.();
+    }, () => {
+      native.close();
+      nativeRef.current = null;
+      audio.currentTime = native.currentTime;
+      audio.playbackRate = nativeCallbacks.current.rate;
+      if (!native.paused) nativeCallbacks.current.playMedia(true);
+      else setPlaying(false);
+    });
+    const activate = () => {
+      if (disposed || !audio.paused || audio.ended) return;
+      audio.removeEventListener("pause", activate);
+      nativeRef.current = native;
+      remember(audio.readyState ? audio.currentTime : posRef.current);
+      native.playbackRate = nativeCallbacks.current.rate;
+      const start = audio.readyState ? audio.currentTime : posRef.current;
+      if (start > 0 && start < native.duration - 0.5) native.currentTime = start;
+      setDuration(native.duration);
+      updateMediaTime(native, true);
+      if (autoplayRef.current) {
+        autoplayRef.current = false;
+        nativeCallbacks.current.playMedia();
+      }
+    };
+    void native.open().then(() => {
+      if (disposed) return;
+      if (audio.paused) activate();
+      else audio.addEventListener("pause", activate);
+    }, () => native.close());
+    const close = () => {
+      disposed = true;
+      audio.removeEventListener("pause", activate);
+      native.close();
+      if (nativeRef.current === native) nativeRef.current = null;
+    };
+    window.addEventListener("pagehide", close);
+    return () => {
+      window.removeEventListener("pagehide", close);
+      close();
+    };
+  }, [lesson.id, lesson.media_path, single, remember, updateMediaTime]);
 
   const video = videoPath ? (
     <video

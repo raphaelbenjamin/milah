@@ -2213,7 +2213,7 @@ export function Reader() {
         showVideo(!videoShown);
       } else if (e.key === " ") {
         e.preventDefault();
-        playerRef.current?.toggle();
+        if (!e.repeat) playerRef.current?.toggle();
       } else if (e.key === "Enter") {
         e.preventDefault();
         if (!e.repeat) void finishPage();

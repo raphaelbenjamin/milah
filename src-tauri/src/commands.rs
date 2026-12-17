@@ -222,6 +222,52 @@ pub async fn lesson_terms(state: State<'_, AppState>, id: i64) -> R<HashMap<Stri
     db::terms_for_keys(&state.db.lock(), &lang, &keys).map_err(err)
 }
 
+/// One Reader per app. Serialize AVAudioEngine calls and reject stale session
+/// commands when the user switches lessons with requests still in flight.
+#[tauri::command]
+pub async fn reader_audio(state: State<'_, AppState>, id: i64, session: String, action: u8, value: f64) -> R<f64> {
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (state, id, session, action, value);
+        Err("Native Reader audio unavailable".into())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::ffi::{c_char, CString};
+        static OWNER: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+        extern "C" {
+            fn milah_reader_audio(path: *const c_char, action: i32, value: f64) -> f64;
+        }
+        let path = if action == 0 {
+            let path = lesson_audio_source(state.clone(), id).await.ok().flatten().ok_or("Missing audio")?;
+            let path = std::fs::canonicalize(path).map_err(err)?;
+            if !path.starts_with(media::media_dir(&state.data_dir).canonicalize().map_err(err)?) {
+                return Err("Outside media directory".into());
+            }
+            Some(CString::new(path.as_os_str().as_encoded_bytes()).map_err(err)?)
+        } else {
+            None
+        };
+        let mut owner = OWNER.lock().map_err(err)?;
+        if session.is_empty() || (action != 0 && *owner != session) || !value.is_finite()
+            || (action == 4 && !(0.25..=4.0).contains(&value)) || action > 6 {
+            return Err("Invalid Reader audio request".into());
+        }
+        if action == 0 {
+            *owner = session;
+        }
+        // SAFETY: path stays alive for the synchronous open, other operations
+        // ignore the pointer. The mutex protects all native graph access.
+        let result = unsafe {
+            milah_reader_audio(path.as_ref().map_or(std::ptr::null(), |p| p.as_ptr()), action.into(), value)
+        };
+        if action == 5 {
+            owner.clear();
+        }
+        if result < 0.0 { Err("Reader audio unavailable".into()) } else { Ok(result) }
+    }
+}
+
 #[tauri::command]
 pub async fn lesson_audio_source(state: State<'_, AppState>, id: i64) -> R<Option<String>> {
     state.db.lock().query_row("SELECT media_path FROM lessons WHERE id=?1", [id], |row| row.get(0)).map_err(err)

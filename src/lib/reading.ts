@@ -141,7 +141,7 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   reader_highlight_word: "1",
   reader_highlight_paragraph: "0",
   reader_lantern_style: "highlight",
-  reader_resume_rewind: "1",
+  reader_resume_rewind: "0",
   read_font: "inter",
   font_size: "16",
   line_height: "1.8",

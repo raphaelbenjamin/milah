@@ -347,6 +347,7 @@ pub fn run() {
             commands::lesson_open,
             commands::lesson_terms,
             commands::lesson_audio_source,
+            commands::reader_audio,
             commands::lesson_create,
             commands::lesson_update,
             commands::lesson_delete,

@@ -4,6 +4,10 @@ fn main() {
     // au moment où il sert : Milah démarre partout, et garde alors le son en WAV.
     let target = |k: &str| std::env::var(k).unwrap_or_default();
     if target("CARGO_CFG_TARGET_OS") == "macos" {
+        println!("cargo:rerun-if-changed=src/reader_audio.m");
+        println!("cargo:rustc-link-lib=framework=AVFoundation");
+        println!("cargo:rustc-link-lib=framework=Foundation");
+        cc::Build::new().file("src/reader_audio.m").flag("-fobjc-arc").compile("reader_audio");
         // Metal's availability checks use compiler-rt. Rust's final link skips
         // Clang's default libraries, so include the runtime from the selected SDK.
         let output = std::process::Command::new("xcrun")
