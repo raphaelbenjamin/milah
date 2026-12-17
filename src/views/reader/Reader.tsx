@@ -25,7 +25,7 @@ import { useLessonMenu, useMenu } from "../../lib/menu";
 import { AddToPlaylist } from "../../components/AddToPlaylist";
 import { usePinyin } from "./usePinyin";
 import { buildPinyinTokens, formatPinyinNonWord, formatPinyinTokenText, formatReadingText, needsPinyinSpaceAfterWord } from "../../lib/pinyinFormat";
-import { buildScrollChunks, chunkIndexOfToken, estimateChunkHeights, VirtualScrollLedger, visibleChunkRange, type VirtualWindow } from "./virtualScroll";
+import { bufferedWindow, needsWindowing, buildScrollChunks, chunkIndexOfToken, estimateChunkHeights, VirtualScrollLedger, visibleChunkRange, type VirtualWindow } from "./virtualScroll";
 import { MandarinTable } from "./MandarinTable";
 import { studyFallback } from "./mandarinRows";
 import { ChineseWord, MandarinLanguageMenu, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
@@ -45,6 +45,7 @@ import { resolveClickKnownCycle } from "./clickKnownCycle";
 import { useInlineTranslations, useRetainedHoverTranslations } from "./inlineTranslations";
 import { HoverTranslationPanel, LanternWordPanel } from "./HoverTranslation";
 import { hoverClickStatus, hoverWordEligible, useWordHover } from "./wordHover";
+import { LanternAhead } from "./lanternAhead";
 import { lanternWordEligible, resolveLanternZStatus, resolveOverlappingPositions, useLanternTranslate } from "./lanternTranslate";
 import { ChinesePageQuiz } from "./ChinesePageQuiz";
 import { TimelinePanel } from "./TimelinePanel";
@@ -54,7 +55,7 @@ import { chapterPreloadPending, useChapterPreparation } from "./chapterPreparati
 import { LessonReview, lessonReviewWords } from "./LessonReview";
 import { readReviewQueue, resetReviewWord, reviewQueueKey } from "../../lib/reviewQueue";
 import { wheelPageStep } from "./pageWheel";
-import { anchorWord, layoutAnchorFor, continuousTarget, followDuration, followProgress, playbackScrollTarget, scrollReadEnd, shouldAutoReattach, tokenVisibility, wordAbove } from "./readerScroll";
+import { anchorWord, layoutAnchorFor, continuousTarget, ReaderScrollDriver, playbackScrollTarget, scrollReadEnd, shouldAutoReattach, tokenVisibility, wordAbove } from "./readerScroll";
 import { nextStudyWord } from "./studyNavigation";
 
 interface Range {
@@ -291,7 +292,12 @@ export function Reader() {
     },
     [setSetting],
   );
-  const onPlayback = useCallback((s: PlaybackState) => setMediaPlaying(s.playing), []);
+  const nextRequest = useRef(0);
+  const onPlayback = useCallback((s: PlaybackState) => {
+    if (s.playing) nextRequest.current++;
+    setMediaPlaying(s.playing);
+  }, []);
+  useLayoutEffect(() => () => { nextRequest.current++; }, [lessonId]);
   const lanternElRef = useRef<HTMLDivElement | null>(null);
   const lanternPosition = useRef<{ source: HTMLElement; el: HTMLElement; y: number } | null>(null);
   const lanternSpringRef = useRef(new LanternSpring());
@@ -307,13 +313,8 @@ export function Reader() {
   // Unified scroll ownership state machine: "following" tracks playback; "browsing" yields to the user.
   const followModeRef = useRef<"following" | "browsing">("following");
   const pendingSeekFollowRef = useRef(false);
-  const followAnimRef = useRef<{ raf: number; startTime: number; duration: number; startTop: number; targetTop: number } | null>(null);
-  const cancelFollowAnimation = useCallback(() => {
-    const anim = followAnimRef.current;
-    if (!anim) return;
-    cancelAnimationFrame(anim.raf);
-    followAnimRef.current = null;
-  }, []);
+  const [scrollDriver] = useState(() => new ReaderScrollDriver());
+  const cancelFollowAnimation = useCallback(() => scrollDriver.cancel(), [scrollDriver]);
   const setFollowMode = useCallback((mode: "following" | "browsing") => {
     followModeRef.current = mode;
     if (mode === "browsing") {
@@ -326,13 +327,9 @@ export function Reader() {
   const restoredFor = useRef<number | null>(null);
   const scrollTimer = useRef(0);
   const scrollRaf = useRef(0);
-  const programmaticScrollRef = useRef<{ top: number; element: HTMLElement } | null>(null);
-  const setScrollTopProgrammatic = useCallback((sc: HTMLDivElement, rawTop: number) => {
-    const maxTop = Math.max(0, sc.scrollHeight - sc.clientHeight);
-    const clamped = Math.max(0, Math.min(maxTop, rawTop));
-    sc.scrollTop = clamped;
-    programmaticScrollRef.current = { top: sc.scrollTop, element: sc };
-  }, []);
+  const setScrollTopProgrammatic = useCallback((sc: HTMLDivElement, top: number) => {
+    scrollDriver.jump(sc, top);
+  }, [scrollDriver]);
   const scrolledRef = useRef(false);
   const headerRef = useRef<HTMLDivElement | null>(null);
   const headerHeightRef = useRef(0);
@@ -363,7 +360,6 @@ export function Reader() {
     setScrolled(false);
     pendingSeekFollowRef.current = false;
     setFollowMode("following");
-    programmaticScrollRef.current = null;
     pendingJumpRef.current = null;
     chunkScrollAnchor.current = null;
     setComplete(null);
@@ -434,6 +430,7 @@ export function Reader() {
     void api()
       .lessonOpen(id)
       .then((d) => {
+        if (useApp.getState().lessonId !== id) return;
         const before = wordIndexes(tokens);
         const after = wordIndexes(d.tokens);
         const read = new Uint8Array(d.tokens.length);
@@ -514,11 +511,10 @@ export function Reader() {
   const { retained: retainedHover, retain: retainHover } = useRetainedHoverTranslations(lessonId, activeLang);
   const hover = useWordHover(JSON.stringify([hoverEnabled, keepHoverTranslations, lessonId, page, pr.start, pr.end, aside, lookOpen,
     look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]), lesson?.text);
-  const lanternSync = useLanternTranslate(
-    lanternTranslate,
-    JSON.stringify([lessonId, settings.ui_lang, settings.llm_model, translationEngine, translationModel]),
-  );
-  const virtualScroll = !paged && !chunkMode;
+  const lanternScope = JSON.stringify([lessonId, settings.ui_lang, settings.llm_model, translationEngine, translationModel]);
+  const lanternSync = useLanternTranslate(lanternTranslate, lanternScope);
+  const continuous = !paged && !chunkMode;
+  const virtualScroll = continuous && needsWindowing(tokens.length, studyTable, pinyinOnly);
   const scrollChunks = useMemo(() => buildScrollChunks(tokens, studyTable), [tokens, studyTable]);
   const [virtualWin, setVirtualWin] = useState<VirtualWindow>({ visibleStart: 0, visibleEnd: 0, mountStart: 0, mountEnd: 0 });
   const virtualWinRef = useRef(virtualWin);
@@ -564,10 +560,10 @@ export function Reader() {
   const mountedTokenEnd = scrollChunks[mountEnd]?.end ?? tokens.length;
 
   // Minecraft-style pinyin preload window: compute ONLY visible chunks + a small buffer ahead/behind.
-  const pinyinWinStart = virtualScroll && scrollChunks.length
+  const pinyinWinStart = continuous && scrollChunks.length
     ? scrollChunks[Math.max(0, mountStart - 2)].start
     : pr.start;
-  const pinyinWinEnd = virtualScroll && scrollChunks.length
+  const pinyinWinEnd = continuous && scrollChunks.length
     ? scrollChunks[Math.min(lastChunkIdx, mountEnd + 6)].end
     : pr.end;
 
@@ -590,7 +586,6 @@ export function Reader() {
   );
   const renderStart = paged ? pr.start : virtualScroll ? mountedTokenStart : 0;
   const renderEnd = paged ? pr.end : virtualScroll ? mountedTokenEnd : tokens.length;
-  const cursorChunk = virtualScroll && cursor >= 0 && scrollChunks.length ? chunkIndexOfToken(scrollChunks, cursor) : -1;
   const clicked = pinyinOnly && range && range.a === range.b ? range.a : -1;
   const selectedReading = clicked >= 0 ? review.readings[clicked] : undefined;
   const selectedPinyin = useMemo(() => {
@@ -674,9 +669,13 @@ export function Reader() {
       return;
     }
     setCinema(false);
+    const request = ++nextRequest.current;
     api()
       .lessonsList(lesson.lang)
-      .then((all) => setUpNext(all.find((l) => l.id === nextId) ?? null))
+      .then((all) => {
+        if (request === nextRequest.current && useApp.getState().lessonId === lesson.id)
+          setUpNext(all.find((l) => l.id === nextId) ?? null);
+      })
       .catch(() => {});
   }, [pl, lesson, toast, pages.length, logRead, creditPage]);
   // l'écoute reprend sur cette leçon : la suivante attendra
@@ -837,16 +836,16 @@ export function Reader() {
     if (pendingJumpRef.current) return;
     const headerH = headerRef.current?.offsetHeight ?? headerHeightRef.current;
     headerHeightRef.current = headerH;
-    const next = visibleChunkRange(ledgerRef.current.offsets, sc.scrollTop, sc.clientHeight, headerH);
+    const visible = visibleChunkRange(ledgerRef.current.offsets, sc.scrollTop, sc.clientHeight, headerH);
     const cur = virtualWinRef.current;
-    if (next.mountStart !== cur.mountStart || next.mountEnd !== cur.mountEnd ||
-        next.visibleStart !== cur.visibleStart || next.visibleEnd !== cur.visibleEnd) {
+    const next = bufferedWindow(cur, visible, scrollChunks.length);
+    if (next !== cur) {
       virtualWinRef.current = next;
       setVirtualWin(next);
     }
     // The settled-scroll handler resolves the exact page once per gesture.
-    if (!followAnimRef.current) setAwaySafe(computeAway());
-  }, [virtualScroll, scrollChunks, computeAway, setAwaySafe]);
+    if (!scrollDriver.moving) setAwaySafe(computeAway());
+  }, [virtualScroll, scrollChunks, scrollDriver, computeAway, setAwaySafe]);
 
   const jumpToScrollToken = useCallback((tokenIndex: number, viewportY?: number, awaitPinyin = false) => {
     if (!virtualScroll || !scrollChunks.length) return;
@@ -1023,7 +1022,7 @@ export function Reader() {
       jumpToScrollToken(a, undefined, pinyinOnly);
     } else if (!paged || chunkMode) {
       const sc = scrollRef.current;
-      const el = pageRef.current?.querySelector(`[data-i="${a}"]`);
+      const el = pageRef.current?.querySelector(`[data-i="${anchorWord(tokens, a)}"]`);
       if (!sc || !el) return;
       const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
       setScrollTopProgrammatic(sc, top - sc.clientHeight * READ_LINE);
@@ -1059,7 +1058,7 @@ export function Reader() {
       window.clearTimeout(scrollTimer.current);
       return;
     }
-    if (modeChanged && cursorNow.current >= 0 && followModeRef.current === "following") {
+    if (modeChanged && follow && cursorNow.current >= 0 && followModeRef.current === "following") {
       keepTok.current = cursorNow.current;
       if (paged) pendingSeekFollowRef.current = true;
     }
@@ -1077,7 +1076,7 @@ export function Reader() {
       if (!fittedOk) return;
     }
     if (paged && (pageOfToken(pages, anchor) !== page || source.dataset.readerPage !== String(page))) return;
-    const index = tokens[anchor]?.w ? anchor : tokens.findIndex((token, i) => i > anchor && token.w);
+    const index = anchorWord(tokens, anchor);
     const word = source.querySelector<HTMLElement>(`[data-i="${index}"]`);
     const top = word && (!paged || chunkMode)
       ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight * READ_LINE
@@ -1113,11 +1112,6 @@ export function Reader() {
 
     if (!pendingJumpRef.current && Math.abs(res.scrollDelta) > 0.5) {
       setScrollTopProgrammatic(sc, sc.scrollTop + res.scrollDelta);
-      // Shift any running smooth follow animation into the new coordinate frame so it never fights measurement.
-      if (followAnimRef.current) {
-        followAnimRef.current.startTop += res.scrollDelta;
-        followAnimRef.current.targetTop += res.scrollDelta;
-      }
     }
 
     const pending = pendingJumpRef.current;
@@ -1139,7 +1133,7 @@ export function Reader() {
           setAwaySafe(computeAway());
         }
       }
-    } else if (!followAnimRef.current) {
+    } else if (!scrollDriver.moving) {
       setAwaySafe(computeAway());
     }
   }, [jumpVersion, virtualScroll, waitingInitialPinyin, scrollChunks, mountStart, mountEnd, scrollLayoutKey, review.version, relayout, tokens, review.readings, setScrollTopProgrammatic, setAwaySafe, computeAway]);
@@ -1151,11 +1145,25 @@ export function Reader() {
     cancelFollowAnimation();
   }, [lessonId, paged, chunkMode, cancelFollowAnimation]);
 
+  // For a continuous document, WebKit can tell us when the spoken word
+  // crosses an edge. Don't query text geometry on every trackpad event.
+  useLayoutEffect(() => {
+    const sc = scrollRef.current;
+    const word = currentWord();
+    if (virtualScroll || !sc || !word || cursor < 0) return;
+    const observer = new IntersectionObserver(() => {
+      if (!scrollDriver.moving && sc === scrollRef.current && currentWord() === word) {
+        setAwaySafe(computeAway());
+      }
+    }, { root: sc, rootMargin: "-2px 0px" });
+    observer.observe(word);
+    return () => observer.disconnect();
+  }, [cursor, page, paged, virtualScroll, chunkMode, relayout, currentWord, computeAway, scrollDriver, setAwaySafe]);
+
   const beginUserBrowse = useCallback(() => {
     studyStartAtViewport.current = true;
     pendingStudyScroll.current = null;
     pendingJumpRef.current = null;
-    programmaticScrollRef.current = null;
     if (studyFocusRef.current !== null) setStudyFocus(null);
     setFollowMode("browsing");
   }, [setFollowMode, setStudyFocus]);
@@ -1165,10 +1173,11 @@ export function Reader() {
     if ("deltaY" in event) {
       if (event.ctrlKey || event.deltaY === 0) return;
       const sc = scrollRef.current;
-      if (sc && !followAnimRef.current && (event.deltaY < 0
+      if (followModeRef.current === "browsing" && !pendingJumpRef.current && studyFocusRef.current === null) return;
+      if (sc && !scrollDriver.moving && (event.deltaY < 0
         ? sc.scrollTop <= 0 : sc.scrollTop + sc.clientHeight >= sc.scrollHeight)) return;
     }
-    beginUserBrowse();
+    if (followModeRef.current !== "browsing" || pendingJumpRef.current || studyFocusRef.current !== null) beginUserBrowse();
   };
 
   /** Après un défilement : le mot prononcé s'il est visible, sinon le mot sur la ligne de lecture. */
@@ -1180,21 +1189,16 @@ export function Reader() {
       scrolledRef.current = nowScrolled;
       setScrolled(nowScrolled);
     }
-    const prog = programmaticScrollRef.current;
-    // WebKit can deliver a final scroll long after the write, e.g. after
-    // window restoration. Match one actual position, never a time window.
-    const matchesProg = prog?.element === sc && Math.abs(sc.scrollTop - prog.top) < 1;
-    programmaticScrollRef.current = null;
-    const isProgrammatic = !!pendingJumpRef.current || !!followAnimRef.current || matchesProg;
+    const isProgrammatic = scrollDriver.owns(sc) || !!pendingJumpRef.current;
     if (virtualScroll && !pendingJumpRef.current && !scrollRaf.current) {
       scrollRaf.current = requestAnimationFrame(() => {
         scrollRaf.current = 0;
-        if (scrollRef.current === sc) syncVirtualWindowForScroll(sc);
+        if (scrollRef.current !== sc) return;
+        syncVirtualWindowForScroll(sc);
       });
     }
     if (isProgrammatic) return;
-    if (!virtualScroll) setAwaySafe(computeAway());
-    beginUserBrowse();
+    if (followModeRef.current !== "browsing" || studyFocusRef.current !== null) beginUserBrowse();
     window.clearTimeout(scrollTimer.current);
     scrollTimer.current = window.setTimeout(() => {
       if (scrollRef.current !== sc || followModeRef.current !== "browsing") return;
@@ -1204,12 +1208,18 @@ export function Reader() {
       const box = sc.getBoundingClientRect();
       // Re-evaluate exact visibility once scrolling settles, and auto-reattach if user scrolled back onto the lantern.
       const cur = cursorNow.current;
-      const curEl = cur >= 0 ? pg.querySelector<HTMLElement>(`[data-i="${cur}"]`) : null;
+      const curEl = currentWord();
       setAwaySafe(computeAway());
       const rect = curEl?.getBoundingClientRect();
       if (follow && rect && shouldAutoReattach(rect, box) &&
           (paged || continuousTarget(rect, box, sc.scrollTop, sc.scrollHeight - sc.clientHeight, false) === undefined)) {
-        followModeRef.current = "following";
+        setFollowMode("following");
+        if (!paged && cur >= 0) {
+          keepTok.current = anchorRef.current.want = cur;
+          lastVisibleAnchorRef.current = { token: cur, viewportY: rect.top - box.top };
+          setPage(pageOfToken(pages, cur));
+          return;
+        }
       }
       if (!paged || chunkMode) {
         const line = box.top + sc.clientHeight * READ_LINE;
@@ -1627,7 +1637,7 @@ export function Reader() {
         jumpToScrollToken(pages[p].start, 16);
       } else {
         const sc = scrollRef.current;
-        const word = !paged ? pageRef.current?.querySelector<HTMLElement>(`[data-i="${pages[p].start}"]`) : null;
+        const word = !paged ? pageRef.current?.querySelector<HTMLElement>(`[data-i="${anchorWord(tokens, pages[p].start)}"]`) : null;
         const top = sc && word ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0;
         if (sc) setScrollTopProgrammatic(sc, top);
       }
@@ -1635,7 +1645,7 @@ export function Reader() {
       keepTok.current = pages[p].start;
       savePage(p);
     },
-    [lesson, pages, paged, virtualScroll, jumpToScrollToken, logRead, creditPage, savePage, nextChapter, openLesson, pl, setFollowMode, setScrollTopProgrammatic],
+    [lesson, pages, tokens, paged, virtualScroll, jumpToScrollToken, logRead, creditPage, savePage, nextChapter, openLesson, pl, setFollowMode, setScrollTopProgrammatic],
   );
 
   const onPlayerPage = useCallback(
@@ -1893,10 +1903,8 @@ export function Reader() {
   const [lanternPins, setLanternPins] = useState<Record<number, { word: string; translation: string; revealedAt: number }>>({});
   const [lanternHiddenPins, setLanternHiddenPins] = useState<ReadonlySet<number>>(() => new Set());
   const lanternSeqRef = useRef(0);
-  const lanternAheadCache = useRef(new Map<string, string>());
+  const [ahead] = useState(() => new LanternAhead());
   const [lanternAheadTick, setLanternAheadTick] = useState(0);
-  const lanternAheadInFlight = useRef(false);
-  const lanternAheadRange = useRef({ start: -1, end: -1 });
   const retainLantern = useCallback((token: Token, translation: string) => {
     const clean = translation.trim();
     if (!clean) return;
@@ -1928,44 +1936,28 @@ export function Reader() {
       return next;
     });
   }, []);
-  useEffect(() => {
-    lanternAheadCache.current.clear();
-    lanternAheadRange.current = { start: -1, end: -1 };
-    lanternAheadInFlight.current = false;
+  useLayoutEffect(() => {
     setLanternSentenceOpen(false);
     setLanternPins({});
     setLanternHiddenPins(new Set());
-  }, [lessonId, lanternTranslate]);
+    return () => ahead.reset();
+  }, [ahead, lanternScope, lanternTranslate, tokens]);
 
-  // Rolling audio lookahead pre-translation for Translate-with-lantern: silently keeps the next ~120
-  // New/Learning words ahead of playback ready in memory for 0ms contextual glosses (also re-arms on seek).
   useEffect(() => {
-    if (!lanternTranslate || !mediaPlaying || translationEngine !== "chatgpt" || !lesson || lesson.id !== lessonId || cursor < 0) return;
-    const r = lanternAheadRange.current;
-    if (lanternAheadInFlight.current || (cursor >= r.start && cursor + 40 < r.end)) return;
+    if (!lanternTranslate || !mediaPlaying || translationEngine !== "chatgpt" || !lesson || lesson.id !== lessonId ||
+        !ahead.needs(cursor, tokens.length)) return;
     const end = Math.min(tokens.length, cursor + 360);
-    const targetsMap = collectPreloadTargets(lesson.text, tokens, cursor, end, termsRef.current, true, lanternAheadCache.current);
-    const entries = [...targetsMap.entries()].slice(0, 120);
-    lanternAheadRange.current = { start: cursor, end };
-    if (!entries.length) return;
-    let alive = true;
-    lanternAheadInFlight.current = true;
-    void api()
-      .preloadWordBatch(lang, entries.map(([, target]) => target))
-      .then((results) => {
-        if (!alive) return;
-        for (let i = 0; i < entries.length; i++) {
-          const gloss = results[i]?.translation?.trim();
-          if (gloss) lanternAheadCache.current.set(entries[i][0], gloss);
-        }
-        setLanternAheadTick((n) => n + 1);
-      })
-      .catch(() => {})
-      .finally(() => {
-        lanternAheadInFlight.current = false;
-      });
-    return () => { alive = false; };
-  }, [lanternTranslate, mediaPlaying, translationEngine, lesson, lessonId, cursor, tokens, lang]);
+    const firstOccurrence = new Map<string, number>();
+    const targets = collectPreloadTargets(lesson.text, tokens, cursor, end, termsRef.current, true, ahead.cache, false,
+      (i, key) => { if (!firstOccurrence.has(key)) firstOccurrence.set(key, i); });
+    const batch = [...targets.entries()];
+    // Never mark the unsent tail of a dense passage as already covered.
+    const covered = batch.length > 120 ? firstOccurrence.get(batch[120][0]) ?? end : end;
+    const entries = batch.slice(0, 120);
+    void ahead.load(cursor, covered, entries.map(([key]) => key),
+      () => api().preloadWordBatch(lang, entries.map(([, target]) => target)))
+      .then(updated => { if (updated) setLanternAheadTick(n => n + 1); });
+  }, [ahead, lanternScope, lanternTranslate, mediaPlaying, translationEngine, lesson, lessonId, cursor, tokens, lang, lanternAheadTick]);
 
   // Automatically translate New & Learning words as the lantern moves over them (0ms sync hits first).
   const lanternInspect = lanternSync.inspect;
@@ -1982,7 +1974,7 @@ export function Reader() {
     const options = { localOnly, batchOffset: localOnly ? offset : undefined, shortGloss: true };
     const saved = termsRef.current[token.k]?.translation;
     const pKey = pageWordKey(word, sentence, offset);
-    const prepared = translations.answers[pKey]?.translation || lanternAheadCache.current.get(pKey);
+    const prepared = translations.answers[pKey]?.translation || ahead.cache.get(pKey);
     const zhAnn = lang === "zh" ? annotations[token.t] : undefined;
     const readingObj = lang === "zh" ? review.readings[cursor] : undefined;
     const reading = readingObj
@@ -2010,7 +2002,7 @@ export function Reader() {
       onReveal: (meaning) => retainLantern(token, meaning),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lanternTranslate, cursor, lesson, lessonId, tokens, lang, translationEngine, translations.answers, lanternAheadTick, annotations, review.version, pinyinSyllableDots, mediaPlaying, lanternInspect, retainLantern, setRange]);
+  }, [ahead, lanternScope, lanternTranslate, cursor, lesson, lessonId, tokens, lang, translationEngine, translations.answers, lanternAheadTick, annotations, review.version, pinyinSyllableDots, mediaPlaying, lanternInspect, retainLantern, setRange]);
 
   const wanted = panelMode(settings.word_panel);
   const floating = (wanted === "float" || (wanted === "auto" && (narrow || aside === "word"))) && !cinema && tour === null && !(lanternTranslate && !narrow);
@@ -2415,7 +2407,7 @@ export function Reader() {
   const blurKnown = settings.blur_known_words === "1";
   // A plain spoken-word change need not reconcile a whole chunk of spans.
   // Leave structural changes (blur runs, table rows, paragraphs) with React.
-  const directCursor = virtualScroll && !studyTable && !blurKnown && !highlightParagraph;
+  const directCursor = continuous && !studyTable && !blurKnown && !highlightParagraph;
   const markedWord = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const next = directCursor && highlightWord ? currentWord() : null;
@@ -2434,9 +2426,7 @@ export function Reader() {
 
   useLayoutEffect(() => {
     const source = pageRef.current;
-    const trackHost = virtualScroll && cursorChunk >= 0
-      ? source?.querySelector<HTMLElement>(`[data-chunk="${cursorChunk}"]`) ?? null
-      : source;
+    const trackHost = source;
     const word = trackHost && (!paged || source?.dataset.readerPage === String(page))
       ? currentWord() : null;
     const lanternEl = lanternElRef.current;
@@ -2523,7 +2513,7 @@ export function Reader() {
       };
       lanternRafRef.current = requestAnimationFrame(stepFrame);
     }
-  }, [currentWord, directCursor, cursor, cursorChunk, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy, studyTable,
+  }, [currentWord, directCursor, cursor, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy, studyTable,
     pinyinOnly, knownHanzi, pinyinSyllableDots, measuredTokens, review.version, terms, inline.pins, lanternPins, lanternHiddenPins,
     hover.preview, retainedHover, lanternSync.active, settings.reader_lantern_style, waitingInitialPinyin, reducedMotion,
     chunkSize, showChunkNotes, breakdown.saved, look.size, look.lineHeight, look.width, look.font.id, annotations]);
@@ -2536,12 +2526,12 @@ export function Reader() {
     const source = pageRef.current;
     const scroller = scrollRef.current;
     if (cursor < 0) {
-      cancelFollowAnimation();
+      if (scrollDriver.moving) cancelFollowAnimation();
       setAwaySafe(0);
       return;
     }
     if (!source || !scroller || (paged && source.dataset.readerPage !== String(page))) return;
-    if (pendingJumpRef.current || (followAnimRef.current && !pendingSeekFollowRef.current)) return;
+    if (pendingJumpRef.current || (scrollDriver.moving && !pendingSeekFollowRef.current)) return;
     const el = currentWord();
     if (!el) {
       setAwaySafe(computeAway());
@@ -2560,41 +2550,12 @@ export function Reader() {
     const target = (paged ? playbackScrollTarget : continuousTarget)(rect, viewport, scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, requested);
     if (target !== undefined) {
       window.clearTimeout(scrollTimer.current);
-      cancelFollowAnimation();
-      const duration = followDuration(Math.abs(target - scroller.scrollTop), viewport.height, !!reducedMotion);
-      if (!duration) {
-        setScrollTopProgrammatic(scroller, target);
-      } else {
-        // Own every frame so WebKit has no native smooth scroll left to finish after user takeover,
-        // and shift startTop/targetTop in lockstep if VirtualScrollLedger adjusts above-viewport heights.
-        const anim = {
-          raf: 0,
-          startTime: performance.now(),
-          duration,
-          startTop: scroller.scrollTop,
-          targetTop: target,
-        };
-        const advance = (time: number) => {
-          if (followAnimRef.current !== anim) return;
-          if (followModeRef.current === "browsing" || scrollRef.current !== scroller) {
-            followAnimRef.current = null;
-            return;
-          }
-          const eased = followProgress(time - anim.startTime, anim.duration);
-          setScrollTopProgrammatic(scroller, anim.startTop + (anim.targetTop - anim.startTop) * eased);
-          if (eased < 1) {
-            anim.raf = requestAnimationFrame(advance);
-          } else {
-            followAnimRef.current = null;
-            setAwaySafe(computeAway());
-          }
-        };
-        followAnimRef.current = anim;
-        anim.raf = requestAnimationFrame(advance);
-      }
-    }
-    setAwaySafe(target === undefined ? computeAway() : 0);
-  }, [jumpVersion, currentWord, cursor, cursorChunk, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
+      setAwaySafe(0);
+      scrollDriver.follow(scroller, target, !!reducedMotion, () => {
+        if (scrollRef.current === scroller) setAwaySafe(computeAway());
+      });
+    } else setAwaySafe(computeAway());
+  }, [scrollDriver, jumpVersion, currentWord, cursor, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
     mediaPlaying, follow, reducedMotion, studyClass, pinyinOnly, pinyinSyllableDots, measuredTokens, readLang, cancelFollowAnimation, setScrollTopProgrammatic, computeAway, setAwaySafe]);
 
   useLayoutEffect(() => {
@@ -2667,6 +2628,8 @@ export function Reader() {
   };
 
   const onPlayerSeek = useCallback(() => {
+    nextRequest.current++;
+    setUpNext(null);
     window.clearTimeout(scrollTimer.current);
     pendingJumpRef.current = null;
     cancelFollowAnimation();
@@ -2990,7 +2953,7 @@ export function Reader() {
         <TimelineMargin anchors={timelineAnchors} rtl={!!li.rtl}
           layout={`${relayout}:${look.size}:${look.lineHeight}:${look.width}:${look.font.id}:${studyClass}`} />
       )}
-      {!virtualScroll && lanternNode}
+      {lanternNode}
       {illum && (
         <motion.div
           className="sweep"
@@ -3000,9 +2963,9 @@ export function Reader() {
         />
       )}
       {paged ? chunkMode ? renderChunkSegment(pr) : renderParagraphs(renderStart, renderEnd)
-        : virtualScroll ? (
+        : continuous ? (
           <>
-            <div ref={topSpacerRef} className="virtual-spacer" style={{ height: topSpacerHeight }} aria-hidden="true" />
+            {virtualScroll && <div ref={topSpacerRef} className="virtual-spacer" style={{ height: topSpacerHeight }} aria-hidden="true" />}
             {scrollChunks.slice(mountStart, mountEnd + 1).map((segment) => {
               const { start, end, index: chunkIdx } = segment;
               const contains = (idx: number) => idx >= start && idx < end;
@@ -3010,7 +2973,6 @@ export function Reader() {
               const chunkPinyinSig = pinyinOnly || studyTable
                 ? `${review.readings[start]?.text ?? ""}|${review.readings[end - 1]?.text ?? ""}|${review.reviewedCount ?? 0}`
                 : "";
-              const chunkHasLantern = chunkIdx === cursorChunk;
               const chunkStartChar = tokens[start]?.s ?? 0;
               const chunkEndChar = tokens[end - 1]?.e ?? chunkStartChar;
               let chunkLanternSig = "";
@@ -3025,7 +2987,6 @@ export function Reader() {
               }
               return (
                 <div key={chunkIdx} className="reader-chunk-host" data-chunk={chunkIdx}>
-                  {chunkHasLantern && lanternNode}
                   <ReadingSlice values={[
                     tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations, scrollPageStarts,
                     pinyinOnly, knownHanzi, pinyinSyllableDots, chunkPinyinSig, chunkLanternSig, studyTable,
@@ -3048,7 +3009,7 @@ export function Reader() {
                 </div>
               );
             })}
-            <div ref={bottomSpacerRef} className="virtual-spacer" style={{ height: bottomSpacerHeight }} aria-hidden="true" />
+            {virtualScroll && <div ref={bottomSpacerRef} className="virtual-spacer" style={{ height: bottomSpacerHeight }} aria-hidden="true" />}
           </>
         )
         : basePages.map((segment) => {
@@ -3530,7 +3491,7 @@ ${question}` : question);
               playerRef.current?.pause();
               lookupWord(i, wasPlaying ? false : 0);
             }}
-            onVideoReady={(path) => setData((d) => (d ? { ...d, lesson: { ...d.lesson, video_path: path } } : d))}
+            onVideoReady={(path) => setData((d) => (d?.lesson.id === lesson.id ? { ...d, lesson: { ...d.lesson, video_path: path } } : d))}
             cinema={cinema}
             setCinema={setCinema}
             hidden={!videoShown && !cinema}
@@ -3591,8 +3552,8 @@ ${question}` : question);
           videoHost={videoHost}
           videoOff={isVideo && !videoShown && !cinema}
           onState={onPlayback}
-          onResynced={(r) => (r.text ? retext(lesson.id) : setData((d) => (d ? { ...d, lesson: { ...d.lesson, timings: r.timings, timing_v: r.timing_v } } : d)))}
-          onVoiced={(v) => setData((d) => (d ? { ...d, lesson: { ...d.lesson, ...v, position: 0 } } : d))}
+          onResynced={(r) => (r.text ? retext(lesson.id) : setData((d) => (d?.lesson.id === lesson.id ? { ...d, lesson: { ...d.lesson, timings: r.timings, timing_v: r.timing_v } } : d)))}
+          onVoiced={(v) => setData((d) => (d?.lesson.id === lesson.id ? { ...d, lesson: { ...d.lesson, ...v, position: 0 } } : d))}
           autoplay={autoplay}
           onFinished={onFinished}
         />

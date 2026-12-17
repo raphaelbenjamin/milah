@@ -67,15 +67,64 @@ export function continuousTarget(
   return playbackScrollTarget(word, view, top, max, true);
 }
 
-/** Ease both ends, including the first WebKit frame which can predate the click. */
-export function followProgress(elapsed: number, duration: number) {
-  const t = Math.max(0, Math.min(1, elapsed / duration));
-  return t * t * (3 - 2 * t);
-}
+/** WebKit owns both wheel momentum and the entire return glide. Never
+ * drive a trackpad scroll by writing scrollTop on successive frames. */
+export class ReaderScrollDriver {
+  private flight?: { element: HTMLElement; top: number; timer: number; done: () => void };
+  private written?: { element: HTMLElement; top: number };
 
-export function followDuration(distance: number, height: number, reduced: boolean) {
-  if (reduced || height <= 0 || distance > height * 2.5) return 0;
-  return Math.min(440, 190 + 165 * distance / height);
+  get moving() { return !!this.flight; }
+
+  cancel() {
+    this.written = undefined;
+    const flight = this.flight;
+    if (!flight) return;
+    this.flight = undefined;
+    window.clearTimeout(flight.timer);
+    // Stop only our own in-flight return. Normal wheel input never writes.
+    const element = flight.element;
+    if (element.isConnected) element.scrollTo({ top: element.scrollTop, behavior: "instant" });
+  }
+
+  jump(element: HTMLElement, target: number) {
+    this.cancel();
+    const top = Math.max(0, Math.min(element.scrollHeight - element.clientHeight, target));
+    if (Math.abs(element.scrollTop - top) >= 0.5) element.scrollTo({ top, behavior: "instant" });
+    this.written = { element, top: element.scrollTop };
+  }
+
+  follow(element: HTMLElement, top: number, reduced: boolean, done: () => void) {
+    this.cancel();
+    if (reduced || Math.abs(top - element.scrollTop) > element.clientHeight * 2.5) {
+      this.jump(element, top);
+      done();
+      return;
+    }
+    const flight = { element, top, timer: 0, done };
+    this.flight = flight;
+    // Also cover a no-op scroll, a hidden window or a missed terminal event.
+    flight.timer = window.setTimeout(() => this.finish(flight), 900);
+    element.scrollTo({ top, behavior: "smooth" });
+  }
+
+  private finish(flight: NonNullable<ReaderScrollDriver["flight"]>) {
+    if (this.flight !== flight) return;
+    this.flight = undefined;
+    window.clearTimeout(flight.timer);
+    this.written = { element: flight.element, top: flight.element.scrollTop };
+    flight.done();
+  }
+
+  owns(element: HTMLElement) {
+    const flight = this.flight;
+    if (flight && flight.element === element) {
+      if (Math.abs(element.scrollTop - flight.top) < 1) this.finish(flight);
+      return true;
+    }
+    const written = this.written;
+    this.written = undefined;
+    return written?.element === element && Math.abs(element.scrollTop - written.top) < 1;
+  }
 }
 
 /** Punctuation and trailing whitespace have no DOM node. Resolve before

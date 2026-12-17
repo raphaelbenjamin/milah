@@ -283,3 +283,18 @@ export function visibleChunkRange(
     mountEnd: Math.min(n - 1, visibleEnd + overscanAfter),
   };
 }
+
+/** Standard lessons keep one continuous DOM from open to close. Reserve
+ * windowing for book-sized texts and expensive Mandarin table layouts. */
+export function needsWindowing(tokenCount: number, studyTable: boolean, pinyin: boolean) {
+  return tokenCount > (studyTable ? 450 : pinyin ? 1800 : 6000);
+}
+
+/** Keep an inner runway. Reversing over one boundary must not repeatedly
+ * prepend/remove the same paragraph while WebKit is decelerating. */
+export function bufferedWindow(current: VirtualWindow, visible: VirtualWindow, count: number): VirtualWindow {
+  if (visible.visibleStart >= current.mountStart + (current.mountStart === 0 ? 0 : 1) &&
+      visible.visibleEnd <= current.mountEnd - (current.mountEnd === count - 1 ? 0 : 1)) return current;
+  return { ...visible, mountStart: Math.max(0, visible.visibleStart - 5),
+    mountEnd: Math.min(count - 1, visible.visibleEnd + 6) };
+}

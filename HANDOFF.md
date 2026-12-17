@@ -8,6 +8,14 @@ Packaged baseline 1f6bffe pending batch. Validated playback timing, session-spec
 
 Scroll/voice checks after d84982e: resolved punctuation anchors, released stalled pinyin jumps, remeasured width, height and font changes, guarded delayed speech events and suspended springs. `node --test scripts/reader-{scroll-engine,lantern-regression}.test.mjs` → `ℹ pass 13`, `ℹ fail 0`. `npx tsc -b && git diff --check` exited 0.
 
+
+## Codex · Recording 15.21.49 and continuous Reader · 17 December 2026
+
+At 0.50s text shifted roughly −319 then +487 px. At 35.8–36.1s, 1.5× playback crossed page 2→3, showed blank prose and page 4. Replaced moving spacers on ordinary lessons with stable passages, one lantern and native WebKit glide/interrupts. Larger texts retain buffered windows. Playback preloads now survive word changes and expire on lesson/configuration changes. No claims of physical trackpad testing.
+
+- `node --test scripts/reader-{scroll-engine,lantern-regression}.test.mjs` → `ℹ pass 15`, `ℹ fail 0`. `npx tsc -b` exited 0, `git diff --check` clean.
+- `node scripts/reader-webkit.mjs` → `PASS 3 position changes, 4 pages, 902 words, 9 playback positions, stable passages and lantern`. Nonpersistent offscreen WebKit with synthetic timestamps. Initial harness required Vite entry/production configuration and allowing the hidden test view to keep scheduling. Geometry checks only, no visible frames or live input.
+
 ## Codex · Reader playback and scrolling · 17 December 2026
 
 Native AVAudioEngine playback now publishes macOS Now Playing state and routes play/pause/toggle over a lesson-specific Tauri channel. Plain F8 also reaches the Reader shortcut. No system-wide key interception. Native checkpoint eac9d4c. Canonical package matches 1f6bffe.

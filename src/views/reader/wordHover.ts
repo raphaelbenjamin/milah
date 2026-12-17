@@ -63,7 +63,7 @@ export function useWordHover(scope: string, source?: string) {
 
   const suspend = useCallback(() => {
     resumeAt.current = performance.now() + SCROLL_SETTLE_MS;
-    clear();
+    if (current.current || next.current) clear();
   }, [clear]);
 
   const canMove = useCallback((index: number) => performance.now() >= resumeAt.current && current.current?.target.index !== index, []);

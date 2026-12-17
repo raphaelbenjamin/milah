@@ -144,3 +144,27 @@ test("speech errors, cancellation and late boundaries cannot finish a lesson or 
     assert.deepEqual(events, [false, false, 0, true]);
   });
 });
+
+test("preload survives moving the cursor and expires when the lesson changes", async () => {
+  const { LanternAhead } = await import("../src/views/reader/lanternAhead.ts");
+  const ahead = new LanternAhead();
+  let finish;
+  const start = () => ahead.load(0, 120, ["a"], () => new Promise(resolve => {finish = resolve;}));
+  const pending = start();
+  assert.equal(ahead.needs(45, 600), false);
+  finish([{translation:"uno"}]);
+  assert.ok(await pending);
+  assert.equal(ahead.cache.get("a"), "uno");
+  assert.equal(ahead.needs(105, 600), true);
+  const old = start();
+  const late = finish;
+  ahead.reset();
+  const current = start();
+  late([{translation:"stale"}]);
+  assert.equal(await old, false);
+  assert.equal(ahead.needs(420, 600), false);
+  finish([{translation:"new"}]);
+  await current;
+  assert.equal(ahead.cache.get("a"), "new");
+  assert.equal(ahead.needs(119, 120), false);
+});

@@ -199,20 +199,52 @@ test("continuous follow leaves room for the next line, then holds still", async 
   assert.equal(continuousTarget({ top: 620, bottom: 650 }, view, 2000, 2000, false), undefined);
 });
 
-test("return never reverses or overshoots, even with late and early frames", async () => {
-  const { followDuration, followProgress } = await import("../src/views/reader/readerScroll.ts");
-  assert.equal(followDuration(600, 700, true), 0);
-  assert.equal(followDuration(3000, 700, false), 0);
-  const duration = followDuration(700, 700, false);
-  assert.ok(duration > 0 && duration < 450);
-  let prev = 0;
-  for (const ms of [-12, 0, 8, 24, 92, 250, 305, 500]) {
-    const value = followProgress(ms, duration);
-    assert.ok(value >= prev && value <= 1);
-    prev = value;
+test("manual takeover cancels a single WebKit glide and rejects late completions", async () => {
+  const { ReaderScrollDriver } = await import("../src/views/reader/readerScroll.ts");
+  const calls = [], timers = [];
+  globalThis.window = { setTimeout(cb) { timers.push(cb); return timers.length; }, clearTimeout() {} };
+  const el = { isConnected:true, clientHeight:700, scrollHeight:5000, scrollTop:100,
+    scrollTo(request) { calls.push(request); if (request.behavior === "instant") this.scrollTop = request.top; } };
+  const driver = new ReaderScrollDriver();
+  let finished = 0;
+  driver.follow(el, 770, false, () => finished++);
+  for (const y of [103, 158, 200, 320]) {
+    el.scrollTop = y;
+    assert.equal(driver.owns(el), true);
   }
-  assert.equal(prev, 1);
-  assert.equal(followProgress(-12, duration), 0);
+  assert.equal(calls.length, 1);
+  driver.cancel();
+  assert.deepEqual(calls[1], { top:320, behavior:"instant" });
+  el.scrollTop = 265;
+  assert.equal(driver.owns(el), false);
+  driver.follow(el, 630, false, () => finished++);
+  timers[0]();
+  assert.equal(finished, 0);
+  el.scrollTop = 630;
+  assert.ok(driver.owns(el));
+  timers[1]();
+  assert.equal(finished, 1);
+  assert.equal(driver.moving, false);
+  driver.follow(el, 800, true, () => finished++);
+  driver.follow(el, 5000, false, () => finished++);
+  assert.equal(finished, 3);
+  assert.equal(el.scrollTop, 4300);
+  assert.ok(driver.owns(el));
+  assert.equal(calls.filter(c => c.behavior === "smooth").length, 2);
+});
+
+test("four-page prose has no spacers and long books keep stable mounts across boundary reversals", async () => {
+  const { needsWindowing, bufferedWindow } = await import("../src/views/reader/virtualScroll.ts");
+  assert.equal(needsWindowing(2300, false, false), false);
+  assert.equal(needsWindowing(45000, false, false), true);
+  assert.equal(needsWindowing(2300, true, false), true);
+  const old = { visibleStart:8, visibleEnd:10, mountStart:5, mountEnd:15 };
+  for (const index of [8, 9, 8, 9, 7, 6, 8]) {
+    assert.equal(bufferedWindow(old, {visibleStart:index, visibleEnd:index+2}, 100), old);
+  }
+  const far = bufferedWindow(old, {visibleStart:89, visibleEnd:93}, 100);
+  assert.equal(far.mountStart, 84);
+  assert.equal(far.mountEnd, 99);
 });
 
 test("virtual anchor resolution crosses punctuation, handles the last token and empty lessons", async () => {
