@@ -221,7 +221,10 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     }
   }, [idle, dual]);
 
-  const [playing, setPlaying] = useState(false);
+  const [transport, setTransport] = useState<"paused" | "starting" | "playing" | "buffering">("paused");
+  const transportSeq = useRef(0);
+  const playing = transport !== "paused";
+  const setPlaying = useCallback((next: boolean) => setTransport(next ? "playing" : "paused"), []);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [voiceName, setVoiceName] = useState<string>("");
@@ -428,8 +431,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const rate = hasMedia && !rates.includes(savedRate) ? 1 : parseFloat(savedRate ?? "0.95") || 1;
 
   useEffect(() => {
-    onState?.({ playing, time, duration });
-  }, [playing, time, duration, onState]);
+    onState?.({ playing, time: position.current, duration });
+  }, [playing, duration, onState, position]);
 
   // ---------- horodatages ----------
   const timing = useMemo(() => playbackTiming(lesson.timings, lesson.lang, tokens),
@@ -814,18 +817,25 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     pauseRewindTimer.current = 0;
     position.resume();
     playStartSeconds.current = m.currentTime;
-    if (nativeRef.current) {
-      stopPronunciation();
-      setPlaying(true);
-    }
-    void m.play().catch((error: unknown) => {
-      if (!userInitiated || master() !== m || (error instanceof DOMException && error.name === "AbortError")) return;
-      const code = m.error?.code;
-      const message = code === 3 || code === 4
-        ? t("Le fichier audio est illisible ou introuvable.", "The audio file is unreadable or missing.")
-        : t("Impossible de démarrer la lecture audio.", "Couldn't start audio playback.");
-      useApp.getState().toast(message, "error");
-    });
+    const seq = ++transportSeq.current;
+    stopPronunciation();
+    setTransport(nativeRef.current ? "playing" : "starting");
+    void m.play().then(
+      () => {
+        if (seq !== transportSeq.current || master() !== m) return;
+        setTransport(m.paused ? "paused" : "playing");
+      },
+      (error: unknown) => {
+        if (seq !== transportSeq.current || master() !== m) return;
+        setTransport("paused");
+        if (!userInitiated || (error instanceof DOMException && error.name === "AbortError")) return;
+        const code = m.error?.code;
+        const message = code === 3 || code === 4
+          ? t("Le fichier audio est illisible ou introuvable.", "The audio file is unreadable or missing.")
+          : t("Impossible de démarrer la lecture audio.", "Couldn't start audio playback.");
+        useApp.getState().toast(message, "error");
+      },
+    );
     if (dual && !idleRef.current) void videoRef.current?.play().catch(() => {});
   };
   const pauseMedia = () => {
@@ -833,6 +843,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     clearShadowLoop();
     window.clearTimeout(pauseRewindTimer.current);
     pauseRewindTimer.current = 0;
+    transportSeq.current++;
     const m = master();
     const playedForMs = ((m?.currentTime ?? 0) - playStartSeconds.current) * 1000;
     const wasPlaying = !!(m && !m.paused && !m.ended);
@@ -840,13 +851,12 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       markPause();
     }
     m?.pause();
-    if (nativeRef.current) {
-      // The progress label updates once per second. Publish the last rendered
-      // sample with the pause so the paused cursor never reads that older time
-      // while waiting for the native pause acknowledgement.
-      updateMediaTime(nativeRef.current, true);
-      setPlaying(false);
+    if (m) {
+      // Publish the last rendered sample synchronously with pause so highlighting
+      // freezes on the exact current word without waiting for async pause events.
+      updateMediaTime(m, true);
     }
+    setTransport("paused");
     if (dual) videoRef.current?.pause();
     // Optional study preference. Normal resume never seeks.
     const rewindOnResume = useApp.getState().settings.reader_resume_rewind === "1";
@@ -1046,11 +1056,19 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       if (e.currentTarget.paused || nativeRef.current) return;
       // le mot touché se tait : la leçon reprend la parole (bouton, Espace ou touches du Mac)
       stopPronunciation();
-      setPlaying(true);
+      setTransport(e.currentTarget.readyState >= 3 ? "playing" : "starting");
+    },
+    onPlaying: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      if (e.currentTarget.paused || nativeRef.current) return;
+      setTransport("playing");
+    },
+    onWaiting: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      if (e.currentTarget.paused || nativeRef.current) return;
+      setTransport("buffering");
     },
     onPause: (e: React.SyntheticEvent<HTMLMediaElement>) => {
       if (!e.currentTarget.paused || nativeRef.current) return;
-      setPlaying(false);
+      setTransport("paused");
       markPause();
       if (dual) videoRef.current?.pause();
       const media = e.currentTarget;
@@ -1194,6 +1212,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
               <button
                 type="button"
                 className={`play-btn ${playing ? "playing" : ""}`}
+                data-transport={transport}
                 onClick={toggle}
                 aria-label={playing ? t("Pause", "Pause") : t("Lecture", "Play")}
               >

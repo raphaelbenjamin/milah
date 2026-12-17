@@ -1,37 +1,52 @@
 /* ==========================================================================
-   Milah Reader · Between-the-Bars Prose Canvas, Dual Lamp & Back-to-Current
-   Leaves Milah's top bar, bottom player bar, Word panel, and other views intact.
+   Milah Reader · Editorial Prose Surface, Semantic Dimming & Back-to-Current
+   Single canonical Reader surface layer; leaves sidebars, bottom player, and
+   library navigation untouched.
    ========================================================================== */
 
-/* ---------- 1. Theme Tokens ---------- */
+/* ---------- 1. Semantic Reading & Vocabulary Palettes (WCAG >= 4.5:1) ---------- */
 
 .app.immersive .reader.er-reader,
 .app.immersive .reader.er-reader.paper-light {
   --er-pill-bg: #111111;
   --er-pill-fg: #ffffff;
-  --read-along-bright: #141518;
-  --read-along-dim: rgba(20, 21, 24, 0.34);
-  --read-along-new-dim: color-mix(in srgb, var(--milah-word-new, #536ac8) 58%, transparent);
-  --read-along-learn-dim: color-mix(in srgb, var(--milah-word-learning, #a66d10) 64%, transparent);
+  --milah-word-new: #3654a8;
+  --milah-word-learning: #9a6010;
+  --read-gloss-color: #6b4fa8;
+  --read-gloss-dim: #736e82;
+  --read-sentence-color: #4a4e57;
+  --read-along-bright: #1c1d20;
+  --read-along-dim: #6b6e75;
+  --read-along-new-dim: #4e68a8;
+  --read-along-learn-dim: #8d6428;
+  --read-along-new-ul: rgba(78, 104, 168, 0.62);
+  --read-along-learn-ul: rgba(141, 100, 40, 0.62);
   --er-hl-word-bg: rgba(214, 170, 38, 0.34);
   --er-hl-word-fg: #141518;
   --er-hl-para-bg: rgba(20, 21, 24, 0.065);
   --bg: #ffffff;
   --panel: #ffffff;
   --bg-sunk: #f5f5f7;
-  --text: #141518;
+  --text: #1c1d20;
   background: #ffffff;
-  color: #141518;
+  color: #1c1d20;
 }
 
 :root[data-theme="dark"] .app.immersive .reader.er-reader:not(.paper-light):not(.paper-paper),
 .app.immersive .reader.er-reader.paper-dark {
   --er-pill-bg: #ffffff;
   --er-pill-fg: #0a0a0a;
-  --read-along-bright: #f5f5f5;
-  --read-along-dim: #525252;
-  --read-along-new-dim: rgba(143, 168, 255, 0.56);
-  --read-along-learn-dim: rgba(226, 162, 58, 0.62);
+  --milah-word-new: #a5b9e0;
+  --milah-word-learning: #dfc099;
+  --read-gloss-color: #b9a7ff;
+  --read-gloss-dim: #96989f;
+  --read-sentence-color: #b8bcc6;
+  --read-along-bright: #e5e3df;
+  --read-along-dim: #8b8c92;
+  --read-along-new-dim: #8195b8;
+  --read-along-learn-dim: #b59b76;
+  --read-along-new-ul: rgba(129, 149, 184, 0.72);
+  --read-along-learn-ul: rgba(181, 155, 118, 0.72);
   --er-hl-word-bg: #6a591c;
   --er-hl-word-fg: #ffffff;
   --er-hl-para-bg: #3e3e3e;
@@ -39,18 +54,25 @@
   --bg: #000000;
   --panel: #000000;
   --bg-sunk: #000000;
-  --text: #f4f4f4;
+  --text: #e5e3df;
   background: #000000;
-  color: #f4f4f4;
+  color: #e5e3df;
 }
 
 .app.immersive .reader.er-reader.paper-paper {
   --er-pill-bg: #171411;
   --er-pill-fg: #ffffff;
+  --milah-word-new: #33509e;
+  --milah-word-learning: #92590e;
+  --read-gloss-color: #664b9e;
+  --read-gloss-dim: #6e687b;
+  --read-sentence-color: #534b42;
   --read-along-bright: #221d17;
-  --read-along-dim: color-mix(in srgb, #221d17 34%, transparent);
-  --read-along-new-dim: color-mix(in srgb, var(--milah-word-new, #536ac8) 58%, transparent);
-  --read-along-learn-dim: color-mix(in srgb, var(--milah-word-learning, #a66d10) 64%, transparent);
+  --read-along-dim: #696158;
+  --read-along-new-dim: #49619e;
+  --read-along-learn-dim: #855d26;
+  --read-along-new-ul: rgba(73, 97, 158, 0.62);
+  --read-along-learn-ul: rgba(133, 93, 38, 0.62);
   --er-hl-word-bg: rgba(214, 170, 38, 0.32);
   --er-hl-word-fg: #221d17;
   --er-hl-para-bg: color-mix(in srgb, #221d17 7%, transparent);
@@ -62,7 +84,11 @@
   color: #221d17;
 }
 
-/* ---------- 2. Prose Rhythm, Alignment, Hover & Slim Scrollbar ---------- */
+/* ---------- 2. Editorial Prose Composition & Slim Scrollbar ---------- */
+
+.app.immersive .reader.er-reader .reader-inner {
+  padding: 14px 28px 40px;
+}
 
 .app.immersive .reader.er-reader .reader-scroll {
   scrollbar-width: thin;
@@ -91,34 +117,30 @@
 }
 
 .app.immersive .reader.er-reader .page {
-  letter-spacing: -0.008em;
+  letter-spacing: normal;
+  font-weight: 400;
+  font-kerning: normal;
   -webkit-font-smoothing: antialiased;
-}
-
-.app.immersive .reader.er-reader .page p {
-  margin: 0 0 0.88em;
 }
 
 .app.immersive .reader.er-reader[data-text-align="justify"] .page p {
   text-align: justify;
 }
 
-.app.immersive .reader.er-reader .page .w:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-}
+/* ---------- 3. Independent Visual Layers: Playback Dimming, Vocab Status, Selection ---------- */
 
-/* ---------- 3. Dual Smooth ElevenReader Lamps ---------- */
-
-/* Mode 1: Read-along — spoken bright, upcoming normal words dimmed while preserving New (blue) & Learning (gold) distinction */
+/* Mode 1: Read-along — reached prose stays full ink, upcoming prose uses calibrated semantic colors */
 .app.immersive .reader.er-reader[data-lantern-style="read-along"] .lantern {
   display: none !important;
 }
 
 .app.immersive .reader.er-reader .page[data-read-along="1"] .w,
 .app.immersive .reader.er-reader .page[data-read-along="1"] .nw {
-  transition: color 130ms ease-out, opacity 130ms ease-out;
+  transition:
+    color 100ms ease-out,
+    background-color 100ms ease-out,
+    box-shadow 100ms ease-out,
+    text-decoration-color 100ms ease-out;
 }
 
 .app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="past"],
@@ -131,7 +153,13 @@
   color: var(--read-along-dim);
 }
 
-/* Keep New (s0 = blue) and Learning (s1-s3 = gold) unmistakably distinguishable from normal/Known (s4/s5) words ahead */
+/* Dimmed upcoming inline glosses remain comfortably legible while visually subordinate */
+.app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="future"] .w:not(:hover):not(.sel) .reader-inline-translation,
+.app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="active"] [data-spoken] ~ .w:not(:hover):not(.sel) .reader-inline-translation {
+  color: var(--read-gloss-dim);
+}
+
+/* Colored vocabulary mode: upcoming New (muted blue) & Learning (muted amber), Known stays neutral */
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-text p[data-read="future"] .w.s0:not(:hover):not(.sel),
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-text p[data-read="active"] [data-spoken] ~ .w.s0:not(:hover):not(.sel) {
   color: var(--read-along-new-dim);
@@ -142,37 +170,69 @@
   color: var(--read-along-learn-dim);
 }
 
+/* Adaptive dimmed underlines (paint-only 1px cue on upcoming New & Learning words in Colored text mode) */
+.app.immersive .reader.er-reader[data-dimmed-underlines="1"] .page[data-read-along="1"].mark-text p[data-read="future"] .w.s0:not(:hover):not(.sel),
+.app.immersive .reader.er-reader[data-dimmed-underlines="1"] .page[data-read-along="1"].mark-text p[data-read="active"] [data-spoken] ~ .w.s0:not(:hover):not(.sel) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-skip-ink: auto;
+  text-decoration-color: var(--read-along-new-ul);
+}
+
+.app.immersive .reader.er-reader[data-dimmed-underlines="1"] .page[data-read-along="1"].mark-text p[data-read="future"] :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel),
+.app.immersive .reader.er-reader[data-dimmed-underlines="1"] .page[data-read-along="1"].mark-text p[data-read="active"] [data-spoken] ~ :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-skip-ink: auto;
+  text-decoration-color: var(--read-along-learn-ul);
+}
+
+/* Standard Underlined vocabulary mode during Read-along dimming */
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-line p[data-read="future"] .w.s0:not(:hover):not(.sel),
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-line p[data-read="active"] [data-spoken] ~ .w.s0:not(:hover):not(.sel) {
-  color: color-mix(in srgb, var(--read-along-dim) 70%, var(--milah-word-new, #8fa8ff) 30%);
-  text-decoration-color: var(--read-along-new-dim);
+  color: var(--read-along-new-dim);
+  box-shadow: inset 0 calc(-0.94 * var(--milah-ul)) 0 var(--read-along-new-ul);
 }
 
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-line p[data-read="future"] :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel),
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-line p[data-read="active"] [data-spoken] ~ :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel) {
-  color: color-mix(in srgb, var(--read-along-dim) 65%, var(--milah-word-learning, #e2a23a) 35%);
-  text-decoration-color: var(--read-along-learn-dim);
+  color: var(--read-along-learn-dim);
+  box-shadow: inset 0 calc(-1.06 * var(--milah-ul)) 0 var(--read-along-learn-ul);
 }
 
+/* Standard Highlight vocabulary mode during Read-along dimming */
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-tint p[data-read="future"] .w.s0:not(:hover):not(.sel),
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-tint p[data-read="active"] [data-spoken] ~ .w.s0:not(:hover):not(.sel) {
-  color: color-mix(in srgb, var(--read-along-dim) 60%, var(--milah-word-new, #8fa8ff) 40%);
-  background: color-mix(in srgb, var(--milah-word-new, #8fa8ff) 14%, transparent);
+  color: var(--read-along-new-dim);
+  background: color-mix(in srgb, var(--read-along-new-dim) 14%, transparent);
 }
 
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-tint p[data-read="future"] :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel),
 .app.immersive .reader.er-reader .page[data-read-along="1"].mark-tint p[data-read="active"] [data-spoken] ~ :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel) {
-  color: color-mix(in srgb, var(--read-along-dim) 55%, var(--milah-word-learning, #e2a23a) 45%);
-  background: color-mix(in srgb, var(--milah-word-learning, #e2a23a) 16%, transparent);
+  color: var(--read-along-learn-dim);
+  background: color-mix(in srgb, var(--read-along-learn-dim) 16%, transparent);
 }
 
-/* Hovering or selecting any upcoming word brings it immediately to full contrast */
-.app.immersive .reader.er-reader .page[data-read-along="1"] .w:hover,
-.app.immersive .reader.er-reader .page[data-read-along="1"] .w.sel {
+/* Hovering or selecting a word restores full contrast while preserving its vocabulary status color */
+.app.immersive .reader.er-reader .page[data-read-along="1"] :is(.w.s4, .w.s5):is(:hover, .sel) {
   color: var(--read-along-bright);
 }
 
-/* Mode 2: Highlight — crisp ElevenReader gold spring-gliding lamp + charcoal active paragraph */
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-text .w.s0:is(:hover, .sel) {
+  color: var(--milah-word-new);
+}
+
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-text :is(.w.s1, .w.s2, .w.s3):is(:hover, .sel) {
+  color: var(--milah-word-learning);
+}
+
+.app.immersive .reader.er-reader .page[data-read-along="1"]:not(.mark-text) .w:is(:hover, .sel) {
+  color: var(--read-along-bright);
+}
+
+/* Mode 2: Highlight — crisp spring-gliding word pill + active paragraph */
 .app.immersive .reader.er-reader[data-lantern-style="highlight"] .lantern {
   border-radius: 6px;
 }
@@ -199,13 +259,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app.immersive .reader.er-reader .page[data-read-along="1"] .w,
-  .app.immersive .reader.er-reader .page[data-read-along="1"] .nw {
+  .app.immersive .reader.er-reader .page .w,
+  .app.immersive .reader.er-reader .page .nw,
+  .app.immersive .reader.er-reader .reader-inline-translation {
     transition: none;
   }
 }
 
-/* ---------- 4. Stationary Centered White "Back to current" Pill ---------- */
+/* ---------- 4. Stationary Centered "Back to current" Pill ---------- */
 
 @keyframes er-pill-in {
   from { opacity: 0; transform: translate(-50%, 6px) scale(0.97); }
@@ -249,6 +310,11 @@
 .app.immersive .reader.er-reader .follow-slot .follow-pill.er-back-to-current:hover {
   opacity: 0.92;
   background: var(--er-pill-bg);
+}
+
+.app.immersive .reader.er-reader .milah-reader-pill-lane .follow-pill.er-back-to-current:active,
+.app.immersive .reader.er-reader .follow-slot .follow-pill.er-back-to-current:active {
+  transform: translateX(-50%) scale(0.97);
 }
 
 [data-reduce-transparency="1"] .app.immersive .reader.er-reader .milah-reader-pill-lane .follow-pill.er-back-to-current {

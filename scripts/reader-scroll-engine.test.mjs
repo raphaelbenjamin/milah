@@ -178,40 +178,54 @@ test("tokenVisibility and shouldAutoReattach drive honest Back-to-current and se
   assert.equal(tokenVisibility({ top: 720, bottom: 752 }, vp), 0);
   assert.equal(shouldAutoReattach({ top: 720, bottom: 752 }, vp), false);
 
-  // Playback target advances once word crosses bottom edge, landing line center at 16.5% from viewport top.
-  assert.equal(playbackScrollTarget({ top: 762, bottom: 794 }, vp, 1000, 5000, false), 1000 + 778 - (80 + 680 * 0.165));
+  // Playback target advances once word crosses bottom edge, landing line center at 18% from viewport top.
+  assert.equal(playbackScrollTarget({ top: 762, bottom: 794 }, vp, 1000, 5000, false), 1000 + 778 - (80 + 680 * 0.18));
 
   // Playback target also follows upward if spoken word jumped above viewport (e.g. replay/loop/back-seek).
-  assert.equal(playbackScrollTarget({ top: 20, bottom: 52 }, vp, 1000, 5000, false), 1000 + 36 - (80 + 680 * 0.165));
+  assert.equal(playbackScrollTarget({ top: 20, bottom: 52 }, vp, 1000, 5000, false), 1000 + 36 - (80 + 680 * 0.18));
 
   // Visible word inside viewport does not trigger unnecessary scroll.
   assert.equal(playbackScrollTarget({ top: 200, bottom: 232 }, vp, 1000, 5000, false), undefined);
 });
 
-test("continuous follow triggers at 85% and lands active line center at 16.5%, holding still until then", async () => {
-  const { continuousTarget, FOLLOW_LANDING_RATIO, glideEase, glideDurationMs } = await import("../src/views/reader/readerScroll.ts");
+test("continuous follow triggers at 80% (accounting for full annotated line), lands at 18%, and bounds glide durations", async () => {
+  const { continuousTarget, FOLLOW_LANDING_RATIO, glideEase, glideDurationMs, stagedReturnStart } = await import("../src/views/reader/readerScroll.ts");
   const view = { top: 50, bottom: 650, height: 600 };
-  // Inside [3%, 85%] (line center 545 -> rel 82.5%): completely stationary.
-  assert.equal(continuousTarget({ top: 530, bottom: 560 }, view, 100, 2000, false), undefined);
-  // Past 85% (line center 615 -> rel 94.2%): advances so line center lands at 16.5% (50 + 99 = 149).
+  // Primary word bottom at 520 (relBottom = 470/600 = 78.3% <= 80%): completely stationary without annotations.
+  assert.equal(continuousTarget({ top: 495, bottom: 520 }, view, 100, 2000, false, 0), undefined);
+  // Same primary word WITH a 19px annotation lane (relBottom = 489/600 = 81.5% > 80%): triggers cleanly!
+  const annotatedTarget = continuousTarget({ top: 495, bottom: 520 }, view, 100, 2000, false, 19);
+  assert.equal(annotatedTarget, 100 + (495 + 539) / 2 - (50 + 600 * FOLLOW_LANDING_RATIO));
+  // Past 80% without annotations (bottom 630 -> relBottom 96.7%): advances so line center lands at 18% (50 + 108 = 158).
   const target = continuousTarget({ top: 600, bottom: 630 }, view, 100, 2000, false);
   assert.equal(target, 100 + 615 - (50 + 600 * FOLLOW_LANDING_RATIO));
-  // After landing near 16.5% (center ~149), stays completely still.
-  assert.equal(continuousTarget({ top: 135, bottom: 165 }, view, target, 2000, false), undefined);
-  // Explicit Back-to-current upward return lands at 16.5%.
+  // After landing near 18% (center ~158), stays completely still (strong hysteresis).
+  assert.equal(continuousTarget({ top: 143, bottom: 173 }, view, target, 2000, false), undefined);
+  // Explicit Back-to-current upward return lands at 18%.
   assert.equal(continuousTarget({ top: -50, bottom: -20 }, view, 700, 2000, true), 700 + (-35) - (50 + 600 * FOLLOW_LANDING_RATIO));
   // Clamped at bottom boundary.
   assert.equal(continuousTarget({ top: 620, bottom: 650 }, view, 2000, 2000, false), undefined);
 
-  // Verify calibrated ElevenReader glide curve (quick ease-in, long gentle ease-out, zero overshoot).
+  // Verify responsive zero-overshoot ease-out curve.
   assert.equal(glideEase(0), 0);
   assert.equal(glideEase(1), 1);
-  assert.ok(glideEase(0.2) > 0.25 && glideEase(0.2) < 0.45);
-  assert.ok(glideEase(0.4) > 0.72 && glideEase(0.4) < 0.88);
-  assert.ok(glideEase(0.6) > 0.89 && glideEase(0.6) < 0.97);
-  assert.ok(glideEase(0.8) > 0.96 && glideEase(0.8) <= 1);
-  assert.ok(glideDurationMs(150) >= 320 && glideDurationMs(150) <= 350);
-  assert.ok(glideDurationMs(492) >= 460 && glideDurationMs(492) <= 500);
+  let prev = 0;
+  for (let i = 1; i <= 20; i++) {
+    const v = glideEase(i / 20);
+    assert.ok(v >= prev && v <= 1, `Curve must be monotonic in [0,1], got ${v}`);
+    prev = v;
+  }
+  assert.ok(glideEase(0.2) > 0.35 && glideEase(0.2) < 0.65, `Expected immediate initiation at t=0.2, got ${glideEase(0.2)}`);
+  assert.ok(glideDurationMs(150, "follow") >= 250 && glideDurationMs(150, "follow") <= 350);
+  assert.ok(glideDurationMs(500, "follow") >= 250 && glideDurationMs(500, "follow") <= 350);
+  assert.ok(glideDurationMs(180, "return") >= 200 && glideDurationMs(180, "return") <= 300);
+  assert.ok(glideDurationMs(1500, "return") >= 300 && glideDurationMs(1500, "return") <= 450);
+  assert.equal(glideDurationMs(9000, "return"), 450);
+
+  // Extremely distant returns stage cleanly within ~1.15 viewports instead of crawling thousands of pixels.
+  assert.equal(stagedReturnStart(100, 900, 700), 100);
+  const staged = stagedReturnStart(100, 8000, 700);
+  assert.ok(staged > 7000 && staged < 7500, `Expected staged return near destination, got ${staged}`);
 });
 
 test("manual takeover cancels rAF glide immediately and rejects late completions", async () => {

@@ -22,7 +22,12 @@ export interface ReadFont {
 
 /** Polices de lecture principales (3 choix éditoriaux : Inter, Literata, Newsreader) + secours. */
 export const READ_FONTS: ReadFont[] = [
-  { id: "inter", label: "Inter", stack: '"Inter Variable", -apple-system, system-ui, sans-serif', kind: "sans" },
+  {
+    id: "inter",
+    label: "Inter",
+    stack: '"Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif',
+    kind: "sans",
+  },
   { id: "literata", label: "Literata", stack: '"Literata Variable", Georgia, serif', kind: "serif" },
   { id: "newsreader", label: "Newsreader", stack: '"Newsreader Variable", "Literata Variable", Georgia, serif', kind: "serif" },
   { id: "pingfang", label: "PingFang SC", stack: "var(--font-chinese)", kind: "sans" },
@@ -38,7 +43,14 @@ export const READ_FONTS: ReadFont[] = [
   },
 ];
 
-/** Les 3 interlignes (Compact façon ElevenReader, Confort par défaut, Aéré). */
+/** Préréglages de taille de lecture (corps principal, glose IA sous le mot, traduction de phrase). */
+export const READER_SIZE_PRESETS = [
+  { id: "small", size: 14, glossSize: 11, sentenceSize: 12, label: () => t("Petite", "Small") },
+  { id: "medium", size: 17, glossSize: 13, sentenceSize: 14, label: () => t("Moyenne", "Medium") },
+  { id: "large", size: 20, glossSize: 15, sentenceSize: 17, label: () => t("Grande", "Large") },
+] as const;
+
+/** Les 3 interlignes (Compact, Confort par défaut, Aéré). */
 export const READER_SPACING_PRESETS = [
   { value: "1.52", label: () => t("Compact", "Compact") },
   { value: "1.85", label: () => t("Confort", "Comfortable") },
@@ -129,31 +141,59 @@ export function panelOptions(): { value: PanelMode; label: string }[] {
  */
 export const roomForSidePanel = (colW: number) => colW + 620;
 
-export const ANNOTATION_LINE_HEIGHT = 2.05;
+export const ANNOTATION_LINE_HEIGHT = 2.47;
 export const PINYIN_ONLY_LINE_HEIGHT = 2.65;
+
+/** Taille lisible de la glose IA sous chaque mot (11 / 13 / 15 px aux préréglages 14 / 17 / 20 px). */
+export function readerGlossSize(size: number): number {
+  const s = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
+  if (s <= 14) return Math.max(10.5, Number((11 - (14 - s) * 0.5).toFixed(1)));
+  if (s <= 20) return Number((11 + ((s - 14) / 6) * 4).toFixed(1));
+  return Number((15 + (s - 20) * 0.55).toFixed(1));
+}
+
+/** Taille de la traduction complète d'une phrase (12 / 14 / 17 px aux préréglages 14 / 17 / 20 px). */
+export function readerSentenceSize(size: number): number {
+  const s = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
+  if (s <= 14) return Math.max(11, Number((12 - (14 - s) * 0.5).toFixed(1)));
+  if (s <= 17) return Number((12 + ((s - 14) / 3) * 2).toFixed(1));
+  if (s <= 20) return Number((14 + ((s - 17) / 3) * 3).toFixed(1));
+  return Number((17 + (s - 20) * 0.7).toFixed(1));
+}
+
+/**
+ * Calcule la hauteur de ligne exacte (en pixels) de ligne de base à ligne de base
+ * lorsque la voie d'annotation sous les mots est réservée.
+ * - Compact (14 / 17 / 20 px) : 36 / 42 / 48 px (dans les plages 34–37 / 40–44 / 46–50 px).
+ * - Confort : +6 px ; Aéré : +12 px — un seul système de grille uniforme.
+ */
+export function annotatedLineHeightPx(
+  preferred: number,
+  { lang, size, pinyinOnly }: { lang: string; size: number; pinyinOnly: boolean },
+): number {
+  const gloss = readerGlossSize(size);
+  const toneExtra = pinyinOnly ? 3 : lang === "he" ? 2 : 0;
+  // Primary word box (1.18 * size) + word-to-gloss gap (2.5px) + gloss box (1.16 * gloss) + inter-line air (4.5px)
+  const compactPx = Math.round(size * 1.18 + 2.5 + gloss * 1.16 + 4.5 + toneExtra);
+  if (preferred <= 1.65) return compactPx;
+  if (preferred <= 2.0) return compactPx + 6;
+  return compactPx + 12;
+}
 
 /**
  * Calcule l'interligne effectif : conserve la distinction Compact / Confort / Aéré
- * même lorsque les traductions sous les mots sont activées, tout en garantissant
- * la place nécessaire pour les gloses compactes (~10 px) sans chevauchement.
+ * et garantit une grille verticale constante sans écraser la taille des gloses.
  */
 export function effectiveLineHeight(
   preferred: number,
   { lang, size, annotations, pinyinOnly }: { lang: string; size: number; annotations: boolean; pinyinOnly: boolean },
 ): number {
+  if (annotations || pinyinOnly) {
+    const px = annotatedLineHeightPx(preferred, { lang, size, pinyinOnly });
+    return Number((px / Math.max(size, 12)).toFixed(3));
+  }
   let lh = preferred;
   if (lang === "he") lh = Math.max(lh, 1.8);
-  if (pinyinOnly) return Math.max(lh, PINYIN_ONLY_LINE_HEIGHT);
-  if (annotations) {
-    const minClearance = Number((1.12 + 12 / Math.max(size, 12)).toFixed(2));
-    if (preferred <= 1.65) {
-      lh = Math.max(1.85, minClearance);
-    } else if (preferred <= 2.0) {
-      lh = Math.max(ANNOTATION_LINE_HEIGHT, Number((minClearance + 0.12).toFixed(2)));
-    } else {
-      lh = Math.max(preferred, 2.35);
-    }
-  }
   return lh;
 }
 
@@ -204,6 +244,7 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   reader_highlight_word: "1",
   reader_highlight_paragraph: "0",
   reader_lantern_style: "read-along",
+  reader_dimmed_underlines: "1",
   reader_text_align: "left",
   reader_contents_open: "1",
   reader_resume_rewind: "0",
@@ -251,7 +292,11 @@ export interface Look {
   layout: ReaderLayout;
   font: ReadFont;
   size: number;
+  glossSize: number;
+  sentenceSize: number;
   lineHeight: number;
+  lineHeightPx: number;
+  annotationLanePx: number;
   width: number;
   paper: Paper;
   /** classes de la racine du lecteur (couleur de la page) */
@@ -282,24 +327,41 @@ export function readerProfile(settings: Record<string, string>, lang: string) {
 
 export function readerLook(s: Record<string, string>, lang: string): Look {
   const { layout, font, size, lineHeight: preferredLineHeight, width: widthKey, paper: p } = readerProfile(s, lang);
+  const pinyinOnly = lang === "zh" && s.chinese_pinyin_only === "1";
+  const annotations = readerAnnotationSpacing(s, lang);
+  const hasAnnotationLane = annotations || pinyinOnly;
+  const glossSize = readerGlossSize(size);
+  const sentenceSize = readerSentenceSize(size);
   const lineHeight = effectiveLineHeight(preferredLineHeight, {
     lang,
     size,
-    annotations: readerAnnotationSpacing(s, lang),
-    pinyinOnly: lang === "zh" && s.chinese_pinyin_only === "1",
+    annotations,
+    pinyinOnly,
   });
+  const lineHeightPx = hasAnnotationLane
+    ? annotatedLineHeightPx(preferredLineHeight, { lang, size, pinyinOnly })
+    : Number((size * lineHeight).toFixed(2));
+  const annotationLanePx = hasAnnotationLane ? Math.round(glossSize * 1.16 + 4) : 0;
   const width = WIDTHS[widthKey] ?? WIDTHS.normal;
   return {
     layout,
     font,
     size,
+    glossSize,
+    sentenceSize,
     lineHeight,
+    lineHeightPx,
+    annotationLanePx,
     width,
     paper: p,
     className: p.base ? `paper-${p.base} paper-${p.id}` : "",
     style: {
       ["--read-size" as string]: `${size}px`,
+      ["--read-gloss-size" as string]: `${glossSize}px`,
+      ["--read-sentence-size" as string]: `${sentenceSize}px`,
       ["--read-lh" as string]: lineHeight,
+      ["--read-line-px" as string]: `${lineHeightPx}px`,
+      ["--read-annotation-lane" as string]: `${annotationLanePx}px`,
       ["--read-font" as string]: font.stack,
       ["--col-w" as string]: `${width}px`,
     },

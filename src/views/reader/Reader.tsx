@@ -55,7 +55,7 @@ import { chapterPreloadPending, useChapterPreparation } from "./chapterPreparati
 import { LessonReview, lessonReviewWords } from "./LessonReview";
 import { readReviewQueue, resetReviewWord, reviewQueueKey } from "../../lib/reviewQueue";
 import { wheelPageStep } from "./pageWheel";
-import { anchorWord, FOLLOW_LANDING_RATIO, layoutAnchorFor, continuousTarget, ReaderScrollDriver, playbackScrollTarget, scrollReadEnd, tokenVisibility, wordAbove } from "./readerScroll";
+import { anchorWord, FOLLOW_LANDING_RATIO, layoutAnchorFor, lineCenterLandingTarget, continuousTarget, ReaderScrollDriver, playbackScrollTarget, scrollReadEnd, tokenVisibility, wordAbove, type ScrollFollowState } from "./readerScroll";
 import { nextStudyWord } from "./studyNavigation";
 
 interface Range {
@@ -248,6 +248,7 @@ export function Reader() {
   const highlightParagraph = settings.reader_highlight_paragraph === "1";
   const lanternStyle = resolveLanternStyle(settings.reader_lantern_style);
   const isReadAlong = lanternStyle === "read-along";
+  const dimmedUnderlines = settings.reader_dimmed_underlines !== "0";
   const textAlign = readerTextAlign(settings, activeLang === "he" || activeLang === "ar");
   const chunkMode = false;
   const [sentenceTutorOpen, setSentenceTutorOpen] = useState(false);
@@ -315,13 +316,13 @@ export function Reader() {
     awayRef.current = next;
     setAway(next);
   }, []);
-  // Unified scroll ownership state machine: "following" tracks playback; "browsing" yields to the user.
-  const followModeRef = useRef<"following" | "browsing">("following");
+  // Explicit 3-state scroll machine: "following" tracks playback; "browsing" yields to the user; "returning" glides back to live audio.
+  const followModeRef = useRef<ScrollFollowState>("following");
   const [isBrowsing, setIsBrowsing] = useState(false);
   const pendingSeekFollowRef = useRef(false);
   const [scrollDriver] = useState(() => new ReaderScrollDriver());
   const cancelFollowAnimation = useCallback(() => scrollDriver.cancel(), [scrollDriver]);
-  const setFollowMode = useCallback((mode: "following" | "browsing") => {
+  const setFollowMode = useCallback((mode: ScrollFollowState) => {
     followModeRef.current = mode;
     setIsBrowsing(mode === "browsing");
     if (mode === "browsing") {
@@ -329,6 +330,12 @@ export function Reader() {
       cancelFollowAnimation();
     }
   }, [cancelFollowAnimation]);
+  // Pausing freezes automatic follow motion without cancelling an explicit user Back-to-current return.
+  useLayoutEffect(() => {
+    if (!mediaPlaying && scrollDriver.moving && scrollDriver.activeKind === "follow") {
+      scrollDriver.cancel();
+    }
+  }, [mediaPlaying, scrollDriver]);
   // mot où reprendre la lecture : souhaité (want) et déjà écrit (saved)
   const anchorRef = useRef({ id: 0, want: 0, saved: 0 });
   const restoredFor = useRef<number | null>(null);
@@ -931,9 +938,9 @@ export function Reader() {
   const captureScrollAnchor = useCallback((): { token: number; viewportY: number } | null => {
     const sc = scrollRef.current;
     const pg = pageRef.current;
-    if (!virtualScroll || !sc || !pg) return null;
+    if (paged || chunkMode || !sc || !pg) return null;
     const box = sc.getBoundingClientRect();
-    if (followModeRef.current === "following" && cursorNow.current >= 0) {
+    if (followModeRef.current !== "browsing" && cursorNow.current >= 0) {
       const curEl = pg.querySelector<HTMLElement>(`[data-i="${cursorNow.current}"]`);
       if (curEl) {
         const r = curEl.getBoundingClientRect();
@@ -941,7 +948,7 @@ export function Reader() {
           return { token: cursorNow.current, viewportY: Math.max(16, Math.min(box.height - 40, r.top - box.top)) };
         }
       }
-      return { token: cursorNow.current, viewportY: box.height * READ_LINE };
+      return { token: cursorNow.current, viewportY: box.height * FOLLOW_LANDING_RATIO };
     }
     const line = box.top + sc.clientHeight * READ_LINE;
     const word = wordAbove(pg.querySelectorAll<HTMLElement>("[data-i]"), line);
@@ -951,7 +958,7 @@ export function Reader() {
       return { token: word, viewportY: y };
     }
     return lastVisibleAnchorRef.current ?? { token: keepTok.current, viewportY: box.height * READ_LINE };
-  }, [virtualScroll]);
+  }, [paged, chunkMode]);
 
   const chooseMandarinMode = useCallback((next: "hanzi" | "study" | "pinyin") => {
     const nextPinyin = next === "pinyin";
@@ -1045,7 +1052,7 @@ export function Reader() {
 
   const [relayout, setRelayout] = useState(0);
   const previousLayout = useRef({ paged, chunkMode, measuredTokens, tokens, pinyinOnly, pinyinSyllableDots, scrollLayoutKey });
-  const layoutAnchor = useRef<{ lessonId: number | null; token: number } | null>(null);
+  const layoutAnchor = useRef<{ lessonId: number | null; token: number; viewportY?: number } | null>(null);
   useLayoutEffect(() => {
     if (!virtualScroll) pendingJumpRef.current = null;
     const previous = previousLayout.current;
@@ -1058,19 +1065,26 @@ export function Reader() {
     );
     if (virtualScroll && previous.tokens === tokens && (previous.paged !== paged || previous.chunkMode !== chunkMode || previous.scrollLayoutKey !== scrollLayoutKey)) {
       const anchor = pendingJumpRef.current ?? layoutAnchorFor(
-        follow && followModeRef.current === "following", cursorNow.current, lastVisibleAnchorRef.current,
+        follow && followModeRef.current !== "browsing", cursorNow.current, lastVisibleAnchorRef.current,
         keepTok.current, (scrollRef.current?.clientHeight ?? 600) * READ_LINE,
       );
       jumpToScrollToken(anchor.token, anchor.viewportY, pinyinOnly);
       window.clearTimeout(scrollTimer.current);
       return;
     }
-    if (modeChanged && follow && cursorNow.current >= 0 && followModeRef.current === "following") {
+    if (modeChanged && follow && cursorNow.current >= 0 && followModeRef.current !== "browsing") {
       keepTok.current = cursorNow.current;
       if (paged) pendingSeekFollowRef.current = true;
     }
     if (previous.paged !== paged || previous.chunkMode !== chunkMode || (!paged && !virtualScroll && modeChanged)) {
-      layoutAnchor.current = { lessonId, token: keepTok.current };
+      const saved = layoutAnchorFor(
+        follow && followModeRef.current !== "browsing",
+        cursorNow.current,
+        lastVisibleAnchorRef.current,
+        keepTok.current,
+        lastVisibleAnchorRef.current?.viewportY ?? (scrollRef.current?.clientHeight ?? 600) * READ_LINE,
+      );
+      layoutAnchor.current = { lessonId, token: saved.token, viewportY: saved.viewportY };
       window.clearTimeout(scrollTimer.current);
     }
     const pending = layoutAnchor.current;
@@ -1085,13 +1099,14 @@ export function Reader() {
     if (paged && (pageOfToken(pages, anchor) !== page || source.dataset.readerPage !== String(page))) return;
     const index = anchorWord(tokens, anchor);
     const word = source.querySelector<HTMLElement>(`[data-i="${index}"]`);
+    const targetY = pending?.viewportY ?? sc.clientHeight * READ_LINE;
     const top = word && (!paged || chunkMode)
-      ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight * READ_LINE
+      ? sc.scrollTop + word.getBoundingClientRect().top - sc.getBoundingClientRect().top - targetY
       : 0;
     if ((!paged || chunkMode) && !word) return;
     setScrollTopProgrammatic(sc, top);
     layoutAnchor.current = null;
-  }, [data, paged, chunkMode, virtualScroll, pages, page, tokens, measuredTokens, pinyinOnly, pinyinSyllableDots, scrollLayoutKey, fittedOk, relayout, lessonId, jumpToScrollToken, setScrollTopProgrammatic]);
+  }, [data, paged, chunkMode, virtualScroll, pages, page, tokens, measuredTokens, pinyinOnly, pinyinSyllableDots, scrollLayoutKey, fittedOk, relayout, lessonId, jumpToScrollToken, setScrollTopProgrammatic, follow]);
 
   // Measure mounted scroll chunks through the single VirtualScrollLedger, apply exact anchor-chunk
   // scroll compensation (0px jump on mount/unmount/Pinyin reflow), and settle pending jumps before paint.
@@ -2345,17 +2360,42 @@ export function Reader() {
   }, [lesson, pageStart, chatPageStarts]);
 
   // ---------- lanterne (mot prononcé) ----------
-  // Reflow immediately on width changes (sidebar toggle, window resize) so lantern stays glued to the word.
+  // Reflow immediately on width changes (sidebar toggle, window resize) and preserve the exact
+  // reading anchor so opening/closing the Word sidebar or resizing never jumps the prose.
   const loaded = !!data;
   useEffect(() => {
     const el = scrollRef.current ?? viewRef.current;
     if (!el) return;
     let w = el.clientWidth, h = el.clientHeight;
     let raf = 0;
+    const restoreAnchor = () => {
+      if (paged || chunkMode || pendingJumpRef.current) return;
+      const sc = scrollRef.current;
+      const source = pageRef.current;
+      if (!sc || !source || sc.scrollTop < 2) return;
+      const anchor = layoutAnchorFor(
+        follow && followModeRef.current !== "browsing",
+        cursorNow.current,
+        lastVisibleAnchorRef.current,
+        keepTok.current,
+        lastVisibleAnchorRef.current?.viewportY ?? sc.clientHeight * READ_LINE,
+      );
+      const index = anchorWord(tokens, anchor.token);
+      if (index < 0) return;
+      const wordEl = source.querySelector<HTMLElement>(`[data-i="${index}"]`);
+      if (!wordEl) return;
+      const dy = wordEl.getBoundingClientRect().top - sc.getBoundingClientRect().top - anchor.viewportY;
+      if (Math.abs(dy) > 1) {
+        setScrollTopProgrammatic(sc, sc.scrollTop + dy);
+      }
+    };
     const measure = () => {
       cancelFollowAnimation();
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setRelayout(n => n + 1));
+      raf = requestAnimationFrame(() => {
+        restoreAnchor();
+        setRelayout(n => n + 1);
+      });
     };
     const fontsChanged = () => {
       fontMarks.clear();
@@ -2374,7 +2414,7 @@ export function Reader() {
       ro.disconnect();
       cancelAnimationFrame(raf);
     };
-  }, [loaded, paged, cancelFollowAnimation]);
+  }, [loaded, paged, chunkMode, follow, tokens, cancelFollowAnimation, setScrollTopProgrammatic]);
 
   useLayoutEffect(() => {
     beforeChunkPaint.current = () => {
@@ -2406,6 +2446,8 @@ export function Reader() {
   // Leave structural changes (blur runs, table rows, paragraphs) with React.
   const directCursor = continuous && !studyTable && !blurKnown && !highlightParagraph;
   const markedWord = useRef<HTMLElement | null>(null);
+  const activeParaRef = useRef<HTMLElement | null>(null);
+  const readAlongSyncKeyRef = useRef("");
   useLayoutEffect(() => {
     const pageEl = pageRef.current;
     const next = (directCursor || isReadAlong) && highlightWord ? currentWord() : null;
@@ -2416,17 +2458,47 @@ export function Reader() {
     }
     if (!pageEl) return;
     const readAlongActive = isReadAlong && highlightWord && cursor >= 0 && !isBrowsing;
-    pageEl.dataset.readAlong = readAlongActive ? "1" : "0";
-    if (readAlongActive) {
-      const paras = pageEl.querySelectorAll<HTMLElement>("p[data-p-start]");
-      for (const p of paras) {
-        const ps = Number(p.dataset.pStart);
-        const pe = Number(p.dataset.pEnd);
-        const state = pe <= cursor ? "past" : ps > cursor ? "future" : "active";
-        if (p.dataset.read !== state) p.dataset.read = state;
+    const wantAttr = readAlongActive ? "1" : "0";
+    if (pageEl.dataset.readAlong !== wantAttr) pageEl.dataset.readAlong = wantAttr;
+    if (!readAlongActive) {
+      activeParaRef.current = null;
+      readAlongSyncKeyRef.current = "";
+      return;
+    }
+    const syncKey = `${lessonId}:${page}:${mountStart}:${mountEnd}:${relayout}`;
+    const prevPara = activeParaRef.current;
+    if (readAlongSyncKeyRef.current === syncKey && prevPara?.isConnected && pageEl.contains(prevPara)) {
+      const ps = Number(prevPara.dataset.pStart);
+      const pe = Number(prevPara.dataset.pEnd);
+      // Fast O(1) path: cursor stayed inside the active paragraph (no DOM scan).
+      if (cursor >= ps && cursor < pe) return;
+      // Fast O(1) path: cursor stepped into the immediately following paragraph.
+      let sib = prevPara.nextElementSibling as HTMLElement | null;
+      while (sib && !("pStart" in sib.dataset)) sib = sib.nextElementSibling as HTMLElement | null;
+      if (sib) {
+        const ns = Number(sib.dataset.pStart);
+        const ne = Number(sib.dataset.pEnd);
+        if (cursor >= ns && cursor < ne) {
+          prevPara.dataset.read = "past";
+          sib.dataset.read = "active";
+          activeParaRef.current = sib;
+          return;
+        }
       }
     }
-  });
+    // Full sweep only on mount, seek/jump across non-adjacent paragraphs, or window change.
+    readAlongSyncKeyRef.current = syncKey;
+    let foundActive: HTMLElement | null = null;
+    const paras = pageEl.querySelectorAll<HTMLElement>("p[data-p-start]");
+    for (const p of paras) {
+      const ps = Number(p.dataset.pStart);
+      const pe = Number(p.dataset.pEnd);
+      const state = pe <= cursor ? "past" : ps > cursor ? "future" : "active";
+      if (p.dataset.read !== state) p.dataset.read = state;
+      if (state === "active") foundActive = p;
+    }
+    activeParaRef.current = foundActive;
+  }, [cursor, directCursor, isReadAlong, highlightWord, isBrowsing, lessonId, page, mountStart, mountEnd, relayout, currentWord, waitingInitialPinyin, paged, chunkMode]);
 
   // Direct-ref lantern positioning driven by Milah 1.6's smooth spring physics (zero mount races).
   useEffect(() => () => {
@@ -2555,18 +2627,47 @@ export function Reader() {
       return;
     }
     if (requested) cancelFollowAnimation();
+    const lanePx = look.annotationLanePx;
     const rect = el.getBoundingClientRect();
     const viewport = scroller.getBoundingClientRect();
-    const target = (paged ? playbackScrollTarget : continuousTarget)(rect, viewport, scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, requested);
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    const target = (paged ? playbackScrollTarget : continuousTarget)(rect, viewport, scroller.scrollTop, maxScroll, requested, lanePx);
     if (target !== undefined) {
       window.clearTimeout(scrollTimer.current);
       setAwaySafe(0);
+      const isReturn = requested || followModeRef.current === "returning";
+      const resolveLiveTarget = isReturn ? () => {
+        if (scrollRef.current !== scroller) return undefined;
+        const liveEl = currentWord();
+        if (!liveEl) return undefined;
+        const liveRect = liveEl.getBoundingClientRect();
+        const liveView = scroller.getBoundingClientRect();
+        return lineCenterLandingTarget(liveRect, liveView, scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, lanePx);
+      } : undefined;
       scrollDriver.follow(scroller, target, !smoothPlayback, () => {
-        if (scrollRef.current === scroller) setAwaySafe(computeAway());
-      });
-    } else setAwaySafe(computeAway());
+        if (scrollRef.current !== scroller) return;
+        if (followModeRef.current === "returning") setFollowMode("following");
+        const settledEl = currentWord();
+        if (settledEl) {
+          const sr = settledEl.getBoundingClientRect();
+          const sv = scroller.getBoundingClientRect();
+          lastVisibleAnchorRef.current = {
+            token: cursorNow.current,
+            viewportY: Math.max(16, Math.min(sv.height - 40, sr.top - sv.top)),
+          };
+        }
+        setAwaySafe(computeAway());
+      }, { kind: isReturn ? "return" : "follow", resolveTarget: resolveLiveTarget });
+    } else {
+      if (followModeRef.current === "returning") setFollowMode("following");
+      lastVisibleAnchorRef.current = {
+        token: cursorNow.current,
+        viewportY: Math.max(16, Math.min(viewport.height - 40, rect.top - viewport.top)),
+      };
+      setAwaySafe(computeAway());
+    }
   }, [scrollDriver, jumpVersion, currentWord, cursor, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
-    mediaPlaying, follow, smoothPlayback, studyClass, pinyinOnly, pinyinSyllableDots, measuredTokens, readLang, cancelFollowAnimation, setScrollTopProgrammatic, computeAway, setAwaySafe]);
+    mediaPlaying, follow, smoothPlayback, studyClass, pinyinOnly, pinyinSyllableDots, measuredTokens, readLang, look.annotationLanePx, cancelFollowAnimation, setFollowMode, setScrollTopProgrammatic, computeAway, setAwaySafe]);
 
   useLayoutEffect(() => {
     const element = pageRef.current;
@@ -2592,7 +2693,7 @@ export function Reader() {
           ?? 0;
       return { position, priority, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
     });
-    const overlaps = resolveOverlappingPositions(items, 6);
+    const overlaps = resolveOverlappingPositions(items, 8);
     if (!overlaps.length) return;
     const removeFromLantern = overlaps.filter((pos) => pos in lanternPins);
     if (removeFromLantern.length) {
@@ -2622,7 +2723,7 @@ export function Reader() {
     else if (!paged) setPage(p);
     cancelFollowAnimation();
     window.clearTimeout(scrollTimer.current);
-    setFollowMode("following");
+    setFollowMode("returning");
     setAwaySafe(0);
     if (!follow) void setSetting("auto_turn", "1").catch((error) => toast(errorText(error), "error"));
     keepTok.current = c;
@@ -2630,6 +2731,7 @@ export function Reader() {
     pendingJumpRef.current = null;
     if (virtualScroll && !currentWord()) {
       pendingSeekFollowRef.current = false;
+      setFollowMode("following");
       jumpToScrollToken(c, (scrollRef.current?.clientHeight ?? 600) * FOLLOW_LANDING_RATIO, pinyinOnly);
     } else {
       pendingSeekFollowRef.current = true;
@@ -2643,7 +2745,7 @@ export function Reader() {
     window.clearTimeout(scrollTimer.current);
     pendingJumpRef.current = null;
     cancelFollowAnimation();
-    setFollowMode("following");
+    setFollowMode("returning");
     pendingSeekFollowRef.current = true;
     // Seeking within a word may leave the cursor index unchanged.
     setRelayout(n => n + 1);
@@ -2766,7 +2868,7 @@ export function Reader() {
           <span key={i} className={`${inPhrase ? `ph p${ph!.status}` : ""} ${inSel ? "sel-gap" : ""}`}>
             {visible}
           </span>
-        ) : isReadAlong ? (
+        ) : isReadAlong || annotationSpacing ? (
           <span key={i} className="nw">{visible}</span>
         ) : (
           visible
@@ -2798,8 +2900,7 @@ export function Reader() {
     const activeLanternText = i === lanternIndex ? lanternMeaning : undefined;
     const meaning = !inlineEnabled && i === clicked ? terms[t.k]?.translation || annotation?.gloss : undefined;
     const brief = meaning?.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split(/[;\n]/)[0].trim();
-    const compactBrief = brief && (brief.length <= 30 ? brief : brief.slice(0, 29).trimEnd() + "…");
-    const translation = activeLanternText || pin || compactBrief || (i === hoverIndex ? hoverMeaning : undefined) || lanternRetained || retained;
+    const translation = activeLanternText || pin || brief || (i === hoverIndex ? hoverMeaning : undefined) || lanternRetained || retained;
     const title = pinyinOnly ? [t.t, reading?.correction ? `Likely “${reading.correction}”` : undefined, reading?.uncertain ? "Reading uncertain" : undefined].filter(Boolean).join(" · ")
       : [pinyin, gloss].filter(Boolean).join(" · ") || undefined;
     if (reading?.uncertain) cls += " pinyin-uncertain";
@@ -3011,7 +3112,7 @@ export function Reader() {
                     lanternIndex !== undefined && contains(lanternIndex) ? lanternIndex : undefined,
                     lanternIndex !== undefined && contains(lanternIndex) ? lanternMeaning : undefined,
                     studyFocus !== null && contains(studyFocus) ? studyFocus : null,
-                    !directCursor && contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, blurKnown, isReadAlong,
+                    !directCursor && contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, blurKnown, isReadAlong, annotationSpacing,
                   ]} draw={() => studyTable
                     ? <MandarinTable key={JSON.stringify([lesson.id, translationModel, settings.llm_model])}
                         tokens={tokens} text={lesson.text} start={start} end={end}
@@ -3319,6 +3420,7 @@ ${question}` : question);
     <div
       ref={rootRef}
       data-lantern-style={lanternStyle}
+      data-dimmed-underlines={dimmedUnderlines ? "1" : "0"}
       data-text-align={textAlign}
       data-browsing={isBrowsing ? "1" : "0"}
       className={`reader er-reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}

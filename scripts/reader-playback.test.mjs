@@ -96,3 +96,30 @@ test("position writes follow user order even if the first save is slow", async (
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.deepEqual(writes, [50, 25, 3]);
 });
+
+test("advancing timestamp cursor agrees with binary search across steady playback, 2x steps, and seeks", async () => {
+  const manyTokens = [];
+  const rows = [];
+  let offset = 0;
+  for (let i = 0; i < 400; i++) {
+    const t = `w${i}`;
+    manyTokens.push({ t, s: offset, e: offset + t.length, w: true });
+    rows.push([offset, offset + t.length, i * 0.3, (i + 1) * 0.3]);
+    offset += t.length;
+    manyTokens.push({ t: " ", s: offset, e: offset + 1, w: false });
+    offset += 1;
+  }
+  const timing = playbackTiming(JSON.stringify(rows), "en", manyTokens);
+  const { lastLE } = await import("../src/views/reader/playbackTiming.ts");
+  // Continuous 60fps forward playback (0.016s increments) matches exact binary search on every frame
+  for (let s = 0; s <= 120.5; s += 0.016) {
+    const expected = timing.tokIdx[lastLE(timing.raw.length, (j) => timing.raw[j][2], s)] ?? -1;
+    assert.equal(timing.at(s, 0, 0), expected);
+  }
+  // Rapid backward seek, mid-document jump, and 2x jumps
+  assert.equal(timing.at(-0.5, 0, 0), -1);
+  assert.equal(timing.at(45.1, 0, 0), 150 * 2);
+  assert.equal(timing.at(45.7, 0, 0), 152 * 2);
+  assert.equal(timing.at(0.0, 0, 0), 0);
+  assert.equal(timing.at(119.99, 0, 0), 399 * 2);
+});

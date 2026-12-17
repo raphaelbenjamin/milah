@@ -97,6 +97,46 @@ async function test() {
   await wait(580);
   assert(!$(".follow-pill"), "Back to current pill stayed visible after return");
   assert($(".page").dataset.readAlong === "1", "read-along did not restore after return");
-  report("PASS "+requests.length+" scroll steps, "+changes+" position changes, "+pages.length+" pages, "+words.length+" words, "+samples.length+" playback positions, stable passages, highlight lamp & read-along detach/return");
+
+  // Verify uniform vertical rhythm in Compact annotated mode across lines with 0, some, and many glosses.
+  await useApp.getState().setSetting("line_height", "1.52");
+  await useApp.getState().setSetting("font_size_it", "17");
+  await useApp.getState().setSetting("word_style", "text");
+  await useApp.getState().setSetting("reader_inline_translations_it", "1");
+  const pins = {};
+  for (const idx of [0, 3, 7, 14, 15, 22]) {
+    if (words[idx]) pins[words[idx].s] = { word: words[idx].t, translation: "meaning " + idx, pinnedAt: idx + 1 };
+  }
+  await useApp.getState().setSetting("lesson_inline_translations_1", JSON.stringify(pins));
+  await wait(120);
+  const firstPara = $(".page p");
+  assert(firstPara, "missing first paragraph");
+  const lineTops = [];
+  for (const w of firstPara.querySelectorAll(".w")) {
+    const y = Math.round(w.getBoundingClientRect().top);
+    if (!lineTops.length || Math.abs(y - lineTops[lineTops.length - 1]) > 4) lineTops.push(y);
+  }
+  for (let i = 1; i < lineTops.length; i++) {
+    const gap = lineTops[i] - lineTops[i - 1];
+    assert(Math.abs(gap - 42) <= 1.5, "uneven annotated Compact line spacing: " + gap + "px (expected 42px)");
+  }
+  // Verify gloss font size is 13px at Medium (17px) and adaptive dimmed underline applies to upcoming New word.
+  const glossEl = $(".reader-inline-translation");
+  assert(glossEl, "missing rendered inline gloss");
+  assert(Math.abs(parseFloat(getComputedStyle(glossEl).fontSize) - 13) < 0.2,
+    "expected 13px gloss at Medium preset, got " + getComputedStyle(glossEl).fontSize);
+  const futureNew = $(".page[data-read-along='1'] p[data-read='future'] .w.s0");
+  assert(futureNew && getComputedStyle(futureNew).textDecorationLine.includes("underline"),
+    "missing adaptive dimmed underline on upcoming New word");
+  // Verify selecting a word does not change its bounding box width or height.
+  const sampleWord = firstPara.querySelector(".w");
+  const beforeRect = sampleWord.getBoundingClientRect();
+  sampleWord.classList.add("sel");
+  const afterRect = sampleWord.getBoundingClientRect();
+  assert(Math.abs(afterRect.width - beforeRect.width) < 0.5 && Math.abs(afterRect.height - beforeRect.height) < 0.5,
+    "selection altered word geometry");
+  sampleWord.classList.remove("sel");
+
+  report("PASS "+requests.length+" scroll steps, "+changes+" position changes, "+pages.length+" pages, "+words.length+" words, "+samples.length+" playback positions, stable passages, highlight lamp, read-along detach/return, 42px uniform annotated rhythm, 13px glosses & adaptive dimmed underlines");
 }
 test().catch(error=>report(String(error)+" "+error.stack));

@@ -47,10 +47,10 @@ test("Chinese study modes never leak into Italian, Spanish, French, or Hebrew", 
       assert.equal(readerLook(settings, other).lineHeight, 1.85, `${other} lineHeight was bloated`);
     }
 
-    // Explicitly enabling for Italian affects ONLY Italian and keeps Compact < Comfortable < Airy without 2.85 bloat.
+    // Explicitly enabling for Italian affects ONLY Italian and keeps Compact < Comfortable < Airy on the exact pixel grid.
     const itEnabled = { ...settings, [langStudyKey("reader_lantern_translate", "it")]: "1" };
     assert.equal(langStudyFlag(itEnabled, "reader_lantern_translate", "it"), true);
-    assert.equal(readerLook(itEnabled, "it").lineHeight, ANNOTATION_LINE_HEIGHT);
+    assert.equal(readerLook(itEnabled, "it").lineHeightPx, 48);
     assert.equal(langStudyFlag(itEnabled, "reader_lantern_translate", "es"), false);
 
     const compactOff = readerLook({ line_height: "1.52", font_size_it: "17" }, "it").lineHeight;
@@ -61,11 +61,20 @@ test("Chinese study modes never leak into Italian, Spanish, French, or Hebrew", 
     assert.equal(airyOff, 2.2);
 
     const pinBase = { [langStudyKey("reader_inline_translations", "it")]: "1", font_size_it: "17" };
-    const compactPin = readerLook({ ...pinBase, line_height: "1.52" }, "it").lineHeight;
-    const comfortPin = readerLook({ ...pinBase, line_height: "1.85" }, "it").lineHeight;
-    const airyPin = readerLook({ ...pinBase, line_height: "2.2" }, "it").lineHeight;
-    assert.ok(compactPin < comfortPin && comfortPin < airyPin, `Expected distinct spacing tiers with pins: ${compactPin}, ${comfortPin}, ${airyPin}`);
-    assert.ok(comfortPin <= 2.1, `Expected compact annotation spacing instead of 2.85 bloat, got ${comfortPin}`);
+    const compactPin = readerLook({ ...pinBase, line_height: "1.52" }, "it");
+    const comfortPin = readerLook({ ...pinBase, line_height: "1.85" }, "it");
+    const airyPin = readerLook({ ...pinBase, line_height: "2.2" }, "it");
+    assert.ok(compactPin.lineHeightPx < comfortPin.lineHeightPx && comfortPin.lineHeightPx < airyPin.lineHeightPx,
+      `Expected distinct spacing tiers with pins: ${compactPin.lineHeightPx}, ${comfortPin.lineHeightPx}, ${airyPin.lineHeightPx}`);
+    // Verify exact Small (14/11/12), Medium (17/13/14), Large (20/15/17) presets and Compact annotated rhythm bands.
+    for (const [size, gloss, sentence, minPx, maxPx] of [[14, 11, 12, 34, 37], [17, 13, 14, 40, 44], [20, 15, 17, 46, 50]]) {
+      const look = readerLook({ [langStudyKey("reader_inline_translations", "it")]: "1", line_height: "1.52", font_size_it: String(size) }, "it");
+      assert.equal(look.size, size);
+      assert.equal(look.glossSize, gloss);
+      assert.equal(look.sentenceSize, sentence);
+      assert.ok(look.lineHeightPx >= minPx && look.lineHeightPx <= maxPx,
+        `Compact ${size}px lineHeightPx=${look.lineHeightPx} outside [${minPx}, ${maxPx}]`);
+    }
 
     // Hebrew preserves niqqud clearance even on Compact.
     assert.ok(readerLook({ line_height: "1.52", font_size_he: "17" }, "he").lineHeight >= 1.8);
@@ -77,6 +86,40 @@ test("Chinese study modes never leak into Italian, Spanish, French, or Hebrew", 
     assert.equal(paper("night").id, "dark");
     assert.equal(paper("dusk").id, "dark");
   });
+});
+
+test("Read-along semantic palettes meet >= 4.5:1 WCAG contrast for Normal and Dimmed states across Dark, Light, and Paper", async () => {
+  const fs = await import("node:fs");
+  const css = fs.readFileSync(new URL("../src/styles/reader-eleven.css", import.meta.url), "utf8");
+  const hexLum = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const contrast = (a, b) => {
+    const l1 = hexLum(a), l2 = hexLum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const blocks = [
+    { name: "light", bg: "#ffffff", re: /\.paper-light\s*\{([\s\S]*?)\}/ },
+    { name: "dark", bg: "#000000", re: /\.paper-dark\s*\{([\s\S]*?)\}/ },
+    { name: "paper", bg: "#f6f1e6", re: /\.paper-paper\s*\{([\s\S]*?)\}/ },
+  ];
+  const tokens = ["--read-along-bright", "--read-along-dim", "--milah-word-new", "--milah-word-learning",
+    "--read-along-new-dim", "--read-along-learn-dim", "--read-gloss-color", "--read-gloss-dim"];
+  for (const { name, bg, re } of blocks) {
+    const match = css.match(re);
+    assert.ok(match, `Missing ${name} palette block`);
+    for (const token of tokens) {
+      const m = match[1].match(new RegExp(`${token}:\\s*(#[0-9a-fA-F]{6})`));
+      assert.ok(m, `Missing hex token ${token} in ${name}`);
+      const ratio = contrast(m[1], bg);
+      assert.ok(ratio >= 4.5, `${name} ${token} (${m[1]} on ${bg}) contrast ${ratio.toFixed(2)}:1 < 4.5:1`);
+    }
+  }
 });
 
 test("LanternSpring glides smoothly with 1.6 velocity carry-over and converges cleanly", async () => {

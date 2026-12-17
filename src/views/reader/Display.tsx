@@ -8,6 +8,7 @@ import {
   langStudyKey,
   PAPERS,
   panelOptions,
+  READER_SIZE_PRESETS,
   READER_SPACING_PRESETS,
   readerProfile,
   readerTextAlign,
@@ -113,37 +114,56 @@ export function PaperPicker({ value, onChange, font }: { value: string; onChange
   );
 }
 
-/** Taille du texte : petit A, curseur, grand A. */
+/** Taille du texte : préréglages Petite / Moyenne / Grande (14 / 17 / 20 px) + réglage fin. */
 export function SizeControl({ value, onChange }: { value: number; onChange(v: number): void }) {
   // Preview slider values locally. Repaginate and persist once per drag.
   const [draft, setDraft] = useState<number | null>(null);
+  const current = draft ?? value;
   const commit = () => {
     if (draft !== null && draft !== value) onChange(draft);
     setDraft(null);
   };
   const step = (d: number) => onChange(Math.min(SIZE_MAX, Math.max(SIZE_MIN, value + d)));
+  const matchedPreset = READER_SIZE_PRESETS.find((p) => p.size === current)?.id ?? "";
   return (
-    <div className="look-size">
-      <button className="icon-btn ls-a small" onClick={() => step(-1)} disabled={value <= SIZE_MIN} aria-label={t("Texte plus petit", "Smaller text")}>
-        A
-      </button>
-      <input
-        className="range"
-        type="range"
-        min={SIZE_MIN}
-        max={SIZE_MAX}
-        value={draft ?? value}
-        onChange={(e) => setDraft(e.target.valueAsNumber)}
-        onPointerUp={commit}
-        onKeyUp={commit}
-        onBlur={commit}
-        onPointerCancel={() => setDraft(null)}
-        aria-label={t("Taille du texte", "Text size")}
-      />
-      <button className="icon-btn ls-a big" onClick={() => step(1)} disabled={value >= SIZE_MAX} aria-label={t("Texte plus grand", "Larger text")}>
-        A
-      </button>
-      <span className="ls-value num">{draft ?? value} px</span>
+    <div className="look-size-stack">
+      <div className="milah-look-block">
+        <span className="milah-look-label">{t("Taille du texte", "Text size")}</span>
+        <MilahSegmented<string>
+          label={t("Préréglages de taille", "Text size presets")}
+          value={matchedPreset}
+          onChange={(id) => {
+            const preset = READER_SIZE_PRESETS.find((p) => p.id === id);
+            if (preset) {
+              setDraft(null);
+              onChange(preset.size);
+            }
+          }}
+          options={READER_SIZE_PRESETS.map((p) => ({ value: p.id, label: p.label() }))}
+        />
+      </div>
+      <div className="look-size">
+        <button className="icon-btn ls-a small" onClick={() => step(-1)} disabled={value <= SIZE_MIN} aria-label={t("Texte plus petit", "Smaller text")}>
+          A
+        </button>
+        <input
+          className="range"
+          type="range"
+          min={SIZE_MIN}
+          max={SIZE_MAX}
+          value={current}
+          onChange={(e) => setDraft(e.target.valueAsNumber)}
+          onPointerUp={commit}
+          onKeyUp={commit}
+          onBlur={commit}
+          onPointerCancel={() => setDraft(null)}
+          aria-label={t("Taille du texte", "Text size")}
+        />
+        <button className="icon-btn ls-a big" onClick={() => step(1)} disabled={value >= SIZE_MAX} aria-label={t("Texte plus grand", "Larger text")}>
+          A
+        </button>
+        <span className="ls-value num">{current} px</span>
+      </div>
     </div>
   );
 }
@@ -317,6 +337,12 @@ export function DisplayMenu({ open, onClose, lang }: {
                   ]}
                 />
               </div>
+              {lanternStyle === "read-along" && wordStyle === "text" && toggle(
+                "reader_dimmed_underlines",
+                t("Souligner les mots atténués", "Underline dimmed words"),
+                true,
+                t("Soulignement discret sous les mots nouveaux et en cours à venir.", "Subtle underline under upcoming New and Learning words."),
+              )}
             </div>
           )}
           {toggle("reader_highlight_paragraph", t("Surligner le paragraphe lu", "Highlight current paragraph"))}
