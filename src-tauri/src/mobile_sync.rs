@@ -512,12 +512,12 @@ fn resolve_lesson_glosses(
                 }
             }
 
-            // 3. Mandarin contextual reading (pinyin) from `tutor-insight-v4`
+            // 3. Mandarin contextual reading (pinyin) from `tutor-unified-v1`
             if lang == "zh" {
                 'tutor: for brain_id in &brain_ids {
                     for level in &levels {
                         let base = cache_hash(&["tutor-v5", brain_id, lang, native, level, word, &sentence]);
-                        let k = cache_hash(&["tutor-insight-v4", &base]);
+                        let k = cache_hash(&["tutor-unified-v1", &base, &offset_s]);
                         if let Some(raw) = tcache.get(&k) {
                             if let Ok(val) = serde_json::from_str::<Value>(raw) {
                                 if let Some(r) = val.get("reading").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
@@ -1582,7 +1582,7 @@ mod tests {
         let tokens = text::tokenize(text, "zh");
         let train = tokens.iter().find(|tk| tk.t.contains("火车")).expect("jieba segments 火车");
         let base = cache_hash(&["tutor-v5", "chatgpt:gpt-6.2-sol", "zh", "en", "B1", &train.t, text]);
-        let k = cache_hash(&["tutor-insight-v4", &base]);
+        let k = cache_hash(&["tutor-unified-v1", &base, &train.s.to_string()]);
         c.execute(
             "INSERT INTO tcache(k, v, created_at) VALUES (?1, ?2, 150)",
             params![&k, r#"{"reading":"huǒchē","meaning":"train"}"#],

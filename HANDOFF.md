@@ -1,5 +1,9 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Unified vocabulary sidebar
+- Rust Tutor uses one model route, one prompt for individual and batch requests, and offset-aware `tutor-unified-v1` entries. Unique inspected positions recorded in SQLite by language, term, lesson and UTF-16 position, with deletion cascading from the lesson. No historical counts inferred. Initial compile rejected SQLite usize bindings, corrected to i64.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- tutor word_encounters mobile_sync_snapshot word_preload explain_can` → `13 passed; 0 failed; 0 ignored`. UI integration in progress, package still f472819.
+
 ## Mandarin word boundaries and Study tables
 - Mandarin lookup and batch/repair prompts share concise lexical and grammar guidance. Mandarin-only cache version changed. Added classifier and verb-complement splits, contextual length contrast, neutral classifier and erhua readings. Syllable dots now opt-in.
 - Initial boundary fixture failed on 这家 / 一个 / 一张 / 剪短 and pronunciation fixture caught 相反. After fixes, `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- chinese word_preload media::tests` → `22 passed; 0 failed; 5 ignored`, `node --test scripts/pinyin.test.mjs` → `8 pass, 0 fail`.

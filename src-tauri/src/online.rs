@@ -104,7 +104,6 @@ pub enum Role {
     /// chat et Simplifier
     Chat,
     Explain,
-    DeepExplain,
     Chunks,
     WordPreload,
 }
@@ -187,14 +186,13 @@ fn provider_for(setting: impl Fn(&str) -> Option<String>, role: Role) -> Option<
     if matches!(role, Role::Chunks | Role::WordPreload) {
         return find("chatgpt");
     }
-    if matches!(role, Role::Explain | Role::DeepExplain) {
-        let engine = if role == Role::DeepExplain { setting("online_deep_explain_engine") } else { None };
-        return engine.or_else(|| setting("online_explain_engine")).filter(|engine| engine == "chatgpt").and_then(|id| find(&id));
+    if matches!(role, Role::Explain) {
+        return setting("online_explain_engine").filter(|engine| engine == "chatgpt").and_then(|id| find(&id));
     }
     let (engine, legacy_flag) = match role {
         Role::Words => ("online_translation_engine", "online_words"),
         Role::Chat => ("online_chat_engine", "online_chat"),
-        Role::Explain | Role::DeepExplain | Role::Chunks | Role::WordPreload => unreachable!(),
+        Role::Explain | Role::Chunks | Role::WordPreload => unreachable!(),
     };
     let online = match setting(engine).as_deref() {
         Some(value) => value == "provider",
@@ -205,12 +203,7 @@ fn provider_for(setting: impl Fn(&str) -> Option<String>, role: Role) -> Option<
 
 fn model_for(p: &Provider, role: Role, setting: impl Fn(&str) -> Option<String>) -> String {
     if p.dialect == Dialect::ChatGpt {
-        if role == Role::DeepExplain {
-            if let Some(model) = setting("online_model_chatgpt_deep_explain") {
-                return model;
-            }
-        }
-        if matches!(role, Role::Explain | Role::DeepExplain) {
+        if matches!(role, Role::Explain) {
             if let Some(model) = setting("online_model_chatgpt_explain") {
                 return model;
             }
@@ -986,22 +979,15 @@ mod tests {
     }
 
     #[test]
-    fn tutor_levels_can_use_different_engines_and_models() {
-        let routes = |key: &str| match key {
-            "online_explain_engine" => Some("chatgpt".into()),
-            "online_deep_explain_engine" => Some("local".into()),
-            _ => None,
-        };
-        assert_eq!(provider_for(routes, Role::Explain).unwrap().id, "chatgpt");
-        assert!(provider_for(routes, Role::DeepExplain).is_none());
+    fn tutor_model_is_independent_of_translation_preload() {
         let models = |key: &str| match key {
-            "online_model_chatgpt_explain" => Some("quick-model".into()),
-            "online_model_chatgpt_deep_explain" => Some("deep-model".into()),
+            "online_model_chatgpt_explain" => Some("gpt-6.3-astra".into()),
+            "online_model_chatgpt_preload" => Some("translation-model".into()),
             _ => None,
         };
-        let chatgpt = find("chatgpt").unwrap();
-        assert_eq!(model_for(chatgpt, Role::Explain, models), "quick-model");
-        assert_eq!(model_for(chatgpt, Role::DeepExplain, models), "deep-model");
+        let provider = find("chatgpt").unwrap();
+        assert_eq!(model_for(provider, Role::Explain, models), "gpt-6.3-astra");
+        assert_eq!(model_for(provider, Role::WordPreload, models), "translation-model");
     }
 
     #[test]

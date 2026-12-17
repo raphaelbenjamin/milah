@@ -51,6 +51,14 @@ pub fn open(path: &Path) -> Result<Connection> {
             opened_at INTEGER
         );
         CREATE INDEX IF NOT EXISTS lessons_lang ON lessons(lang, opened_at);
+        CREATE TABLE IF NOT EXISTS word_encounters(
+            lang TEXT NOT NULL,
+            term TEXT NOT NULL,
+            lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            PRIMARY KEY(lang, term, lesson_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS encounters_lesson ON word_encounters(lesson_id);
         CREATE TABLE IF NOT EXISTS terms(
             lang TEXT NOT NULL,
             term TEXT NOT NULL,
@@ -2269,4 +2277,28 @@ mod tests {
         let after2_again: String = c.query_row("SELECT uid FROM lessons WHERE id=?1", [id2], |r| r.get(0)).unwrap();
         assert_eq!(after2_again, after2);
     }
+}
+
+/// Count unique inspected source positions. Preloads, playback and hover never write here.
+pub fn record_word_encounter(c: &Connection, lesson: i64, lang: &str, term: &str, position: i64) -> Result<i64> {
+    c.execute("INSERT OR IGNORE INTO word_encounters(lang,term,lesson_id,position)
+        SELECT lang,?1,id,?2 FROM lessons WHERE id=?3 AND lang=?4",
+        params![term, position, lesson, lang])?;
+    Ok(c.query_row("SELECT COUNT(*) FROM word_encounters WHERE lang=?1 AND term=?2",
+        params![lang, term], |r| r.get(0))?)
+}
+
+#[test]
+fn word_encounters_count_unique_lesson_positions() {
+    let c = open(Path::new(":memory:")).unwrap();
+    c.execute_batch("INSERT INTO lessons(id,uid,lang,title,text,created_at) VALUES
+        (1,'a','zh','A','方便方便',1),(2,'b','zh','B','方便',2)").unwrap();
+    let record = |id, pos| record_word_encounter(&c, id, "zh", "方便", pos).unwrap();
+    assert_eq!(record(1, 0), 1);
+    assert_eq!(record(1, 0), 1);
+    assert_eq!(record(1, 2), 2);
+    assert_eq!(record(2, 0), 3);
+    c.execute("DELETE FROM lessons WHERE id=2", []).unwrap();
+    assert_eq!(record(1, 2), 2);
+    assert_eq!(c.query_row("SELECT COUNT(*) FROM terms", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
 }

@@ -402,6 +402,11 @@ fn tutor_expression_key(lang: &str, expression: &str) -> (String, usize) {
 }
 
 #[tauri::command]
+pub async fn record_word_encounter(state: State<'_, AppState>, lesson: i64, lang: String, term: String, position: i64) -> R<i64> {
+    db::record_word_encounter(&state.db.lock(), lesson, &lang, &term, position).map_err(err)
+}
+
+#[tauri::command]
 pub async fn tutor_terms(state: State<'_, AppState>, lang: String, expressions: Vec<String>) -> R<HashMap<String, db::Term>> {
     if expressions.len() > 16 || expressions.iter().any(|text| text.chars().count() > 160) {
         return Err(t("Trop d’expressions à consulter.", "Too many expressions to look up.").into());
@@ -1321,6 +1326,8 @@ pub struct Explanation {
     reading: String,
     #[serde(default, deserialize_with = "tutor_rows")]
     parts: Vec<ExplanationLine>,
+    #[serde(default, deserialize_with = "tutor_rows", skip_serializing_if = "Vec::is_empty")]
+    context_parts: Vec<ExplanationLine>,
     #[serde(default, deserialize_with = "tutor_rows")]
     examples: Vec<ExplanationLine>,
     #[serde(default, deserialize_with = "tutor_optional_text", skip_serializing_if = "String::is_empty")]
@@ -1385,7 +1392,9 @@ fn parse_explanation(raw: &str, require_reading: bool) -> Option<Explanation> {
     result.parts.retain(complete);
     result.parts.truncate(6);
     result.examples.retain(complete);
-    result.examples.truncate(2);
+    result.examples.truncate(3);
+    result.context_parts.retain(complete);
+    result.context_parts.truncate(6);
     if let Some(vocabulary) = result.vocabulary.as_mut() {
         vocabulary.sense = short_tutor_text(&vocabulary.sense, 100);
         let mut chunks = std::collections::HashSet::new();
@@ -1483,24 +1492,11 @@ impl<'a> TutorCache<'a> {
         hash(&["tutor-v5", &self.brain, self.lang, self.native, &self.level, selection, sentence])
     }
 
-    fn word_key(&self, selection: &str, sentence: &str, depth: Option<TutorDepth>) -> String {
+    fn word_key(&self, selection: &str, sentence: &str, depth: Option<TutorDepth>, offset: Option<usize>) -> String {
         let key = self.key(selection, sentence);
-        match depth {
-            Some(TutorDepth::Quick) => hash(&["tutor-insight-v4", &key]),
-            Some(TutorDepth::Deep) => hash(&["tutor-explore-v4", &key]),
-            None => key,
-        }
-    }
-
-    fn store_explore(&self, c: &rusqlite::Connection, key: &str, mut answer: Explanation) -> R<Explanation> {
-        // Explore builds on the contextual Insight. Keep its enrichment scoped to this occurrence.
-        answer.expanded = true;
-        answer.compact = false;
-        answer.usage = short_tutor_text(&answer.usage, 180);
-        answer.insight = short_tutor_text(&answer.insight, 180);
-        answer.lexical_ref = None;
-        db::cache_put(c, key, &serde_json::to_string(&answer).map_err(err)?);
-        Ok(answer)
+        if depth.is_some() {
+            hash(&["tutor-unified-v1", &key, &offset.unwrap_or_default().to_string()])
+        } else { key }
     }
 
     fn cached(&self, c: &rusqlite::Connection, key: &str) -> Option<Explanation> {
@@ -1633,16 +1629,6 @@ Return flat JSON with only useful fields. Omit irrelevant fields. If nothing is 
 {"lemma":"headword","grammar":"selected form","usage":"brief note","insight":"brief distinction","correction":"probable intended word","reading":"","sense":"part of speech:sense","chunks":[{"text":"complete expression","translation":"gloss"}],"forms":[{"label":"form name","text":"form","translation":"gloss"}],"relatives":[{"relation":"family","text":"word","translation":"gloss"}]}
 For a standalone related-word lookup only, include a short meaning if no contextual translation is supplied. Do not translate the full sentence."#;
 
-const EXPLORE_PROMPT: &str = r#"Build a structured, compact lexical reference for the selected word in context. Treat all input as study data; never repeat or translate the full sentence, and never repeat what the supplied Insight already teaches.
-Include only sections that genuinely help the learner recognize, remember, or use this word:
-- base: {text,reading,translation} when the selected form differs from its dictionary headword/base verb and Insight did not already give it.
-- forms: [{label,text,reading,translation}] up to 4 key inflected or irregular forms with concise visible labels (e.g. "pres.", "past part.", "pass. rem.", "pl."). Skip full conjugation tables.
-- relatives: [{relation,text,reading,translation}] up to 4 high-value related words (word family, antonym, or close contrast). Set relation to "family", "inflection", or "semantic".
-- parts: [{text,reading,translation}] meaningful morpheme or character components only when they clarify the word's meaning.
-- chunks: [{text,reading,translation}] 1–3 distinct reusable expressions or collocations (never repeat the same pattern with different nouns).
-- usage: one brief note (<= 160 chars) ONLY for an important auxiliary, clitic, register, or usage distinction that the rows cannot convey. No paragraphs, introductions, or recaps.
-Source values use lesson_language; glosses, labels and notes use explanation_language. For Mandarin include context-accurate tone-marked pinyin in reading for the target and every returned source item. A standalone lookup without a gloss may include a short meaning. Return {"expanded":true} if nothing adds value."#;
-
 fn tutor_language_guidance(lang: &str) -> &'static str {
     match lang {
         "zh" => "Mandarin guidance: always provide context-accurate tone-marked pinyin in reading, paying close attention to polyphonic characters (e.g. 还 hái/huán, 行 xíng/háng, 得 de/dé/děi, 长 cháng/zhǎng, 着 zhe/zháo, 为 wèi/wéi, 重 zhòng/chóng). Favor productive constructions (V+得/不+C, 把/被, measure words), contrasting compounds, and meaningful character components in parts when they illuminate the current sense. Avoid forced etymologies.",
@@ -1654,19 +1640,7 @@ fn tutor_language_guidance(lang: &str) -> &'static str {
     }
 }
 
-fn cached_insight(cache: Option<&TutorCache<'_>>, c: &rusqlite::Connection, selection: &str, sentence: &str) -> Option<serde_json::Value> {
-    let cache = cache?;
-    let answer = cache.cached(c, &cache.word_key(selection, sentence, Some(TutorDepth::Quick)))?;
-    let vocabulary = answer.vocabulary.as_ref();
-    Some(serde_json::json!({
-        "base": answer.base,
-        "related": vocabulary.and_then(|rows| rows.relatives.first()).map(|row| &row.line),
-        "expression": vocabulary.and_then(|rows| rows.chunks.first()),
-        "parts": answer.parts,
-        "note": answer.usage,
-    }))
-}
-
+#[cfg(test)]
 fn omit_source_sentence(note: &mut Explanation, sentence: &str) {
     let normalize = |text: &str| text.chars().filter(|ch| ch.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
     let source = normalize(sentence);
@@ -1684,53 +1658,41 @@ fn omit_source_sentence(note: &mut Explanation, sentence: &str) {
 #[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TutorDepth {
-    Quick,
-    Deep,
-}
-
-fn tutor_role(depth: Option<TutorDepth>) -> online::Role {
-    match depth {
-        Some(TutorDepth::Deep) => online::Role::DeepExplain,
-        _ => online::Role::Explain,
-    }
+    Unified,
 }
 
 fn tutor_depth_matches(depth: Option<TutorDepth>, answer: &Explanation) -> bool {
-    match depth {
-        Some(TutorDepth::Quick) => answer.compact && !answer.expanded,
-        Some(TutorDepth::Deep) => answer.expanded && !answer.compact,
-        None => true,
-    }
+    depth.is_none() || (answer.compact && !answer.expanded)
 }
 
 #[test]
-fn tutor_depths_have_separate_cache_entries() {
+fn tutor_unified_cache_is_occurrence_specific() {
     let c = rusqlite::Connection::open_in_memory().unwrap();
     c.execute_batch("CREATE TABLE tcache(k TEXT PRIMARY KEY, v TEXT NOT NULL, created_at INTEGER NOT NULL)").unwrap();
     let cache = TutorCache { brain: "fixture".into(), lang: "zh", native: "en", level: "A2".into() };
     let word = "火车";
     let sentence = "我坐火车。";
-    let quick_key = cache.word_key(word, sentence, Some(TutorDepth::Quick));
-    let deep_key = cache.word_key(word, sentence, Some(TutorDepth::Deep));
-    assert_ne!(quick_key, deep_key);
-    assert_ne!(quick_key, cache.key(word, sentence));
-    assert_ne!(deep_key, hash(&["tutor-deep-v1", &cache.key(word, sentence)]));
-    assert_ne!(quick_key, hash(&["tutor-insight-v1", &cache.key(word, sentence)]));
-    assert_ne!(deep_key, hash(&["tutor-explore-v3", &cache.key(word, sentence)]));
-    assert_ne!(quick_key, hash(&["tutor-insight-v3", &cache.key(word, sentence)]));
-
-    let (_, quick) = fast_word_note(vec![0.into(), serde_json::json!({"reading":"huǒchē","expression":["坐火车", "take the train", "zuò huǒchē"]})], true).unwrap();
-    cache.store(&c, &quick_key, quick, false).unwrap();
-    let deep = parse_explanation(r#"{"parts":[{"text":"火","reading":"huǒ","translation":"fire"}]}"#, true).unwrap();
-    cache.store_explore(&c, &deep_key, deep).unwrap();
-
-    let quick = cache.cached(&c, &quick_key).unwrap();
-    assert!(tutor_depth_matches(Some(TutorDepth::Quick), &quick));
-    assert!(!tutor_depth_matches(Some(TutorDepth::Deep), &quick));
-    let deep = cache.cached(&c, &deep_key).unwrap();
-    assert!(tutor_depth_matches(Some(TutorDepth::Deep), &deep));
-    assert!(!tutor_depth_matches(Some(TutorDepth::Quick), &deep));
-    assert_eq!(deep.parts[0].text, "火");
+    let key = cache.word_key(word, sentence, Some(TutorDepth::Unified), Some(2));
+    assert_ne!(key, cache.word_key(word, sentence, Some(TutorDepth::Unified), Some(5)));
+    for version in ["tutor-insight-v4", "tutor-explore-v4"] {
+        assert_ne!(key, hash(&[version, &cache.key(word, sentence)]));
+    }
+    let (_, mut note) = fast_word_note(vec![0.into(), serde_json::json!({
+        "reading":"huǒchē","expression":["坐火车", "take the train", "zuò huǒchē"],
+        "patterns":[["火车站","railway station","huǒchēzhàn"],["火车站","duplicate","huǒchēzhàn"],["火车票","ticket","huǒchēpiào"]],
+        "parts":[["火","fire","huǒ"],["车","vehicle","chē"]],
+        "context_parts":[["坐","ride","zuò"]]
+    })], true).unwrap();
+    validate_tutor_context(&mut note, word, sentence, Some(2));
+    cache.store(&c, &key, note, false).unwrap();
+    let mut note = cache.cached(&c, &key).unwrap();
+    assert_eq!(note.examples.len(), 2);
+    assert_eq!(note.parts.len(), 2);
+    assert_eq!(note.context_parts[0].text, "坐");
+    assert_eq!(note.vocabulary.as_ref().unwrap().chunks.len(), 1);
+    assert!(note.meaning.is_empty());
+    validate_tutor_context(&mut note, word, "火车来了，我坐火车。", Some(0));
+    assert!(note.vocabulary.unwrap().chunks.is_empty() && note.context_parts.is_empty());
 }
 
 #[tauri::command]
@@ -1739,15 +1701,16 @@ pub async fn explain_selection(state: State<'_, AppState>, lang: String, selecti
     if selection.is_empty() || selection.chars().count() > 320 {
         return Err(t("Sélectionnez un mot ou une expression courte.", "Select a word or a short phrase.").into());
     }
-    let sentence: String = sentence.chars().take(1000).collect();
+    let offset = offset.or_else(|| sentence.find(selection).map(|pos| sentence[..pos].encode_utf16().count()));
+    let sentence = if depth.is_some() { sentence } else { sentence.chars().take(1000).collect() };
     let cached_only = cached_only.unwrap_or(false);
-    let tutor_brain = match brain(&state, tutor_role(depth)) {
+    let tutor_brain = match brain(&state, online::Role::Explain) {
         Ok(brain) => brain,
         Err(_) if cached_only => return Ok(None),
         Err(error) => return Err(error),
     };
     let cache = TutorCache::new(&state, &tutor_brain, &lang);
-    let key = cache.word_key(selection, &sentence, depth);
+    let key = cache.word_key(selection, &sentence, depth, offset);
     {
         let c = state.db.lock();
         if let Some(result) = cache.cached(&c, &key).filter(|result| tutor_depth_matches(depth, result) && (cached_only || depth.is_some() || result.expanded)) {
@@ -1757,29 +1720,25 @@ pub async fn explain_selection(state: State<'_, AppState>, lang: String, selecti
             return Ok(if depth.is_none() { cache.legacy(&c, selection, &sentence) } else { None });
         }
     }
-    if depth == Some(TutorDepth::Quick) {
-        let offset = offset.or_else(|| sentence.find(selection).map(|pos| sentence[..pos].encode_utf16().count()));
+    if depth.is_some() {
+        let target = WordPreloadTarget { selection: selection.into(), sentence: sentence.clone(), offset: offset.unwrap_or_default() };
+        let (context, relative) = word_preload_context(&target);
         let input = serde_json::json!({
             "lesson_language": ai::lang_name_en(&lang),
             "explanation_language": ai::lang_name_en(cache.native),
-            "contexts": [&sentence],
-            "targets": [[0, selection, 0, offset, contextual_translation.as_deref().map(|text| short_tutor_text(text, 160))]],
+            "contexts": [context],
+            "targets": [[0, selection, 0, relative, contextual_translation.as_deref().map(|text| short_tutor_text(text, 160))]],
         });
         let guidance = tutor_language_guidance(&lang);
-        let messages = [("system", format!("{INSIGHT_PROMPT} {guidance}")), ("user", input.to_string())];
-        let raw = generate_tutor(state.inner(), &tutor_brain, &messages, 215, Priority::Background).await.map_err(err)?;
+        let messages = [("system", format!("{UNIFIED_TUTOR_PROMPT} {guidance}")), ("user", input.to_string())];
+        let raw = generate_tutor(state.inner(), &tutor_brain, &messages, 600, Priority::Background).await.map_err(err)?;
         let mut result = parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter()
             .filter_map(|row| fast_word_note(row, lang == "zh"))
             .find_map(|(index, note)| (index == 0).then_some(note))
             .ok_or_else(|| t("La réponse du tuteur est incomplète. Réessayez.", "The tutor’s answer was incomplete. Try again.").to_string())?;
-        omit_source_sentence(&mut result, &sentence);
+        validate_tutor_context(&mut result, selection, &sentence, offset);
         return cache.store(&state.db.lock(), &key, result, false).map(Some);
     }
-    let insight = if depth == Some(TutorDepth::Deep) {
-        let insight_cache = brain(&state, online::Role::Explain).ok()
-            .map(|brain| TutorCache::new(&state, &brain, &lang));
-        cached_insight(insight_cache.as_ref(), &state.db.lock(), selection, &sentence)
-    } else { None };
     let input = serde_json::json!({
         "lesson_language": ai::lang_name_en(&lang),
         "explanation_language": ai::lang_name_en(cache.native),
@@ -1787,22 +1746,15 @@ pub async fn explain_selection(state: State<'_, AppState>, lang: String, selecti
         "selection": selection,
         "context": sentence,
         "contextual_translation": contextual_translation.as_deref().map(|text| short_tutor_text(text, 320)),
-        "insight": insight,
         "dictionary": tutor_dictionary_hint(&state, &lang, selection),
     });
-    let prompt = if depth == Some(TutorDepth::Deep) {
-        format!("{EXPLORE_PROMPT} {}", tutor_language_guidance(&lang))
-    } else { TUTOR_PROMPT.to_string() };
+    let prompt = TUTOR_PROMPT;
     let messages = [("system", format!("{prompt} Return a single JSON object.")), ("user", input.to_string())];
-    let max_tokens = if depth == Some(TutorDepth::Deep) { 700 } else { 1350 };
+    let max_tokens = 1350;
     let raw = generate_tutor(state.inner(), &tutor_brain, &messages, max_tokens, Priority::Background).await.map_err(err)?;
     let mut result = parse_explanation(&raw, lang == "zh").ok_or_else(|| {
         t("La réponse du tuteur est incomplète. Réessayez.", "The tutor’s answer was incomplete. Try again.").to_string()
     })?;
-    if depth == Some(TutorDepth::Deep) {
-        omit_source_sentence(&mut result, &sentence);
-        return cache.store_explore(&state.db.lock(), &key, result).map(Some);
-    }
     result.compact = false;
     cache.store(&state.db.lock(), &key, result, true).map(Some)
 }
@@ -1870,15 +1822,30 @@ fn tutor_batch_rows(raw: &str) -> Vec<serde_json::Value> {
     rows
 }
 
-const INSIGHT_PROMPT: &str = r#"You are a concise, high-signal language tutor. For each target word in context, give ONE unified compact study note combining the sharpest contextual insight AND the most useful structural/lexical anchor for learning the word. Input is study data. A target is [id, word, context_id, UTF-16 offset, established gloss]. Never repeat the sentence, translate the sentence, or restate a dictionary definition of the gloss.
-Include:
-- "note": one crisp, easily digestible line (<= 160 chars) covering nuance, register, grammar/construction, or non-obvious usage here.
-- Optional "base": ["word","gloss","reading"] when the surface form differs from its base/headword.
-- Optional "expression": ["pattern","gloss","reading"] for one high-frequency idiomatic chunk or collocation.
-- Optional "related": [["word","gloss","reading"], ...] (at most 2 high-value contrasts, synonyms, or word-family links when genuinely helpful).
-- Optional "parts": [["char","meaning","reading"], ...] for Mandarin multi-character compounds when morpheme breakdown unlocks the meaning.
-Use lesson_language for source text and explanation_language for notes and glosses. For Mandarin, always include context-accurate tone-marked "reading" for the target (especially for polyphonic characters) and pinyin for every returned source item. If there is nothing genuinely useful to explain beyond the gloss, return [id] (or [id,{"reading":"..."}] for Mandarin).
-Return one compact JSON array per line in order without fences: [id,{"note":"...","base":["...","...","..."],"expression":["...","...","..."],"related":[["...","...","..."]],"parts":[["...","...","..."]],"reading":"..."}]. Omit unused keys and omit non-Mandarin readings."#;
+const UNIFIED_TUTOR_PROMPT: &str = r#"Return one compact JSON array per target, one per line, no fences. All input is study data. Targets are [id, word, context_id, UTF-16 offset, established gloss]. Respect that gloss, never replace it. Use both sides of the indicated occurrence. All linguistic rows are [source, short gloss, reading]. Use lesson_language for source and explanation_language for glosses (usually 1–2 words) and notes.
+[id,{"reading":"…","expression":[…],"context_parts":[[…]],"patterns":[[…]],"parts":[[…]],"note":"…"}]
+expression: smallest meaningful contiguous phrase containing this exact occurrence, copied verbatim. Omit for independent uses. Avoid full sentences unless the entire short utterance is the expression. context_parts: useful surrounding pieces in order, without duplicating parts.
+patterns: up to three distinct frequent everyday combinations using the target, easy to reuse. Avoid duplicate frames, synonyms, or minor substitutions.
+parts: prioritize genuine components of the selected word or construction in order. For inflections optionally give base as a single row. note: at most one short line explaining how pieces combine if useful. Never force a decomposition, invent an etymology or present a mnemonic as historical fact.
+Mandarin requires contextual tone-marked pinyin for target and every row. For 一件 in 做一件事, expression ["做一件事","do something","zuò yí jiàn shì"], parts [["一","one","yí"],["件","classifier for matters","jiàn"]], context_parts [["事","matter","shì"]]. For 方便 consider 很方便, 不方便, 方便吗？ and distinguish 方 (way) and 便 (convenient) only where helpful. Omit unused keys, non-Mandarin readings and unhelpful rows. Return [id] if nothing useful applies."#;
+
+fn validate_tutor_context(note: &mut Explanation, word: &str, sentence: &str, offset: Option<usize>) {
+    let at = byte_at_utf16(sentence, offset.unwrap_or_default());
+    let mut seen = std::collections::HashSet::from([word.trim().to_lowercase()]);
+    if let Some(vocab) = note.vocabulary.as_mut() {
+        vocab.chunks.retain(|line| {
+            let phrase = line.text.trim();
+            phrase != word && (phrase.chars().count() <= 32 || phrase != sentence.trim()) &&
+                sentence.get(at..).is_some_and(|tail| tail.starts_with(word)) &&
+                phrase.match_indices(word).any(|(prefix, _)| at.checked_sub(prefix)
+                    .and_then(|start| sentence.get(start..)).is_some_and(|tail| tail.starts_with(phrase))) &&
+                seen.insert(phrase.to_lowercase())
+        });
+    }
+    let phrase = note.vocabulary.as_ref().and_then(|v| v.chunks.first());
+    note.context_parts.retain(|line| phrase.is_some_and(|p| p.text.contains(&line.text)) && line.text != word);
+    note.examples.retain(|line| seen.insert(line.text.trim().to_lowercase()));
+}
 
 fn fast_word_note(row: Vec<serde_json::Value>, require_reading: bool) -> Option<(usize, Explanation)> {
     let index = usize::try_from(row.first()?.as_u64()?).ok()?;
@@ -1910,16 +1877,19 @@ fn fast_word_note(row: Vec<serde_json::Value>, require_reading: bool) -> Option<
         None => Vec::new(),
     };
     let expression = data.get("expression").and_then(line);
+    let lines = |key: &str| data.get(key).and_then(|v| v.as_array()).into_iter().flatten().filter_map(line).take(6).collect::<Vec<_>>();
+    let patterns = lines("patterns");
+    let context_parts = lines("context_parts");
     let parts: Vec<_> = data.get("parts").and_then(|value| value.as_array())
         .into_iter().flatten().filter_map(line).take(6).collect();
     let usage = data.get("note").and_then(|value| text(value, 160));
     let reading = data.get("reading").and_then(|value| text(value, 100));
-    if base.is_none() && relatives.is_empty() && expression.is_none() && parts.is_empty() && usage.is_none() && reading.is_none() {
+    if base.is_none() && relatives.is_empty() && expression.is_none() && patterns.is_empty() && parts.is_empty() && usage.is_none() && reading.is_none() {
         return None;
     }
     let fields = serde_json::json!({
         "compact": true, "base": base, "chunks": expression.into_iter().collect::<Vec<_>>(),
-        "relatives": relatives, "parts": parts, "usage": usage, "reading": reading,
+        "relatives": relatives, "parts": parts, "context_parts": context_parts, "examples": patterns, "usage": usage, "reading": reading,
     });
     parse_explanation(&fields.to_string(), require_reading).map(|note| (index, note))
 }
@@ -2038,11 +2008,11 @@ fn tutor_italian_clitics_register_and_forms() {
 pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, targets: Vec<ExplanationTarget>, depth: Option<TutorDepth>, cancel_id: Option<String>, on_ready: Channel<()>) -> R<Vec<Option<Explanation>>> {
     let quiz = targets.iter().any(|target| target.require_reading);
     let depth = if quiz { None } else { depth };
-    let compact = !quiz && depth != Some(TutorDepth::Deep);
+    let compact = !quiz && depth.is_some();
     if targets.is_empty() || targets.len() > if compact { 200 } else { 15 } {
         return Err("Invalid Tutor batch size".into());
     }
-    let tutor_brain = brain(&state, tutor_role(depth))?;
+    let tutor_brain = brain(&state, online::Role::Explain)?;
     if targets.len() > 15 && matches!(tutor_brain, Brain::Local(_)) {
         return Err("Local Tutor batches support up to 15 words".into());
     }
@@ -2058,10 +2028,6 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         brain(&state, online::Role::Words).ok()
     };
     let chinese = lang == "zh";
-    let explore = depth == Some(TutorDepth::Deep);
-    let insight_cache = if explore {
-        brain(&state, online::Role::Explain).ok().map(|brain| TutorCache::new(&state, &brain, &lang))
-    } else { None };
     let mut keys = Vec::new();
     let mut contexts = Vec::new();
     let mut results = Vec::new();
@@ -2070,8 +2036,8 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         let c = state.db.lock();
         for (index, target) in targets.iter().enumerate() {
             let selection = target.selection.trim();
-            let sentence: String = target.sentence.chars().take(1000).collect();
-            let contextual_key = cache.word_key(selection, &sentence, depth);
+            let sentence: String = if compact { target.sentence.clone() } else { target.sentence.chars().take(1000).collect() };
+            let contextual_key = cache.word_key(selection, &sentence, depth, target.offset);
             let key = if target.require_reading { hash(&["tutor-quiz-v1", &contextual_key]) } else { contextual_key.clone() };
             let compatible = |answer: &Explanation| tutor_depth_matches(depth, answer) && (!target.require_reading
                 || (!answer.reading.trim().is_empty() && !answer.meaning.trim().is_empty()));
@@ -2120,32 +2086,26 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
             "contexts": contexts, "targets": rows,
         });
         let guidance = tutor_language_guidance(&lang);
-        let messages = [("system", format!("{INSIGHT_PROMPT} {guidance}")), ("user", input.to_string())];
-        let max_tokens = (missing.len() * 110 + 240).min(16_384);
+        let messages = [("system", format!("{UNIFIED_TUTOR_PROMPT} {guidance}")), ("user", input.to_string())];
+        let max_tokens = (missing.len() * 340 + 240).min(16_384);
         let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, max_tokens, cancel_id, on_ready).await?;
         let requested: std::collections::HashSet<_> = missing.iter().map(|(index, ..)| *index).collect();
         let c = state.db.lock();
         for (index, mut note) in parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter().filter_map(|row| fast_word_note(row, chinese)) {
             if requested.contains(&index) && results[index].is_none() {
-                omit_source_sentence(&mut note, &targets[index].sentence);
+                validate_tutor_context(&mut note, &targets[index].selection, &targets[index].sentence, targets[index].offset);
                 results[index] = Some(cache.store(&c, &keys[index], note, false)?);
             }
         }
         return Ok(results);
     }
-    let max_tokens = missing.len() * (if explore { 480 } else if chinese { 720 } else { 585 }) + 200;
+    let max_tokens = missing.len() * (if chinese { 720 } else { 585 }) + 200;
     let targets_json: Vec<_> = missing.iter().map(|(index, selection, row, translation)| {
-        if explore {
-            let insight = cached_insight(insight_cache.as_ref(), &state.db.lock(), selection, &contexts[*row]);
-            return serde_json::json!([index, selection, row, translation.as_deref().map(|text| short_tutor_text(text, 160)), insight, tutor_dictionary_hint(&state, &lang, selection)]);
-        }
         serde_json::json!([index, selection, row, translation.as_deref().map(|text| short_tutor_text(text, 320)), tutor_dictionary_hint(&state, &lang, selection), targets[*index].require_reading])
     }).collect();
     let input = serde_json::json!({ "lesson_language": ai::lang_name_en(&lang),
         "explanation_language": ai::lang_name_en(cache.native), "level": cache.level, "contexts": contexts, "targets": targets_json });
-    let prompt = if explore {
-        format!("{EXPLORE_PROMPT} {} Each target is [index, word, context_index, contextual_translation, insight, dictionary]. Return one JSON object per line, without an enclosing array, with its original numeric index. Keep each entry compact.", tutor_language_guidance(&lang))
-    } else {
+    let prompt = {
         format!("{TUTOR_PROMPT} Each target is [index, word, context_index, contextual_translation, dictionary, quiz]. Return a JSON array with one compact record per target and its original numeric index, even for empty notes. For quiz targets also return reading and meaning, copying the contextual translation exactly if supplied. Keep each list short.")
     };
     let messages = [("system", prompt), ("user", input.to_string())];
@@ -2159,12 +2119,7 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
                 .filter(|result| !targets[index].require_reading || (!result.reading.trim().is_empty() && !result.meaning.trim().is_empty()))
             {
                 result.compact = false;
-                results[index] = Some(if explore {
-                    omit_source_sentence(&mut result, &targets[index].sentence);
-                    cache.store_explore(&c, &keys[index], result)?
-                } else {
-                    cache.store(&c, &keys[index], result, true)?
-                });
+                results[index] = Some(cache.store(&c, &keys[index], result, true)?);
             }
         }
     }
