@@ -654,5 +654,20 @@
       "pinyin.worker-Dx_J7nwL.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Streamed Tutor notes with bounded online concurrency, current reading priority and partial cache recovery. 30 JS and 14 Rust tests passed. Strict deep ad hoc signature and 6/6 embedded production asset names verified. No live AI or native visual tests."
+  },
+  {
+    "revision": "4568633244b90cb8b0ab2ed31b26e21181959a04",
+    "sha256": "968544c554c27c8d6ed524eef25e3fcd9f5cd338e623562b4c62e91e65ac2d63",
+    "executableModifiedAt": "2026-12-17T08:58:45.154Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-Crr9xS1-.js",
+      "Reader-mPjLbBha.js",
+      "Settings-DkIGN36t.js",
+      "index-BSicTdAj.js",
+      "index-43m-d8dX.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Refined Mandarin contextual glosses (w5/w5en, word-preload-3), unified Tutor phrase breakdowns/context_note/productive patterns/strict compound parts (tutor-unified-v2), contextual pinyin for 地 (de vs dì) and 长得 (zhǎng de) plus review_pinyin (mandarin-review-3), and sidebar hierarchy. 31 JS tests and 22 Rust tests passed, tsc -b and vite build clean. Strict deep ad hoc signature and 6/6 embedded production asset names verified (built cleanly from 4568633). No live AI or native visual tests."
   }
 ]
