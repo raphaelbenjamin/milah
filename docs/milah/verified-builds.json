@@ -744,5 +744,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Milah 2.0.60 Reader pause snapshot and tighter pinyin lantern. 21 JS tests passed, mocked pause and font metrics verified. Deep strict ad hoc signature and 6/6 production assets checked. Native visual review pending."
+  },
+  {
+    "revision": "0a42dededab51852c122d0634d60b2a8a310c41d",
+    "sha256": "d334f96dff6495ecc4da1c424db958a6e57e4797ec7a1bc8bf9b39dc454158f7",
+    "executableModifiedAt": "2026-12-17T11:51:23.661Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-CxRbtB7v.js",
+      "Reader-CmCd2Vi0.js",
+      "Settings-_wtRIJKN.js",
+      "index-DzRYaBpM.js",
+      "index-Ft48UGUx.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Canonical Milah.app (112.37 MiB) adds opt-in per-lesson Auto-align ahead (Minecraft-style sentence-aligned ~22 s chunk lookahead, +2 chunks ahead, seek preemption, drift-chained search windows, persisted chunk ledger) backed by a warm milah-whisper --daemon sidecar (greedy beam=1, zero temperature fallback, chunk-seeded prompt, automatic 45 s idle memory release and immediate release on toggle-off/lesson close). Preserves Codex's native AVAudioEngine 1x direct path, pause sample lock, and tightened pinyin highlights. 42/42 Node unit tests, 2/2 milah-whisper Rust tests, 18/18 timing_range + media::tests Rust tests, strict deep ad hoc signature, sidecar SHA-256 (0210504172e7976062658c6d885fb7eea4ec8299de12cfead2064dbdb6cf1c66), and 6/6 production assets verified. Native live listening & alignment review pending."
   }
 ]
