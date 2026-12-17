@@ -1,0 +1,110 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+import { NativeReaderAudio } from "../src/views/reader/NativeReaderAudio.ts";
+
+async function withVite(fn) {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+    esbuild: { jsx: "automatic" },
+  });
+  try {
+    return await fn((path) => vite.ssrLoadModule(path));
+  } finally {
+    await vite.close();
+  }
+}
+
+test("Chinese study modes never leak into Italian, Spanish, French, or Hebrew", async () => {
+  await withVite(async (load) => {
+    const { langStudyFlag, langStudyKey, readerAnnotationSpacing, readerLook, ANNOTATION_LINE_HEIGHT } = await load("/src/lib/reading.ts");
+    // Simulate a learner who enabled Translate-with-lantern & Pinyin while studying Chinese.
+    const settings = {
+      lang: "it",
+      line_height: "1.8",
+      chinese_pinyin_only: "1",
+      reader_lantern_translate: "1",
+      reader_hover_translation: "1",
+      reader_inline_translations: "1",
+    };
+
+    // Legacy global flags migrate cleanly to Mandarin only.
+    assert.equal(langStudyFlag(settings, "reader_lantern_translate", "zh"), true);
+    assert.equal(readerAnnotationSpacing(settings, "zh"), true);
+
+    // Italian, Spanish, French, and Hebrew remain clean OFF with normal line spacing.
+    for (const other of ["it", "es", "fr", "he"]) {
+      assert.equal(langStudyFlag(settings, "reader_lantern_translate", other), false, `${other} lantern translate leaked`);
+      assert.equal(langStudyFlag(settings, "reader_hover_translation", other), false, `${other} hover leaked`);
+      assert.equal(langStudyFlag(settings, "reader_inline_translations", other), false, `${other} inline leaked`);
+      assert.equal(readerAnnotationSpacing(settings, other), false, `${other} annotation spacing leaked`);
+      assert.equal(readerLook(settings, other).lineHeight, 1.8, `${other} lineHeight was bloated`);
+    }
+
+    // Explicitly enabling for Italian affects ONLY Italian.
+    const itEnabled = { ...settings, [langStudyKey("reader_lantern_translate", "it")]: "1" };
+    assert.equal(langStudyFlag(itEnabled, "reader_lantern_translate", "it"), true);
+    assert.equal(readerLook(itEnabled, "it").lineHeight, ANNOTATION_LINE_HEIGHT);
+    assert.equal(langStudyFlag(itEnabled, "reader_lantern_translate", "es"), false);
+  });
+});
+
+test("LanternSpring glides smoothly with 1.6 velocity carry-over and converges cleanly", async () => {
+  await withVite(async (load) => {
+    const { LanternSpring } = await load("/src/views/reader/lanternSpring.ts");
+    const spring = new LanternSpring();
+    spring.snap({ x: 0, y: 100, width: 40, height: 24 });
+
+    // Start gliding to word 2.
+    assert.equal(spring.moveTo({ x: 60, y: 100, width: 55, height: 24 }), true);
+    for (let i = 0; i < 4; i++) spring.step(1 / 60);
+    const midX = spring.current.x;
+    assert.ok(midX > 10 && midX < 55, `Expected smooth mid-flight position, got ${midX}`);
+
+    // Word 3 arrives mid-flight: spring continues smoothly without teleporting or overshooting.
+    spring.moveTo({ x: 130, y: 100, width: 70, height: 24 });
+    let prevX = midX;
+    let steps = 0;
+    while (spring.step(1 / 60) && steps < 60) {
+      assert.ok(spring.current.x >= prevX - 0.01, "Spring must not snap backward");
+      assert.ok(spring.current.x <= 130.5, `Spring overshot target: ${spring.current.x}`);
+      prevX = spring.current.x;
+      steps++;
+    }
+    assert.equal(spring.active, false);
+    assert.equal(spring.current.x, 130);
+    assert.equal(spring.current.width, 70);
+  });
+});
+
+test("NativeReaderAudio interpolates smoothly between advancing render polls and locks on pause", async () => {
+  let nativePos = 10.0;
+  globalThis.window = {
+    __TAURI_INTERNALS__: {
+      invoke: async (_, { action, value }) => {
+        if (action === 0) return 600;
+        if (action === 3) nativePos = value;
+        return nativePos;
+      },
+    },
+  };
+  const audio = new NativeReaderAudio(7, () => {}, () => {}, assert.fail);
+  await audio.open();
+  audio.currentTime = 10.0;
+  await audio.play();
+
+  // First advancing poll anchors the monotonic render clock.
+  nativePos = 10.05;
+  audio.poll();
+  await new Promise((r) => setTimeout(r, 45));
+  const interpolated = audio.currentTime;
+  assert.ok(interpolated > 10.05 && interpolated <= 10.30, `Expected smooth interpolation, got ${interpolated}`);
+
+  // Pausing immediately preserves the rendered word position without jumping backward.
+  audio.pause();
+  const pausedAt = audio.currentTime;
+  assert.ok(pausedAt >= interpolated - 1e-6);
+  audio.close();
+});

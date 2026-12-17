@@ -127,8 +127,41 @@ export const roomForSidePanel = (colW: number) => colW + 620;
 
 export const ANNOTATION_LINE_HEIGHT = 2.85;
 
-export function readerAnnotationSpacing(settings: Record<string, string>) {
-  return settings.reader_inline_translations === "1" || settings.reader_hover_translation === "1" || settings.reader_lantern_translate === "1";
+export const LANG_SCOPED_STUDY_SETTINGS = [
+  "reader_lantern_translate",
+  "reader_hover_translation",
+  "reader_keep_hover_translations",
+  "reader_inline_translations",
+  "reader_click_known_cycle",
+] as const;
+
+export type LangStudySetting = (typeof LANG_SCOPED_STUDY_SETTINGS)[number];
+
+export function langStudyKey(base: LangStudySetting, lang?: string): string {
+  return lang ? `${base}_${lang}` : base;
+}
+
+/**
+ * Study & translation modes are scoped per language so turning on a mode in
+ * Mandarin never leaks into Italian, Spanish, French, or Hebrew.
+ * Pre-scoping global keys only migrate into Mandarin ("zh").
+ */
+export function langStudyFlag(settings: Record<string, string>, base: LangStudySetting, lang?: string): boolean {
+  if (lang) {
+    const scoped = settings[langStudyKey(base, lang)];
+    if (scoped !== undefined) return scoped === "1";
+    return lang === "zh" && settings[base] === "1";
+  }
+  return settings[base] === "1";
+}
+
+export function readerAnnotationSpacing(settings: Record<string, string>, lang?: string) {
+  return (
+    langStudyFlag(settings, "reader_inline_translations", lang) ||
+    langStudyFlag(settings, "reader_click_known_cycle", lang) ||
+    langStudyFlag(settings, "reader_hover_translation", lang) ||
+    langStudyFlag(settings, "reader_lantern_translate", lang)
+  );
 }
 
 export const SIZE_MIN = 16;
@@ -219,7 +252,7 @@ export function readerLook(s: Record<string, string>, lang: string): Look {
   const lineHeight = Math.max(
     preferredLineHeight,
     lang === "he" ? 1.8 : 0,
-    (readerAnnotationSpacing(s) || (lang === "zh" && s.chinese_pinyin_only === "1")) ? ANNOTATION_LINE_HEIGHT : 0,
+    (readerAnnotationSpacing(s, lang) || (lang === "zh" && s.chinese_pinyin_only === "1")) ? ANNOTATION_LINE_HEIGHT : 0,
   );
   const width = WIDTHS[widthKey] ?? WIDTHS.normal;
   return {

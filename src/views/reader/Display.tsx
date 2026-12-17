@@ -3,6 +3,8 @@ import { Icon } from "../../components/Icon";
 import { Segmented, Switch } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import {
+  langStudyFlag,
+  langStudyKey,
   PAPERS,
   panelOptions,
   READER_SPACING_PRESETS,
@@ -10,6 +12,7 @@ import {
   readFonts,
   SIZE_MAX,
   SIZE_MIN,
+  type LangStudySetting,
   type ReaderLayout,
 } from "../../lib/reading";
 import { MilahSegmented } from "../../components/milah";
@@ -316,14 +319,16 @@ export function DisplayMenu({ open, onClose, lang }: {
  * Menu Options (fonctionnement) : lecture audio, navigation, traductions et clics.
  * Séparé de l'apparence (« Aa »), des outils IA et des options de langue.
  */
-export function ReaderOptionsMenu({ open, onClose, media }: {
+export function ReaderOptionsMenu({ open, onClose, media, lang }: {
   open: boolean;
   onClose(): void;
   media: boolean;
+  lang?: string;
 }) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const ref = useRef<HTMLDivElement>(null);
+  const activeLang = lang ?? settings.lang;
   const set = (key: string) => (value: string) => void setSetting(key, value);
   const toggle = (key: string, label: string, initial = false, hint?: string) => (
     <div className="look-row">
@@ -335,6 +340,20 @@ export function ReaderOptionsMenu({ open, onClose, media }: {
         onChange={(value) => set(key)(value ? "1" : "0")} />
     </div>
   );
+  const langToggle = (base: LangStudySetting, label: string, hint?: string) => {
+    const key = langStudyKey(base, activeLang);
+    const on = langStudyFlag(settings, base, activeLang);
+    return (
+      <div className="look-row">
+        <div className="look-row-label">
+          <span>{label}</span>
+          {hint && <small>{hint}</small>}
+        </div>
+        <Switch label={label} on={on} onChange={(value) => set(key)(value ? "1" : "0")} />
+      </div>
+    );
+  };
+  const hoverOn = langStudyFlag(settings, "reader_hover_translation", activeLang);
 
   usePopoverDismiss(open, ref, "[data-reader-options]", onClose);
 
@@ -362,31 +381,28 @@ export function ReaderOptionsMenu({ open, onClose, media }: {
 
         <div className="look-group">
           <span className="look-group-title">{t("Étude et traductions", "Study & translations")}</span>
-          {toggle(
+          {langToggle(
             "reader_lantern_translate",
             t("Traduire avec la lanterne", "Translate with lantern"),
-            false,
             t("Affiche les mots nouveaux/en cours dessous et à droite (Z bascule Connu).", "Shows New & Learning words below text & in sidebar (Z toggles status)."),
           )}
-          {toggle(
+          {langToggle(
             "reader_hover_translation",
             t("Traduire au survol", "Translate on hover"),
-            false,
             t("Aperçu rapide en pointant un mot nouveau ou en cours.", "Preview meaning while pointing at a word."),
           )}
-          {settings.reader_hover_translation === "1" && (
+          {hoverOn && (
             <div className="look-sub">
-              {toggle("reader_keep_hover_translations", t("Garder visibles après le survol", "Keep visible after hover"))}
+              {langToggle("reader_keep_hover_translations", t("Garder visibles après le survol", "Keep visible after hover"))}
             </div>
           )}
-          {toggle(
+          {langToggle(
             "reader_inline_translations",
             t("Épingler sous les mots cliqués", "Pin translations below clicked words"),
           )}
-          {toggle(
+          {langToggle(
             "reader_click_known_cycle",
             t("Cliquer pour passer en Connu", "Click to mark Known"),
-            false,
             t("Cycle Nouveau → En cours → Connu au clic.", "Click cycles New → Learning → Known."),
           )}
         </div>

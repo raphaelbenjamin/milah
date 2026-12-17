@@ -11,6 +11,8 @@ export class NativeReaderAudio {
   private polling = false;
   private closed = false;
   private seconds = 0;
+  private rendered = 0;
+  private clockAt = 0;
   private speed = 1;
   duration = 0;
   paused = true;
@@ -47,9 +49,21 @@ export class NativeReaderAudio {
     try {
       const seconds = await this.send(action, value);
       if (this.closed || revision !== this.revision) return;
-      this.seconds = seconds;
+      if (action === Position && !this.paused) {
+        const advanced = seconds > this.seconds + 1e-4;
+        this.seconds = seconds;
+        if (advanced) this.clockAt = performance.now();
+        if (seconds > this.rendered || this.rendered - seconds > 0.15) {
+          this.rendered = seconds;
+        }
+      } else {
+        this.seconds = seconds;
+        this.rendered = seconds;
+        this.clockAt = 0;
+      }
       if (!this.paused && seconds >= this.duration) {
         this.paused = this.ended = true;
+        this.clockAt = 0;
         this.onEnd();
       } else if (action === Pause) this.onPause();
     } catch {
@@ -63,30 +77,49 @@ export class NativeReaderAudio {
     void this.command(Position).finally(() => { this.polling = false; });
   }
 
-  get currentTime() { return this.seconds; }
+  get currentTime() {
+    if (this.paused || this.ended || this.clockAt <= 0) return this.seconds;
+    const elapsed = Math.min(0.25, Math.max(0, (performance.now() - this.clockAt) / 1000));
+    const est = Math.min(this.duration, this.seconds + elapsed * this.speed);
+    if (est > this.rendered) this.rendered = est;
+    return this.rendered;
+  }
   set currentTime(value: number) {
     this.revision++;
     this.ended = false;
     this.seconds = Math.min(this.duration, Math.max(0, value));
+    this.rendered = this.seconds;
+    this.clockAt = 0;
     void this.command(Seek, this.seconds);
   }
 
   get playbackRate() { return this.speed; }
   set playbackRate(value: number) {
     if (this.speed === value) return;
+    if (!this.paused && this.clockAt > 0) {
+      this.seconds = this.currentTime;
+      this.clockAt = performance.now();
+    }
     this.speed = value;
     void this.command(Rate, value);
   }
 
   play() {
     this.revision++;
-    if (this.ended) this.seconds = 0;
+    if (this.ended) {
+      this.seconds = 0;
+      this.rendered = 0;
+    }
+    this.clockAt = 0;
     this.paused = this.ended = false;
     return this.command(Play);
   }
 
   pause() {
     if (this.paused) return;
+    this.seconds = this.currentTime;
+    this.rendered = this.seconds;
+    this.clockAt = 0;
     this.revision++;
     this.paused = true;
     void this.command(Pause);

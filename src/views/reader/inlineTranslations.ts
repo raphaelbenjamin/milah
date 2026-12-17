@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { errorText, isNoModel } from "../../lib/api";
+import { langStudyFlag } from "../../lib/reading";
 import { useApp } from "../../lib/store";
 import type { LangCode, Token, WordAnswer } from "../../lib/types";
 import { pageWordKey, readPreloadedWord, requestWordPreload, selectionContext } from "./pagePreload";
@@ -23,21 +24,23 @@ function visiblePins(saved?: string): Pins {
     .filter(([, pin]) => typeof pin?.word === "string" && compactWordGloss(pin.translation)));
 }
 
-export function useRetainedHoverTranslations(lessonId: number | null) {
+export function useRetainedHoverTranslations(lessonId: number | null, lang?: string) {
   const setting = `lesson_hover_translations_${lessonId}`;
   const saved = useApp((state) => state.settings[setting]);
   const retained = useMemo(() => visiblePins(saved), [saved]);
 
   const retain = useCallback((token: Token, translation: string) => {
     const state = useApp.getState();
-    if (!compactWordGloss(translation) || lessonId === null || state.lessonId !== lessonId || state.settings.reader_hover_translation !== "1" ||
-        state.settings.reader_keep_hover_translations !== "1") return;
+    const activeLang = lang ?? state.settings.lang;
+    if (!compactWordGloss(translation) || lessonId === null || state.lessonId !== lessonId ||
+        !langStudyFlag(state.settings, "reader_hover_translation", activeLang) ||
+        !langStudyFlag(state.settings, "reader_keep_hover_translations", activeLang)) return;
     const latest = readPins(state.settings[setting]);
     const existing = latest[token.s];
     if (existing?.word === token.t && existing.translation === translation) return;
     latest[token.s] = { word: token.t, translation };
     void state.setSetting(setting, JSON.stringify(latest)).catch((error) => state.toast(errorText(error), "error"));
-  }, [lessonId, setting]);
+  }, [lessonId, lang, setting]);
 
   return { retained, retain };
 }

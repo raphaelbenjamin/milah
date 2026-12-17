@@ -94,6 +94,10 @@ export interface LanternActiveWord {
 export function useLanternTranslate(enabled: boolean, scope: string) {
   const [active, setActive] = useState<LanternActiveWord | undefined>();
   const currentRef = useRef<{ token: number; target: LanternLookupTarget } | undefined>(undefined);
+  const scopeRef = useRef(scope);
+  const enabledRef = useRef(enabled);
+  scopeRef.current = scope;
+  enabledRef.current = enabled;
   const cacheRef = useRef(new Map<string, string>());
   const timerRef = useRef(0);
   const aiBusyRef = useRef(false);
@@ -136,6 +140,7 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
 
     window.clearTimeout(timerRef.current);
     const entry = { token: target.index, target };
+    const activeScope = scopeRef.current;
     currentRef.current = entry;
 
     const cacheKey = `${target.index}\u001f${target.key}\u001f${target.sentence}`;
@@ -185,25 +190,31 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
     const resolveLocal = async (): Promise<boolean> => {
       // Tier 1: SQLite preloaded contextual AI cache (exact same source as clicking the word in WordPanel).
       const cached = await target.cached().catch(() => undefined);
-      if (currentRef.current !== entry) return true;
+      if (!enabledRef.current || scopeRef.current !== activeScope) return true;
       if (cached && compactWordGloss(cached.translation)) {
-        publish(cached.translation.trim(), false, true);
+        const gloss = cached.translation.trim();
+        remember(gloss);
+        target.onReveal?.(gloss);
+        if (currentRef.current === entry) publish(gloss, false, true);
         return true;
       }
-      // Not preloaded in SQLite: show saved/dictionary gloss ONLY in the right sidebar while AI refines.
+      // Tier 2: Reveal saved vocabulary gloss or instant offline dictionary gloss immediately
+      // under the word so fast playback never leaves New/Learning words blank while AI refines.
       const saved = compactWordGloss(target.savedMeaning) ? target.savedMeaning!.trim() : undefined;
       if (saved) {
         provisional = saved;
-        publish(undefined, true, false, saved);
+        target.onReveal?.(saved);
+        if (currentRef.current === entry) publish(undefined, true, false, saved);
         return false;
       }
       const fallback = compactWordGloss(target.fallbackMeaning)
         ? target.fallbackMeaning!.trim()
         : (await target.dictionary().catch(() => undefined))?.trim();
-      if (currentRef.current !== entry) return true;
+      if (!enabledRef.current || scopeRef.current !== activeScope) return true;
       if (compactWordGloss(fallback)) {
         provisional = fallback;
-        publish(undefined, true, false, fallback);
+        target.onReveal?.(fallback!);
+        if (currentRef.current === entry) publish(undefined, true, false, fallback);
       }
       return false;
     };
@@ -212,13 +223,18 @@ export function useLanternTranslate(enabled: boolean, scope: string) {
     timerRef.current = window.setTimeout(async () => {
       if (await localPromise || currentRef.current !== entry) return;
       const runAi = () => {
-        if (currentRef.current !== entry) return;
+        if (!enabledRef.current || scopeRef.current !== activeScope) return;
         aiBusyRef.current = true;
         void target.translate().then((answer) => {
-          if (currentRef.current === entry) {
-            const aiGloss = compactWordGloss(answer.translation) ? answer.translation.trim() : undefined;
-            if (aiGloss) publish(aiGloss, false, true);
-            else publish(provisional, false, !!provisional);
+          if (!enabledRef.current || scopeRef.current !== activeScope) return;
+          const aiGloss = compactWordGloss(answer.translation) ? answer.translation.trim() : undefined;
+          if (aiGloss) {
+            // Upgrade the under-word pin even if playback has moved on to the next word.
+            remember(aiGloss);
+            target.onReveal?.(aiGloss);
+            if (currentRef.current === entry) publish(aiGloss, false, true);
+          } else if (currentRef.current === entry) {
+            publish(provisional, false, !!provisional);
           }
         }, () => {
           if (currentRef.current === entry) publish(provisional, false, !!provisional);

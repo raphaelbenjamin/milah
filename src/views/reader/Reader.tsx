@@ -11,7 +11,8 @@ import { studyTime, useStudyClock } from "../../lib/progress";
 import { formatNumber, useApp } from "../../lib/store";
 import { fitPages, pageOfToken } from "../../lib/pagefit";
 import { isMobile, isWindows } from "../../lib/platform";
-import { panelMode, readerAnnotationSpacing, readerLook, roomForSidePanel } from "../../lib/reading";
+import { langStudyFlag, panelMode, readerAnnotationSpacing, readerLook, roomForSidePanel } from "../../lib/reading";
+import { LanternSpring } from "./lanternSpring";
 import { displayText, paginate, playbackParagraph, sentenceBounds, type PageRange } from "../../lib/tokenize";
 import { lessonClips, readTrainingDeck, withLessonClip } from "../../lib/training";
 import { chunksOf } from "./phrase";
@@ -94,9 +95,10 @@ const TURN = {
 
 const samePages = (a: PageRange[], b: PageRange[]) => a.length === b.length && a.every((p, i) => p.start === b[i].start && p.end === b[i].end);
 
-const fontMarks = new Map<string, { ascent: number; capMid: number; half: number }>();
+const fontMarks = new Map<string, { ascent: number; fontDescent: number; capMid: number; half: number }>();
 
-// Fit the glow around the letters (including tone marks), independent of line spacing.
+// Fit the glow tightly around the letters, independent of line spacing.
+// Only Pinyin expands cap ascent for stacked tone marks; Latin/other scripts use "H" (exact 1.6 proportions).
 function readingMarks(el: HTMLElement, pinyin: boolean) {
   const style = getComputedStyle(el);
   const key = `${pinyin}|${style.fontSize}|${style.fontFamily}|${style.fontWeight}`;
@@ -106,18 +108,29 @@ function readingMarks(el: HTMLElement, pinyin: boolean) {
     if (!ctx) return null;
     ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const size = parseFloat(style.fontSize) || 23;
-    const cap = Math.max(
-      ctx.measureText("H").actualBoundingBoxAscent,
-      ctx.measureText(pinyin ? "Āǚ" : "ĀǙ").actualBoundingBoxAscent,
-    );
+    const capH = ctx.measureText("H").actualBoundingBoxAscent;
+    const cap = pinyin
+      ? Math.max(capH, ctx.measureText("Āǚ").actualBoundingBoxAscent)
+      : capH;
     const desc = ctx.measureText("gpqyj").actualBoundingBoxDescent;
+    const hg = ctx.measureText("Hg");
     // Pinyin needs room for tone marks above and descenders below the
-    // baseline. Avoid mirroring the descender space above the tones.
+    // baseline without mirroring descender space above the tones.
     const capMid = pinyin ? (cap - desc) / 2 : cap / 2;
-    marks = { ascent: ctx.measureText("Hg").fontBoundingBoxAscent, capMid, half: capMid + desc + size * 0.06 };
+    marks = {
+      ascent: hg.fontBoundingBoxAscent,
+      fontDescent: hg.fontBoundingBoxDescent,
+      capMid,
+      half: capMid + desc + size * 0.06,
+    };
     if (document.fonts.status === "loaded") fontMarks.set(key, marks);
   }
-  return { ...marks, padTop: parseFloat(style.paddingTop) || 0 };
+  return {
+    ...marks,
+    padTop: parseFloat(style.paddingTop) || 0,
+    padBottom: parseFloat(style.paddingBottom) || 0,
+    inlineBlock: style.display === "inline-block",
+  };
 }
 
 /** Indices des mots parmi les jetons : un mot se retrouve par son rang quand le texte est reponctué. */
@@ -214,8 +227,9 @@ export function Reader() {
   // « Ajouter à une playlist… » du menu Leçon : la leçon et celles de sa langue
   const [adding, setAdding] = useState<{ lesson: LessonSummary; all: LessonSummary[] } | null>(null);
 
-  const clickKnownCycle = settings.reader_click_known_cycle === "1";
-  const inlineEnabled = settings.reader_inline_translations === "1" || clickKnownCycle;
+  const activeLang = data?.lesson.lang ?? settings.lang;
+  const clickKnownCycle = langStudyFlag(settings, "reader_click_known_cycle", activeLang);
+  const inlineEnabled = langStudyFlag(settings, "reader_inline_translations", activeLang) || clickKnownCycle;
   const lessonPromotedKnown = useRef(new Set<string>());
   useEffect(() => {
     lessonPromotedKnown.current.clear();
@@ -223,9 +237,9 @@ export function Reader() {
   const pinyinOnly = data?.lesson.lang === "zh" && settings.chinese_pinyin_only === "1";
   const knownHanzi = pinyinOnly && settings.chinese_known_hanzi === "1";
   const pinyinSyllableDots = pinyinOnly && settings.chinese_pinyin_syllables === "1";
-  const annotationSpacing = pinyinOnly || readerAnnotationSpacing(settings);
+  const annotationSpacing = pinyinOnly || readerAnnotationSpacing(settings, activeLang);
   const inline = useInlineTranslations(inlineEnabled, lessonId);
-  const look = readerLook(settings, data?.lesson.lang ?? settings.lang);
+  const look = readerLook(settings, activeLang);
   const reducedMotion = useReducedMotion();
   const highlightWord = settings.reader_highlight_word !== "0";
   const highlightParagraph = settings.reader_highlight_paragraph === "1";
@@ -280,6 +294,8 @@ export function Reader() {
   const onPlayback = useCallback((s: PlaybackState) => setMediaPlaying(s.playing), []);
   const lanternElRef = useRef<HTMLDivElement | null>(null);
   const lanternPosition = useRef<{ source: HTMLElement; el: HTMLElement; y: number } | null>(null);
+  const lanternSpringRef = useRef(new LanternSpring());
+  const lanternRafRef = useRef(0);
   // Geometric visibility of the active spoken word: -1 above viewport, 0 visible, 1 below viewport.
   const [away, setAway] = useState<-1 | 0 | 1>(0);
   const awayRef = useRef<-1 | 0 | 1>(0);
@@ -486,10 +502,10 @@ export function Reader() {
     const eligible = token?.w && (termsRef.current[token.k]?.status ?? 0) < 4;
     void inline.toggle(lang, lesson.text, tokens, index, eligible ? translations.answers : undefined, translationEngine === "chatgpt");
   }, [lesson, lessonId, lang, tokens, translations.answers, translationEngine, inline.toggle]);
-  const hoverEnabled = settings.reader_hover_translation === "1";
-  const keepHoverTranslations = hoverEnabled && settings.reader_keep_hover_translations === "1";
-  const lanternTranslate = settings.reader_lantern_translate === "1";
-  const { retained: retainedHover, retain: retainHover } = useRetainedHoverTranslations(lessonId);
+  const hoverEnabled = langStudyFlag(settings, "reader_hover_translation", activeLang);
+  const keepHoverTranslations = hoverEnabled && langStudyFlag(settings, "reader_keep_hover_translations", activeLang);
+  const lanternTranslate = langStudyFlag(settings, "reader_lantern_translate", activeLang);
+  const { retained: retainedHover, retain: retainHover } = useRetainedHoverTranslations(lessonId, activeLang);
   const hover = useWordHover(JSON.stringify([hoverEnabled, keepHoverTranslations, lessonId, page, pr.start, pr.end, aside, lookOpen,
     look.size, look.lineHeight, look.width, look.font.id, settings.ui_lang, settings.llm_model, translationEngine, translationModel]), lesson?.text);
   const lanternSync = useLanternTranslate(
@@ -1866,6 +1882,7 @@ export function Reader() {
   const [lanternHiddenPins, setLanternHiddenPins] = useState<ReadonlySet<number>>(() => new Set());
   const lanternSeqRef = useRef(0);
   const lanternAheadCache = useRef(new Map<string, string>());
+  const [lanternAheadTick, setLanternAheadTick] = useState(0);
   const lanternAheadInFlight = useRef(false);
   const lanternAheadRange = useRef({ start: -1, end: -1 });
   const retainLantern = useCallback((token: Token, translation: string) => {
@@ -1929,6 +1946,7 @@ export function Reader() {
           const gloss = results[i]?.translation?.trim();
           if (gloss) lanternAheadCache.current.set(entries[i][0], gloss);
         }
+        setLanternAheadTick((n) => n + 1);
       })
       .catch(() => {})
       .finally(() => {
@@ -1980,7 +1998,7 @@ export function Reader() {
       onReveal: (meaning) => retainLantern(token, meaning),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lanternTranslate, cursor, lesson, lessonId, tokens, lang, translationEngine, translations.answers, annotations, review.version, pinyinSyllableDots, mediaPlaying, lanternInspect, retainLantern, setRange]);
+  }, [lanternTranslate, cursor, lesson, lessonId, tokens, lang, translationEngine, translations.answers, lanternAheadTick, annotations, review.version, pinyinSyllableDots, mediaPlaying, lanternInspect, retainLantern, setRange]);
 
   const wanted = panelMode(settings.word_panel);
   const floating = (wanted === "float" || (wanted === "auto" && (narrow || aside === "word"))) && !cinema && tour === null && !(lanternTranslate && !narrow);
@@ -2366,7 +2384,12 @@ export function Reader() {
     }
   }, [breakdown.saved, chunkMode, setScrollTopProgrammatic]);
 
-  // Direct-ref lantern positioning: eliminates useAnimationControls mount races across chunk boundaries.
+  // Direct-ref lantern positioning driven by Milah 1.6's smooth spring physics (zero mount races).
+  useEffect(() => () => {
+    cancelAnimationFrame(lanternRafRef.current);
+    lanternRafRef.current = 0;
+  }, []);
+
   useLayoutEffect(() => {
     const source = pageRef.current;
     const trackHost = virtualScroll && cursorChunk >= 0
@@ -2375,7 +2398,16 @@ export function Reader() {
     const word = trackHost && (!paged || source?.dataset.readerPage === String(page)) && cursor >= 0
       ? trackHost.querySelector<HTMLElement>(`[data-i="${cursor}"]`) : null;
     const lanternEl = lanternElRef.current;
+    const spring = lanternSpringRef.current;
+    const applyBox = (el: HTMLElement, b: { x: number; y: number; width: number; height: number }) => {
+      el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0)`;
+      el.style.width = `${b.width}px`;
+      el.style.height = `${b.height}px`;
+    };
     if (!highlightWord || !trackHost || !word || !lanternEl) {
+      cancelAnimationFrame(lanternRafRef.current);
+      lanternRafRef.current = 0;
+      spring.active = false;
       if (lanternEl) lanternEl.style.opacity = "0";
       lanternPosition.current = null;
       return;
@@ -2384,7 +2416,9 @@ export function Reader() {
     const rect = word.getBoundingClientRect();
     const pinyinWord = readLang === "zh-Latn" && !/\p{Script=Han}/u.test(word.firstChild?.textContent ?? "");
     const marks = chineseStudy ? null : readingMarks(word, pinyinWord);
-    const center = marks ? rect.top - box.top + marks.padTop + marks.ascent - marks.capMid : 0;
+    const contentH = marks ? Math.max(0, rect.height - marks.padTop - marks.padBottom) : 0;
+    const leadTop = marks?.inlineBlock ? (contentH - (marks.ascent + marks.fontDescent)) / 2 : 0;
+    const center = marks ? rect.top - box.top + marks.padTop + leadTop + marks.ascent - marks.capMid : 0;
     const target = {
       x: rect.left - box.left - 3,
       y: marks ? center - marks.half : rect.top - box.top - 1.5,
@@ -2392,7 +2426,7 @@ export function Reader() {
       height: marks ? marks.half * 2 : rect.height + 3,
     };
     const previous = lanternPosition.current;
-    const animate =
+    const sameLine =
       !reducedMotion &&
       lang !== "zh" &&
       !!previous &&
@@ -2400,13 +2434,41 @@ export function Reader() {
       previous.el === lanternEl &&
       Math.abs(target.y - previous.y) <= target.height * 0.5;
     lanternPosition.current = { source: trackHost, el: lanternEl, y: target.y };
-    lanternEl.style.transition = animate
-      ? "transform 95ms cubic-bezier(0.22, 1, 0.36, 1), width 95ms cubic-bezier(0.22, 1, 0.36, 1), height 95ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease"
-      : "none";
-    lanternEl.style.transform = `translate3d(${target.x}px, ${target.y}px, 0)`;
-    lanternEl.style.width = `${target.width}px`;
-    lanternEl.style.height = `${target.height}px`;
+    lanternEl.style.transition = "opacity 140ms ease";
     lanternEl.style.opacity = "1";
+
+    if (!sameLine) {
+      cancelAnimationFrame(lanternRafRef.current);
+      lanternRafRef.current = 0;
+      spring.snap(target);
+      applyBox(lanternEl, spring.current);
+      return;
+    }
+
+    if (!spring.moveTo(target)) {
+      cancelAnimationFrame(lanternRafRef.current);
+      lanternRafRef.current = 0;
+      applyBox(lanternEl, spring.current);
+      return;
+    }
+
+    if (!lanternRafRef.current) {
+      let last = performance.now();
+      const stepFrame = (now: number) => {
+        const dt = (now - last) / 1000;
+        last = now;
+        const more = spring.step(dt);
+        if (lanternElRef.current === lanternEl) {
+          applyBox(lanternEl, spring.current);
+        }
+        if (more && lanternElRef.current === lanternEl) {
+          lanternRafRef.current = requestAnimationFrame(stepFrame);
+        } else {
+          lanternRafRef.current = 0;
+        }
+      };
+      lanternRafRef.current = requestAnimationFrame(stepFrame);
+    }
   }, [cursor, cursorChunk, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy, studyTable,
     pinyinOnly, knownHanzi, pinyinSyllableDots, measuredTokens, review.version, terms, inline.pins, lanternPins, lanternHiddenPins,
     hover.preview, retainedHover, lanternSync.active, settings.reader_lantern_style, waitingInitialPinyin, reducedMotion,
@@ -2502,7 +2564,6 @@ export function Reader() {
     const overlaps = resolveOverlappingPositions(items, 6);
     if (!overlaps.length) return;
     const removeFromLantern = overlaps.filter((pos) => pos in lanternPins);
-    const hideOther = overlaps.filter((pos) => !(pos in lanternPins) && !lanternHiddenPins.has(pos));
     if (removeFromLantern.length) {
       setLanternPins((prev) => {
         let changed = false;
@@ -2514,13 +2575,6 @@ export function Reader() {
           }
         }
         return changed ? next : prev;
-      });
-    }
-    if (hideOther.length) {
-      setLanternHiddenPins((prev) => {
-        const next = new Set(prev);
-        for (const pos of hideOther) next.add(pos);
-        return next;
       });
     }
   }, [lanternTranslate, lanternPins, lanternHiddenPins, lanternSync.active, inline.pins, retainedHover,
@@ -2694,13 +2748,13 @@ export function Reader() {
     const pinyin = showPinyin ? annotation?.pinyin : undefined;
     const gloss = showGloss && annotation?.gloss ? shortChineseGloss(annotation.gloss) : undefined;
     const hiddenByLantern = lanternTranslate && lanternHiddenPins.has(t.s);
-    const pin = !hiddenByLantern && inlineEnabled && !hoverKnown && !(clickKnownCycle && st === 4) && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
+    const pin = !hiddenByLantern && inlineEnabled && !(clickKnownCycle && st === 4) && inline.pins[t.s]?.word === t.t ? inline.pins[t.s].translation : undefined;
     const retained = !hiddenByLantern && keepHoverTranslations && hoverWordEligible(st) && retainedHover[t.s]?.word === t.t
       ? retainedHover[t.s].translation : undefined;
     const lanternRetained = lanternTranslate && lanternWordEligible(st) && lanternPins[t.s]?.word === t.t
       ? lanternPins[t.s].translation : undefined;
     const activeLanternText = i === lanternIndex ? lanternMeaning : undefined;
-    const meaning = !inlineEnabled && !lanternTranslate && i === clicked ? terms[t.k]?.translation || annotation?.gloss : undefined;
+    const meaning = !inlineEnabled && i === clicked ? terms[t.k]?.translation || annotation?.gloss : undefined;
     const brief = meaning?.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split(/[;\n]/)[0].trim();
     const compactBrief = brief && (brief.length <= 30 ? brief : brief.slice(0, 29).trimEnd() + "…");
     const translation = activeLanternText || pin || compactBrief || (i === hoverIndex ? hoverMeaning : undefined) || lanternRetained || retained;
@@ -3324,7 +3378,7 @@ ${question}` : question);
               >
                 <Icon name="sliders" size={16} />
               </button>
-              <ReaderOptionsMenu open={openTool === "options"} onClose={closeTool} media={!!lesson.media_path} />
+              <ReaderOptionsMenu open={openTool === "options"} onClose={closeTool} media={!!lesson.media_path} lang={lang} />
           </div>
           <PagePreloadMenu
             key={lesson.id}
