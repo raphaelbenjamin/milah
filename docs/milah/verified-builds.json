@@ -609,5 +609,20 @@
       "pinyin.worker-818jGI1f.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Eliminated audio Spacebar play/pause latency by moving the optional resume-rewind to a 180ms background pre-seek while paused (skipped on rapid taps <400ms) and stopping spurious scroll-mode seeks on Play; upgraded virtual-scroll above-viewport height anchoring to CodeMirror/Virtuoso renderedHeightsRef invariant (compensates both newly prepended chunks AND above-viewport chunks that grow when Pinyin arrives); unified Insight + Explore preload into one clean AI Tutor menu with language-tailored unified prompt (note + base + expression + up to 2 related + Mandarin parts) and 150-word online batches (Rust cap 200). Verified 20/20 JS tests, 7/7 Rust tutor tests, strict deep codesign, and 6/6 embedded production assets."
+  },
+  {
+    "revision": "f4728194dfcff895c3f57601073d59bb44545198",
+    "sha256": "1a64dec40fdb1c8971cfdd308319058ee6049145cd6c6df5656a0d3c4f86ebde",
+    "executableModifiedAt": "2026-12-17T04:40:54.433Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-BAAk5HRp.js",
+      "Reader-D0vOh13I.js",
+      "Settings-CL7GF-aX.js",
+      "index-BUNHbT2w.js",
+      "index-BlpTUtZJ.css",
+      "pinyin.worker-Dx_J7nwL.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Mandarin sentence tables, grammar-aware word glosses, revised segmentation, pinyin and timing interpolation. 24 JS tests passed, 23 Rust passed with 5 ignored, four synthetic SSR combinations passed. Strict deep ad hoc signature and 6/6 embedded production asset names verified. No live model or native UI tests."
   }
 ]
