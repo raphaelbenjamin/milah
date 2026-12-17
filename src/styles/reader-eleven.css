@@ -5,7 +5,8 @@
 
 /* ---------- 1. Theme Tokens ---------- */
 
-.app.immersive .reader.er-reader {
+.app.immersive .reader.er-reader,
+.app.immersive .reader.er-reader.paper-light {
   --er-pill-bg: #111111;
   --er-pill-fg: #ffffff;
   --read-along-bright: #141518;
@@ -15,13 +16,19 @@
   --er-hl-word-bg: rgba(214, 170, 38, 0.34);
   --er-hl-word-fg: #141518;
   --er-hl-para-bg: rgba(20, 21, 24, 0.065);
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --bg-sunk: #f5f5f7;
+  --text: #141518;
+  background: #ffffff;
+  color: #141518;
 }
 
-:root[data-theme="dark"] .app.immersive .reader.er-reader:not(.paper-light):not(.paper-dusk):not(.paper-night),
-.app.immersive .reader.er-reader.paper-ink {
+:root[data-theme="dark"] .app.immersive .reader.er-reader:not(.paper-light):not(.paper-paper),
+.app.immersive .reader.er-reader.paper-dark {
   --er-pill-bg: #ffffff;
   --er-pill-fg: #0a0a0a;
-  --read-along-bright: #f8f8f8;
+  --read-along-bright: #f5f5f5;
   --read-along-dim: #525252;
   --read-along-new-dim: rgba(143, 168, 255, 0.56);
   --read-along-learn-dim: rgba(226, 162, 58, 0.62);
@@ -32,35 +39,27 @@
   --bg: #000000;
   --panel: #000000;
   --bg-sunk: #000000;
-  --text: #f3f3f3;
+  --text: #f4f4f4;
   background: #000000;
-  color: #f3f3f3;
+  color: #f4f4f4;
 }
 
-.app.immersive .reader.er-reader.paper-paper,
-.app.immersive .reader.er-reader.paper-sepia {
+.app.immersive .reader.er-reader.paper-paper {
   --er-pill-bg: #171411;
   --er-pill-fg: #ffffff;
-  --read-along-bright: var(--text);
-  --read-along-dim: color-mix(in srgb, var(--text) 34%, transparent);
+  --read-along-bright: #221d17;
+  --read-along-dim: color-mix(in srgb, #221d17 34%, transparent);
   --read-along-new-dim: color-mix(in srgb, var(--milah-word-new, #536ac8) 58%, transparent);
   --read-along-learn-dim: color-mix(in srgb, var(--milah-word-learning, #a66d10) 64%, transparent);
   --er-hl-word-bg: rgba(214, 170, 38, 0.32);
-  --er-hl-word-fg: var(--text);
-  --er-hl-para-bg: color-mix(in srgb, var(--text) 7%, transparent);
-}
-
-.app.immersive .reader.er-reader.paper-dusk,
-.app.immersive .reader.er-reader.paper-night {
-  --er-pill-bg: #ffffff;
-  --er-pill-fg: #0c0b0a;
-  --read-along-bright: var(--text);
-  --read-along-dim: color-mix(in srgb, var(--text) 36%, transparent);
-  --read-along-new-dim: rgba(143, 168, 255, 0.56);
-  --read-along-learn-dim: rgba(226, 162, 58, 0.62);
-  --er-hl-word-bg: #6a591c;
-  --er-hl-word-fg: #ffffff;
-  --er-hl-para-bg: rgba(255, 255, 255, 0.14);
+  --er-hl-word-fg: #221d17;
+  --er-hl-para-bg: color-mix(in srgb, #221d17 7%, transparent);
+  --bg: #f6f1e6;
+  --panel: #f6f1e6;
+  --bg-sunk: #ede6d7;
+  --text: #221d17;
+  background: #f6f1e6;
+  color: #221d17;
 }
 
 /* ---------- 2. Prose Rhythm, Alignment, Hover & Slim Scrollbar ---------- */
@@ -91,8 +90,13 @@
   background: rgba(130, 130, 130, 0.32);
 }
 
+.app.immersive .reader.er-reader .page {
+  letter-spacing: -0.008em;
+  -webkit-font-smoothing: antialiased;
+}
+
 .app.immersive .reader.er-reader .page p {
-  margin: 0 0 1.25em;
+  margin: 0 0 0.88em;
 }
 
 .app.immersive .reader.er-reader[data-text-align="justify"] .page p {

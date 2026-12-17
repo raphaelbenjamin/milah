@@ -14,88 +14,51 @@
    dans app.css), puis le fond et l'encre de sa couleur. Le reste de l'app ne change pas.
    L'aperçu de Réglages › Lecture (.look-preview) prend les mêmes couleurs. */
 .reader.paper-light,
+.look-preview.paper-light {
+  --bg: #ffffff;
+  --bg-elev: #ffffff;
+  --bg-sunk: #f5f5f7;
+  --panel: #ffffff;
+  --raised: #ffffff;
+  --text: #141518;
+  --muted: #5e636e;
+  --faint: #8b919d;
+  background: var(--bg);
+  color: var(--text);
+}
 .reader.paper-dark,
-.look-preview.paper-light,
 .look-preview.paper-dark {
+  --bg: #000000;
+  --bg-elev: #111214;
+  --bg-sunk: #000000;
+  --panel: #000000;
+  --raised: #1a1b1f;
+  --text: #f4f4f4;
+  --muted: #a1a7b3;
+  --faint: #6e7480;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --chip: rgba(255, 255, 255, 0.06);
+  --chip-hover: rgba(255, 255, 255, 0.1);
   background: var(--bg);
   color: var(--text);
 }
 .reader.paper-paper,
 .look-preview.paper-paper {
-  --bg: #fcfaf5;
-  --bg-elev: #fffefb;
-  --bg-sunk: #f3efe6;
-  --panel: #f8f5ee;
-  --raised: #fffefb;
-  --text: #1f1b16;
+  --bg: #f6f1e6;
+  --bg-elev: #fbf8f0;
+  --bg-sunk: #ede6d7;
+  --panel: #f4eee1;
+  --raised: #fbf8f0;
+  --text: #221d17;
   --muted: #645b51;
   --faint: #918677;
   --border: rgba(60, 44, 24, 0.1);
   --border-strong: rgba(60, 44, 24, 0.18);
   --chip: rgba(60, 44, 24, 0.055);
   --chip-hover: rgba(60, 44, 24, 0.095);
-}
-.reader.paper-sepia,
-.look-preview.paper-sepia {
-  --bg: #f3e7cf;
-  --bg-elev: #f9f0de;
-  --bg-sunk: #eadcc0;
-  --panel: #efe1c5;
-  --raised: #faf2e2;
-  --text: #433423;
-  --muted: #7a6650;
-  --faint: #a08a6f;
-  --border: rgba(80, 55, 25, 0.13);
-  --border-strong: rgba(80, 55, 25, 0.22);
-  --chip: rgba(80, 55, 25, 0.07);
-  --chip-hover: rgba(80, 55, 25, 0.12);
-  /* sur le papier jaune, le bleu des mots nouveaux doit rester bleu */
-  --w-new: rgba(64, 86, 214, 0.15);
-}
-.reader.paper-dusk,
-.look-preview.paper-dusk {
-  --bg: #2b2724;
-  --bg-elev: #36312d;
-  --bg-sunk: #24211e;
-  --panel: #302b27;
-  --raised: #403a35;
-  --text: #ebe3d7;
-  --muted: #b2a797;
-  --faint: #847a6d;
-  --border: rgba(255, 240, 220, 0.08);
-  --border-strong: rgba(255, 240, 220, 0.15);
-  --chip: rgba(255, 240, 220, 0.07);
-  --chip-hover: rgba(255, 240, 220, 0.11);
-}
-.reader.paper-night,
-.look-preview.paper-night {
-  --bg: #17130f;
-  --bg-elev: #221c17;
-  --bg-sunk: #120f0c;
-  --panel: #1c1813;
-  --raised: #2d261f;
-  --text: #eadfce;
-  --muted: #ad9f8b;
-  --faint: #7c705f;
-  --border: rgba(255, 230, 200, 0.075);
-  --border-strong: rgba(255, 230, 200, 0.14);
-  --chip: rgba(255, 230, 200, 0.065);
-  --chip-hover: rgba(255, 230, 200, 0.1);
-}
-.reader.paper-ink,
-.look-preview.paper-ink {
-  --bg: #050505;
-  --bg-elev: #131312;
-  --bg-sunk: #000000;
-  --panel: #0b0b0a;
-  --raised: #1f1e1c;
-  --text: #d6d0c6;
-  --muted: #958f86;
-  --faint: #67625b;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.13);
-  --chip: rgba(255, 255, 255, 0.06);
-  --chip-hover: rgba(255, 255, 255, 0.1);
+  background: var(--bg);
+  color: var(--text);
 }
 .reader-col {
   flex: 1;
@@ -140,9 +103,9 @@
   overflow-anchor: none;
 }
 .reader-inner {
-  max-width: calc(var(--col-w, 624px) + 96px);
+  max-width: calc(var(--col-w, 680px) + 48px);
   margin: 0 auto;
-  padding: 18px 48px 40px;
+  padding: 14px 24px 36px;
 }
 .reader-head {
   display: flex;
@@ -292,27 +255,25 @@
 .page.annotation-spacing:not(.zh-study) .w,
 .page:not(.zh-study) .w.has-inline-translation {
   display: inline-block;
-  line-height: 1.24;
+  line-height: 1.12;
+  padding-block: 0;
   vertical-align: baseline;
 }
 .reader-inline-translation {
   position: absolute;
   z-index: 2;
-  top: calc(100% + 0.13em);
+  top: calc(100% + 1px);
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
-  max-width: 11em;
+  max-width: 14em;
   color: var(--accent);
-  font: 520 calc(1em - 4px)/1 var(--font-ui);
+  font: 520 clamp(9.5px, 0.56em, 12px)/1.08 var(--font-ui);
   text-align: center;
   text-decoration: none;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
 }
 .reader-inline-translation.transient { pointer-events: none; }
 .page.annotation-spacing .reader-chunk-line,
@@ -927,8 +888,8 @@ span.player-voice .icon-btn {
 
 .look-papers {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
 }
 .look-paper {
   display: flex;
@@ -956,13 +917,13 @@ span.player-voice .icon-btn {
   display: grid;
   place-items: center;
   font-size: 14.5px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
   transition: box-shadow 0.25s ease;
 }
 .lp-swatch.auto {
   display: flex;
   overflow: hidden;
-  background: linear-gradient(135deg, #f7f7f4 50%, #16171a 50%);
+  background: linear-gradient(135deg, #ffffff 50%, #000000 50%);
 }
 .lp-half {
   flex: 1;
@@ -972,14 +933,14 @@ span.player-voice .icon-btn {
 }
 .lp-half.day {
   justify-content: flex-end;
-  color: #17181c;
+  color: #141518;
 }
 .lp-half.night {
   justify-content: flex-start;
-  color: #ecebe7;
+  color: #f4f4f4;
 }
 .look-paper:hover .lp-swatch {
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 3px var(--chip-hover);
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 0 0 3px var(--chip-hover);
 }
 .lp-ring {
   position: absolute;
@@ -2737,7 +2698,7 @@ span.player-voice .icon-btn {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 26px 0 18px;
+  margin: 16px 0 12px;
   user-select: none;
   pointer-events: none;
   font: 500 11px/1 var(--font-ui);
@@ -2844,5 +2805,5 @@ span.player-voice .icon-btn {
 }
 .mandarin-translation button:hover { text-decoration: underline; }
 .app.immersive .page[lang="zh-Latn"] .reader-inline-translation {
-  font: 500 max(12.5px, 0.66em)/1.22 var(--milah-font) !important;
+  font: 500 clamp(10.5px, 0.6em, 13px)/1.14 var(--milah-font) !important;
 }

@@ -417,7 +417,7 @@ function formatMenu(s: Snap): SubmenuOptions {
       on,
     ),
     sub(
-      t("Couleur de la page", "Page Color"),
+      t("Thème", "Theme"),
       PAPERS.map((p) => pick(p.label, paper === p.id, set("read_paper", p.id), { on })),
       on,
     ),
@@ -429,9 +429,9 @@ function formatMenu(s: Snap): SubmenuOptions {
     sub(
       t("Interligne", "Line Spacing"),
       options("line_height", lh, [
-        ["1.55", t("Serré", "Tight")],
-        ["1.75", t("Normal", "Normal")],
-        ["1.95", t("Aéré", "Airy")],
+        ["1.52", t("Compact", "Compact")],
+        ["1.85", t("Confort", "Comfortable")],
+        ["2.2", t("Aéré", "Airy")],
       ]),
       on,
     ),

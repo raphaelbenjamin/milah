@@ -38,11 +38,11 @@ export const READ_FONTS: ReadFont[] = [
   },
 ];
 
-/** Les 3 interlignes (Compact, Confort, Aéré). */
+/** Les 3 interlignes (Compact façon ElevenReader, Confort par défaut, Aéré). */
 export const READER_SPACING_PRESETS = [
-  { value: "1.55", label: () => t("Compact", "Compact") },
-  { value: "1.8", label: () => t("Confort", "Comfortable") },
-  { value: "2.1", label: () => t("Aéré", "Airy") },
+  { value: "1.52", label: () => t("Compact", "Compact") },
+  { value: "1.85", label: () => t("Confort", "Comfortable") },
+  { value: "2.2", label: () => t("Aéré", "Airy") },
 ] as const;
 
 /** Polices proposées sur ce système (une police du Mac choisie avant reste lisible : `readFont`). */
@@ -57,53 +57,44 @@ export interface Paper {
   swatch: [string, string];
 }
 
-/** Couleurs de page. « Auto » suit le thème de Milah (clair le jour, sombre le soir). */
+/** Thèmes de lecture essentiels : Auto, Clair, Sombre, Papier. */
 export const PAPERS: Paper[] = [
   { id: "auto", label: "Auto", base: "", swatch: ["", ""] },
+  {
+    id: "light",
+    get label() {
+      return t("Clair", "Light");
+    },
+    base: "light",
+    swatch: ["#ffffff", "#141518"],
+  },
+  {
+    id: "dark",
+    get label() {
+      return t("Sombre", "Dark");
+    },
+    base: "dark",
+    swatch: ["#000000", "#f4f4f4"],
+  },
   {
     id: "paper",
     get label() {
       return t("Papier", "Paper");
     },
     base: "light",
-    swatch: ["#fcfaf5", "#1f1b16"],
-  },
-  {
-    id: "sepia",
-    get label() {
-      return t("Sépia", "Sepia");
-    },
-    base: "light",
-    swatch: ["#f3e7cf", "#433423"],
-  },
-  {
-    id: "dusk",
-    get label() {
-      return t("Crépuscule", "Dusk");
-    },
-    base: "dark",
-    swatch: ["#2b2724", "#ebe3d7"],
-  },
-  {
-    id: "night",
-    get label() {
-      return t("Nuit", "Night");
-    },
-    base: "dark",
-    swatch: ["#17130f", "#eadfce"],
-  },
-  {
-    id: "ink",
-    get label() {
-      return t("Encre", "Ink");
-    },
-    base: "dark",
-    swatch: ["#050505", "#d6d0c6"],
+    swatch: ["#f6f1e6", "#221d17"],
   },
 ];
 
+const LEGACY_PAPERS: Record<string, string> = {
+  sepia: "paper",
+  dusk: "dark",
+  night: "dark",
+  ink: "dark",
+};
+
 /** Largeur de la colonne de texte (sans les marges). */
-export const WIDTHS: Record<string, number> = { narrow: 550, normal: 640, wide: 760 };
+export const WIDTHS: Record<string, number> = { narrow: 560, normal: 680, wide: 820 };
 
 export type LanternStyle = "read-along" | "highlight" | "underline";
 export type ReaderTextAlign = "left" | "justify";
@@ -138,7 +129,33 @@ export function panelOptions(): { value: PanelMode; label: string }[] {
  */
 export const roomForSidePanel = (colW: number) => colW + 620;
 
-export const ANNOTATION_LINE_HEIGHT = 2.85;
+export const ANNOTATION_LINE_HEIGHT = 2.05;
+export const PINYIN_ONLY_LINE_HEIGHT = 2.65;
+
+/**
+ * Calcule l'interligne effectif : conserve la distinction Compact / Confort / Aéré
+ * même lorsque les traductions sous les mots sont activées, tout en garantissant
+ * la place nécessaire pour les gloses compactes (~10 px) sans chevauchement.
+ */
+export function effectiveLineHeight(
+  preferred: number,
+  { lang, size, annotations, pinyinOnly }: { lang: string; size: number; annotations: boolean; pinyinOnly: boolean },
+): number {
+  let lh = preferred;
+  if (lang === "he") lh = Math.max(lh, 1.8);
+  if (pinyinOnly) return Math.max(lh, PINYIN_ONLY_LINE_HEIGHT);
+  if (annotations) {
+    const minClearance = Number((1.12 + 12 / Math.max(size, 12)).toFixed(2));
+    if (preferred <= 1.65) {
+      lh = Math.max(1.85, minClearance);
+    } else if (preferred <= 2.0) {
+      lh = Math.max(ANNOTATION_LINE_HEIGHT, Number((minClearance + 0.12).toFixed(2)));
+    } else {
+      lh = Math.max(preferred, 2.35);
+    }
+  }
+  return lh;
+}
 
 export const LANG_SCOPED_STUDY_SETTINGS = [
   "reader_lantern_translate",
@@ -191,13 +208,13 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   reader_contents_open: "1",
   reader_resume_rewind: "0",
   read_font: "inter",
-  font_size: "14",
-  line_height: "1.8",
+  font_size: "17",
+  line_height: "1.85",
   reader_inline_translations: "0",
   reader_hover_translation: "0",
   reader_keep_hover_translations: "0",
   reader_lantern_translate: "0",
-  read_width: "narrow",
+  read_width: "normal",
   // couleur de la page : "auto" suit le thème de Milah
   read_paper: "auto",
   word_style: "line",
@@ -226,7 +243,8 @@ export function readFont(id: string | undefined): ReadFont {
 }
 
 export function paper(id: string | undefined): Paper {
-  return PAPERS.find((p) => p.id === id) ?? PAPERS[0];
+  const resolved = (id && LEGACY_PAPERS[id]) || id;
+  return PAPERS.find((p) => p.id === resolved) ?? PAPERS[0];
 }
 
 export interface Look {
@@ -255,7 +273,7 @@ export function readerProfile(settings: Record<string, string>, lang: string) {
     size: readerFontSize(settings, lang),
     layout: (settings.reader_layout === "scroll" ? "scroll" : "pages") as ReaderLayout,
     font: readFont(settings.read_font),
-    lineHeight: Number(settings.line_height) || 1.75,
+    lineHeight: Number(settings.line_height) || 1.85,
     width: settings.read_width || "normal",
     paper: paper(settings.read_paper),
     panel: panelMode(settings.word_panel),
@@ -264,11 +282,12 @@ export function readerProfile(settings: Record<string, string>, lang: string) {
 
 export function readerLook(s: Record<string, string>, lang: string): Look {
   const { layout, font, size, lineHeight: preferredLineHeight, width: widthKey, paper: p } = readerProfile(s, lang);
-  const lineHeight = Math.max(
-    preferredLineHeight,
-    lang === "he" ? 1.8 : 0,
-    (readerAnnotationSpacing(s, lang) || (lang === "zh" && s.chinese_pinyin_only === "1")) ? ANNOTATION_LINE_HEIGHT : 0,
-  );
+  const lineHeight = effectiveLineHeight(preferredLineHeight, {
+    lang,
+    size,
+    annotations: readerAnnotationSpacing(s, lang),
+    pinyinOnly: lang === "zh" && s.chinese_pinyin_only === "1",
+  });
   const width = WIDTHS[widthKey] ?? WIDTHS.normal;
   return {
     layout,

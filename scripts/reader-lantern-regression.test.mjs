@@ -19,11 +19,15 @@ async function withVite(fn) {
 
 test("Chinese study modes never leak into Italian, Spanish, French, or Hebrew", async () => {
   await withVite(async (load) => {
-    const { langStudyFlag, langStudyKey, readerAnnotationSpacing, readerLook, ANNOTATION_LINE_HEIGHT } = await load("/src/lib/reading.ts");
+    const { langStudyFlag, langStudyKey, readerAnnotationSpacing, readerLook, ANNOTATION_LINE_HEIGHT, PAPERS, paper } = await load("/src/lib/reading.ts");
     // Simulate a learner who enabled Translate-with-lantern & Pinyin while studying Chinese.
     const settings = {
       lang: "it",
-      line_height: "1.8",
+      line_height: "1.85",
+      font_size_it: "17",
+      font_size_es: "17",
+      font_size_fr: "17",
+      font_size_he: "17",
       chinese_pinyin_only: "1",
       reader_lantern_translate: "1",
       reader_hover_translation: "1",
@@ -40,14 +44,38 @@ test("Chinese study modes never leak into Italian, Spanish, French, or Hebrew", 
       assert.equal(langStudyFlag(settings, "reader_hover_translation", other), false, `${other} hover leaked`);
       assert.equal(langStudyFlag(settings, "reader_inline_translations", other), false, `${other} inline leaked`);
       assert.equal(readerAnnotationSpacing(settings, other), false, `${other} annotation spacing leaked`);
-      assert.equal(readerLook(settings, other).lineHeight, 1.8, `${other} lineHeight was bloated`);
+      assert.equal(readerLook(settings, other).lineHeight, 1.85, `${other} lineHeight was bloated`);
     }
 
-    // Explicitly enabling for Italian affects ONLY Italian.
+    // Explicitly enabling for Italian affects ONLY Italian and keeps Compact < Comfortable < Airy without 2.85 bloat.
     const itEnabled = { ...settings, [langStudyKey("reader_lantern_translate", "it")]: "1" };
     assert.equal(langStudyFlag(itEnabled, "reader_lantern_translate", "it"), true);
     assert.equal(readerLook(itEnabled, "it").lineHeight, ANNOTATION_LINE_HEIGHT);
     assert.equal(langStudyFlag(itEnabled, "reader_lantern_translate", "es"), false);
+
+    const compactOff = readerLook({ line_height: "1.52", font_size_it: "17" }, "it").lineHeight;
+    const comfortOff = readerLook({ line_height: "1.85", font_size_it: "17" }, "it").lineHeight;
+    const airyOff = readerLook({ line_height: "2.2", font_size_it: "17" }, "it").lineHeight;
+    assert.equal(compactOff, 1.52);
+    assert.equal(comfortOff, 1.85);
+    assert.equal(airyOff, 2.2);
+
+    const pinBase = { [langStudyKey("reader_inline_translations", "it")]: "1", font_size_it: "17" };
+    const compactPin = readerLook({ ...pinBase, line_height: "1.52" }, "it").lineHeight;
+    const comfortPin = readerLook({ ...pinBase, line_height: "1.85" }, "it").lineHeight;
+    const airyPin = readerLook({ ...pinBase, line_height: "2.2" }, "it").lineHeight;
+    assert.ok(compactPin < comfortPin && comfortPin < airyPin, `Expected distinct spacing tiers with pins: ${compactPin}, ${comfortPin}, ${airyPin}`);
+    assert.ok(comfortPin <= 2.1, `Expected compact annotation spacing instead of 2.85 bloat, got ${comfortPin}`);
+
+    // Hebrew preserves niqqud clearance even on Compact.
+    assert.ok(readerLook({ line_height: "1.52", font_size_he: "17" }, "he").lineHeight >= 1.8);
+
+    // Essential 4 themes only (Auto, Light, Dark, Paper) with clean legacy migration.
+    assert.deepEqual(PAPERS.map((p) => p.id), ["auto", "light", "dark", "paper"]);
+    assert.equal(paper("sepia").id, "paper");
+    assert.equal(paper("ink").id, "dark");
+    assert.equal(paper("night").id, "dark");
+    assert.equal(paper("dusk").id, "dark");
   });
 });
 

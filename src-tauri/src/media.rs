@@ -404,18 +404,25 @@ pub fn read_pcm(path: &Path) -> Result<Vec<f32>> {
     Ok(bytes.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
 }
 
-// ---------- mise en page aérée, comme LingQ ----------
+// ---------- paragraphes compacts et naturels pour les transcriptions ----------
 
-/// Une phrase d'au plus deux mots (« Sì. ») rejoint la suivante.
-const PARA_MIN_WORDS: usize = 3;
-/// Au-delà, une phrase (parole spontanée peu ponctuée) est coupée en morceaux.
-const PARA_MAX_WORDS: usize = 55;
-/// Taille minimale d'un morceau de phrase coupée.
-const PARA_MIN_PART: usize = 6;
+/// Taille cible d'un paragraphe (plusieurs phrases regroupées, lecture dense).
+const PARA_TARGET_WORDS: usize = 65;
+/// Taille maximale d'un paragraphe (ou d'un passage peu ponctué avant coupure).
+const PARA_MAX_WORDS: usize = 95;
+/// Nombre minimal de mots avant qu'une pause parlée n'ouvre un nouveau paragraphe.
+const PARA_PAUSE_MIN_WORDS: usize = 28;
+/// Pause parlée (secondes) marquant naturellement un changement de paragraphe.
+const PARA_PAUSE_SECS: f64 = 1.4;
+/// Évite de laisser une dernière phrase isolée trop courte.
+const PARA_ORPHAN_WORDS: usize = 18;
+/// Taille minimale d'un morceau lorsqu'une phrase sans ponctuation est coupée.
+const PARA_MIN_PART: usize = 8;
 
-/// Met une phrase par paragraphe, comme LingQ : le texte respire. Les phrases
-/// d'un ou deux mots rejoignent la suivante ; les très longues sont coupées à
-/// leur plus longue pause (à défaut après une virgule). Les horodatages
+/// Regroupe les phrases d'une transcription en paragraphes compacts et naturels
+/// (~65–95 mots, ou coupure sur une pause parlée >= 1,4 s après >= 28 mots).
+/// Les passages sans ponctuation dépassant `PARA_MAX_WORDS` sont coupés à leur
+/// plus longue pause (à défaut après une virgule). Les horodatages
 /// [[début, fin, t0, t1], …] suivent le texte (positions UTF-16).
 pub fn airy(text: &str, lang: &str, timings: &str) -> (String, String) {
     let times: Vec<[f64; 4]> = serde_json::from_str(timings).unwrap_or_default();
@@ -432,7 +439,7 @@ pub fn airy(text: &str, lang: &str, timings: &str) -> (String, String) {
     let gap = |k: usize| &text[byte(words[k].e)..byte(words[k + 1].s)];
     let ends_sentence = |g: &str| g.contains(['.', '!', '?', '…', '。', '！', '？']);
 
-    // 1. phrases (un saut de paragraphe existant compte aussi)
+    // 1. découpe initiale en phrases (un saut de paragraphe existant compte aussi)
     let mut sentences: Vec<(usize, usize)> = Vec::new();
     let mut a = 0;
     for k in 0..n - 1 {
@@ -443,24 +450,8 @@ pub fn airy(text: &str, lang: &str, timings: &str) -> (String, String) {
         }
     }
     sentences.push((a, n - 1));
-    // 2. les phrases trop courtes rejoignent la suivante (la dernière, la précédente)
-    let mut merged: Vec<(usize, usize)> = Vec::new();
-    let mut carry: Option<usize> = None;
-    for (a, b) in sentences {
-        let a = carry.take().unwrap_or(a);
-        if b + 1 - a < PARA_MIN_WORDS {
-            carry = Some(a);
-        } else {
-            merged.push((a, b));
-        }
-    }
-    if let Some(a) = carry {
-        match merged.last_mut() {
-            Some(last) => last.1 = n - 1,
-            None => merged.push((a, n - 1)),
-        }
-    }
-    // 3. les phrases trop longues sont coupées
+
+    // 2. les passages trop longs sans ponctuation sont coupés à leur meilleure pause/virgule
     let score = |k: usize| {
         let pause = match (wt[k], wt[k + 1]) {
             (Some(x), Some(y)) => (y.0 - x.1).max(0.0),
@@ -469,11 +460,11 @@ pub fn airy(text: &str, lang: &str, timings: &str) -> (String, String) {
         let comma = if gap(k).contains([',', ';', ':', '–', '—', '，', '、', '；', '：']) { 0.25 } else { 0.0 };
         pause + comma
     };
-    let mut paras: Vec<(usize, usize)> = Vec::new();
-    let mut todo: Vec<(usize, usize)> = merged.into_iter().rev().collect();
+    let mut units: Vec<(usize, usize)> = Vec::new();
+    let mut todo: Vec<(usize, usize)> = sentences.into_iter().rev().collect();
     while let Some((a, b)) = todo.pop() {
         if b + 1 - a <= PARA_MAX_WORDS {
-            paras.push((a, b));
+            units.push((a, b));
             continue;
         }
         // la meilleure coupure ; à égalité, la plus proche du milieu
@@ -483,6 +474,40 @@ pub fn airy(text: &str, lang: &str, timings: &str) -> (String, String) {
             .unwrap_or((a + b) / 2);
         todo.push((k + 1, b));
         todo.push((a, k));
+    }
+
+    // 3. regroupe les phrases consécutives en paragraphes compacts (~65–95 mots)
+    let mut paras: Vec<(usize, usize)> = Vec::new();
+    for (ua, ub) in units {
+        match paras.last_mut() {
+            None => paras.push((ua, ub)),
+            Some(cur) => {
+                let cur_len = cur.1 + 1 - cur.0;
+                let next_len = ub + 1 - ua;
+                let pause = match (wt[cur.1], wt[ua]) {
+                    (Some(x), Some(y)) => (y.0 - x.1).max(0.0),
+                    _ => 0.0,
+                };
+                let should_break = cur_len >= PARA_TARGET_WORDS
+                    || (pause >= PARA_PAUSE_SECS && cur_len >= PARA_PAUSE_MIN_WORDS)
+                    || (cur_len >= 12 && cur_len + next_len > PARA_MAX_WORDS);
+                if should_break {
+                    paras.push((ua, ub));
+                } else {
+                    cur.1 = ub;
+                }
+            }
+        }
+    }
+    if paras.len() >= 2 {
+        let last = *paras.last().unwrap();
+        let prev = paras[paras.len() - 2];
+        let last_len = last.1 + 1 - last.0;
+        let prev_len = prev.1 + 1 - prev.0;
+        if last_len < PARA_ORPHAN_WORDS && prev_len + last_len <= PARA_MAX_WORDS + 20 {
+            paras.pop();
+            paras.last_mut().unwrap().1 = last.1;
+        }
     }
     let breaks: std::collections::HashSet<usize> = paras.iter().map(|p| p.1).filter(|&b| b + 1 < n).collect();
 
@@ -1559,43 +1584,61 @@ exit 1
     }
 
     #[test]
-    fn airy_like_lingq() {
-        let text = "Andrea ha una nuova fidanzata. La sua fidanzata si chiama «Sara»! Sì. Andrea vuole prepararle la cena, poi va al negozio.\n\nFine.";
+    fn airy_groups_compact_paragraphs_and_breaks_at_pauses() {
+        // Short consecutive sentences merge into one compact multi-sentence paragraph
+        let text = "Andrea ha una nuova fidanzata.\n\nLa sua fidanzata si chiama «Sara»! Sì. Andrea vuole prepararle la cena, poi va al negozio.\n\nFine.";
         let tm = timed(text, "it", &[]);
         let (out, ot) = airy(text, "it", &tm);
-        assert_eq!(out, "Andrea ha una nuova fidanzata.\n\nLa sua fidanzata si chiama «Sara»!\n\nSì. Andrea vuole prepararle la cena, poi va al negozio. Fine.");
+        assert_eq!(out, "Andrea ha una nuova fidanzata. La sua fidanzata si chiama «Sara»! Sì. Andrea vuole prepararle la cena, poi va al negozio. Fine.");
         same_words(text, &tm, &out, &ot);
-        // déjà aéré : rien ne bouge
+        // idempotent
         let (again, _) = airy(&out, "it", &ot);
         assert_eq!(again, out);
+
+        // Multi-sentence transcript breaks cleanly around ~65–95 words or on a spoken pause >= 1.4 s after >= 28 words
+        let s1 = "Questa prima parte racconta con calma tutto il contesto politico della riunione internazionale che si tiene questa settimana a Miami con molti capi di stato e osservatori europei.";
+        let s2 = "Nella seconda frase aggiungiamo qualche dettaglio in più per superare tranquillamente la soglia minima prima della pausa parlata del conduttore.";
+        let s3 = "Dopo una lunga pausa il discorso passa a un altro argomento importante riguardante i paesi invitati e le reazioni ufficiali della stampa internazionale e degli analisti economici.";
+        let s4 = "Infine il commento chiude la sezione con un breve riepilogo delle conseguenze principali attese nei prossimi mesi.";
+        let full = format!("{s1}\n\n{s2}\n\n{s3}\n\n{s4}");
+        let w_before_pause = text::tokenize(&format!("{s1} {s2}"), "it").into_iter().filter(|t| t.w).count() - 1;
+        let tm2 = timed(&full, "it", &[(w_before_pause, 1.8)]);
+        let (out2, ot2) = airy(&full, "it", &tm2);
+        let paras: Vec<&str> = out2.split("\n\n").collect();
+        assert_eq!(paras.len(), 2, "Expected 2 compact paragraphs split at the 1.8s pause: {paras:?}");
+        assert!(paras[0].starts_with("Questa prima parte") && paras[0].contains("Nella seconda frase"));
+        assert!(paras[1].starts_with("Dopo una lunga pausa") && paras[1].contains("Infine il commento"));
+        same_words(&full, &tm2, &out2, &ot2);
+        assert_eq!(airy(&out2, "it", &ot2).0, out2);
     }
 
     #[test]
     fn airy_cuts_long_spoken_runs_at_pauses() {
-        // 90 mots sans ponctuation, une vraie pause après le 50e
-        let text = (0..90).map(|i| format!("parola{i}")).collect::<Vec<_>>().join(" ");
-        let tm = timed(&text, "it", &[(49, 0.9)]);
+        // 130 mots sans ponctuation, une vraie pause après le 64e
+        let text = (0..130).map(|i| format!("parola{i}")).collect::<Vec<_>>().join(" ");
+        let tm = timed(&text, "it", &[(64, 0.9)]);
         let (out, ot) = airy(&text, "it", &tm);
         let paras: Vec<&str> = out.split("\n\n").collect();
+        assert!(paras.len() >= 2, "{paras:?}");
         assert!(paras.iter().all(|p| p.split_whitespace().count() <= PARA_MAX_WORDS), "{paras:?}");
         assert!(paras.iter().all(|p| p.split_whitespace().count() >= PARA_MIN_PART));
-        assert!(paras.iter().any(|p| p.ends_with("parola49")), "{paras:?}");
+        assert!(paras.iter().any(|p| p.ends_with("parola64")), "{paras:?}");
         same_words(&text, &tm, &out, &ot);
     }
 
     #[test]
     fn airy_without_spaces_and_untimed_words() {
-        let text = "猫が好きです。犬も好きです。鳥はとても好きです。";
+        let text = "猫が好きです。\n\n犬も好きです。\n\n鳥はとても好きです。";
         let tm = timed(text, "ja", &[]);
         let (out, ot) = airy(text, "ja", &tm);
-        assert_eq!(out, "猫が好きです。\n\n犬も好きです。\n\n鳥はとても好きです。");
+        assert_eq!(out, "猫が好きです。犬も好きです。鳥はとても好きです。");
         same_words(text, &tm, &out, &ot);
         // horodatages incomplets (début et fin non retrouvés) : la mise en page se fait quand même
-        let text = "Prima frase qui. Seconda frase qui. Terza frase qui.";
+        let text = "Prima frase qui.\n\nSeconda frase qui.\n\nTerza frase qui.";
         let all: Vec<[f64; 4]> = serde_json::from_str(&timed(text, "it", &[])).unwrap();
         let some = serde_json::to_string(&all[2..7]).unwrap();
         let (out, ot) = airy(text, "it", &some);
-        assert_eq!(out, "Prima frase qui.\n\nSeconda frase qui.\n\nTerza frase qui.");
+        assert_eq!(out, "Prima frase qui. Seconda frase qui. Terza frase qui.");
         same_words(text, &some, &out, &ot);
     }
 

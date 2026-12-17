@@ -83,7 +83,7 @@ export function ChunkModeOptions({ compact = false }: { compact?: boolean }) {
 /** Couleur de la page : fond et texte vont ensemble, pour garder un bon contraste. */
 export function PaperPicker({ value, onChange, font }: { value: string; onChange(v: string): void; font?: string }) {
   return (
-    <div className="look-papers" role="radiogroup" aria-label={t("Couleur de la page", "Page color")}>
+    <div className="look-papers" role="radiogroup" aria-label={t("Thème de lecture", "Reading theme")}>
       {PAPERS.map((p) => (
         <button
           key={p.id}
@@ -235,7 +235,7 @@ export function DisplayMenu({ open, onClose, lang }: {
           </div>
           <SizeControl value={profile.size} onChange={(size) => set(profile.sizeKey)(String(size))} />
           <div className="milah-look-block">
-            <span className="milah-look-label">{t("Papier", "Paper")}</span>
+            <span className="milah-look-label">{t("Thème", "Theme")}</span>
             <PaperPicker value={profile.paper.id} onChange={set("read_paper")} font={profile.font.stack} />
           </div>
           <div className="milah-look-block">
@@ -243,7 +243,7 @@ export function DisplayMenu({ open, onClose, lang }: {
             <MilahSegmented<string>
               label={t("Interligne", "Line spacing")}
               value={
-                profile.lineHeight <= 1.65 ? "1.55" : profile.lineHeight <= 1.95 ? "1.8" : "2.1"
+                profile.lineHeight <= 1.65 ? "1.52" : profile.lineHeight <= 2.0 ? "1.85" : "2.2"
               }
               onChange={set("line_height")}
               options={lineHeightOptions()}

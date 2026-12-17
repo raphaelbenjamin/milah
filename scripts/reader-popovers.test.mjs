@@ -38,6 +38,11 @@ test("Reader top-bar popovers cleanly separate Appearance, Options, Mandarin scr
     const appearanceHtml = render(DisplayMenu, { open: true, onClose() {}, lang: "zh" });
     assert.match(appearanceHtml, /Appearance/);
     assert.match(appearanceHtml, /reader-font/);
+    assert.match(appearanceHtml, /Auto/);
+    assert.match(appearanceHtml, /Light/);
+    assert.match(appearanceHtml, /Dark/);
+    assert.match(appearanceHtml, /Paper/);
+    assert.doesNotMatch(appearanceHtml, /Sepia|Dusk|Night|Ink/);
     assert.match(appearanceHtml, /Vocabulary marks/);
     assert.match(appearanceHtml, /Colored text/);
     assert.match(appearanceHtml, /Underlined/);

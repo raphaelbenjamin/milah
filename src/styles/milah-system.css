@@ -2226,23 +2226,21 @@
   cursor: pointer;
 }
 
-/* Readable, strictly centered inline translations in centralized violet */
+/* Compact, crisp under-word translations in centralized violet */
 .app.immersive .reader-inline-translation {
-  top: calc(100% + 0.14em);
+  top: calc(100% + 1px);
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
-  max-width: 12em;
+  max-width: 14em;
   text-align: center;
-  white-space: normal;
-  overflow-wrap: break-word;
-  font: 540 max(12.5px, 0.72em) / 1.22 var(--milah-font) !important;
-  padding-bottom: 2px;
-  color: var(--milah-word-translation) !important;
-  display: -webkit-box !important;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2 !important;
+  white-space: nowrap;
   overflow: hidden !important;
+  text-overflow: ellipsis;
+  font: 520 clamp(9.5px, 0.56em, 12px) / 1.08 var(--milah-font) !important;
+  padding-bottom: 0;
+  color: var(--milah-word-translation) !important;
+  display: block !important;
 }
 
 /* Lantern timing style: Highlight (default) vs Underline */
