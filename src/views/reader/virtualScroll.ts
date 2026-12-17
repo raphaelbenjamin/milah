@@ -7,6 +7,7 @@ export interface ScrollChunk {
   hanChars: number;
   otherChars: number;
   paragraphs: number;
+  rows: number;
 }
 
 const HAN_RE = /\p{Script=Han}/u;
@@ -17,7 +18,7 @@ const HARD_MAX_TOKENS = 280;
  * Partition tokens into stable paragraph/sentence-aligned chunks (~160 tokens each)
  * so scroll mode only mounts the ~9 chunks near the viewport (O(1) live DOM nodes).
  */
-export function buildScrollChunks(tokens: Token[]): ScrollChunk[] {
+export function buildScrollChunks(tokens: Token[], studyTable = false): ScrollChunk[] {
   const chunks: ScrollChunk[] = [];
   if (!tokens.length) return chunks;
 
@@ -25,10 +26,12 @@ export function buildScrollChunks(tokens: Token[]): ScrollChunk[] {
   let hanChars = 0;
   let otherChars = 0;
   let paragraphs = 1;
+  let rows = 0;
 
   const flush = (end: number) => {
     if (end <= start) return;
-    chunks.push({ index: chunks.length, start, end, hanChars, otherChars, paragraphs });
+    chunks.push({ index: chunks.length, start, end, hanChars, otherChars, paragraphs, rows });
+    rows = 0;
     start = end;
     hanChars = 0;
     otherChars = 0;
@@ -38,6 +41,7 @@ export function buildScrollChunks(tokens: Token[]): ScrollChunk[] {
   for (let i = 0; i < tokens.length; i++) {
     const tk = tokens[i];
     if (tk.w) {
+      rows++;
       if (HAN_RE.test(tk.t)) hanChars += Array.from(tk.t).length;
       else otherChars += tk.t.length;
     } else {
@@ -48,7 +52,12 @@ export function buildScrollChunks(tokens: Token[]): ScrollChunk[] {
     const len = i - start + 1;
     const isParaBreak = !tk.w && /\n[^\S\n]*$/.test(tk.t);
     const isSentenceBreak = !tk.w && /[。！？.!?;]/.test(tk.t);
-    if ((len >= TARGET_TOKENS && isParaBreak) || (len >= HARD_MAX_TOKENS && (isParaBreak || isSentenceBreak)) || len >= HARD_MAX_TOKENS + 80) {
+    if (studyTable) {
+      if ((rows >= 36 && (isParaBreak || isSentenceBreak)) || len >= HARD_MAX_TOKENS) {
+        while (i + 1 < tokens.length && !tokens[i + 1].w && /^[”’」』】）]+$/.test(tokens[i + 1].t)) i++;
+        flush(i + 1);
+      }
+    } else if ((len >= TARGET_TOKENS && isParaBreak) || (len >= HARD_MAX_TOKENS && (isParaBreak || isSentenceBreak)) || len >= HARD_MAX_TOKENS + 80) {
       flush(i + 1);
     }
   }
@@ -72,7 +81,7 @@ export function chunkIndexOfToken(chunks: ScrollChunk[], tokenIndex: number): nu
 
 export function estimateChunkHeights(
   chunks: ScrollChunk[],
-  opts: { width: number; fontSize: number; lineHeight: number; pinyinOnly: boolean; chineseStudy: boolean },
+  opts: { width: number; fontSize: number; lineHeight: number; pinyinOnly: boolean; chineseStudy: boolean; studyTable?: boolean },
 ): Float64Array {
   const out = new Float64Array(chunks.length);
   const colWidth = Math.max(240, opts.width);
@@ -83,6 +92,10 @@ export function estimateChunkHeights(
 
   for (let i = 0; i < chunks.length; i++) {
     const c = chunks[i];
+    if (opts.studyTable) {
+      out[i] = Math.round(opts.fontSize * (c.rows * 1.8 + Math.max(c.paragraphs, c.rows / 12) * 7));
+      continue;
+    }
     const totalPx = c.hanChars * hanWidthPx + c.otherChars * otherWidthPx;
     const lines = Math.max(c.paragraphs, Math.ceil(totalPx / colWidth) + Math.max(0, c.paragraphs - 1) * 0.5);
     out[i] = Math.max(linePx, Math.round(lines * linePx + c.paragraphs * paraGapPx));

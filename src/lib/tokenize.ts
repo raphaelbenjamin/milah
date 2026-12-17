@@ -134,7 +134,7 @@ export function sentenceBounds(tokens: Token[], i: number): [number, number] {
   }
   // inclut la ponctuation finale et un guillemet fermant éventuel
   if (b < tokens.length && !tokens[b].w) b++;
-  while (b < tokens.length && !tokens[b].w && /^[»"”’)\]]+$/.test(tokens[b].t.trim()) && tokens[b].t.trim()) b++;
+  while (b < tokens.length && !tokens[b].w && /^[»"”’)\]」』）】]+$/.test(tokens[b].t.trim()) && tokens[b].t.trim()) b++;
   while (a < b && !tokens[a].w && !tokens[a].t.trim()) a++;
   return [a, b];
 }

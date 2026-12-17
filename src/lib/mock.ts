@@ -906,7 +906,8 @@ export function createMockApi(): Api {
       await fakeStream(t(`Sens : ${tr}\nNote : ${note || "-"}`, `Meaning: ${tr}\nNote: ${note || "-"}`), onPiece);
       return { translation: tr, note, cached: false };
     },
-    async preloadWordBatch(lang, targets) {
+    async preloadWordBatch(lang, targets, cachedOnly) {
+      if (cachedOnly) return targets.map(() => null);
       return Promise.all(targets.map(async ({ selection, sentence }) => ({
         ...await mock.aiWord(lang, selection, sentence, () => {}),
         preloaded: true,

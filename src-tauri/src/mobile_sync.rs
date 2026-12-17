@@ -436,7 +436,7 @@ fn resolve_lesson_glosses(
         }
     }
 
-    let word_version = if native == "en" { "w3en" } else { "w3" };
+    let (word_version, batch_version) = crate::commands::word_cache_versions(lang, native);
     let sentences = text::sentences(tokens);
     let mut out = HashMap::new();
 
@@ -485,9 +485,9 @@ fn resolve_lesson_glosses(
             let mut src: Option<&'static str> = None;
             let mut reading: Option<String> = None;
 
-            // 1. Preloaded 300-word batch cache (`word-preload-1`)
+            // 1. Preloaded 300-word batch cache
             for model in &preload_models {
-                let k = cache_hash(&["word-preload-1", model, lang, native, word, &sentence, &offset_s]);
+                let k = cache_hash(&[batch_version, model, lang, native, word, &sentence, &offset_s]);
                 if let Some(v) = tcache.get(&k) {
                     if compact_word_gloss(v) {
                         gloss = v.trim().to_string();
@@ -497,7 +497,7 @@ fn resolve_lesson_glosses(
                 }
             }
 
-            // 2. Single-word contextual cache (`w3en` / `w3`)
+            // 2. Single-word contextual cache
             if gloss.is_empty() {
                 for brain_id in &brain_ids {
                     let k = cache_hash(&[word_version, brain_id, lang, &tk.k, &sentence]);

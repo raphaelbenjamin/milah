@@ -143,7 +143,7 @@ export interface Api {
   /** un dictionnaire vient d'arriver (ou son téléchargement a échoué) */
   dictListen(onChange: (lang: string) => void): Promise<() => void>;
   aiWord(lang: LangCode, word: string, sentence: string, onPiece: (t: string) => void, preload?: boolean, options?: { localOnly?: boolean; batchOffset?: number; cachedOnly?: boolean; shortGloss?: boolean }): Promise<WordAnswer>;
-  preloadWordBatch(lang: LangCode, targets: { selection: string; sentence: string; offset: number }[]): Promise<(WordAnswer | null)[]>;
+  preloadWordBatch(lang: LangCode, targets: { selection: string; sentence: string; offset: number }[], cachedOnly?: boolean): Promise<(WordAnswer | null)[]>;
   aiSentence(lang: LangCode, sentence: string, onPiece: (t: string) => void): Promise<string>;
   aiSimplify(lang: LangCode, text: string, level: string, onPiece: (t: string) => void): Promise<string>;
   chunkBreakdown(lang: LangCode, text: string, cachedOnly: boolean): Promise<PassageChunk[] | null>;
@@ -323,7 +323,7 @@ async function createTauriApi(): Promise<Api> {
     },
     aiWord: (lang, word, sentence, onPiece, preload, options) =>
       invoke("ai_word", { lang, word, sentence, preload: preload ?? false, ...options, onEvent: ch<{ type: string; text: string }>((e) => onPiece(e.text)) }),
-    preloadWordBatch: (lang, targets) => invoke("preload_word_batch", { lang, targets }),
+    preloadWordBatch: (lang, targets, cachedOnly) => invoke("preload_word_batch", { lang, targets, cachedOnly }),
     aiSentence: (lang, sentence, onPiece) =>
       invoke("ai_sentence", { lang, sentence, onEvent: ch<{ type: string; text: string }>((e) => onPiece(e.text)) }),
     aiSimplify: (lang, text, level, onPiece) =>

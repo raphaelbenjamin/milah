@@ -198,7 +198,8 @@ const requestLocalPreload = (lang: LangCode, word: string, sentence: string) =>
 const requestChatGptPreload = (lang: LangCode, targets: Target[]) => api().preloadWordBatch(lang, targets);
 
 export function collectPreloadTargets(text: string, tokens: Token[], start: number, end: number,
-  terms: Record<string, Term>, translation: boolean, cached?: { has(key: string): boolean }, learningOnly = false) {
+  terms: Record<string, Term>, translation: boolean, cached?: { has(key: string): boolean }, learningOnly = false,
+  onOccurrence?: (index: number, key: string) => void) {
   const targets = new Map<string, Target>();
   let sentence = "";
   let sentenceEnd = start;
@@ -223,6 +224,7 @@ export function collectPreloadTargets(text: string, tokens: Token[], start: numb
     previousStart = token.s;
     if (translation && (Array.from(selection).length > 160 || sentence.length > 16_000)) continue;
     const key = pageWordKey(selection, sentence, translation ? offset : undefined);
+    onOccurrence?.(index, key);
     if (!cached?.has(key)) targets.set(key, { selection, sentence, offset });
   }
   return targets;

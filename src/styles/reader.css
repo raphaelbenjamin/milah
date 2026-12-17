@@ -2698,12 +2698,13 @@ span.player-voice .icon-btn {
 
 /* The visible page and its measuring copy use the same Latin metrics. */
 .page[lang="zh-Latn"] {
-  word-spacing: 0.14em;
+  word-spacing: 0.06em;
   font-kerning: normal;
 }
 .page[lang="zh-Latn"] .w {
-  padding: 0.04em 0.12em;
-  margin: 0 0.01em;
+  padding: 0.035em 0.07em;
+  margin: 0;
+  border-radius: 0.11em;
   white-space: nowrap;
 }
 .page[lang="zh-Latn"] .pinyin-dot {
@@ -2749,3 +2750,71 @@ span.player-voice .icon-btn {
 .pinyin-guide p { margin: 6px 0 0; }
 .pinyin-review { justify-items: start; overflow-wrap: anywhere; }
 .pinyin-review [role="status"]:empty { display: none; }
+
+/* Mandarin sentence study follows the Reader's type size and paper. */
+.page.zh-table {
+  line-height: 1.5;
+}
+.mandarin-sentence {
+  position: relative;
+  z-index: 1;
+  padding-bottom: 2.3em;
+  overflow-wrap: anywhere;
+}
+.mandarin-heading {
+  min-height: 1.45em;
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.mandarin-source {
+  margin-block: 0.15em 0.85em;
+  font-family: var(--font-chinese);
+  text-wrap: pretty;
+}
+.mandarin-heading + .mandarin-source {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.mandarin-sentence table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-size: max(15px, 0.86em);
+}
+.mandarin-sentence th,
+.mandarin-sentence td {
+  padding: 0.36em 0.6em 0.36em 0;
+  text-align: start;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 11%, transparent);
+}
+.mandarin-sentence th {
+  color: var(--muted);
+  font: 550 max(12px, 0.78em)/1.5 var(--font-ui);
+}
+.mandarin-sentence th:nth-child(2):not(:last-child) { width: 24%; }
+.mandarin-sentence th:nth-child(3) { width: 42%; }
+.mandarin-sentence tbody tr { cursor: pointer; }
+.mandarin-sentence tbody tr:hover,
+.mandarin-sentence tbody tr:has(.sel, .cur, .sel-range) {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.mandarin-sentence td[lang="en"] {
+  font-family: var(--font-ui);
+  color: var(--milah-word-translation, var(--accent));
+}
+.mandarin-sentence .study-hidden td { filter: blur(0.23em); }
+.mandarin-translation {
+  margin-top: 0.9em;
+  font: 450 max(14px, 0.8em)/1.5 var(--font-ui);
+}
+.mandarin-translation button {
+  color: var(--accent);
+  font-size: 0.95em;
+  cursor: pointer;
+}
+.mandarin-translation button:hover { text-decoration: underline; }
+.app.immersive .page[lang="zh-Latn"] .reader-inline-translation {
+  font: 500 max(12.5px, 0.66em)/1.22 var(--milah-font) !important;
+}

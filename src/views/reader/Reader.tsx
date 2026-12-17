@@ -25,6 +25,8 @@ import { AddToPlaylist } from "../../components/AddToPlaylist";
 import { usePinyin } from "./usePinyin";
 import { buildPinyinTokens, formatPinyinNonWord, formatPinyinTokenText, formatReadingText, needsPinyinSpaceAfterWord } from "../../lib/pinyinFormat";
 import { buildScrollChunks, chunkIndexOfToken, computePrefixOffsets, estimateChunkHeights, visibleChunkRange, type VirtualWindow } from "./virtualScroll";
+import { MandarinTable } from "./MandarinTable";
+import { studyFallback } from "./mandarinRows";
 import { ChineseWord, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
 import { DisplayMenu } from "./Display";
 import { PlaylistStrip, UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
@@ -223,7 +225,8 @@ export function Reader() {
   const chunkSize = look.size * (settings.chunk_size === "small" ? 0.85 : settings.chunk_size === "large" ? 1.15 : 1);
   const showChunkNotes = settings.chunk_english !== "0";
   const revealChunkNotes = showChunkNotes && settings.chunk_blur_english === "1";
-  const paged = look.layout === "pages";
+  const studyTable = data?.lesson.lang === "zh" && !pinyinOnly && settings.chinese_beginner === "1" && settings.chinese_study_table !== "0";
+  const paged = !studyTable && look.layout === "pages";
   const pagedNow = useRef(paged);
   pagedNow.current = paged;
   // la page tourne avec la lecture ; sinon elle reste où l'on lit pendant que le son continue
@@ -486,7 +489,7 @@ export function Reader() {
     JSON.stringify([lessonId, settings.ui_lang, settings.llm_model, translationEngine, translationModel]),
   );
   const virtualScroll = !paged && !chunkMode;
-  const scrollChunks = useMemo(() => buildScrollChunks(tokens), [tokens]);
+  const scrollChunks = useMemo(() => buildScrollChunks(tokens, studyTable), [tokens, studyTable]);
   const [virtualWin, setVirtualWin] = useState<VirtualWindow>({ visibleStart: 0, visibleEnd: 0, mountStart: 0, mountEnd: 0 });
   const virtualWinRef = useRef(virtualWin);
   virtualWinRef.current = virtualWin;
@@ -495,11 +498,11 @@ export function Reader() {
   const chineseStudy = !chunkMode && chineseBeginner;
   const showPinyin = chineseStudy && settings.chinese_pinyin !== "0";
   const showGloss = chineseStudy && settings.chinese_gloss !== "0";
-  const studyClass = chineseBeginner
+  const studyClass = studyTable ? " zh-table" : chineseBeginner
     ? ` zh-study${settings.chinese_pinyin === "0" ? " zh-no-pinyin" : ""}${settings.chinese_gloss === "0" ? " zh-no-gloss" : ""}`
     : "";
 
-  const scrollLayoutKey = `${pinyinOnly ? "zh-Latn" : lang}|${chineseStudy}|${pinyinSyllableDots}|${look.size}|${look.lineHeight}|${look.width}|${look.font.id}|${annotationSpacing}`;
+  const scrollLayoutKey = `${pinyinOnly ? "zh-Latn" : lang}|${chineseStudy}|${studyTable}|${pinyinSyllableDots}|${look.size}|${look.lineHeight}|${look.width}|${look.font.id}|${annotationSpacing}`;
   const chunkHeightsCache = useRef<{ tokens: Token[]; map: Map<string, Float64Array> }>({ tokens: [], map: new Map() });
   const scrollMetrics = useMemo(() => {
     if (chunkHeightsCache.current.tokens !== tokens) {
@@ -513,11 +516,12 @@ export function Reader() {
         lineHeight: look.lineHeight,
         pinyinOnly,
         chineseStudy,
+        studyTable,
       });
       chunkHeightsCache.current.map.set(scrollLayoutKey, heights);
     }
     return { heights, offsets: computePrefixOffsets(heights) };
-  }, [tokens, scrollChunks, scrollLayoutKey, look.width, look.size, look.lineHeight, pinyinOnly, chineseStudy]);
+  }, [tokens, scrollChunks, scrollLayoutKey, look.width, look.size, look.lineHeight, pinyinOnly, chineseStudy, studyTable]);
   const heightsRef = useRef(scrollMetrics.heights);
   const offsetsRef = useRef(scrollMetrics.offsets);
   heightsRef.current = scrollMetrics.heights;
@@ -538,7 +542,7 @@ export function Reader() {
     : pr.end;
 
   const review = usePinyin(
-    pinyinOnly,
+    pinyinOnly || (studyTable && showPinyin),
     tokens,
     settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt || "",
     pinyinWinStart,
@@ -2623,7 +2627,9 @@ export function Reader() {
   const hoverMeaning = hoverPreview?.meaning;
   const lanternIndex = lanternActive && lanternWordEligible(statusOf(lanternActive.key)) ? lanternActive.index : undefined;
   const lanternMeaning = lanternIndex !== undefined ? lanternActive?.meaning : undefined;
-  const tokenPart = (i: number, source: string): ReaderPart => {
+  const tableReading = (i: number) => review.readings[i]?.text || annotations[tokens[i].t]?.pinyin ||
+    (/\p{Script=Han}/u.test(tokens[i].t) ? "" : tokens[i].t);
+  const tokenPart = (i: number, source: string, cachedGloss?: string): ReaderPart => {
     const t = tokens[i];
     const ph = phraseCover.get(i);
     const inPhrase = ph && i > ph.a && i <= ph.b;
@@ -2652,7 +2658,7 @@ export function Reader() {
     const selected = range && i >= range.a && i <= range.b &&
       !(hoverKnown && range.a === range.b && clickedHover.current?.index === i);
     const inTutorSent = tutorSentenceRange && i >= tutorSentenceRange[0] && i < tutorSentenceRange[1];
-    let cls = `w s${st}${chineseStudy ? " zh-study-word" : ""}`;
+    let cls = `w s${st}${chineseStudy && !studyTable ? " zh-study-word" : ""}`;
     if (inTutorSent) cls += " tutor-sent";
     if (i === studyFocus) cls += " sel";
     if (selected) cls += range!.a === range!.b ? " sel" : ` sel-range${i === range!.a ? " sel-a" : ""}${i === range!.b ? " sel-b" : ""}`;
@@ -2678,6 +2684,15 @@ export function Reader() {
       : [pinyin, gloss].filter(Boolean).join(" · ") || undefined;
     if (reading?.uncertain) cls += " pinyin-uncertain";
     if (reading?.correction) cls += " pinyin-correction";
+    if (studyTable) {
+      const hidden = blurKnown && st === 4 && !selected && i !== studyFocus && !(highlightWord && i === cursor);
+      const english = activeLanternText || cachedGloss || translation || terms[t.k]?.translation || studyFallback(tokens, i, annotation?.gloss);
+      return { node: <tr key={i} data-i={i} className={hidden ? "study-hidden" : undefined}>
+        {showPinyin && <td lang="zh-Latn">{tableReading(i)}</td>}
+        <td><span className={cls}>{visible}</span></td>
+        {showGloss && <td lang="en">{english}</td>}
+      </tr> };
+    }
     if (translation) cls += " has-inline-translation";
     const renderedWord = chineseStudy ? <ChineseWord text={visible} pinyin={pinyin} gloss={gloss} /> : visible;
     return {
@@ -2837,7 +2852,7 @@ export function Reader() {
               const { start, end, index: chunkIdx } = segment;
               const contains = (idx: number) => idx >= start && idx < end;
               const selected = range && range.a < end && range.b >= start ? range : null;
-              const chunkPinyinSig = pinyinOnly
+              const chunkPinyinSig = pinyinOnly || studyTable
                 ? `${review.readings[start]?.text ?? ""}|${review.readings[end - 1]?.text ?? ""}|${review.reviewedCount ?? 0}`
                 : "";
               const chunkHasLantern = chunkIdx === cursorChunk;
@@ -2858,7 +2873,8 @@ export function Reader() {
                   {chunkHasLantern && lanternNode}
                   <ReadingSlice values={[
                     tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
-                    pinyinOnly, pinyinSyllableDots, chunkPinyinSig, chunkLanternSig,
+                    pinyinOnly, pinyinSyllableDots, chunkPinyinSig, chunkLanternSig, studyTable,
+                    studyTable ? translations.answers : null, studyTable ? review.version : null,
                     blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
                     glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
                     clickedHover.current && contains(clickedHover.current.index) ? clickedHover.current.index : undefined,
@@ -2868,7 +2884,12 @@ export function Reader() {
                     lanternIndex !== undefined && contains(lanternIndex) ? lanternMeaning : undefined,
                     studyFocus !== null && contains(studyFocus) ? studyFocus : null,
                     contains(cursor) ? cursor : -1, highlightWord, highlightParagraph,
-                  ]} draw={() => renderParagraphs(start, end)} />
+                  ]} draw={() => studyTable
+                    ? <MandarinTable key={JSON.stringify([lesson.id, translationModel, settings.llm_model])}
+                        tokens={tokens} text={lesson.text} start={start} end={end}
+                        reading={showPinyin ? tableReading : undefined} gloss={showGloss} answers={translations.answers}
+                        row={(i, meaning) => tokenPart(i, tokens[i].t, meaning).node} />
+                    : renderParagraphs(start, end)} />
                 </div>
               );
             })}

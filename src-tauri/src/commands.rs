@@ -822,14 +822,22 @@ pub struct WordPreloadTarget {
     offset: usize,
 }
 
+pub(crate) fn word_cache_versions(lang: &str, native: &str) -> (&'static str, &'static str) {
+    if lang == "zh" {
+        (if native == "en" { "w4en" } else { "w4" }, "word-preload-2")
+    } else {
+        (if native == "en" { "w3en" } else { "w3" }, "word-preload-1")
+    }
+}
+
 fn contextual_word_key(native: &str, brain: &Brain, lang: &str, word: &str, sentence: &str) -> String {
-    let version = match (lang, native) { ("zh", "en") => "w4en", ("zh", _) => "w4", (_, "en") => "w3en", _ => "w3" };
+    let version = word_cache_versions(lang, native).0;
     let normalized = text::normalize_for(word, lang);
     hash(&[version, &brain.id(), lang, &normalized, sentence.trim()])
 }
 
 fn word_preload_key(model: &str, lang: &str, native: &str, word: &str, sentence: &str, offset: usize) -> String {
-    let version = if lang == "zh" { "word-preload-2" } else { "word-preload-1" };
+    let version = word_cache_versions(lang, native).1;
     hash(&[version, model, lang, native, word.trim(), sentence.trim(), &offset.to_string()])
 }
 

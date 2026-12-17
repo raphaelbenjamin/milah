@@ -2,7 +2,9 @@
 
 ## Mandarin word boundaries and Study tables
 - Mandarin lookup and batch/repair prompts share concise lexical and grammar guidance. Mandarin-only cache version changed. Added classifier and verb-complement splits, contextual length contrast, neutral classifier and erhua readings. Syllable dots now opt-in.
-- Initial boundary fixture failed on 这家 / 一个 / 一张 / 剪短 and pronunciation fixture caught 相反. After fixes, `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- chinese word_preload media::tests` → `22 passed; 0 failed; 5 ignored`, `node --test scripts/pinyin.test.mjs` → `8 pass, 0 fail`. Table integration pending. Package still 272c8f3.
+- Initial boundary fixture failed on 这家 / 一个 / 一张 / 剪短 and pronunciation fixture caught 相反. After fixes, `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- chinese word_preload media::tests` → `22 passed; 0 failed; 5 ignored`, `node --test scripts/pinyin.test.mjs` → `8 pass, 0 fail`.
+- Study defaults to virtualized sentence tables with optional Pinyin/English, occurrence-specific cache reads, offline fallback, and on-demand sentence translation. Switch off Sentence tables for inline Study. Matched mobile sync cache versions and interpolated previously joined Han audio pairs in memory. Previous token-index bookmarks may shift. Re-preload Mandarin for new definitions. Saved terms retained.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- chinese word_preload media::tests mobile_sync_snapshot` → `23 passed; 0 failed; 5 ignored`. `node --test scripts/{pinyin,reader-chunks,reader-dictionary,translation-cache}.test.mjs` → `24 pass, 0 fail`. `npm run build` → `built in 824ms`. `git diff --check` clean. Inline `node --input-type=module` Vite SSR + renderToStaticMarkup synthetic repeated word test → `4/4 table combinations passed`. No live model or native UI tests. Package pending, previous 272c8f3.
 
 ## Instant audio play/pause, Virtuoso scroll anchoring & unified 150-word Tutor
 Implementation `272c8f3` (based on `40a6e07`).

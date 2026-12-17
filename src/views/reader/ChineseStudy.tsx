@@ -74,6 +74,7 @@ export function ChineseStudyOptions({ compact = false }: { compact?: boolean }) 
   const options = [
     { key: "chinese_beginner", label: t("Mode débutant chinois", "Chinese beginner mode"), on: enabled },
     ...(enabled ? [
+      { key: "chinese_study_table", label: "Sentence tables", on: settings.chinese_study_table !== "0" },
       { key: "chinese_pinyin", label: t("Pinyin", "Pinyin"), on: settings.chinese_pinyin !== "0" },
       { key: "chinese_gloss", label: t("Traduction", "English gloss"), on: settings.chinese_gloss !== "0" },
     ] : []),
@@ -215,6 +216,14 @@ export function MandarinReaderStudy({ review }: { review: PinyinReview }) {
       />
       {mode === "study" && (
         <div className="look-sub">
+          <div className="look-row">
+            <div className="look-row-label">
+              <span>Sentence tables</span>
+              <small>Scroll by sentence. Preload translations for contextual meanings.</small>
+            </div>
+            <Switch label="Sentence tables" on={settings.chinese_study_table !== "0"}
+              onChange={(v) => void setSetting("chinese_study_table", v ? "1" : "0")} />
+          </div>
           <div className="look-row">
             <span>{t("Pinyin au-dessus", "Show pinyin")}</span>
             <Switch label={t("Pinyin au-dessus", "Show pinyin")} on={settings.chinese_pinyin !== "0"}

@@ -26,6 +26,23 @@ export function chunksOf(tokens: Token[], a: number, b: number): [number, number
   return starts.map((w, c) => [c === 0 ? a : words[w], c === n - 1 ? b : words[starts[c + 1]]]);
 }
 
+/** Old Mandarin alignments may cover two newly separated one-character words.
+ * Interpolate only exact pairs in memory. Keep the original media and offsets. */
+export function splitMandarinTimings(raw: number[][], tokens: Token[]) {
+  const result: number[][] = [];
+  let i = 0;
+  for (const timing of raw) {
+    const [start, end, from, to] = timing;
+    while (i < tokens.length && tokens[i].s < start) i++;
+    if (end === start + 2 && to > from && tokens[i]?.s === start && tokens[i + 1]?.e === end &&
+        tokens[i].w && tokens[i + 1].w && /^\p{Script=Han}{2}$/u.test(tokens[i].t + tokens[i + 1].t)) {
+      const mid = (from + to) / 2;
+      result.push([start, start + 1, from, mid], [start + 1, end, mid, to]);
+    } else result.push(timing);
+  }
+  return result;
+}
+
 export function phraseTiming(raw: number[][], tokens: Token[], a: number, b: number, offset: number, full = false) {
   if (!tokens[a] || !tokens[b - 1] || a >= b) return null;
   const first = tokens[a].s;

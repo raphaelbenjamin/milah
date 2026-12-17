@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { createPortal } from "react-dom";
 import { Dock } from "open-glass-ui";
 import { RotateCcw, RotateCw } from "lucide-react";
-import { phraseTiming } from "./phrase";
+import { phraseTiming, splitMandarinTimings } from "./phrase";
 import { Icon } from "../../components/Icon";
 import { api, errorText, isNoModel, isTauri } from "../../lib/api";
 import { confirmAsk } from "../../lib/dialogs";
@@ -363,7 +363,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const timing = useMemo(() => {
     if (!lesson.timings) return null;
     try {
-      const raw = JSON.parse(lesson.timings) as number[][];
+      const saved = JSON.parse(lesson.timings) as number[][];
+      const raw = lesson.lang === "zh" ? splitMandarinTimings(saved, tokens) : saved;
       const words = tokens.map((t, i) => ({ t, i })).filter((x) => x.t.w);
       const tokIdx = raw.map(([s, e]) => {
         const k = lastLE(words.length, (j) => words[j].t.s, Math.max(s, 0));
@@ -377,7 +378,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     } catch {
       return null;
     }
-  }, [lesson.timings, tokens]);
+  }, [lesson.timings, lesson.lang, tokens]);
 
   const pageOf = useCallback((i: number) => {
     const p = pagesRef.current.findIndex((r) => i >= r.start && i < r.end);

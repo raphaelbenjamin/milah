@@ -149,3 +149,38 @@ test("length contrasts, classifiers and erhua keep word boundaries in both readi
     assert.equal(buildPinyinTokens(input, readings, true)[14].t, "yì·diǎnr");
   }
 });
+
+import { sentencePinyin, studyFallback, studySentences } from "../src/views/reader/mandarinRows.ts";
+
+test("sentence tables preserve quotes, order, repeated words and context-specific glosses", () => {
+  const input = tokens("比如 ， 朋友 说 ： “ 这 家 店 的 价格 比较 低 。 ” 请 把 声音 放 低 一点儿 。 短 。 短 和 长 相反 。");
+  const groups = studySentences(input, 0, input.length);
+  assert.deepEqual(groups.map(g => g.source), ["比如，朋友说：“这家店的价格比较低。”", "请把声音放低一点儿。", "短。", "短和长相反。"]);
+  assert.deepEqual(groups.flatMap(g => g.words), input.flatMap((tk, i) => tk.w ? [i] : []));
+  const { readings } = prepare(input);
+  assert.equal(sentencePinyin(input, 0, groups[0].stop, i => readings[i].text),
+    "Bǐrú, péngyou shuō: “Zhè jiā diàn de jiàgé bǐjiào dī.”");
+  assert.equal(studyFallback(input, 7, "home"), "classifier (businesses)");
+  assert.equal(studyFallback(input, 16, "take"), "object marker");
+  assert.equal(studyFallback(input, 17, "sound"), "volume");
+  assert.equal(studyFallback(tokens("我 回 家"), 2, "home"), "home");
+  assert.equal(studyFallback(tokens("一 把 刀"), 1, "classifier"), "classifier");
+});
+
+test("table windows keep closing punctuation with the preceding sentence", () => {
+  const input = tokens(("他 说 ： “ 你 好 。 ” ".repeat(120)).trim());
+  const chunks = buildScrollChunks(input, true);
+  assert.ok(chunks.length > 1);
+  assert.equal(chunks.reduce((n, c) => n + c.rows, 0), 480);
+  assert.ok(chunks.every(c => input[c.end - 1].t === "”"));
+  assert.equal(chunks.flatMap(c => studySentences(input, c.start, c.end)).length, 120);
+});
+
+import { splitMandarinTimings } from "../src/views/reader/phrase.ts";
+
+test("existing audio timings split only across two separate Han words", () => {
+  const input = tokens("这 家 店 价格 很 低");
+  const raw = [[0, 2, 0, 0.6], [2, 3, 0.6, 1], [3, 5, 1, 2], [5, 6, 2, 2.5], [6, 7, 2.5, 3]];
+  assert.deepEqual(splitMandarinTimings(raw, input), [[0, 1, 0, 0.3], [1, 2, 0.3, 0.6], ...raw.slice(1)]);
+  assert.deepEqual(raw[0], [0, 2, 0, 0.6]);
+});
