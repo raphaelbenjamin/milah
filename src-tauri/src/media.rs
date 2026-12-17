@@ -141,13 +141,6 @@ pub async fn transcribe(
     return transcribe_sidecar(model, media, lang, pcm_out, None, on_event).await;
 }
 
-#[cfg(not(target_os = "ios"))]
-pub async fn transcribe_clip(
-    model: &Path, media: &Path, lang: &str, clip: (f64, f64), on_event: impl FnMut(ImportEvent),
-) -> Result<Vec<WWord>> {
-    transcribe_sidecar(model, media, lang, None, Some(clip), on_event).await
-}
-
 /// Whisper par le programme à part `milah-whisper` (Mac et Windows).
 #[cfg(not(target_os = "ios"))]
 async fn transcribe_sidecar(model: &Path, media: &Path, lang: &str, pcm_out: Option<&Path>, clip: Option<(f64, f64)>, mut on_event: impl FnMut(ImportEvent)) -> Result<Vec<WWord>> {

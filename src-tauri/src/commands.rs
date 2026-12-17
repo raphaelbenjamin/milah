@@ -3949,6 +3949,148 @@ pub struct Resynced {
     text: Option<String>,
 }
 
+#[derive(Serialize)]
+pub struct ChunkAligned {
+    timings: String,
+    timing_v: i64,
+    aligned_start: f64,
+    aligned_end: f64,
+    matched: f64,
+}
+
+#[tauri::command]
+pub async fn lesson_align_release(state: State<'_, AppState>) -> R<()> {
+    state.aligner.release().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn lesson_align_chunk(
+    state: State<'_, AppState>,
+    id: i64,
+    start: usize,
+    end: usize,
+    clip_start: Option<f64>,
+    clip_end: Option<f64>,
+    on_event: Channel<ImportEvent>,
+) -> R<Option<ChunkAligned>> {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (state, id, start, end, clip_start, clip_end, on_event);
+        return Err("Chunk realignment is available on desktop.".into());
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        use crate::timing_range::{TimingRange, TimingRow, MAX_CHUNK_DRIFT_SECS};
+        let (lesson, offset) = {
+            let c = state.db.lock();
+            let lesson = db::lesson_get(&c, id).map_err(err)?;
+            let offset = db::setting(&c, &format!("lantern_offset_{id}"))
+                .and_then(|s| s.parse::<f64>().ok())
+                .filter(|s| s.is_finite())
+                .unwrap_or(0.0)
+                .clamp(-10.0, 10.0);
+            (lesson, offset)
+        };
+        let media = lesson.media_path.as_deref().ok_or(t("Aucun audio.", "This lesson has no audio."))?;
+        let rows: Vec<TimingRow> = serde_json::from_str(lesson.timings.as_deref().unwrap_or("[]")).map_err(err)?;
+        let clip_hint = match (clip_start, clip_end) {
+            (Some(a), Some(b)) if a.is_finite() && b.is_finite() && b > a => Some((a.max(0.0), b)),
+            _ => None,
+        };
+        let range = TimingRange::new_with_hint(&lesson.text, &rows, start, end, offset, clip_hint)
+            .ok_or(t("Ce passage n’a pas de minutage.", "This section doesn’t have existing audio timings."))?;
+        if range.clip.1 - range.clip.0 > 180.0 {
+            return Err(t("Ce bloc audio est trop long.", "This audio chunk is too long.").into());
+        }
+        let preferred = models::find("whisper-turbo").filter(|m| lesson.lang == "zh" && models::installed(&state.data_dir, m));
+        let model = match preferred { Some(model) => model, None => active_model(&state, "asr")? };
+        let model_path = models::path_of(&state.data_dir, model);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let key = format!("lantern-chunk:{id}");
+        {
+            let mut jobs = state.downloads.lock();
+            if jobs.keys().any(|k| k.starts_with("lantern-pages:") || k.starts_with("lantern-resync:") || k.starts_with("lantern-chunk:")) {
+                return Ok(None);
+            }
+            jobs.insert(key.clone(), cancel.clone());
+        }
+        let result = async {
+            let mut words = match state
+                .aligner
+                .align_clip(
+                    &model_path,
+                    std::path::Path::new(media),
+                    &lesson.lang,
+                    range.clip,
+                    true,
+                    Some(range.text),
+                    &cancel,
+                    |event| {
+                        let _ = on_event.send(event);
+                    },
+                )
+                .await
+            {
+                Ok(w) => w,
+                Err(e) if e.to_string() == "annulé" => return Ok(None),
+                Err(e) => return Err(err(e)),
+            };
+            if cancel.load(Ordering::Relaxed) {
+                return Ok(None);
+            }
+            let _ = on_event.send(ImportEvent::Stage { stage: "timing".into() });
+            for word in &mut words {
+                word.t0 -= offset;
+                word.t1 -= offset;
+            }
+            let (aligned, found) = media::align_timings(range.text, &lesson.lang, &words);
+            let batch: Vec<TimingRow> = serde_json::from_str(&aligned).map_err(err)?;
+            let min_found = if lesson.lang == "zh" { 0.50 } else { 0.38 };
+            if found < min_found {
+                return Err(t(
+                    "L’audio ne correspond pas assez à ce passage.",
+                    "The audio didn’t match this chunk closely enough.",
+                )
+                .into());
+            }
+            if cancel.load(Ordering::Relaxed) {
+                return Ok(None);
+            }
+            // Re-read the latest timings inside the DB lock before merging so sequential chunks never collide.
+            let c = state.db.lock();
+            let fresh = db::lesson_get(&c, id).map_err(err)?;
+            if fresh.text != lesson.text || fresh.media_path.as_deref() != Some(media) {
+                return Ok(None);
+            }
+            let mut latest_rows: Vec<TimingRow> = serde_json::from_str(fresh.timings.as_deref().unwrap_or("[]")).map_err(err)?;
+            let Some(outcome) = range.merge_with_drift(&mut latest_rows, &batch, MAX_CHUNK_DRIFT_SECS) else {
+                return Err(t(
+                    "L’audio de ce passage est trop décalé.",
+                    "This chunk’s audio drifted too far to merge safely.",
+                )
+                .into());
+            };
+            let timings = serde_json::to_string(&latest_rows).map_err(err)?;
+            c.execute(
+                "UPDATE lessons SET timings=?1 WHERE id=?2 AND text=?3 AND media_path=?4",
+                rusqlite::params![timings, id, fresh.text, media],
+            )
+            .map_err(err)?;
+            Ok(Some(ChunkAligned {
+                timings,
+                timing_v: fresh.timing_v,
+                aligned_start: outcome.aligned_start,
+                aligned_end: outcome.aligned_end,
+                matched: found,
+            }))
+        }
+        .await;
+        state.downloads.lock().remove(&key);
+        result
+    }
+}
+
 #[tauri::command]
 pub async fn lesson_resync_pages(
     state: State<'_, AppState>, id: i64, start: usize, end: usize,
@@ -3983,21 +4125,31 @@ pub async fn lesson_resync_pages(
         let key = format!("lantern-pages:{id}");
         {
             let mut jobs = state.downloads.lock();
-            if jobs.keys().any(|k| k.starts_with("lantern-pages:") || k.starts_with("lantern-resync:")) {
+            if jobs.keys().any(|k| k.starts_with("lantern-pages:") || k.starts_with("lantern-resync:") || k.starts_with("lantern-chunk:")) {
                 return Err(t("Un calage est déjà en cours.", "An audio realignment is already running.").into());
             }
             jobs.insert(key.clone(), cancel.clone());
         }
         let result = async {
-            let mut words = tokio::select! {
-                result = media::transcribe_clip(&model_path, std::path::Path::new(media), &lesson.lang, range.clip, |event| {
-                    let _ = on_event.send(event);
-                }) => result.map_err(err)?,
-                _ = async {
-                    while !cancel.load(Ordering::Relaxed) {
-                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-                    }
-                } => return Ok(None),
+            let mut words = match state
+                .aligner
+                .align_clip(
+                    &model_path,
+                    std::path::Path::new(media),
+                    &lesson.lang,
+                    range.clip,
+                    true,
+                    Some(range.text),
+                    &cancel,
+                    |event| {
+                        let _ = on_event.send(event);
+                    },
+                )
+                .await
+            {
+                Ok(w) => w,
+                Err(e) if e.to_string() == "annulé" => return Ok(None),
+                Err(e) => return Err(err(e)),
             };
             let _ = on_event.send(ImportEvent::Stage { stage: "timing".into() });
             for word in &mut words {
@@ -4042,7 +4194,7 @@ pub async fn lesson_resync(state: State<'_, AppState>, id: i64, on_event: Channe
     let key = format!("lantern-resync:{id}");
     {
         let mut jobs = state.downloads.lock();
-        if jobs.keys().any(|k| k.starts_with("lantern-pages:") || k.starts_with("lantern-resync:")) {
+        if jobs.keys().any(|k| k.starts_with("lantern-pages:") || k.starts_with("lantern-resync:") || k.starts_with("lantern-chunk:")) {
             return Err(t("Un calage est déjà en cours.", "An audio realignment is already running.").into());
         }
         jobs.insert(key.clone(), cancel.clone());

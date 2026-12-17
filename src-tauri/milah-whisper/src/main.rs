@@ -18,10 +18,11 @@
 //! réelle de la voix (écart moyen mesuré : 30 à 45 ms, contre 0,4 s avant).
 
 use std::fs::File;
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::path::Path;
 
 use anyhow::{anyhow, Context, Result};
+use serde::Deserialize;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
 use symphonia::core::errors::Error as SymError;
@@ -216,13 +217,200 @@ fn load(model: &str, gpu: bool) -> Result<(WhisperContext, whisper_rs::WhisperSt
     Ok((ctx, state))
 }
 
+/// Truncate an alignment prompt hint safely on a UTF-8 char boundary so Whisper
+/// locks onto the known chunk text without overflowing its prompt context.
+fn build_prompt(lang: &str, hint: Option<&str>) -> Option<String> {
+    let cleaned = hint
+        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+        .unwrap_or_default();
+    let max_bytes = 180usize;
+    let snippet = if cleaned.len() <= max_bytes {
+        cleaned.as_str()
+    } else {
+        let mut end = max_bytes;
+        while end > 0 && !cleaned.is_char_boundary(end) {
+            end -= 1;
+        }
+        &cleaned[..end]
+    };
+    match (initial_prompt(lang), snippet.is_empty()) {
+        (Some(base), true) => Some(base.to_string()),
+        (Some(base), false) => Some(format!("{base}{snippet}")),
+        (None, true) => None,
+        (None, false) => Some(snippet.to_string()),
+    }
+}
+
+fn transcribe_loaded(
+    ctx: &WhisperContext,
+    state: &mut whisper_rs::WhisperState,
+    use_dtw: bool,
+    audio: &[f32],
+    lang: &str,
+    fast: bool,
+    prompt_hint: Option<&str>,
+    clip: Option<(f64, f64)>,
+    actual_start: Option<f64>,
+) -> Result<(f64, Vec<timing::Word>)> {
+    let eot = ctx.token_eot();
+    let duration = audio.len() as f64 / TARGET_RATE as f64;
+    let threads = threads();
+    let strategy = if fast {
+        SamplingStrategy::Greedy { best_of: 1 }
+    } else {
+        match std::env::var("MILAH_W_BEAM").ok().and_then(|v| v.parse::<i32>().ok()) {
+            Some(0) => SamplingStrategy::Greedy { best_of: 1 },
+            Some(b) => SamplingStrategy::BeamSearch { beam_size: b, patience: -1.0 },
+            None => SamplingStrategy::BeamSearch { beam_size: 3, patience: -1.0 },
+        }
+    };
+    let mut params = FullParams::new(strategy);
+    params.set_n_threads(threads);
+    params.set_language(Some(lang));
+    let prompt_owned = build_prompt(lang, prompt_hint);
+    if let Some(p) = prompt_owned.as_deref() {
+        params.set_initial_prompt(p);
+    }
+    if fast {
+        // Known-text realignment: skip multi-temperature retries and previous-chunk context carryover.
+        params.set_temperature(0.0);
+        params.set_temperature_inc(0.0);
+        params.set_no_context(true);
+    }
+    params.set_translate(false);
+    params.set_print_special(false);
+    params.set_print_progress(false);
+    params.set_print_realtime(false);
+    params.set_print_timestamps(false);
+    params.set_token_timestamps(true);
+    params.set_suppress_blank(true);
+    params.set_progress_callback_safe(|p: i32| {
+        emit(serde_json::json!({"type":"progress","value":p}));
+    });
+
+    emit(serde_json::json!({"type":"stage","stage":"transcribe","duration":duration}));
+    state.full(params, audio).map_err(|e| anyhow!("transcription échouée : {e:?}"))?;
+    if std::env::var("MILAH_W_TIMINGS").is_ok() {
+        ctx.print_timings();
+    }
+
+    let segments: Vec<Vec<Tok>> = state
+        .as_iter()
+        .map(|seg| {
+            (0..seg.n_tokens())
+                .filter_map(|i| {
+                    let tok = seg.get_token(i)?;
+                    let bytes = tok.to_bytes().ok()?.to_vec();
+                    let data = tok.token_data();
+                    Some(Tok { id: tok.token_id(), bytes, t0: data.t0, t_dtw: data.t_dtw })
+                })
+                .collect()
+        })
+        .collect();
+    let mut words = assemble(&segments, eot, use_dtw);
+    let envelope = Envelope::new(audio);
+    if lang == "zh" {
+        timing::refine_mandarin(&mut words, &envelope, duration);
+    } else {
+        refine(&mut words, &envelope, duration);
+    }
+    if let Some((start, _)) = clip {
+        let base = actual_start.unwrap_or(start);
+        for word in &mut words {
+            word.t0 += base;
+            word.t1 += base;
+        }
+    }
+    Ok((duration, words))
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "cmd", rename_all = "snake_case")]
+enum DaemonRequest {
+    Align {
+        media: String,
+        lang: String,
+        clip: Option<(f64, f64)>,
+        #[serde(default)]
+        fast: bool,
+        prompt: Option<String>,
+    },
+    Quit,
+}
+
+fn run_daemon(model: &str, gpu: bool) -> Result<()> {
+    emit(serde_json::json!({"type":"stage","stage":"model"}));
+    let use_dtw = dtw_preset(model).is_some();
+    let (ctx, mut state) = match load(model, gpu) {
+        Err(_) if gpu && cfg!(windows) => load(model, false)?,
+        r => r?,
+    };
+    emit(serde_json::json!({"type":"ready"}));
+
+    let stdin = std::io::stdin();
+    for line in stdin.lock().lines() {
+        let line = match line {
+            Ok(l) => l,
+            Err(_) => break,
+        };
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let req: DaemonRequest = match serde_json::from_str(trimmed) {
+            Ok(r) => r,
+            Err(e) => {
+                emit(serde_json::json!({"type":"error","message":format!("invalid request: {e}")}));
+                continue;
+            }
+        };
+        match req {
+            DaemonRequest::Quit => break,
+            DaemonRequest::Align { media, lang, clip, fast, prompt } => {
+                let job = (|| -> Result<(f64, Vec<timing::Word>)> {
+                    if let Some((start, end)) = clip {
+                        anyhow::ensure!(
+                            start.is_finite() && end.is_finite() && start >= 0.0 && end > start && end - start <= 620.0,
+                            "Invalid audio clip range"
+                        );
+                    }
+                    emit(serde_json::json!({"type":"stage","stage":"decode"}));
+                    let (raw, rate, actual_start) = decode(Path::new(&media), clip)?;
+                    if raw.is_empty() {
+                        return Err(anyhow!("le fichier ne contient pas de son exploitable"));
+                    }
+                    let audio = resample(&raw, rate);
+                    drop(raw);
+                    transcribe_loaded(&ctx, &mut state, use_dtw, &audio, &lang, fast, prompt.as_deref(), clip, actual_start)
+                })();
+                match job {
+                    Ok((duration, words)) => {
+                        emit(serde_json::json!({"type":"done","duration":duration,"words":words}));
+                    }
+                    Err(e) => {
+                        emit(serde_json::json!({"type":"error","message":format!("{e:#}")}));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--daemon") {
+        let model = args.get(2).ok_or_else(|| anyhow!("usage : milah-whisper --daemon <modèle> [--cpu]"))?;
+        let gpu = !args.iter().any(|a| a == "--cpu");
+        return run_daemon(model, gpu);
+    }
     if args.len() < 4 {
         return Err(anyhow!("usage : milah-whisper <modèle> <média> <langue>"));
     }
     let (model, media, lang) = (&args[1], Path::new(&args[2]), args[3].clone());
     let pcm_out = args.iter().position(|a| a == "--pcm").and_then(|i| args.get(i + 1));
+    let prompt_hint = args.iter().position(|a| a == "--prompt").and_then(|i| args.get(i + 1)).map(String::as_str);
+    let fast = args.iter().any(|a| a == "--fast");
     let gpu = !args.iter().any(|a| a == "--cpu");
 
     let clip = if let Some(i) = args.iter().position(|a| a == "--clip") {
@@ -252,66 +440,7 @@ fn run() -> Result<()> {
         Err(_) if gpu && cfg!(windows) => load(model, false)?,
         r => r?,
     };
-    let eot = ctx.token_eot();
-
-    let threads = threads();
-    // ESSAI (provisoire)
-    let strategy = match std::env::var("MILAH_W_BEAM").ok().and_then(|v| v.parse::<i32>().ok()) {
-        Some(0) => SamplingStrategy::Greedy { best_of: 1 },
-        Some(b) => SamplingStrategy::BeamSearch { beam_size: b, patience: -1.0 },
-        None => SamplingStrategy::BeamSearch { beam_size: 3, patience: -1.0 },
-    };
-    let mut params = FullParams::new(strategy);
-    params.set_n_threads(threads);
-    params.set_language(Some(lang.as_str()));
-    if let Some(p) = initial_prompt(&lang) {
-        params.set_initial_prompt(p);
-    }
-    params.set_translate(false);
-    params.set_print_special(false);
-    params.set_print_progress(false);
-    params.set_print_realtime(false);
-    params.set_print_timestamps(false);
-    params.set_token_timestamps(true);
-    params.set_suppress_blank(true);
-    params.set_progress_callback_safe(|p: i32| {
-        emit(serde_json::json!({"type":"progress","value":p}));
-    });
-
-    emit(serde_json::json!({"type":"stage","stage":"transcribe","duration":duration}));
-    state.full(params, &audio).map_err(|e| anyhow!("transcription échouée : {e:?}"))?;
-    if std::env::var("MILAH_W_TIMINGS").is_ok() {
-        ctx.print_timings();
-    }
-
-    // fragments de chaque segment, puis mots (timing::assemble)
-    let segments: Vec<Vec<Tok>> = state
-        .as_iter()
-        .map(|seg| {
-            (0..seg.n_tokens())
-                .filter_map(|i| {
-                    let tok = seg.get_token(i)?;
-                    let bytes = tok.to_bytes().ok()?.to_vec();
-                    let data = tok.token_data();
-                    Some(Tok { id: tok.token_id(), bytes, t0: data.t0, t_dtw: data.t_dtw })
-                })
-                .collect()
-        })
-        .collect();
-    let mut words = assemble(&segments, eot, use_dtw);
-    let envelope = Envelope::new(&audio);
-    if lang == "zh" {
-        timing::refine_mandarin(&mut words, &envelope, duration);
-    } else {
-        refine(&mut words, &envelope, duration);
-    }
-    if let Some((start, _)) = clip {
-        let base = actual_start.unwrap_or(start);
-        for word in &mut words {
-            word.t0 += base;
-            word.t1 += base;
-        }
-    }
+    let (duration, words) = transcribe_loaded(&ctx, &mut state, use_dtw, &audio, &lang, fast, prompt_hint, clip, actual_start)?;
     emit(serde_json::json!({"type":"done","duration":duration,"words":words}));
     Ok(())
 }
@@ -320,5 +449,21 @@ fn main() {
     if let Err(e) = run() {
         emit(serde_json::json!({"type":"error","message":format!("{e:#}")}));
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prompt_truncates_utf8_cleanly_and_keeps_zh_prefix() {
+        let long_zh = "今天天气非常好，我们去公园散步吧。".repeat(20);
+        let p = build_prompt("zh", Some(&long_zh)).unwrap();
+        assert!(p.starts_with("以下是普通话的句子。"));
+        assert!(p.len() <= 180 + "以下是普通话的句子。".len());
+        assert_eq!(build_prompt("fr", Some("  Bonjour\nle   monde  ")).as_deref(), Some("Bonjour le monde"));
+        assert_eq!(build_prompt("fr", Some("   ")), None);
+        assert_eq!(build_prompt("zh", None).as_deref(), Some("以下是普通话的句子。"));
     }
 }

@@ -3,7 +3,19 @@ import { createPortal } from "react-dom";
 import { Dock } from "open-glass-ui";
 import { RotateCcw, RotateCw } from "lucide-react";
 import { phraseTiming, splitMandarinTimings } from "./phrase";
+import {
+  alignLessonFingerprint,
+  buildAlignChunks,
+  computeChunkClipHint,
+  decodeAlignedChunks,
+  encodeAlignedChunks,
+  findActiveChunk,
+  pickNextAlignChunk,
+  type AlignChunk,
+  type ChunkAnchor,
+} from "./audioAlignChunks";
 import { Icon } from "../../components/Icon";
+import { Switch } from "../../components/ui";
 import { api, errorText, isNoModel, isTauri } from "../../lib/api";
 import { confirmAsk } from "../../lib/dialogs";
 import { t } from "../../lib/i18n";
@@ -286,11 +298,25 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const pageSyncActive = useRef(false);
   const pageSyncKey = `lantern-pages:${lesson.id}`;
   const fullResyncKey = `lantern-resync:${lesson.id}`;
+  const chunkSyncKey = `lantern-chunk:${lesson.id}`;
   const fullResyncActive = useRef(false);
+  const autoAlignKey = `align_auto_${lesson.id}`;
+  const chunkLedgerKey = `align_chunks_${lesson.id}`;
+  const autoAlign = !isIOS && hasMedia && settings[autoAlignKey] === "1";
+  const [autoChunkSync, setAutoChunkSync] = useState<{ index: number; total: number; stage: string; progress?: number } | null>(null);
+  const [alignedCount, setAlignedCount] = useState(0);
+  const [autoPumpTick, setAutoPumpTick] = useState(0);
+  const inFlightChunkRef = useRef<{ index: number } | null>(null);
+  const alignedChunksRef = useRef<Set<number>>(new Set());
+  const failedChunksRef = useRef<Set<number>>(new Set());
+  const chunkAnchorsRef = useRef<Map<number, ChunkAnchor>>(new Map());
+  const chunkLayoutRef = useRef<{ key: string; chunks: AlignChunk[] }>({ key: "", chunks: [] });
   useEffect(() => () => {
     if (pageSyncActive.current) void api().modelCancel(pageSyncKey).catch(() => {});
     if (fullResyncActive.current) void api().modelCancel(fullResyncKey).catch(() => {});
-  }, [pageSyncKey, fullResyncKey]);
+    if (inFlightChunkRef.current) void api().modelCancel(chunkSyncKey).catch(() => {});
+    if (!isIOS) void api().lessonAlignRelease().catch(() => {});
+  }, [pageSyncKey, fullResyncKey, chunkSyncKey]);
   const maxAhead = Math.max(0, Math.min(20, pages.length - page - 1));
   const effectiveScope = !isIOS && !!lesson.timings
     ? (alignScope === "next5" && maxAhead < 3 ? (maxAhead >= 1 ? "next2" : "page")
@@ -302,6 +328,12 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const pageSyncEnd = tokens[(pages[endPage]?.end ?? 0) - 1]?.e;
   const syncPages = async () => {
     if (pageSyncActive.current || fullResyncActive.current || pageSyncStart == null || pageSyncEnd == null) return;
+    if (inFlightChunkRef.current) {
+      await api().modelCancel(chunkSyncKey).catch(() => {});
+      for (let i = 0; i < 15 && inFlightChunkRef.current; i++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 40));
+      }
+    }
     pageSyncActive.current = true;
     setPageSync({ stage: "decode" });
     const app = useApp.getState();
@@ -346,6 +378,12 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const punctuate = lesson.lang !== "zh" && runOn && !punctTried;
   const recaler = async () => {
     if (fullResyncActive.current || pageSyncActive.current) return;
+    if (inFlightChunkRef.current) {
+      await api().modelCancel(chunkSyncKey).catch(() => {});
+      for (let i = 0; i < 15 && inFlightChunkRef.current; i++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 40));
+      }
+    }
     fullResyncActive.current = true;
     setResync({ stage: "decode" });
     try {
@@ -356,6 +394,12 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       });
       onResynced?.(r);
       if (lanternOffset) changeOffset(0);
+      if (autoAlign) void setSetting(autoAlignKey, "0").catch(() => {});
+      void setSetting(chunkLedgerKey, "").catch(() => {});
+      alignedChunksRef.current.clear();
+      failedChunksRef.current.clear();
+      chunkAnchorsRef.current.clear();
+      setAlignedCount(0);
       setPunctTried(true);
       useApp
         .getState()
@@ -380,7 +424,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     setResync((job) => job && { ...job, stopping: true });
     void api().modelCancel(fullResyncKey).catch((error) => useApp.getState().toast(errorText(error), "error"));
   };
-  const alignBusy = !!pageSync || !!resync;
+  const alignBusy = !!pageSync || !!resync || !!autoChunkSync;
   useEffect(() => {
     onAudioBusy?.(alignBusy);
     return () => onAudioBusy?.(false);
@@ -415,6 +459,123 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       return null;
     }
   }, [lesson.timings, lesson.lang, tokens]);
+
+  // ---------- automatic chunk lookahead ("Minecraft chunks", opt-in per lesson) ----------
+  const alignChunks = useMemo(() => {
+    if (isIOS || !hasMedia || !timing?.raw.length) return [];
+    const layoutKey = `${lesson.id}:${lesson.text.length}:${tokens.length}`;
+    if (chunkLayoutRef.current.key === layoutKey && chunkLayoutRef.current.chunks.length > 0) {
+      return chunkLayoutRef.current.chunks;
+    }
+    const built = buildAlignChunks(tokens, timing.raw, 22);
+    chunkLayoutRef.current = { key: layoutKey, chunks: built };
+    return built;
+  }, [hasMedia, lesson.id, lesson.text.length, tokens, timing]);
+
+  const chunkFingerprint = useMemo(
+    () => alignLessonFingerprint(lesson.text.length, alignChunks.length),
+    [lesson.text.length, alignChunks.length],
+  );
+
+  useEffect(() => {
+    const saved = useApp.getState().settings[chunkLedgerKey];
+    const hydrated = decodeAlignedChunks(saved, chunkFingerprint);
+    alignedChunksRef.current = hydrated;
+    failedChunksRef.current = new Set();
+    chunkAnchorsRef.current = new Map();
+    setAlignedCount(hydrated.size);
+  }, [chunkLedgerKey, chunkFingerprint]);
+
+  const activeChunkIdx = useMemo(
+    () => (alignChunks.length ? findActiveChunk(alignChunks, time, cursorRef.current) : -1),
+    [alignChunks, time],
+  );
+
+  const toggleAutoAlign = useCallback(
+    (on: boolean) => {
+      void setSetting(autoAlignKey, on ? "1" : "0").catch((error) => useApp.getState().toast(errorText(error), "error"));
+      if (!on) {
+        if (inFlightChunkRef.current) void api().modelCancel(chunkSyncKey).catch(() => {});
+        void api().lessonAlignRelease().catch(() => {});
+        setAutoChunkSync(null);
+      } else {
+        failedChunksRef.current.clear();
+        setAutoPumpTick((n) => n + 1);
+      }
+    },
+    [autoAlignKey, chunkSyncKey, setSetting],
+  );
+
+  useEffect(() => {
+    if (!autoAlign || !alignChunks.length || activeChunkIdx < 0) return;
+    if (pageSyncActive.current || fullResyncActive.current) return;
+
+    // Preempt stale lookahead immediately when the learner scrubs/jumps to another region.
+    const inFlight = inFlightChunkRef.current;
+    if (inFlight) {
+      if (inFlight.index < activeChunkIdx || inFlight.index > activeChunkIdx + 2) {
+        void api().modelCancel(chunkSyncKey).catch(() => {});
+      }
+      return;
+    }
+
+    const next = pickNextAlignChunk(alignChunks, activeChunkIdx, alignedChunksRef.current, failedChunksRef.current, 2);
+    if (!next) return;
+
+    let stale = false;
+    inFlightChunkRef.current = { index: next.index };
+    setAutoChunkSync({ index: next.index, total: alignChunks.length, stage: "decode" });
+    const clipHint = computeChunkClipHint(alignChunks, next.index, chunkAnchorsRef.current, duration || undefined);
+    const activeLessonId = lesson.id;
+
+    void (async () => {
+      try {
+        const result = await api().lessonAlignChunk(
+          activeLessonId,
+          next.startChar,
+          next.endChar,
+          clipHint ? clipHint[0] : null,
+          clipHint ? clipHint[1] : null,
+          (event) => {
+            if (stale) return;
+            setAutoChunkSync((cur) => {
+              if (!cur || cur.index !== next.index) return cur;
+              return event.type === "stage"
+                ? { ...cur, stage: event.stage, progress: event.stage === "transcribe" ? 0 : undefined }
+                : { ...cur, stage: "transcribe", progress: event.value };
+            });
+          },
+        );
+        if (result && useApp.getState().lessonId === activeLessonId) {
+          alignedChunksRef.current.add(next.index);
+          chunkAnchorsRef.current.set(next.index, {
+            alignedStart: result.aligned_start,
+            alignedEnd: result.aligned_end,
+            driftSec: result.aligned_end - next.approxEndSec,
+          });
+          setAlignedCount(alignedChunksRef.current.size);
+          void setSetting(chunkLedgerKey, encodeAlignedChunks(chunkFingerprint, alignedChunksRef.current)).catch(() => {});
+          onResynced?.({ timings: result.timings, timing_v: result.timing_v, text: null });
+        }
+      } catch (e) {
+        const msg = errorText(e);
+        if (isNoModel(e)) {
+          void setSetting(autoAlignKey, "0").catch(() => {});
+          useApp.getState().toast(msg, "error");
+          useApp.getState().openSettings("ai");
+        } else if (msg !== "annulé") {
+          failedChunksRef.current.add(next.index);
+        }
+      } finally {
+        stale = true;
+        if (inFlightChunkRef.current?.index === next.index) {
+          inFlightChunkRef.current = null;
+        }
+        setAutoChunkSync(null);
+        setAutoPumpTick((n) => n + 1);
+      }
+    })();
+  }, [autoAlign, alignChunks, activeChunkIdx, autoPumpTick, pageSync, resync, chunkSyncKey, chunkLedgerKey, chunkFingerprint, autoAlignKey, duration, lesson.id, onResynced, setSetting]);
 
   const pageOf = useCallback((i: number) => {
     const p = pagesRef.current.findIndex((r) => i >= r.start && i < r.end);
@@ -1101,9 +1262,36 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         {hasMedia && (
           <div className="milah-ai-audio-block">
             <div className="milah-ai-engine-row">
-              <span className="page-ai-label"><Icon name="wave" size={15} /> {t("Alignement audio (Whisper)", "Audio alignment (Whisper)")}</span>
+              <span className="page-ai-label"><Icon name="wave" size={15} /> {t("Alignement audio", "Audio alignment")}</span>
               {pages.length > 1 && <span className="milah-ai-meta num">{t(`Page ${page + 1}/${pages.length}`, `Page ${page + 1}/${pages.length}`)}</span>}
             </div>
+            {!isIOS && alignChunks.length > 0 && (
+              <>
+                <div className="milah-ai-auto-row">
+                  <span>{t("Recaler automatiquement d’avance", "Auto-align ahead")}</span>
+                  <Switch
+                    label={t("Recaler automatiquement 2 blocs d’avance", "Auto-align 2 chunks ahead")}
+                    on={autoAlign}
+                    onChange={toggleAutoAlign}
+                  />
+                </div>
+                {autoAlign && (
+                  <small className="page-ai-status num" role="status">
+                    {autoChunkSync
+                      ? autoChunkSync.stage === "model"
+                        ? t("Chargement du moteur…", "Warming aligner…")
+                        : t(
+                            `Bloc ${autoChunkSync.index + 1}/${autoChunkSync.total} · calage…`,
+                            `Chunk ${autoChunkSync.index + 1}/${autoChunkSync.total} · aligning…`,
+                          )
+                      : t(
+                          `À jour (+2 blocs d’avance · ${alignedCount}/${alignChunks.length})`,
+                          `Ready (+2 chunks ahead · ${alignedCount}/${alignChunks.length})`,
+                        )}
+                  </small>
+                )}
+              </>
+            )}
             {pageSync || resync ? (
               <div className="milah-ai-engine-row">
                 <span className="player-resync busy num" role="status">

@@ -840,6 +840,14 @@ export interface Resynced {
   text: string | null;
 }
 
+export interface ChunkAligned {
+  timings: string;
+  timing_v: number;
+  aligned_start: number;
+  aligned_end: number;
+  matched: number;
+}
+
 /** Audio créé par la voix naturelle pour une leçon de texte. */
 export interface VoicedLesson {
   media_path: string;

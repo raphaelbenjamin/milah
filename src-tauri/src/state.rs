@@ -36,4 +36,6 @@ pub struct AppState {
     /// in-memory token cache keyed by lesson_id -> (text_fingerprint, tokens) so reopening
     /// long podcasts skips Jieba/UAX29 re-tokenization and never stalls SQLite
     pub token_cache: Mutex<HashMap<i64, (u64, Arc<Vec<crate::text::Token>>)>>,
+    /// warm persistent alignment sidecar (`milah-whisper --daemon`) with automatic idle release
+    pub aligner: crate::align_daemon::AlignDaemon,
 }

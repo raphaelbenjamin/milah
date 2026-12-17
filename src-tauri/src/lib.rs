@@ -1,6 +1,7 @@
 #[macro_use]
 mod i18n;
 mod ai;
+mod align_daemon;
 // iPhone et iPad : pont vers l'interface d'iOS (dossiers de l'app Fichiers, iCloud, haptique)
 #[cfg(target_os = "ios")]
 mod ios;
@@ -321,6 +322,7 @@ pub fn run() {
                 codecs: Mutex::new(Vec::new()),
                 glass_backend: Mutex::new(glass_backend),
                 token_cache: Mutex::new(HashMap::new()),
+                aligner: align_daemon::AlignDaemon::new(),
             });
             // barre des menus (construite par l'interface, lib/menu.ts) : l'élément choisi lui
             // revient par son identifiant ; les actions JavaScript des éléments de sous-menus
@@ -417,6 +419,8 @@ pub fn run() {
             commands::media_lighten,
             commands::lesson_resync,
             commands::lesson_resync_pages,
+            commands::lesson_align_chunk,
+            commands::lesson_align_release,
             commands::lingq_scan,
             commands::lingq_import,
             commands::lingq_cancel,
@@ -461,6 +465,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 if let Some(st) = app.try_state::<state::AppState>() {
                     st.ai.shutdown();
+                    st.aligner.release_blocking();
                     backup::on_exit(&st);
                 }
                 // « Redémarrer » après une mise à jour : la nouvelle version, au premier plan

@@ -14,9 +14,28 @@ const CLIP_PADDING_SECS: f64 = 8.0;
 /// Maximum seam adjustment allowed when realigned timestamps correct drift
 /// that crossed the previous or next untouched page's old boundary.
 const MAX_SEAM_DRIFT_SECS: f64 = 20.0;
+/// Larger drift budget for incremental lookahead chunks that follow a drifted audiobook.
+pub const MAX_CHUNK_DRIFT_SECS: f64 = 90.0;
+
+pub struct MergeOutcome {
+    pub changed: usize,
+    pub aligned_start: f64,
+    pub aligned_end: f64,
+}
 
 impl<'a> TimingRange<'a> {
     pub fn new(text: &'a str, rows: &[TimingRow], start: usize, end: usize, offset: f64) -> Option<Self> {
+        Self::new_with_hint(text, rows, start, end, offset, None)
+    }
+
+    pub fn new_with_hint(
+        text: &'a str,
+        rows: &[TimingRow],
+        start: usize,
+        end: usize,
+        offset: f64,
+        clip_hint: Option<(f64, f64)>,
+    ) -> Option<Self> {
         if start >= end { return None; }
         let mut pos = 0;
         let mut left = None;
@@ -27,10 +46,17 @@ impl<'a> TimingRange<'a> {
             pos += c.len_utf16();
         }
         let text = text.get(left?..right?)?;
-        let in_range = |row: &&TimingRow| row[1] > start as f64 && row[0] < end as f64;
-        let first = rows.iter().find(in_range)?;
-        let last = rows.iter().rfind(in_range)?;
-        let clip = ((first[2] + offset - CLIP_PADDING_SECS).max(0.0), last[3] + offset + CLIP_PADDING_SECS);
+        let clip = if let Some((c0, c1)) = clip_hint {
+            if !c0.is_finite() || !c1.is_finite() { return None; }
+            let start_s = (c0 + offset).max(0.0);
+            let end_s = c1 + offset;
+            (start_s, end_s)
+        } else {
+            let in_range = |row: &&TimingRow| row[1] > start as f64 && row[0] < end as f64;
+            let first = rows.iter().find(in_range)?;
+            let last = rows.iter().rfind(in_range)?;
+            ((first[2] + offset - CLIP_PADDING_SECS).max(0.0), last[3] + offset + CLIP_PADDING_SECS)
+        };
         (clip.1 > clip.0).then_some(Self { start, end, text, clip })
     }
 
@@ -38,6 +64,17 @@ impl<'a> TimingRange<'a> {
     /// Supports updated word boundaries (e.g. Mandarin re-segmentation) and smooths
     /// modest drift across page seams while rejecting wildly out-of-order alignments.
     pub fn merge(&self, rows: &mut Vec<TimingRow>, aligned: &[TimingRow]) -> usize {
+        self.merge_with_drift(rows, aligned, MAX_SEAM_DRIFT_SECS)
+            .map(|o| o.changed)
+            .unwrap_or(0)
+    }
+
+    pub fn merge_with_drift(
+        &self,
+        rows: &mut Vec<TimingRow>,
+        aligned: &[TimingRow],
+        max_drift: f64,
+    ) -> Option<MergeOutcome> {
         let start = self.start as f64;
         let end = self.end as f64;
         let mut shifted: Vec<TimingRow> = Vec::with_capacity(aligned.len());
@@ -60,31 +97,32 @@ impl<'a> TimingRange<'a> {
             shifted.push([s, e, t0, t1]);
         }
         if shifted.is_empty() {
-            return 0;
+            return None;
         }
-        let aligned_start = shifted[0][0];
-        let aligned_end = shifted[shifted.len() - 1][1];
+        let aligned_start_pos = shifted[0][0];
+        let aligned_end_pos = shifted[shifted.len() - 1][1];
         let first_t0 = shifted[0][2];
         let last_t0 = shifted[shifted.len() - 1][2];
+        let last_t1 = shifted[shifted.len() - 1][3];
 
         let mut before: Vec<TimingRow> = Vec::new();
         let mut after: Vec<TimingRow> = Vec::new();
         for &row in rows.iter() {
-            if row[1] <= aligned_start {
+            if row[1] <= aligned_start_pos {
                 before.push(row);
-            } else if row[0] >= aligned_end {
+            } else if row[0] >= aligned_end_pos {
                 after.push(row);
             }
         }
 
         if let Some(prev) = before.last() {
-            if prev[2] > first_t0 + MAX_SEAM_DRIFT_SECS {
-                return 0;
+            if prev[2] > first_t0 + max_drift {
+                return None;
             }
         }
         if let Some(next) = after.first() {
-            if next[2] + MAX_SEAM_DRIFT_SECS < last_t0 {
-                return 0;
+            if next[2] + max_drift < last_t0 {
+                return None;
             }
         }
 
@@ -116,7 +154,11 @@ impl<'a> TimingRange<'a> {
         rows.extend(before);
         rows.extend(shifted);
         rows.extend(after);
-        changed
+        Some(MergeOutcome {
+            changed,
+            aligned_start: first_t0,
+            aligned_end: last_t1,
+        })
     }
 }
 
@@ -164,5 +206,17 @@ mod tests {
         let changed = range.merge(&mut rows, &[[0.,2.,50.,51.]]);
         assert_eq!(changed, 0);
         assert_eq!(rows, original);
+    }
+
+    #[test]
+    fn chunk_hint_tracks_large_audiobook_drift_and_reports_aligned_span() {
+        let mut rows = vec![[0.,2.,100.,102.], [2.,4.,102.,104.], [4.,6.,104.,106.]];
+        let range = TimingRange::new_with_hint("今天天气很好", &rows, 2, 4, 0.0, Some((132.0, 145.0))).unwrap();
+        assert_eq!(range.clip, (132.0, 145.0));
+        let out = range.merge_with_drift(&mut rows, &[[0.,2.,136.5,138.2]], MAX_CHUNK_DRIFT_SECS).unwrap();
+        assert_eq!(out.changed, 1);
+        assert_eq!(out.aligned_start, 136.5);
+        assert_eq!(out.aligned_end, 138.2);
+        assert!(rows.windows(2).all(|w| w[0][2] <= w[1][2]));
     }
 }

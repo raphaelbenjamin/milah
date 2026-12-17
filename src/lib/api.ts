@@ -12,6 +12,7 @@ import type {
   ChatReply,
   ChatSummary,
   ChatThread,
+  ChunkAligned,
   CreatedBook,
   DeviceInfo,
   ChineseAnnotation,
@@ -200,6 +201,15 @@ export interface Api {
   /** Réécoute l'audio et recale la lanterne sur le texte (reponctué s'il en manquait). */
   lessonResync(id: number, onEvent: (e: ImportEvent) => void): Promise<Resynced>;
   lessonResyncPages(id: number, start: number, end: number, onEvent: (e: ImportEvent) => void): Promise<Resynced | null>;
+  lessonAlignChunk(
+    id: number,
+    start: number,
+    end: number,
+    clipStart: number | null,
+    clipEnd: number | null,
+    onEvent: (e: ImportEvent) => void,
+  ): Promise<ChunkAligned | null>;
+  lessonAlignRelease(): Promise<void>;
   lingqScan(key: string): Promise<LingqLang[]>;
   lingqImport(key: string, plan: LingqPlan, onEvent: (e: LingqEvent) => void): Promise<LingqReport>;
   lingqCancel(): Promise<void>;
@@ -390,6 +400,9 @@ async function createTauriApi(): Promise<Api> {
     mediaLightenCancel: () => invoke("model_cancel", { id: "lighten" }),
     lessonResync: (id, onEvent) => invoke("lesson_resync", { id, onEvent: ch<ImportEvent>(onEvent) }),
     lessonResyncPages: (id, start, end, onEvent) => invoke("lesson_resync_pages", { id, start, end, onEvent: ch<ImportEvent>(onEvent) }),
+    lessonAlignChunk: (id, start, end, clipStart, clipEnd, onEvent) =>
+      invoke("lesson_align_chunk", { id, start, end, clipStart, clipEnd, onEvent: ch<ImportEvent>(onEvent) }),
+    lessonAlignRelease: () => invoke("lesson_align_release"),
     lingqScan: (key) => invoke("lingq_scan", { key }),
     lingqImport: (key, plan, onEvent) => invoke("lingq_import", { key, plan, onEvent: ch<LingqEvent>(onEvent) }),
     lingqCancel: () => invoke("lingq_cancel"),

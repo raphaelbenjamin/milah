@@ -1242,6 +1242,22 @@ export function createMockApi(): Api {
       await sleep(400);
       return { timings: lesson.timings, timing_v: lesson.timing_v, text: null };
     },
+    async lessonAlignChunk(id, _start, _end, clipStart, clipEnd, onEvent) {
+      const lesson = db.lessons.find((x) => x.id === id);
+      if (!lesson?.timings) throw new Error("This section doesn’t have existing audio timings.");
+      onEvent({ type: "stage", stage: "decode" });
+      await sleep(120);
+      onEvent({ type: "stage", stage: "transcribe" });
+      await sleep(120);
+      return {
+        timings: lesson.timings,
+        timing_v: lesson.timing_v,
+        aligned_start: clipStart ?? 0,
+        aligned_end: clipEnd ?? 22,
+        matched: 0.92,
+      };
+    },
+    async lessonAlignRelease() {},
     async lessonResync(id, onEvent) {
       const l = db.lessons.find((x) => x.id === id);
       if (!l?.media_path) throw t("Cette leçon n'a pas d'audio à recaler.", "This lesson has no audio to realign.");
