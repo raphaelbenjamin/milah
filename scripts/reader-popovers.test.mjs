@@ -1,8 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+
+test("Reader component calls zero React hooks after its early loading returns", () => {
+  const src = fs.readFileSync(new URL("../src/views/reader/Reader.tsx", import.meta.url), "utf8");
+  const earlyReturn = src.indexOf("if (!lessonId) {");
+  const nextComponent = src.indexOf("function SimplifySheet(");
+  assert.ok(earlyReturn > 0 && nextComponent > earlyReturn);
+  const bodyAfterEarlyReturn = src.slice(earlyReturn, nextComponent);
+  const hookCall = bodyAfterEarlyReturn.match(/\buse(?:State|Effect|LayoutEffect|Memo|Callback|Ref|Reducer|Context)\s*\(/);
+  assert.equal(hookCall, null, `Found React hook after early return in Reader: ${hookCall?.[0]}`);
+});
 
 test("Reader top-bar popovers cleanly separate Appearance, Options, Mandarin script, and AI tools without nested tabs", async () => {
   const vite = await createServer({

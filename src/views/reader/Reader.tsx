@@ -2586,6 +2586,15 @@ export function Reader() {
     }
     return found.length ? found : undefined;
   }, [lanternActive, lang, annotations, terms]);
+  const scrollPageStarts = useMemo(() => {
+    const map = new Map<number, number>();
+    if (!paged && !studyTable && !chunkMode && basePages.length > 1) {
+      for (let p = 1; p < basePages.length; p++) {
+        map.set(basePages[p].start, p + 1);
+      }
+    }
+    return map;
+  }, [paged, studyTable, chunkMode, basePages]);
 
   if (!lessonId) {
     return (
@@ -2715,15 +2724,6 @@ export function Reader() {
       </span>{pinyinOnly && reading && needsPinyinSpaceAfterWord(tokens[i + 1]) && " "}</Fragment>,
     };
   };
-  const scrollPageStarts = useMemo(() => {
-    const map = new Map<number, number>();
-    if (!paged && !studyTable && !chunkMode && basePages.length > 1) {
-      for (let p = 1; p < basePages.length; p++) {
-        map.set(basePages[p].start, p + 1);
-      }
-    }
-    return map;
-  }, [paged, studyTable, chunkMode, basePages]);
 
   const renderParagraphs = (first: number, last: number) => {
     const paragraphs: React.ReactNode[] = [];
