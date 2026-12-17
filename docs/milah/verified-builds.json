@@ -789,5 +789,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Canonical Reader build with session-bound macOS Now Playing, interruptible scroll returns, transform-based lantern and reduced native polling. Strict deep ad hoc signature and 6/6 embedded production asset names verified. 48 Node tests passed, offline native probe 65616 continuous samples across 8 bursts. Physical F8, trackpad and live audio review pending."
+  },
+  {
+    "revision": "61a4526a1fc271ba245a1d60fa48645ceafd18e8",
+    "sha256": "03a5753e2d5c185cf8551d012da4552a3c0f1ef197418c89bb375d922b9ec325",
+    "executableModifiedAt": "2026-12-17T14:42:50.454Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-BGg-ejuZ.js",
+      "Reader-BKURF3nf.js",
+      "Settings-uoCBO-Ne.js",
+      "index-BEWY9gvk.js",
+      "index-BnmCuHS1.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Canonical continuous Reader build. Strict deep signature and 6/6 embedded production asset names verified. 62 Node tests passed. Offscreen WebKit checked 10 playback positions across 4 pages. Physical F8, trackpad and live audio review pending."
   }
 ]

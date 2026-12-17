@@ -1,9 +1,17 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · Reader release checks · 17 December 2026
+
+Added Reader Options → Playback & controls → Smooth playback scrolling. Inherits system motion preference until changed. Offscreen WebKit reported reduced motion true. Earlier nine-position test exercised only instant jumps. The extended motion test exposed a suspended spring in a hidden window. Hidden lantern now snaps to the target. Manual alignment waits for pending chunk work to finish and rejects stale session results. Packaged source 61a4526 includes d84982e, 994d560 and d8930af.
+
+- `npm run test:reader:webkit` → `PASS instant/smooth/smooth/instant, 12 position changes, 4 pages, 902 words, 10 playback positions, stable passages and lantern`. Synthetic 1.5× setting and playback clock with Reader motion enabled. Geometry and page verified at samples, no physical gesture or visible frame-rate test.
+- `npm run build` → `✓ built in 742ms`. `npm run test:reader` → `ℹ pass 62`, `ℹ fail 0`. `git diff --check` clean. `tmp=$(mktemp -d); xcrun clang -Wno-deprecated-declarations -fobjc-arc -framework Foundation -framework AVFoundation scripts/reader-audio-test.m -o "$tmp/probe" && MILAH_DATA_DIR="$tmp" "$tmp/probe" "$tmp/sample.wav"` → `8 bursts, 65616 continuous samples, 8 silent pauses`.
+- `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → `Finished 1 bundle at:` canonical Milah.app (112.34 MiB), notarization skipped. Default profile PID 60246 gracefully exited before replacement. After verification, `open -g "$app"` restored the canonical bundle in background as PID 67640.
+- `codesign --verify --deep --strict --verbose=2 "$app"` → `valid on disk`, `satisfies its Designated Requirement`. `codesign -dv "$app"` → `Identifier=com.raphaelbenjamin.milah`, `Signature=adhoc`. Node verified 6/6 embedded production asset names, mtime 2026-12-17T14:42:50.454Z, SHA-256 03a5753e2d5c185cf8551d012da4552a3c0f1ef197418c89bb375d922b9ec325. `git diff --exit-code 61a4526 -- src src-tauri scripts package.json package-lock.json` exited 0. Physical F8, audible output and live trackpad review remain open.
 
 ## Codex · Reader edge cases · 17 December 2026
 
-Packaged baseline 1f6bffe pending batch. Validated playback timing, session-specific clip/position handling, native clock stalls, hidden-window polling, same-file EOF and completion resets. `node --test scripts/reader-{native-audio,playback,lantern-regression}.test.mjs` → `ℹ pass 14`, `ℹ fail 0`. `npx tsc -b && git diff --check` exited 0.
+Initial baseline 1f6bffe. Validated playback timing, session-specific clip/position handling, native clock stalls, hidden-window polling, same-file EOF and completion resets. `node --test scripts/reader-{native-audio,playback,lantern-regression}.test.mjs` → `ℹ pass 14`, `ℹ fail 0`. `npx tsc -b && git diff --check` exited 0.
 
 
 Scroll/voice checks after d84982e: resolved punctuation anchors, released stalled pinyin jumps, remeasured width, height and font changes, guarded delayed speech events and suspended springs. `node --test scripts/reader-{scroll-engine,lantern-regression}.test.mjs` → `ℹ pass 13`, `ℹ fail 0`. `npx tsc -b && git diff --check` exited 0.
@@ -16,13 +24,6 @@ At 0.50s text shifted roughly −319 then +487 px. At 35.8–36.1s, 1.5× playba
 - `node --test scripts/reader-{scroll-engine,lantern-regression}.test.mjs` → `ℹ pass 15`, `ℹ fail 0`. `npx tsc -b` exited 0, `git diff --check` clean.
 - `node scripts/reader-webkit.mjs` → `PASS 3 position changes, 4 pages, 902 words, 9 playback positions, stable passages and lantern`. Nonpersistent offscreen WebKit with synthetic timestamps. Initial harness required Vite entry/production configuration and allowing the hidden test view to keep scheduling. Geometry checks only, no visible frames or live input.
 
-
-## Codex · Reader release checks · 17 December 2026
-
-Added Reader Options → Playback & controls → Smooth playback scrolling. Inherits system motion preference until changed. Offscreen WebKit reported reduced motion true. Earlier nine-position test exercised only instant jumps. The extended motion test exposed a suspended spring in a hidden window. Hidden lantern now snaps to the target. Manual alignment waits for pending chunk work to finish and rejects stale session results. Source checkpoints d84982e, 994d560 and d8930af below, packaging pending.
-
-- `npm run test:reader:webkit` → `PASS instant/smooth/smooth/instant, 12 position changes, 4 pages, 902 words, 10 playback positions, stable passages and lantern`. Synthetic 1.5× setting and playback clock with Reader motion enabled. Geometry and page verified at samples, no physical gesture or visible frame-rate test.
-- `npm run build` → `✓ built in 742ms`. `npm run test:reader` → `ℹ pass 62`, `ℹ fail 0`. `git diff --check` clean. `tmp=$(mktemp -d); xcrun clang -Wno-deprecated-declarations -fobjc-arc -framework Foundation -framework AVFoundation scripts/reader-audio-test.m -o "$tmp/probe" && MILAH_DATA_DIR="$tmp" "$tmp/probe" "$tmp/sample.wav"` → `8 bursts, 65616 continuous samples, 8 silent pauses`.
 
 ## Codex · Reader playback and scrolling · 17 December 2026
 
