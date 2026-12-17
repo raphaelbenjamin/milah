@@ -1024,8 +1024,9 @@ fn align_chinese(tokens: &[text::Token], words: &[WWord]) -> (String, f64) {
         let gap = spans[b].0 - spans[a].1;
         // Interpolate across missed characters inside an aligned sentence span so
         // fast Mandarin phrases don't freeze the lantern mid-sentence.
-        if missing == 0 || missing > 16 || gap <= 0.0 || gap > 4.0 || b - a > 20 { continue; }
-        let step = gap / missing as f64;
+        if missing == 0 || missing > 16 || gap < -0.05 || gap > 4.0 || b - a > 20 { continue; }
+        let span = gap.max(0.0);
+        let step = span / missing as f64;
         for i in 0..missing {
             chars[left + 1 + i] = Some((spans[a].1 + i as f64 * step, spans[a].1 + (i + 1) as f64 * step));
         }

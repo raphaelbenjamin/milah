@@ -5,6 +5,8 @@ import { errorText } from "../../lib/api";
 import { useApp } from "../../lib/store";
 import { t } from "../../lib/i18n";
 import { tutorPreferences, type TranslationPreloadEngine } from "./pagePreload";
+import { MandarinPronunciationAi } from "./ChineseStudy";
+import type { PinyinReview } from "./usePinyin";
 
 type Progress = { done: number; total: number; running: boolean; stopping?: boolean; error?: string; failed?: number } | null;
 type Job = { progress: Progress; stop(): void };
@@ -57,31 +59,47 @@ function JobStatus({ progress, ready }: { progress: Progress; ready?: boolean })
 }
 
 export function PagePreloadMenu({
+  open: controlledOpen,
+  onOpenChange,
   translations,
   tutor,
   hasText,
-  paged,
+  lang,
+  review,
+  audioBusy,
+  onAudioHost,
   translationEngine,
   translationModel,
   onAiSettings,
 }: {
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
   translations: PageJob;
   tutor: TutorJob;
   hasText: boolean;
-  paged: boolean;
+  paged?: boolean;
+  lang?: string;
+  review?: PinyinReview;
+  audioBusy?: boolean;
+  onAudioHost?(node: HTMLDivElement | null): void;
   translationEngine: TranslationPreloadEngine;
   translationModel?: string;
   onAiSettings(): void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) onOpenChange(next);
+    else setInternalOpen(next);
+  };
   const auto = useApp((s) => s.settings.translation_preload_on_open === "1");
   const setSetting = useApp((s) => s.setSetting);
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const tutorActive = tutor.enabled || !!tutor.progress?.running;
-  const running = !!translations.progress?.running || !!tutor.progress?.running;
+  const running = !!translations.progress?.running || !!tutor.progress?.running || !!audioBusy || !!review?.stop;
   const label = t("Outils IA", "AI tools");
-  const countLabel = paged ? t("Pages d’avance", "Pages ahead") : t("Passages suivants", "Sections ahead");
+  const countLabel = t("Pages d’avance", "Pages ahead");
   const runAction = (run: () => void) => {
     setOpen(false);
     trigger.current?.focus();
@@ -112,7 +130,7 @@ export function PagePreloadMenu({
       <button
         ref={trigger}
         type="button"
-        className={`icon-btn look-btn ${open || translations.enabled || tutorActive ? "on" : ""}`}
+        className={`icon-btn look-btn ${open || translations.enabled || tutorActive || audioBusy ? "on" : ""}`}
         onKeyDown={(event) => { if (event.key === " ") event.stopPropagation(); }}
         aria-expanded={open}
         aria-label={label}
@@ -123,32 +141,44 @@ export function PagePreloadMenu({
         {running && <span className="page-ai-busy" aria-hidden="true" />}
       </button>
       {open && (
-        <div className="look-pop page-ai-pop milah-ai-pop" role="group" aria-label={label}>
-          <div className="page-ai-heading" aria-hidden="true">
-            <span>{t("Outils IA", "AI tools")}</span>
-            <span>{countLabel}</span>
+        <div className="look-pop page-ai-pop milah-ai-pop" role="dialog" aria-label={label}>
+          <div className="look-head">
+            <h3>{label}</h3>
+            <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label={t("Fermer", "Close")}>
+              <Icon name="close" size={16} />
+            </button>
           </div>
-
-          <div className="milah-ai-preload-row">
-            <PageJobRow
-              key={`tr-${translationEngine}`}
-              icon="layers"
-              label={t("Traductions", "Instant translations")}
-              job={translations}
-              countLabel={countLabel}
-              disabled={!hasText || running}
-            />
-            <div className="milah-ai-auto-row">
-              <span>{t("Précharger à l’ouverture", "Preload on open")}</span>
-              <Switch label={t("Précharger les traductions à l’ouverture", "Preload translations on open")}
-                on={auto} onChange={(on) => void setSetting("translation_preload_on_open", on ? "1" : "0")} />
+          <div className="milah-ai-scroll">
+            <div className="milah-ai-preload-row">
+              <div className="page-ai-heading" aria-hidden="true">
+                <span>{t("Traductions", "Translations")}</span>
+                <span>{countLabel}</span>
+              </div>
+              <PageJobRow
+                key={`tr-${translationEngine}`}
+                icon="layers"
+                label={t("Traductions", "Instant translations")}
+                job={translations}
+                countLabel={countLabel}
+                disabled={!hasText || running}
+              />
+              <div className="milah-ai-auto-row">
+                <span>{t("Précharger à l’ouverture", "Preload on open")}</span>
+                <Switch label={t("Précharger les traductions à l’ouverture", "Preload translations on open")}
+                  on={auto} onChange={(on) => void setSetting("translation_preload_on_open", on ? "1" : "0")} />
+              </div>
+              <ModelLink engine={translationEngine} model={translationModel} onClick={() => runAction(onAiSettings)} />
             </div>
-            <ModelLink engine={translationEngine} model={translationModel} onClick={() => runAction(onAiSettings)} />
+
+            <TutorPreload tutor={tutor}
+              disabled={!hasText || running} onAiSettings={() => runAction(onAiSettings)} />
+
+            {lang === "zh" && review && (
+              <MandarinPronunciationAi review={review} onAiSettings={() => runAction(onAiSettings)} />
+            )}
+
+            {onAudioHost && <div ref={onAudioHost} className="milah-ai-audio-host" />}
           </div>
-
-          <TutorPreload tutor={tutor}
-            disabled={!hasText || running} onAiSettings={() => runAction(onAiSettings)} />
-
         </div>
       )}
     </div>
@@ -190,7 +220,7 @@ function TutorPreload({ tutor, disabled, onAiSettings }: {
   return (
     <section className="milah-ai-preload-row milah-ai-preload-row--sep" aria-label={t("Tuteur", "Tutor")}>
       <div className="milah-ai-engine-row">
-        <span className="page-ai-label"><Icon name="bulb" size={15} />{t("Tuteur IA", "AI Tutor")}</span>
+        <span className="page-ai-label"><Icon name="bulb" size={15} /> {t("Tuteur IA", "AI Tutor")}</span>
       </div>
       <div className="milah-ai-engine-row">
         <select className="milah-ai-engine-select" aria-label={t("Portée du préchargement du tuteur", "Tutor preload scope")}
@@ -208,8 +238,8 @@ function TutorPreload({ tutor, disabled, onAiSettings }: {
       </div>
       <JobStatus progress={tutor.progress} />
       <div className="milah-ai-auto-row">
-        <span>Show Tutor in sidebar</span>
-        <Switch label="Show Tutor in sidebar" on={visible} onChange={(on) => {
+        <span>{t("Afficher le tuteur dans le panneau", "Show Tutor in sidebar")}</span>
+        <Switch label={t("Afficher le tuteur dans le panneau", "Show Tutor in sidebar")} on={visible} onChange={(on) => {
           if (!on && active) tutor.stop();
           save("reader_show_tutor", on ? "1" : "0");
         }} />

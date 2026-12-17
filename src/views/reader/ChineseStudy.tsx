@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
@@ -175,8 +175,8 @@ export function PinyinOptions({ review }: { review?: PinyinReview }) {
 
 type MandarinMode = "hanzi" | "study" | "pinyin";
 
-/** Clean, compact Mandarin script switcher for the Reader Aa › Study tab. */
-export function MandarinReaderStudy({ review }: { review: PinyinReview }) {
+/** Pure Mandarin script controls (no AI checks — those live in AI tools). */
+export function MandarinReaderStudy({ onModeChange }: { onModeChange?(next: MandarinMode): void }) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const mode: MandarinMode = settings.chinese_pinyin_only === "1"
@@ -185,16 +185,12 @@ export function MandarinReaderStudy({ review }: { review: PinyinReview }) {
       ? "study"
       : "hanzi";
   const syllableDots = settings.chinese_pinyin_syllables === "1";
-  const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
-  const uncertain = useMemo(() => review.readings.filter((r) => r?.uncertain).length, [review.readings, review.version]);
-  const corrections = useMemo(() => review.readings.filter((r) => r?.correction).length, [review.readings, review.version]);
-  const statusLine = [
-    review.status,
-    uncertain ? `${uncertain} uncertain` : "",
-    corrections ? `${corrections} likely ${corrections === 1 ? "typo" : "typos"}` : "",
-  ].filter(Boolean).join(" · ");
 
   const chooseMode = (next: MandarinMode) => {
+    if (onModeChange) {
+      onModeChange(next);
+      return;
+    }
     if (next === "pinyin") {
       void setSetting("chinese_pinyin_only", "1");
     } else if (next === "study") {
@@ -223,10 +219,10 @@ export function MandarinReaderStudy({ review }: { review: PinyinReview }) {
         <div className="look-sub">
           <div className="look-row">
             <div className="look-row-label">
-              <span>Sentence tables</span>
-              <small>Scroll by sentence. Preload translations for contextual meanings.</small>
+              <span>{t("Tableaux de phrases", "Sentence tables")}</span>
+              <small>{t("Défilement par phrase avec pinyin et sens.", "Scroll by sentence with pinyin and gloss.")}</small>
             </div>
-            <Switch label="Sentence tables" on={settings.chinese_study_table !== "0"}
+            <Switch label={t("Tableaux de phrases", "Sentence tables")} on={settings.chinese_study_table !== "0"}
               onChange={(v) => void setSetting("chinese_study_table", v ? "1" : "0")} />
           </div>
           <div className="look-row">
@@ -252,50 +248,107 @@ export function MandarinReaderStudy({ review }: { review: PinyinReview }) {
               onChange={(v) => void setSetting("chinese_pinyin_syllables", v ? "1" : "0")} />
           </div>
           <div className="look-row">
-            <span>Known words in Chinese characters</span>
-            <Switch label="Known words in Chinese characters" on={settings.chinese_known_hanzi === "1"}
-              onChange={value => void setSetting("chinese_known_hanzi", value ? "1" : "0")} />
+            <span>{t("Mots connus en caractères", "Known words in Chinese characters")}</span>
+            <Switch label={t("Mots connus en caractères", "Known words in Chinese characters")} on={settings.chinese_known_hanzi === "1"}
+              onChange={(value) => void setSetting("chinese_known_hanzi", value ? "1" : "0")} />
           </div>
-          <details className="reader-preference-details" open={!!review.stop}>
-            <summary>
-              {t("Vérification IA du pinyin", "AI pronunciation check")}
-              {review.complete && <span className="look-badge">Done</span>}
-            </summary>
-            <div className="pinyin-review" style={{ marginTop: 8 }}>
-              <div className="pinyin-review-actions">
-                {review.stop ? (
-                  <button type="button" className="btn sm soft" onClick={review.stop}>
-                    <Icon name="sparkle" size={14} />Stop verification
-                  </button>
-                ) : review.complete ? (
-                  <button type="button" className="btn sm soft" disabled>
-                    <Icon name="sparkle" size={14} />Verified
-                  </button>
-                ) : (
-                  <>
-                    {review.runUpcoming && (
-                      <button type="button" className="btn sm soft" onClick={review.runUpcoming}>
-                        <Icon name="sparkle" size={14} />Next ~1,000 words
-                      </button>
-                    )}
-                    <button type="button" className="btn sm soft" onClick={review.run} disabled={!review.run}>
-                      <Icon name="sparkle" size={14} />{review.runUpcoming ? "Whole lesson" : "Verify with AI"}
-                    </button>
-                  </>
-                )}
-              </div>
-              <small className="muted">
-                {model ? `Checks polyphones & spoken tones with ChatGPT (${model}). Cached permanently.` : "Connect ChatGPT in Settings › AI."}
-              </small>
-              {statusLine && <small role="status" className="muted">{statusLine}</small>}
-            </div>
-          </details>
-          <details className="reader-preference-details">
-            <summary>{t("Tons et raccourcis", "Tones & shortcuts")}</summary>
-            <p className="look-tip">mā high · má rising · mǎ dipping · mà falling · ma neutral. Press P to switch script, R to replay phrase, Option-click to play from a word.</p>
-          </details>
         </div>
       )}
+      <p className="look-tip">
+        {t("P bascule pinyin et caractères · R répète la phrase · Option-clic lit depuis un mot.", "Press P to switch script · R replays the phrase · Option-click plays from a word.")}
+      </p>
     </div>
+  );
+}
+
+/** Dedicated top-right Language popover for Mandarin script settings. */
+export function MandarinLanguageMenu({ open, onClose, onModeChange }: {
+  open: boolean;
+  onClose(): void;
+  onModeChange(next: MandarinMode): void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || ref.current?.contains(target) || target.closest("[data-reader-lang]")) return;
+      onClose();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+      document.querySelector<HTMLButtonElement>("[data-reader-lang]")?.focus();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div ref={ref} className="look-pop reader-preferences no-drag" role="dialog"
+      aria-label={t("Options du mandarin", "Mandarin options")}>
+      <div className="look-head">
+        <h3>{t("Mandarin", "Mandarin")}</h3>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")}><Icon name="close" size={16} /></button>
+      </div>
+      <section className="reader-preference-section">
+        <MandarinReaderStudy onModeChange={onModeChange} />
+      </section>
+    </div>
+  );
+}
+
+/** AI pronunciation & polyphone check for Mandarin — placed inside AI tools. */
+export function MandarinPronunciationAi({ review, onAiSettings }: { review: PinyinReview; onAiSettings(): void }) {
+  const settings = useApp((s) => s.settings);
+  const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
+  const uncertain = useMemo(() => review.readings.filter((r) => r?.uncertain).length, [review.readings, review.version]);
+  const corrections = useMemo(() => review.readings.filter((r) => r?.correction).length, [review.readings, review.version]);
+  const statusLine = [
+    review.status,
+    uncertain ? `${uncertain} uncertain` : "",
+    corrections ? `${corrections} likely ${corrections === 1 ? "typo" : "typos"}` : "",
+  ].filter(Boolean).join(" · ");
+
+  return (
+    <section className="milah-ai-preload-row milah-ai-preload-row--sep" aria-label={t("Vérification IA du pinyin", "AI pronunciation check")}>
+      <div className="milah-ai-engine-row">
+        <span className="page-ai-label"><Icon name="languages" size={15} /> {t("Vérification du pinyin", "Pronunciation check")}</span>
+        {review.complete && <span className="look-badge">{t("Fait", "Done")}</span>}
+      </div>
+      <div className="milah-ai-engine-row">
+        {review.stop ? (
+          <button type="button" className="btn sm soft" onClick={review.stop}>
+            {t("Arrêter", "Stop")}
+          </button>
+        ) : review.complete ? (
+          <button type="button" className="btn sm soft" disabled>
+            {t("Vérifié", "Verified")}
+          </button>
+        ) : (
+          <>
+            {review.runUpcoming && (
+              <button type="button" className="btn sm soft" onClick={review.runUpcoming}>
+                {t("Prochains ~1 000 mots", "Next ~1,000 words")}
+              </button>
+            )}
+            <button type="button" className="btn sm soft" onClick={review.run} disabled={!review.run}>
+              {review.runUpcoming ? t("Toute la leçon", "Whole lesson") : t("Vérifier", "Verify")}
+            </button>
+          </>
+        )}
+      </div>
+      {statusLine && <small role="status" className="page-ai-status">{statusLine}</small>}
+      <button type="button" className="milah-ai-model-btn" onClick={onAiSettings}>
+        {model ? `ChatGPT · ${model} · ${t("Réglages IA", "AI settings")}` : t("Connecter ChatGPT · Réglages IA", "Connect ChatGPT · AI settings")}
+      </button>
+    </section>
   );
 }

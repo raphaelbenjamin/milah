@@ -15,7 +15,6 @@ import {
 import { MilahSegmented } from "../../components/milah";
 import { useApp } from "../../lib/store";
 import type { PinyinReview } from "./usePinyin";
-import { MandarinReaderStudy } from "./ChineseStudy";
 
 export function ChunkModeOptions({ compact = false }: { compact?: boolean }) {
   const enabled = useApp((s) => s.settings.chunk_mode === "1");
@@ -154,22 +153,44 @@ export function widthOptions() {
   ];
 }
 
+function usePopoverDismiss(open: boolean, ref: React.RefObject<HTMLDivElement | null>, triggerSelector: string, onClose: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || ref.current?.contains(target) || target.closest(triggerSelector)) return;
+      onClose();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+      document.querySelector<HTMLButtonElement>(triggerSelector)?.focus();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [open, ref, triggerSelector, onClose]);
+}
+
 /**
- * Menu « Aa » de la leçon : tout l'affichage, appliqué à la page en direct.
- * Les choix valent pour toutes les leçons.
+ * Menu « Aa » : uniquement l'apparence visuelle de la page, des mots et du panneau.
+ * Sans onglets imbriqués.
  */
-export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review }: {
-  review: PinyinReview;
+export function DisplayMenu({ open, onClose, lang }: {
   open: boolean;
   onClose(): void;
   lang: string;
-  media: boolean;
-  onPlaybackHost(node: HTMLDivElement | null): void;
+  media?: boolean;
+  onPlaybackHost?(node: HTMLDivElement | null): void;
+  review?: PinyinReview;
 }) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const ref = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState("appearance");
   const profile = readerProfile(settings, lang);
   const set = (key: string) => (value: string) => void setSetting(key, value);
   const toggle = (key: string, label: string, initial = false, hint?: string) => (
@@ -183,103 +204,87 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review
     </div>
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element) || ref.current?.contains(target) || target.closest("[data-reader-display]")) return;
-      onClose();
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      onClose();
-      document.querySelector<HTMLButtonElement>("[data-reader-display]")?.focus();
-    };
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", escape, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("keydown", escape, true);
-    };
-  }, [open, onClose]);
+  usePopoverDismiss(open, ref, "[data-reader-display]", onClose);
 
   if (!open) return null;
+  const wordStyle = settings.word_style === "text" ? "text" : settings.word_style === "tint" ? "tint" : "line";
   return (
     <div ref={ref} className="look-pop reader-preferences no-drag" role="dialog"
-      aria-label={t("Préférences de lecture", "Reader preferences")}>
+      aria-label={t("Apparence", "Appearance")}>
       <div className="look-head">
-        <h3>{t("Lecture", "Reader")}</h3>
+        <h3>{t("Apparence", "Appearance")}</h3>
         <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")}><Icon name="close" size={16} /></button>
       </div>
-      <div className="reader-preference-tabs" role="group" aria-label={t("Catégorie", "Category")}>
-        {[
-          { value: "appearance", label: t("Page", "Page") },
-          { value: "playback", label: t("Audio", "Playback") },
-          { value: "study", label: t("Étude", "Study") },
-        ].map(({ value, label }) => (
-          <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>
-        ))}
-      </div>
-      {tab === "appearance" && <section className="reader-preference-section">
-        <div className="look-row">
-          <label htmlFor="reader-font">{t("Police", "Typeface")}</label>
-          <select className="select" id="reader-font" value={profile.font.id}
-            style={{ fontFamily: profile.font.stack }} onChange={(e) => set("read_font")(e.target.value)}>
-            {readFonts().map((font) => <option key={font.id} value={font.id} style={{ fontFamily: font.stack }}>{font.label}</option>)}
-          </select>
-        </div>
-        <SizeControl value={profile.size} onChange={(size) => set(profile.sizeKey)(String(size))} />
-        <div className="milah-look-block">
-          <span className="milah-look-label">{t("Papier", "Paper")}</span>
-          <PaperPicker value={profile.paper.id} onChange={set("read_paper")} font={profile.font.stack} />
-        </div>
-        <div className="milah-look-block">
-          <span className="milah-look-label">{t("Interligne", "Line spacing")}</span>
-          <MilahSegmented<string>
-            label={t("Interligne", "Line spacing")}
-            value={
-              profile.lineHeight <= 1.65 ? "1.55" : profile.lineHeight <= 1.95 ? "1.8" : "2.1"
-            }
-            onChange={set("line_height")}
-            options={lineHeightOptions()}
-          />
-        </div>
-
-        <div className="milah-look-block">
-          <span className="milah-look-label">{t("Largeur", "Width")}</span>
-          <MilahSegmented<string>
-            label={t("Largeur", "Width")}
-            value={profile.width}
-            onChange={set("read_width")}
-            options={widthOptions()}
-          />
-        </div>
-
-        <div className="look-row">
-          <span>{t("Mise en page", "Layout")}</span>
-          <MilahSegmented<ReaderLayout>
-            label={t("Mise en page", "Layout")}
-            value={profile.layout}
-            onChange={set("reader_layout")}
-            options={[
-              { value: "scroll", label: t("Défilement", "Scroll") },
-              { value: "pages", label: t("Pages", "Pages") },
-            ]}
-          />
-        </div>
-      </section>}
-      {tab === "playback" && <section className="reader-preference-section">
+      <section className="reader-preference-section">
         <div className="look-group">
-          <span className="look-group-title">{t("Suivi et surbrillance", "Follow & highlights")}</span>
-          {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true, t("Fait défiler ou tourner les pages avec l’audio.", "Scrolls or turns pages automatically."))}
+          <div className="look-row">
+            <label htmlFor="reader-font">{t("Police", "Typeface")}</label>
+            <select className="select" id="reader-font" value={profile.font.id}
+              style={{ fontFamily: profile.font.stack }} onChange={(e) => set("read_font")(e.target.value)}>
+              {readFonts().map((font) => <option key={font.id} value={font.id} style={{ fontFamily: font.stack }}>{font.label}</option>)}
+            </select>
+          </div>
+          <SizeControl value={profile.size} onChange={(size) => set(profile.sizeKey)(String(size))} />
+          <div className="milah-look-block">
+            <span className="milah-look-label">{t("Papier", "Paper")}</span>
+            <PaperPicker value={profile.paper.id} onChange={set("read_paper")} font={profile.font.stack} />
+          </div>
+          <div className="milah-look-block">
+            <span className="milah-look-label">{t("Interligne", "Line spacing")}</span>
+            <MilahSegmented<string>
+              label={t("Interligne", "Line spacing")}
+              value={
+                profile.lineHeight <= 1.65 ? "1.55" : profile.lineHeight <= 1.95 ? "1.8" : "2.1"
+              }
+              onChange={set("line_height")}
+              options={lineHeightOptions()}
+            />
+          </div>
+          <div className="milah-look-block">
+            <span className="milah-look-label">{t("Largeur", "Width")}</span>
+            <MilahSegmented<string>
+              label={t("Largeur", "Width")}
+              value={profile.width}
+              onChange={set("read_width")}
+              options={widthOptions()}
+            />
+          </div>
+          <div className="look-row">
+            <span>{t("Mise en page", "Layout")}</span>
+            <MilahSegmented<ReaderLayout>
+              label={t("Mise en page", "Layout")}
+              value={profile.layout}
+              onChange={set("reader_layout")}
+              options={[
+                { value: "scroll", label: t("Défilement", "Scroll") },
+                { value: "pages", label: t("Pages", "Pages") },
+              ]}
+            />
+          </div>
+        </div>
+
+        <div className="look-group">
+          <span className="look-group-title">{t("Marquage et surbrillance", "Highlights & marks")}</span>
+          <div className="milah-look-block">
+            <span className="milah-look-label">{t("Mots du vocabulaire", "Vocabulary marks")}</span>
+            <MilahSegmented<string>
+              label={t("Mots du vocabulaire", "Vocabulary marks")}
+              value={wordStyle}
+              onChange={set("word_style")}
+              options={[
+                { value: "text", label: t("Texte coloré", "Colored text") },
+                { value: "line", label: t("Soulignés", "Underlined") },
+                { value: "tint", label: t("Surlignés", "Highlight") },
+              ]}
+            />
+          </div>
           {toggle("reader_highlight_word", t("Surligner le mot lu", "Highlight current word"), true)}
           {settings.reader_highlight_word !== "0" && (
             <div className="look-sub">
               <div className="look-row">
-                <span>{t("Style de la lanterne", "Marker style")}</span>
+                <span>{t("Style de la lanterne", "Current word style")}</span>
                 <MilahSegmented<string>
-                  label={t("Style de la lanterne", "Marker style")}
+                  label={t("Style de la lanterne", "Current word style")}
                   value={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
                   onChange={set("reader_lantern_style")}
                   options={[
@@ -291,70 +296,7 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review
             </div>
           )}
           {toggle("reader_highlight_paragraph", t("Surligner le paragraphe lu", "Highlight current paragraph"))}
-        </div>
-
-        <div className="look-group">
-          <span className="look-group-title">{t("Audio et raccourcis", "Audio & controls")}</span>
-          {media && toggle(
-            "reader_resume_rewind",
-            t("Reculer légèrement à la reprise", "Rewind slightly on resume"),
-            true,
-            t("Recule de 0,2 s en reprenant après une pause.", "Steps back 0.2 s when resuming from pause."),
-          )}
-          {media && toggle("arrow_seek", t("Avancer ou reculer de 3 s avec ← →", "Seek 3 s with ← →"))}
-          {toggle("reader_read_aloud", t("Lire les leçons sans audio", "Read text-only lessons aloud"))}
-        </div>
-
-        <div ref={onPlaybackHost} className="reader-playback-settings" />
-      </section>}
-      {tab === "study" && <section className="reader-preference-section">
-        <div className="look-group">
-          <span className="look-group-title">{t("Traductions instantanées", "Instant translations")}</span>
-          {toggle(
-            "reader_lantern_translate",
-            t("Traduire avec la lanterne", "Translate with lantern"),
-            false,
-            t("Traduit les mots nouveaux/en cours dans la barre droite et dessous (Z bascule Connu).", "Shows New & Learning words below text & in sidebar (Z toggles status)."),
-          )}
-          {toggle(
-            "reader_hover_translation",
-            t("Traduire au survol", "Translate on hover"),
-            false,
-            t("Aperçu rapide en pointant un mot nouveau ou en cours.", "Preview meaning while pointing at a word."),
-          )}
-          {settings.reader_hover_translation === "1" && (
-            <div className="look-sub">
-              {toggle("reader_keep_hover_translations", t("Garder visibles après le survol", "Keep hovered translations visible"))}
-            </div>
-          )}
-          {toggle(
-            "reader_inline_translations",
-            t("Épingler sous les mots cliqués", "Pin translations below clicked words"),
-          )}
-        </div>
-
-        <div className="look-group">
-          <span className="look-group-title">{t("Vocabulaire et panneau", "Vocabulary & clicks")}</span>
-          {toggle(
-            "reader_click_known_cycle",
-            t("Cliquer pour passer en Connu", "Click to mark Known"),
-            false,
-            t("Cycle Nouveau → En cours → Connu au clic.", "Click cycles New → Learning → Known."),
-          )}
           {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"), false, t("Raccourci : H", "Shortcut: H"))}
-          <div className="look-row">
-            <span>{t("Marquage des mots", "Vocabulary marks")}</span>
-            <MilahSegmented<string>
-              label={t("Marquage des mots", "Vocabulary marks")}
-              value={settings.word_style === "text" ? "text" : settings.word_style === "tint" ? "tint" : "line"}
-              onChange={set("word_style")}
-              options={[
-                ...(settings.word_style === "tint" ? [{ value: "tint", label: "Tint" }] : []),
-                { value: "text", label: "Colored text" },
-                { value: "line", label: t("Soulignés", "Underlined") },
-              ]}
-            />
-          </div>
           <div className="look-row panel-choice">
             <span>{t("Panneau du mot", "Word panel")}</span>
             <MilahSegmented<string>
@@ -365,9 +307,90 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review
             />
           </div>
         </div>
+      </section>
+    </div>
+  );
+}
 
-        {lang === "zh" && <MandarinReaderStudy review={review} />}
-      </section>}
+/**
+ * Menu Options (fonctionnement) : lecture audio, navigation, traductions et clics.
+ * Séparé de l'apparence (« Aa »), des outils IA et des options de langue.
+ */
+export function ReaderOptionsMenu({ open, onClose, media }: {
+  open: boolean;
+  onClose(): void;
+  media: boolean;
+}) {
+  const settings = useApp((s) => s.settings);
+  const setSetting = useApp((s) => s.setSetting);
+  const ref = useRef<HTMLDivElement>(null);
+  const set = (key: string) => (value: string) => void setSetting(key, value);
+  const toggle = (key: string, label: string, initial = false, hint?: string) => (
+    <div className="look-row">
+      <div className="look-row-label">
+        <span>{label}</span>
+        {hint && <small>{hint}</small>}
+      </div>
+      <Switch label={label} on={settings[key] === undefined ? initial : settings[key] === "1"}
+        onChange={(value) => set(key)(value ? "1" : "0")} />
+    </div>
+  );
+
+  usePopoverDismiss(open, ref, "[data-reader-options]", onClose);
+
+  if (!open) return null;
+  return (
+    <div ref={ref} className="look-pop reader-preferences no-drag" role="dialog"
+      aria-label={t("Options de lecture", "Reading options")}>
+      <div className="look-head">
+        <h3>{t("Options", "Options")}</h3>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")}><Icon name="close" size={16} /></button>
+      </div>
+      <section className="reader-preference-section">
+        <div className="look-group">
+          <span className="look-group-title">{t("Lecture et contrôles", "Playback & controls")}</span>
+          {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true, t("Fait défiler ou tourner les pages avec l’audio.", "Scrolls or turns pages automatically."))}
+          {media && toggle(
+            "reader_resume_rewind",
+            t("Reculer légèrement à la reprise", "Rewind slightly on resume"),
+            true,
+            t("Recule de 0,2 s en reprenant après une pause.", "Steps back 0.2 s when resuming from pause."),
+          )}
+          {media && toggle("arrow_seek", t("Avancer ou reculer de 3 s avec ← →", "Seek 3 s with ← →"))}
+          {!media && toggle("reader_read_aloud", t("Lire les leçons sans audio", "Read text-only lessons aloud"))}
+        </div>
+
+        <div className="look-group">
+          <span className="look-group-title">{t("Étude et traductions", "Study & translations")}</span>
+          {toggle(
+            "reader_lantern_translate",
+            t("Traduire avec la lanterne", "Translate with lantern"),
+            false,
+            t("Affiche les mots nouveaux/en cours dessous et à droite (Z bascule Connu).", "Shows New & Learning words below text & in sidebar (Z toggles status)."),
+          )}
+          {toggle(
+            "reader_hover_translation",
+            t("Traduire au survol", "Translate on hover"),
+            false,
+            t("Aperçu rapide en pointant un mot nouveau ou en cours.", "Preview meaning while pointing at a word."),
+          )}
+          {settings.reader_hover_translation === "1" && (
+            <div className="look-sub">
+              {toggle("reader_keep_hover_translations", t("Garder visibles après le survol", "Keep visible after hover"))}
+            </div>
+          )}
+          {toggle(
+            "reader_inline_translations",
+            t("Épingler sous les mots cliqués", "Pin translations below clicked words"),
+          )}
+          {toggle(
+            "reader_click_known_cycle",
+            t("Cliquer pour passer en Connu", "Click to mark Known"),
+            false,
+            t("Cycle Nouveau → En cours → Connu au clic.", "Click cycles New → Learning → Known."),
+          )}
+        </div>
+      </section>
     </div>
   );
 }

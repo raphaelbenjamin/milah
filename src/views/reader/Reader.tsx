@@ -27,8 +27,8 @@ import { buildPinyinTokens, formatPinyinNonWord, formatPinyinTokenText, formatRe
 import { buildScrollChunks, chunkIndexOfToken, estimateChunkHeights, VirtualScrollLedger, visibleChunkRange, type VirtualWindow } from "./virtualScroll";
 import { MandarinTable } from "./MandarinTable";
 import { studyFallback } from "./mandarinRows";
-import { ChineseWord, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
-import { DisplayMenu } from "./Display";
+import { ChineseWord, MandarinLanguageMenu, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
+import { DisplayMenu, ReaderOptionsMenu } from "./Display";
 import { PlaylistStrip, UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
 import { AsideTabs, ReaderChat, type AsideTab } from "./ReaderChat";
 import { VideoStage } from "./VideoStage";
@@ -197,10 +197,15 @@ export function Reader() {
     else if (aside === "chat" && !visitedTabs.chat) setVisitedTabs((v) => ({ ...v, chat: true }));
   }, [aside, visitedTabs.timeline, visitedTabs.chat]);
   const [timelineChoice, setTimelineChoice] = useState<{ id: number; length: TimelineLength }>();
-  // menu « Aa » : police, taille, couleur de la page, mise en page
-  const [lookOpen, setLookOpen] = useState(false);
+  // menus de la barre supérieure : mutuellement exclusifs (Langue, Apparence, Options, IA)
+  const [openTool, setOpenTool] = useState<"lang" | "appearance" | "options" | "ai" | null>(null);
+  const lookOpen = openTool !== null;
   const [playbackHost, setPlaybackHost] = useState<HTMLDivElement | null>(null);
-  const closeLook = useCallback(() => setLookOpen(false), []);
+  const [audioBusy, setAudioBusy] = useState(false);
+  const closeTool = useCallback(() => setOpenTool(null), []);
+  const toggleTool = useCallback((tool: "lang" | "appearance" | "options" | "ai") => {
+    setOpenTool((cur) => (cur === tool ? null : tool));
+  }, []);
   // sens du dernier changement de page (1 : en avant), pour l'animation
   const [turn, setTurn] = useState(1);
   // « Ajouter à une playlist… » du menu Leçon : la leçon et celles de sa langue
@@ -804,8 +809,16 @@ export function Reader() {
       virtualWinRef.current = next;
       setVirtualWin(next);
     }
+    const pg = pageRef.current;
+    if (pg) {
+      const box = sc.getBoundingClientRect();
+      const word = wordAbove(pg.querySelectorAll<HTMLElement>("[data-i]"), box.top + sc.clientHeight * READ_LINE);
+      const tok = word ?? scrollChunks[next.visibleStart]?.start ?? 0;
+      const nextPage = pageOfToken(pages, tok);
+      if (nextPage !== pageNow.current) setPage(nextPage);
+    }
     setAwaySafe(computeAway());
-  }, [virtualScroll, scrollChunks, computeAway, setAwaySafe]);
+  }, [virtualScroll, scrollChunks, pages, computeAway, setAwaySafe]);
 
   const jumpToScrollToken = useCallback((tokenIndex: number, viewportY?: number, awaitPinyin = false) => {
     if (!virtualScroll || !scrollChunks.length) return;
@@ -891,18 +904,30 @@ export function Reader() {
     return lastVisibleAnchorRef.current ?? { token: keepTok.current, viewportY: box.height * READ_LINE };
   }, [virtualScroll]);
 
-  const togglePinyinMode = useCallback(() => {
-    const nextOn = settings.chinese_pinyin_only !== "1";
+  const chooseMandarinMode = useCallback((next: "hanzi" | "study" | "pinyin") => {
+    const nextPinyin = next === "pinyin";
     if (virtualScroll) {
       const anchor = captureScrollAnchor();
       if (anchor) {
         lastVisibleAnchorRef.current = anchor;
         keepTok.current = anchor.token;
-        pendingJumpRef.current = { ...anchor, awaitPinyin: nextOn, setAt: performance.now() };
+        pendingJumpRef.current = { ...anchor, awaitPinyin: nextPinyin, setAt: performance.now() };
       }
     }
-    void setSetting("chinese_pinyin_only", nextOn ? "1" : "0");
-  }, [settings.chinese_pinyin_only, virtualScroll, captureScrollAnchor, setSetting]);
+    if (next === "pinyin") {
+      void setSetting("chinese_pinyin_only", "1");
+    } else if (next === "study") {
+      void setSetting("chinese_pinyin_only", "0");
+      void setSetting("chinese_beginner", "1");
+    } else {
+      void setSetting("chinese_pinyin_only", "0");
+      void setSetting("chinese_beginner", "0");
+    }
+  }, [virtualScroll, captureScrollAnchor, setSetting]);
+
+  const togglePinyinMode = useCallback(() => {
+    chooseMandarinMode(settings.chinese_pinyin_only === "1" ? "hanzi" : "pinyin");
+  }, [settings.chinese_pinyin_only, chooseMandarinMode]);
 
   // Reset virtual window and ledger commit history when switching lessons or layout keys.
   useLayoutEffect(() => {
@@ -1117,7 +1142,6 @@ export function Reader() {
     const matchesProg = !!prog && performance.now() < prog.until && Math.abs(sc.scrollTop - prog.top) <= 3;
     const isProgrammatic = !!pendingJumpRef.current || !!followAnimRef.current || matchesProg;
     if (isProgrammatic) {
-      if (matchesProg) programmaticScrollRef.current = null;
       // Keep virtual window synced during smooth playback auto-follow (not during pending anchor jump).
       if (virtualScroll && !pendingJumpRef.current && followAnimRef.current && !scrollRaf.current) {
         scrollRaf.current = requestAnimationFrame(() => {
@@ -2379,8 +2403,9 @@ export function Reader() {
     lanternEl.style.width = `${target.width}px`;
     lanternEl.style.height = `${target.height}px`;
     lanternEl.style.opacity = "1";
-  }, [cursor, cursorChunk, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy,
-    pinyinOnly, knownHanzi, pinyinSyllableDots, measuredTokens, review.version, terms, inline.pins, lanternPins, reducedMotion,
+  }, [cursor, cursorChunk, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy, studyTable,
+    pinyinOnly, knownHanzi, pinyinSyllableDots, measuredTokens, review.version, terms, inline.pins, lanternPins, lanternHiddenPins,
+    hover.preview, retainedHover, lanternSync.active, settings.reader_lantern_style, waitingInitialPinyin, reducedMotion,
     chunkSize, showChunkNotes, breakdown.saved, look.size, look.lineHeight, look.width, look.font.id, annotations]);
 
   useLayoutEffect(() => () => {
@@ -2690,11 +2715,34 @@ export function Reader() {
       </span>{pinyinOnly && reading && needsPinyinSpaceAfterWord(tokens[i + 1]) && " "}</Fragment>,
     };
   };
+  const scrollPageStarts = useMemo(() => {
+    const map = new Map<number, number>();
+    if (!paged && !studyTable && !chunkMode && basePages.length > 1) {
+      for (let p = 1; p < basePages.length; p++) {
+        map.set(basePages[p].start, p + 1);
+      }
+    }
+    return map;
+  }, [paged, studyTable, chunkMode, basePages]);
+
   const renderParagraphs = (first: number, last: number) => {
     const paragraphs: React.ReactNode[] = [];
     let current: ReaderPart[] = [];
     let paragraphStart = first;
     for (let i = first; i < last; i++) {
+      const pageBreak = scrollPageStarts.get(i);
+      if (pageBreak !== undefined) {
+        if (current.length) {
+          paragraphs.push(<p key={`pb${i}`} className={activeParagraph && cursor >= paragraphStart && cursor < i ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
+          current = [];
+        }
+        paragraphStart = i;
+        paragraphs.push(
+          <div key={`pg${pageBreak}`} className="reader-scroll-page-break" data-scroll-page={pageBreak} aria-hidden="true">
+            <span>{t(`Page ${pageBreak}`, `Page ${pageBreak}`)}</span>
+          </div>,
+        );
+      }
       const token = tokens[i];
       const lines = token.w ? [token.t] : token.t.split(/\n+/);
       if (lines.length === 1) {
@@ -2792,7 +2840,7 @@ export function Reader() {
 
   const lanternNode = (
     <div className="reader-lantern-track" aria-hidden="true">
-      <div ref={lanternElRef} className="lantern" style={{ opacity: 0 }} />
+      <div ref={lanternElRef} className="lantern" />
     </div>
   );
 
@@ -2854,7 +2902,7 @@ export function Reader() {
                 <div key={chunkIdx} className="reader-chunk-host" data-chunk={chunkIdx}>
                   {chunkHasLantern && lanternNode}
                   <ReadingSlice values={[
-                    tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
+                    tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations, scrollPageStarts,
                     pinyinOnly, knownHanzi, pinyinSyllableDots, chunkPinyinSig, chunkLanternSig, studyTable,
                     studyTable ? translations.answers : null, studyTable ? review.version : null,
                     blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
@@ -3112,7 +3160,7 @@ ${question}` : question);
 
   const topPageControls = !hasBottomPlayer && !cinema ? (
     <div className="milah-top-page-pill no-drag" role="group" aria-label={t("Pages de la leçon", "Lesson pages")}>
-      {paged && <span className="num player-page-number">{page + 1} / {pages.length}</span>}
+      {pages.length > 1 && <span className="num player-page-number" title={t("Page actuelle", "Current page")}>{page + 1} / {pages.length}</span>}
       <button
         type="button"
         className="icon-btn page-finish"
@@ -3142,7 +3190,7 @@ ${question}` : question);
           <i style={{ width: `${((page + 1) / pages.length) * 100}%` }} />
         </div>
       ))}
-      {paged && <span className="num player-page-number">{page + 1} / {pages.length}</span>}
+      {pages.length > 1 && <span className="num player-page-number" title={t("Page actuelle", "Current page")}>{page + 1} / {pages.length}</span>}
       <button type="button" className="icon-btn page-finish" onClick={finishPage} disabled={illum}
         aria-label={finishLabel} title={paged ? `${finishLabel} · ${hint}` : finishLabel} data-tour="finish">
         <Icon name="read" size={21} />
@@ -3227,35 +3275,62 @@ ${question}` : question);
           {topPageControls}
           <div className="folio-tools no-drag">
           {lang === "zh" && (
-            <button
-              type="button"
-              className={`btn sm soft no-drag pinyin-mode-btn${pinyinOnly ? " on" : ""}`}
-              aria-pressed={pinyinOnly}
-              onClick={togglePinyinMode}
-              title={t("Basculer entre pinyin et caractères (P)", "Switch between Pinyin and Chinese characters (P)")}
-            >
-              Pinyin
-            </button>
+            <div className="look-anchor no-drag">
+              <button
+                type="button"
+                className={`btn sm soft no-drag pinyin-mode-btn milah-lang-tool-btn${openTool === "lang" || pinyinOnly || chineseBeginner ? " on" : ""}`}
+                data-reader-lang
+                aria-expanded={openTool === "lang"}
+                aria-label={t("Options du mandarin", "Mandarin script options")}
+                onClick={() => toggleTool("lang")}
+                title={t("Écriture chinoise (P bascule pinyin et caractères)", "Mandarin script (P switches Pinyin & Characters)")}
+              >
+                <Icon name="languages" size={14} />
+                <span>{pinyinOnly ? "Pinyin" : chineseBeginner ? t("Débutant", "Study") : "汉字"}</span>
+              </button>
+              <MandarinLanguageMenu open={openTool === "lang"} onClose={closeTool} onModeChange={chooseMandarinMode} />
+            </div>
           )}
           <div className="look-anchor no-drag">
               <button
-                className={`icon-btn look-btn ${lookOpen ? "on" : ""}`}
+                type="button"
+                className={`icon-btn look-btn ${openTool === "appearance" ? "on" : ""}`}
                 data-tour="display"
                 data-reader-display
-                onClick={() => setLookOpen((v) => !v)}
-                aria-expanded={lookOpen}
-                aria-label={t("Page, audio et étude", "Page, playback and study")}
-                title={t("Page, audio et étude", "Page, playback and study")}
+                onClick={() => toggleTool("appearance")}
+                aria-expanded={openTool === "appearance"}
+                aria-label={t("Apparence", "Appearance")}
+                title={t("Apparence", "Appearance")}
               >
                 <span className="aa">
                   A<small>a</small>
                 </span>
               </button>
-              <DisplayMenu review={review} open={lookOpen} onClose={closeLook} lang={lang} media={!!lesson.media_path} onPlaybackHost={setPlaybackHost} />
+              <DisplayMenu open={openTool === "appearance"} onClose={closeTool} lang={lang} />
+          </div>
+          <div className="look-anchor no-drag">
+              <button
+                type="button"
+                className={`icon-btn look-btn ${openTool === "options" ? "on" : ""}`}
+                data-reader-options
+                onClick={() => toggleTool("options")}
+                aria-expanded={openTool === "options"}
+                aria-label={t("Options de lecture", "Reading options")}
+                title={t("Options de lecture", "Reading options")}
+              >
+                <Icon name="sliders" size={16} />
+              </button>
+              <ReaderOptionsMenu open={openTool === "options"} onClose={closeTool} media={!!lesson.media_path} />
           </div>
           <PagePreloadMenu
             key={lesson.id}
+            open={openTool === "ai"}
+            onOpenChange={(next) => setOpenTool(next ? "ai" : null)}
             hasText={!!pageText.trim()}
+            lang={lang}
+            review={review}
+            audioBusy={audioBusy}
+            onAudioHost={setPlaybackHost}
             translationEngine={translationEngine}
             paged={paged}
             translationModel={translationModel}
@@ -3383,6 +3458,7 @@ ${question}` : question);
           onPage={onPlayerPage}
           onCursor={setCursor}
           onSeek={onPlayerSeek}
+          onAudioBusy={setAudioBusy}
           settingsHost={playbackHost}
           pageControls={cinema || !hasBottomPlayer ? undefined : pageControls}
           followPill={hasBottomPlayer ? <AnimatePresence>{showBackToCurrent && followPill}</AnimatePresence> : undefined}

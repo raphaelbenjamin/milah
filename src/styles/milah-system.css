@@ -1398,9 +1398,43 @@
 }
 
 .app.immersive .milah-ai-pop {
-  width: min(340px, calc(100vw - 32px));
-  padding: 12px 14px;
-  gap: 8px;
+  width: min(368px, calc(100vw - 26px));
+  padding: 14px;
+  gap: 10px;
+}
+
+.milah-ai-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: 2px;
+}
+
+.milah-ai-audio-host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--milah-hairline);
+  padding-top: 10px;
+}
+
+.milah-ai-audio-host:empty {
+  display: none;
+}
+
+.milah-ai-audio-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.milah-ai-meta {
+  margin-inline-start: auto;
+  font-size: 11.5px;
+  color: var(--milah-ink-secondary);
 }
 
 .milah-ai-preload-row {
@@ -1413,12 +1447,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-inline-start: 22px;
+  flex-wrap: wrap;
 }
 
 .milah-ai-engine-select {
-  min-width: 0;
-  height: 26px;
+  flex: 1;
+  min-width: 140px;
+  height: 28px;
   padding: 0 8px;
   border-radius: 7px;
   border: 1px solid var(--milah-hairline-strong);
@@ -1432,11 +1467,12 @@
   appearance: none;
   border: 0;
   background: transparent;
-  padding: 2px 6px;
+  padding: 2px 4px;
   border-radius: 6px;
   font-family: var(--milah-font);
   font-size: 12px;
   color: var(--milah-ink-secondary);
+  text-align: start;
   cursor: pointer;
 }
 
@@ -1456,9 +1492,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-inline-start: 22px;
   padding-top: 2px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--milah-ink-secondary);
   cursor: pointer;
 }

@@ -3927,7 +3927,7 @@ pub async fn lesson_resync_pages(
         let mut rows: Vec<TimingRow> = serde_json::from_str(lesson.timings.as_deref().unwrap_or("[]")).map_err(err)?;
         let range = TimingRange::new(&lesson.text, &rows, start, end, offset)
             .ok_or(t("Ces pages n’ont pas de minutage.", "These pages don’t have existing audio timings."))?;
-        if range.clip.1 - range.clip.0 > 602.0 {
+        if range.clip.1 - range.clip.0 > 620.0 {
             return Err(t("Cette sélection dépasse dix minutes. Choisissez moins de pages.", "This selection is longer than ten minutes. Choose fewer pages.").into());
         }
         let preferred = models::find("whisper-turbo").filter(|m| lesson.lang == "zh" && models::installed(&state.data_dir, m));
@@ -3937,8 +3937,8 @@ pub async fn lesson_resync_pages(
         let key = format!("lantern-pages:{id}");
         {
             let mut jobs = state.downloads.lock();
-            if jobs.keys().any(|key| key.starts_with("lantern-pages:")) {
-                return Err(t("Un calage est déjà en cours.", "A page realignment is already running.").into());
+            if jobs.keys().any(|k| k.starts_with("lantern-pages:") || k.starts_with("lantern-resync:")) {
+                return Err(t("Un calage est déjà en cours.", "An audio realignment is already running.").into());
             }
             jobs.insert(key.clone(), cancel.clone());
         }
@@ -3992,36 +3992,62 @@ pub async fn lesson_resync(state: State<'_, AppState>, id: i64, on_event: Channe
     let preferred = models::find("whisper-turbo").filter(|m| lang == "zh" && models::installed(&state.data_dir, m));
     let m = match preferred { Some(model) => model, None => active_model(&state, "asr")? };
     let model_path = models::path_of(&state.data_dir, m);
-    let words = media::transcribe(&model_path, std::path::Path::new(&media), &lang, None, |e| {
-        let _ = on_event.send(e);
-    })
-    .await
-    .map_err(err)?;
-    let words = media::collapse_word_loops(words, &lang);
-    let _ = on_event.send(ImportEvent::Stage { stage: "timing".into() });
-    let fixed = (lang != "zh" && media::longest_run(&text, &lang) > media::RUN_ON_WORDS)
-        .then(|| media::borrow_punctuation(&media::collapse_loops(&text, &lang), &lang, &words))
-        .filter(|f| *f != text);
-    let (timings, found) = media::align_timings(fixed.as_deref().unwrap_or(&text), &lang, &words);
-    if found < if lang == "zh" { 0.55 } else { 0.3 } {
-        return Err(t(
-            "L'audio ne correspond pas assez au texte de la leçon pour recaler la lanterne.",
-            "The audio doesn't match the lesson text closely enough to realign the lantern.",
-        )
-        .into());
-    }
-    match fixed {
-        Some(f) => {
-            let (f, timings) = media::airy(&f, &lang, &timings);
-            db::lesson_set_text(&state.db.lock(), id, &f, &timings).map_err(err)?;
-            Ok(Resynced { timings, timing_v: db::TIMING_PRECISE, text: Some(f) })
+    let cancel = Arc::new(AtomicBool::new(false));
+    let key = format!("lantern-resync:{id}");
+    {
+        let mut jobs = state.downloads.lock();
+        if jobs.keys().any(|k| k.starts_with("lantern-pages:") || k.starts_with("lantern-resync:")) {
+            return Err(t("Un calage est déjà en cours.", "An audio realignment is already running.").into());
         }
-        None => {
-            let timing_v = if lang == "zh" { db::TIMING_CHINESE } else { db::TIMING_PRECISE };
-            db::lesson_set_timings(&state.db.lock(), id, &timings, timing_v).map_err(err)?;
-            Ok(Resynced { timings, timing_v, text: None })
-        }
+        jobs.insert(key.clone(), cancel.clone());
     }
+    let result = async {
+        let words = tokio::select! {
+            res = media::transcribe(&model_path, std::path::Path::new(&media), &lang, None, |e| {
+                let _ = on_event.send(e);
+            }) => res.map_err(err)?,
+            _ = async {
+                while !cancel.load(Ordering::Relaxed) {
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                }
+            } => return Err("annulé".into()),
+        };
+        if cancel.load(Ordering::Relaxed) {
+            return Err("annulé".into());
+        }
+        let words = media::collapse_word_loops(words, &lang);
+        let _ = on_event.send(ImportEvent::Stage { stage: "timing".into() });
+        let fixed = (lang != "zh" && media::longest_run(&text, &lang) > media::RUN_ON_WORDS)
+            .then(|| media::borrow_punctuation(&media::collapse_loops(&text, &lang), &lang, &words))
+            .filter(|f| *f != text);
+        let (timings, found) = media::align_timings(fixed.as_deref().unwrap_or(&text), &lang, &words);
+        if found < if lang == "zh" { 0.55 } else { 0.3 } {
+            return Err(t(
+                "L'audio ne correspond pas assez au texte de la leçon pour recaler la lanterne.",
+                "The audio doesn't match the lesson text closely enough to realign the lantern.",
+            )
+            .into());
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return Err("annulé".into());
+        }
+        let c = state.db.lock();
+        let _ = db::setting_set(&c, &format!("lantern_offset_{id}"), "0");
+        match fixed {
+            Some(f) => {
+                let (f, timings) = media::airy(&f, &lang, &timings);
+                db::lesson_set_text(&c, id, &f, &timings).map_err(err)?;
+                Ok(Resynced { timings, timing_v: db::TIMING_PRECISE, text: Some(f) })
+            }
+            None => {
+                let timing_v = if lang == "zh" { db::TIMING_CHINESE } else { db::TIMING_PRECISE };
+                db::lesson_set_timings(&c, id, &timings, timing_v).map_err(err)?;
+                Ok(Resynced { timings, timing_v, text: None })
+            }
+        }
+    }.await;
+    state.downloads.lock().remove(&key);
+    result
 }
 
 /// Télécharge l'image d'une vidéo déjà transcrite (leçons importées sans vidéo).

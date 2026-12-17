@@ -180,4 +180,10 @@ test("tokenVisibility and shouldAutoReattach drive honest Back-to-current and se
 
   // Playback target advances once word crosses bottom edge.
   assert.equal(playbackScrollTarget({ top: 762, bottom: 794 }, vp, 1000, 5000, false), 1666);
+
+  // Playback target also follows upward if spoken word jumped above viewport (e.g. replay/loop/back-seek).
+  assert.equal(playbackScrollTarget({ top: 20, bottom: 52 }, vp, 1000, 5000, false), 770);
+
+  // Visible word inside viewport does not trigger unnecessary scroll.
+  assert.equal(playbackScrollTarget({ top: 200, bottom: 232 }, vp, 1000, 5000, false), undefined);
 });

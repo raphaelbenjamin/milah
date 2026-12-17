@@ -33,6 +33,7 @@ import {
   Image,
   Info,
   Keyboard,
+  Languages,
   Laptop,
   Layers,
   LayoutGrid,
@@ -64,6 +65,7 @@ import {
   Search,
   Send,
   Settings,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   SplitSquareHorizontal,
@@ -167,6 +169,8 @@ const LUCIDE_MAP = {
   box: Box,
   folder: Folder,
   keyboard: Keyboard,
+  languages: Languages,
+  sliders: SlidersHorizontal,
   disk: HardDrive,
 } satisfies Record<string, LucideIcon>;
 

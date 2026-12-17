@@ -47,6 +47,7 @@ interface Props {
   onPage(p: number): void;
   onCursor(i: number): void;
   onSeek?(): void;
+  onAudioBusy?(busy: boolean): void;
   settingsHost: HTMLDivElement | null;
   pageControls?: ReactNode;
   followPill?: ReactNode;
@@ -179,7 +180,7 @@ export function lastLE(n: number, get: (i: number) => number, x: number): number
   return ans;
 }
 
-export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, onSeek, settingsHost, pageControls, followPill, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
+export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, onSeek, onAudioBusy, settingsHost, pageControls, followPill, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const hasMedia = !!lesson.media_path;
@@ -275,24 +276,31 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     };
   }, [remember]);
 
-  // ---------- recalage de la lanterne (minutage approximatif), ponctuation oubliée ----------
+  // ---------- recalage de la lanterne (Whisper), ponctuation oubliée ----------
   const offsetKey = `lantern_offset_${lesson.id}`;
   const parsedOffset = Number(settings[offsetKey] ?? "0");
   const lanternOffset = Number.isFinite(parsedOffset) ? Math.max(-10, Math.min(10, parsedOffset)) : 0;
-  const [pagesAhead, setPagesAhead] = useState(0);
+  const [alignScope, setAlignScope] = useState<"page" | "next2" | "next5" | "lesson">("page");
   const [pageSync, setPageSync] = useState<{ stage: string; progress?: number; stopping?: boolean } | null>(null);
   const pageSyncActive = useRef(false);
   const pageSyncKey = `lantern-pages:${lesson.id}`;
+  const fullResyncKey = `lantern-resync:${lesson.id}`;
+  const fullResyncActive = useRef(false);
   useEffect(() => () => {
     if (pageSyncActive.current) void api().modelCancel(pageSyncKey).catch(() => {});
-  }, [pageSyncKey]);
+    if (fullResyncActive.current) void api().modelCancel(fullResyncKey).catch(() => {});
+  }, [pageSyncKey, fullResyncKey]);
   const maxAhead = Math.max(0, Math.min(20, pages.length - page - 1));
-  const ahead = Math.min(maxAhead, pagesAhead);
+  const effectiveScope = !isIOS && !!lesson.timings
+    ? (alignScope === "next5" && maxAhead < 3 ? (maxAhead >= 1 ? "next2" : "page")
+      : alignScope === "next2" && maxAhead < 1 ? "page" : alignScope)
+    : "lesson";
+  const ahead = effectiveScope === "next5" ? Math.min(maxAhead, 5) : effectiveScope === "next2" ? Math.min(maxAhead, 2) : 0;
   const endPage = page + ahead;
   const pageSyncStart = tokens[pages[page]?.start]?.s;
   const pageSyncEnd = tokens[(pages[endPage]?.end ?? 0) - 1]?.e;
   const syncPages = async () => {
-    if (pageSyncActive.current || pageSyncStart == null || pageSyncEnd == null) return;
+    if (pageSyncActive.current || fullResyncActive.current || pageSyncStart == null || pageSyncEnd == null) return;
     pageSyncActive.current = true;
     setPageSync({ stage: "decode" });
     const app = useApp.getState();
@@ -304,11 +312,19 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       });
       if (result && app.lessonId === useApp.getState().lessonId) {
         onResynced?.(result);
-        app.toast(t("Pages sélectionnées recalées.", "Selected pages realigned."), "light");
+        app.toast(
+          ahead === 0
+            ? t(`Page ${page + 1} recalée.`, `Page ${page + 1} realigned.`)
+            : t(`Pages ${page + 1}–${endPage + 1} recalées.`, `Pages ${page + 1}–${endPage + 1} realigned.`),
+          "light",
+        );
       }
     } catch (e) {
-      app.toast(errorText(e), "error");
-      if (isNoModel(e)) app.openSettings("ai");
+      const msg = errorText(e);
+      if (msg !== "annulé") {
+        app.toast(msg, "error");
+        if (isNoModel(e)) app.openSettings("ai");
+      }
     } finally {
       pageSyncActive.current = false;
       setPageSync(null);
@@ -321,35 +337,53 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const changeOffset = (value: number) => {
     void setSetting(offsetKey, value.toFixed(1)).catch((error) => useApp.getState().toast(errorText(error), "error"));
   };
-  const [resync, setResync] = useState<number | null>(null);
+  const [resync, setResync] = useState<{ stage: string; progress?: number; stopping?: boolean } | null>(null);
   // transcription d'avant la reprise de la ponctuation : de longs passages sans un point
   // (proposé seulement quand c'est flagrant, et une fois : Whisper n'a peut-être rien à prêter)
   const [punctTried, setPunctTried] = useState(false);
   const runOn = useMemo(() => hasMedia && longestRun(tokens) > RUN_ON_WORDS * 2, [hasMedia, tokens]);
   const punctuate = lesson.lang !== "zh" && runOn && !punctTried;
-  const canResync = hasMedia && (punctuate || ((isIOS || !lesson.timings) && lesson.timing_v < (lesson.lang === "zh" ? 3 : 2)));
   const recaler = async () => {
-    setResync(0);
+    if (fullResyncActive.current || pageSyncActive.current) return;
+    fullResyncActive.current = true;
+    setResync({ stage: "decode" });
     try {
-      const r = await api().lessonResync(lesson.id, (e) => e.type === "progress" && setResync(e.value));
+      const r = await api().lessonResync(lesson.id, (e) => {
+        setResync((s) => s?.stopping ? s : e.type === "stage"
+          ? { stage: e.stage, progress: e.stage === "transcribe" ? 0 : undefined }
+          : { stage: "transcribe", progress: e.value });
+      });
       onResynced?.(r);
-      if (lesson.lang === "zh" && lanternOffset) changeOffset(0);
+      if (lanternOffset) changeOffset(0);
       setPunctTried(true);
       useApp
         .getState()
         .toast(
           r.text
             ? t("Le texte a retrouvé ses points et ses phrases, et la lanterne suit la voix", "The text has its full stops and sentences back, and the lantern follows the voice")
-            : t("Minutage de la lanterne mis à jour.", "Lantern timings updated."),
+            : t("Minutage de la lanterne mis à jour pour toute la leçon.", "Lantern timings updated for the whole lesson."),
           "light",
         );
     } catch (e) {
-      useApp.getState().toast(errorText(e), "error");
-      if (isNoModel(e)) useApp.getState().openSettings("ai");
+      const msg = errorText(e);
+      if (msg !== "annulé") {
+        useApp.getState().toast(msg, "error");
+        if (isNoModel(e)) useApp.getState().openSettings("ai");
+      }
     } finally {
+      fullResyncActive.current = false;
       setResync(null);
     }
   };
+  const stopFullResync = () => {
+    setResync((job) => job && { ...job, stopping: true });
+    void api().modelCancel(fullResyncKey).catch((error) => useApp.getState().toast(errorText(error), "error"));
+  };
+  const alignBusy = !!pageSync || !!resync;
+  useEffect(() => {
+    onAudioBusy?.(alignBusy);
+    return () => onAudioBusy?.(false);
+  }, [alignBusy, onAudioBusy]);
 
   const rateKey = hasMedia ? "media_rate" : "tts_rate";
   const rates = playbackRates(hasMedia);
@@ -680,7 +714,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       if (m.paused) {
         const cur = cursorRef.current;
         const r = pages[pageRef.current];
-        const isPaged = useApp.getState().settings.reader_flow !== "scroll";
+        const isPaged = useApp.getState().settings.reader_layout !== "scroll";
         // Never seek before play on rapid toggles or in scroll mode — keeps Spacebar latency instant like YouTube.
         if (isPaged && timing && r && !resumesAway(cur) && pausedOn.current !== r.start && (cur < r.start || cur >= r.end)) {
           seekToToken(r.start);
@@ -750,6 +784,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
           return false;
         }
         if (!master() || end <= start) return false;
+        onSeek?.();
         seekTo(start);
         shadowLoopRef.current = { start, end };
         setShadowLooping(true);
@@ -787,6 +822,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         resumeRef.current = -1;
       },
       restart() {
+        onSeek?.();
         if (hasMedia) {
           seekTo(0);
           playMedia();
@@ -990,68 +1026,100 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         </div>
       )}
       {settingsHost && createPortal(<>
-        {hasMedia && !!timing?.raw.length && (
-          <details className="reader-timing">
-            <summary>{t("Minutage de la lanterne", "Lantern timing")}</summary>
-            <div className="lantern-timing-panel">
-                {!isIOS && <div className="lantern-page-sync">
-                  <label htmlFor={`lantern-pages-${lesson.id}`}>{t("Pages d’avance", "Pages ahead")}</label>
-                  <input id={`lantern-pages-${lesson.id}`} className="input" type="number" min={0} max={maxAhead} step={1}
-                    disabled={!!pageSync} value={ahead}
-                    onChange={(e) => setPagesAhead(Math.max(0, Math.min(maxAhead, Math.trunc(e.currentTarget.valueAsNumber || 0))))} />
-                  <small className="muted">{t("0 = cette page ; 1 = cette page et la suivante.", "0 = this page. 1 = this page and the next.")}</small>
-                  <button type="button" className="btn sm soft"
-                    disabled={!!pageSync || resync !== null || pageSyncStart == null || pageSyncEnd == null}
-                    onClick={() => void syncPages()}>
-                    {ahead === 0 ? t("Recaler cette page", "Realign this page")
-                      : t(`Recaler les pages ${page + 1}–${endPage + 1}`, `Realign pages ${page + 1}–${endPage + 1}`)}
-                  </button>
-                </div>}
-                <label htmlFor={`lantern-offset-${lesson.id}`}>{t("Minutage de la lanterne", "Lantern timing")}</label>
-                <output className="num">{lanternOffset > 0 ? "+" : ""}{lanternOffset.toFixed(1)} s</output>
-                <input id={`lantern-offset-${lesson.id}`} className="range" type="range" min="-10" max="10" step="0.1"
-                  value={lanternOffset} onChange={(e) => changeOffset(e.currentTarget.valueAsNumber)} />
-                <div className="lantern-timing-actions">
-                  <button type="button" className="btn sm soft" disabled={lanternOffset <= -10} onClick={() => changeOffset(lanternOffset - 0.1)}>{t("−0,1 s · Avancer", "−0.1 s · Earlier")}</button>
-                  <button type="button" className="btn sm ghost" onClick={() => changeOffset(0)}>{t("Réinitialiser", "Reset")}</button>
-                  <button type="button" className="btn sm soft" disabled={lanternOffset >= 10} onClick={() => changeOffset(lanternOffset + 0.1)}>{t("+0,1 s · Retarder", "+0.1 s · Later")}</button>
-                </div>
+        {hasMedia && (
+          <div className="milah-ai-audio-block">
+            <div className="milah-ai-engine-row">
+              <span className="page-ai-label"><Icon name="wave" size={15} /> {t("Alignement audio (Whisper)", "Audio alignment (Whisper)")}</span>
+              {pages.length > 1 && <span className="milah-ai-meta num">{t(`Page ${page + 1}/${pages.length}`, `Page ${page + 1}/${pages.length}`)}</span>}
             </div>
-          </details>
-        )}
-        {pageSync && <span className="player-resync busy num" role="status">
-          <span className="dot busy" />
-          {pageSync.stopping ? t("Arrêt…", "Stopping…")
-            : pageSync.progress != null ? t(`Calage ${Math.round(pageSync.progress)} %`, `Aligning ${Math.round(pageSync.progress)}%`)
-            : pageSync.stage === "model" ? t("Chargement de Whisper…", "Loading Whisper…")
-            : pageSync.stage === "timing" ? t("Mise à jour des minutages…", "Updating timings…")
-            : t("Lecture de l’extrait audio…", "Reading audio section…")}
-          <button type="button" className="btn sm ghost" disabled={pageSync.stopping} onClick={stopPageSync}>{t("Annuler", "Cancel")}</button>
-        </span>}
-        {canResync &&
-          (resync === null ? (
-            punctuate ? (
-              <button className="btn sm soft player-resync" onClick={recaler} disabled={!!pageSync} aria-label={t("Ponctuer le texte", "Add punctuation")}
-                title={t(
-                  "La transcription a oublié la ponctuation sur de longs passages. Milah réécoute l'audio et remet les points, les virgules et les majuscules entendus. Les mots ne changent pas.",
-                  "The transcription left out punctuation in long passages. Milah listens to the audio again and puts back the full stops, commas and capitals it hears. The words don't change.",
-                )}
-              >
-                <Icon name="sparkle" size={14} /> <span className="resync-label">{t("Ponctuer le texte", "Add punctuation")}</span>
-              </button>
+            {pageSync || resync ? (
+              <div className="milah-ai-engine-row">
+                <span className="player-resync busy num" role="status">
+                  <span className="dot busy" />
+                  {(pageSync ?? resync)!.stopping
+                    ? t("Arrêt…", "Stopping…")
+                    : (pageSync ?? resync)!.progress != null
+                      ? t(`Calage ${Math.round((pageSync ?? resync)!.progress!)} %`, `Aligning ${Math.round((pageSync ?? resync)!.progress!)}%`)
+                      : (pageSync ?? resync)!.stage === "model"
+                        ? t("Chargement de Whisper…", "Loading Whisper…")
+                        : (pageSync ?? resync)!.stage === "timing"
+                          ? t("Mise à jour des minutages…", "Updating timings…")
+                          : t("Lecture de l’audio…", "Reading audio…")}
+                </span>
+                <button
+                  type="button"
+                  className="btn sm soft"
+                  disabled={(pageSync ?? resync)!.stopping}
+                  onClick={pageSync ? stopPageSync : stopFullResync}
+                >
+                  {t("Annuler", "Cancel")}
+                </button>
+              </div>
             ) : (
-              <button className="btn sm soft player-resync" onClick={recaler} aria-label={t("Recaler la lanterne", "Realign the lantern")}
-                title={t("Réécoute l'audio pour caler la lanterne sur chaque mot. Le texte ne change pas.", "Listens to the audio again to align the lantern on every word. The text doesn't change.")}
-              >
-                <Icon name="sparkle" size={14} /> <span className="resync-label">{t("Recaler la lanterne", "Realign the lantern")}</span>
-              </button>
-            )
-          ) : (
-            <span className="player-resync busy num" role="status">
-              <span className="dot busy" /> {resync <= 0 ? t("Préparation de l’audio…", "Preparing audio…") : punctuate ? t(`Ponctuation ${Math.round(resync)} %`, `Punctuating ${Math.round(resync)}%`) : t(`Calage ${Math.round(resync)} %`, `Aligning ${Math.round(resync)}%`)}
-            </span>
-          ))}
-        {(!hasMedia || lesson.media_path?.includes(".voice.")) && naturalVoiceSpeaks(lesson.lang) && <MakeAudio lesson={lesson} again={hasMedia} onVoiced={onVoiced} />}
+              <div className="milah-ai-engine-row">
+                <select
+                  className="milah-ai-engine-select"
+                  aria-label={t("Portée de l’alignement Whisper", "Whisper alignment scope")}
+                  value={effectiveScope}
+                  onChange={(e) => setAlignScope(e.target.value as "page" | "next2" | "next5" | "lesson")}
+                >
+                  {!isIOS && !!timing?.raw.length && (
+                    <option value="page">{t(`Cette page (p. ${page + 1})`, `This page (Page ${page + 1})`)}</option>
+                  )}
+                  {!isIOS && !!timing?.raw.length && maxAhead >= 1 && (
+                    <option value="next2">
+                      {t(`Pages ${page + 1}–${Math.min(pages.length, page + 3)}`, `Pages ${page + 1}–${Math.min(pages.length, page + 3)}`)}
+                    </option>
+                  )}
+                  {!isIOS && !!timing?.raw.length && maxAhead >= 3 && (
+                    <option value="next5">
+                      {t(`Pages ${page + 1}–${Math.min(pages.length, page + 6)}`, `Pages ${page + 1}–${Math.min(pages.length, page + 6)}`)}
+                    </option>
+                  )}
+                  <option value="lesson">{t("Toute la leçon", "Whole lesson")}</option>
+                </select>
+                <button
+                  type="button"
+                  className="btn sm soft"
+                  disabled={effectiveScope !== "lesson" && (pageSyncStart == null || pageSyncEnd == null)}
+                  onClick={() => void (effectiveScope === "lesson" ? recaler() : syncPages())}
+                >
+                  {t("Recaler", "Realign")}
+                </button>
+              </div>
+            )}
+            {punctuate && !alignBusy && (
+              <div className="milah-ai-engine-row">
+                <button
+                  type="button"
+                  className="btn sm soft"
+                  onClick={() => void recaler()}
+                  title={t(
+                    "Remet la ponctuation et les majuscules entendues dans l’audio sans changer les mots.",
+                    "Restores full stops, commas, and capitals heard in the audio without changing the words.",
+                  )}
+                >
+                  <Icon name="sparkle" size={14} /> {t("Ponctuer le texte", "Add punctuation")}
+                </button>
+              </div>
+            )}
+            {Math.abs(lanternOffset) >= 0.05 && (
+              <div className="milah-ai-engine-row">
+                <button type="button" className="milah-ai-model-btn" onClick={() => changeOffset(0)}>
+                  {t(
+                    `Réinitialiser le décalage (${lanternOffset > 0 ? "+" : ""}${lanternOffset.toFixed(1)} s)`,
+                    `Reset saved timing offset (${lanternOffset > 0 ? "+" : ""}${lanternOffset.toFixed(1)} s)`,
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {(!hasMedia || lesson.media_path?.includes(".voice.")) && naturalVoiceSpeaks(lesson.lang) && (
+          <div className="milah-ai-audio-block">
+            <MakeAudio lesson={lesson} again={hasMedia} onVoiced={onVoiced} />
+          </div>
+        )}
         {canSpeak && <span className="player-label">{voiceName ? t(`Voix : ${voiceName}`, `Voice: ${voiceName}`) : t("Voix du système", "System voice")}</span>}
       </>, settingsHost)}
     </>

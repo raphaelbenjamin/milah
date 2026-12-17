@@ -17,7 +17,7 @@ export function scrollReadEnd(scroller: HTMLElement, source: HTMLElement, tokenC
   return word === undefined ? 0 : word + 1;
 }
 
-/** Advance a screen at a time once the next spoken word falls below the visible text. */
+/** Advance a screen at a time once the spoken word leaves the visible text (below or above). */
 export function playbackScrollTarget(
   word: { top: number; bottom: number },
   viewport: { top: number; bottom: number; height: number },
@@ -25,9 +25,9 @@ export function playbackScrollTarget(
   maxScroll: number,
   requested: boolean,
 ): number | undefined {
-  if (!requested && word.bottom <= viewport.bottom + 1) return;
-  // Leave a little breathing room above the new line. The explicit return still centers it.
-  const inset = requested ? viewport.height * 0.35 : 16;
+  if (!requested && word.top >= viewport.top - 1 && word.bottom <= viewport.bottom + 1) return;
+  // Leave breathing room above the new line; explicit returns center comfortably; upward follow leaves room above.
+  const inset = requested ? viewport.height * 0.35 : word.top < viewport.top - 1 ? viewport.height * 0.25 : 16;
   const target = Math.max(0, Math.min(maxScroll, scrollTop + word.top - viewport.top - inset));
   if (Math.abs(target - scrollTop) > 2) return target;
 }

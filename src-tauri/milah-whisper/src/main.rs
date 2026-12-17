@@ -49,8 +49,8 @@ fn emit(v: serde_json::Value) {
 }
 
 /// Décode n'importe quel fichier audio ou vidéo (MP3, AAC/M4A, MP4, WAV, FLAC, OGG…)
-/// en échantillons mono f32.
-fn decode(path: &Path, clip: Option<(f64, f64)>) -> Result<(Vec<f32>, u32)> {
+/// en échantillons mono f32, avec l'instant réel du premier échantillon conservé.
+fn decode(path: &Path, clip: Option<(f64, f64)>) -> Result<(Vec<f32>, u32, Option<f64>)> {
     let file = File::open(path).with_context(|| format!("impossible d'ouvrir {}", path.display()))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -85,6 +85,7 @@ fn decode(path: &Path, clip: Option<(f64, f64)>) -> Result<(Vec<f32>, u32)> {
     }
 
     let mut mono: Vec<f32> = Vec::new();
+    let mut actual_start: Option<f64> = None;
     let mut buf: Option<SampleBuffer<f32>> = None;
     loop {
         let packet = match format.next_packet() {
@@ -115,14 +116,17 @@ fn decode(path: &Path, clip: Option<(f64, f64)>) -> Result<(Vec<f32>, u32)> {
                 let b = buf.as_mut().unwrap();
                 b.copy_interleaved_ref(decoded);
                 let samples = b.samples();
-                let (start, end) = if let Some((from, to)) = clip {
+                let (start_frame, end_frame) = if let Some((from, to)) = clip {
                     let frames = samples.len() / ch;
                     let frame_at = |time: f64| (((time - at) * spec.rate as f64).round().max(0.0) as usize).min(frames);
-                    (frame_at(from) * ch, frame_at(to) * ch)
+                    (frame_at(from), frame_at(to))
                 } else {
-                    (0, samples.len())
+                    (0, samples.len() / ch)
                 };
-                for frame in samples[start..end].chunks_exact(ch) {
+                if end_frame > start_frame && actual_start.is_none() && clip.is_some() {
+                    actual_start = Some(at + start_frame as f64 / spec.rate as f64);
+                }
+                for frame in samples[start_frame * ch..end_frame * ch].chunks_exact(ch) {
                     mono.push(frame.iter().sum::<f32>() / ch as f32);
                 }
             }
@@ -130,7 +134,7 @@ fn decode(path: &Path, clip: Option<(f64, f64)>) -> Result<(Vec<f32>, u32)> {
             Err(e) => return Err(anyhow!("décodage impossible : {e}")),
         }
     }
-    Ok((mono, rate))
+    Ok((mono, rate, actual_start))
 }
 
 /// Fils de calcul (8 au plus). Sous Windows, un par cœur physique :
@@ -225,11 +229,11 @@ fn run() -> Result<()> {
         let parse = |i| args.get(i).and_then(|v: &String| v.parse::<f64>().ok())
             .filter(|v| v.is_finite()).ok_or_else(|| anyhow!("Invalid audio clip range"));
         let (start, end) = (parse(i + 1)?, parse(i + 2)?);
-        anyhow::ensure!(start >= 0.0 && end > start && end - start <= 602.0, "Invalid audio clip range");
+        anyhow::ensure!(start >= 0.0 && end > start && end - start <= 620.0, "Invalid audio clip range");
         Some((start, end))
     } else { None };
     emit(serde_json::json!({"type":"stage","stage":"decode"}));
-    let (raw, rate) = decode(media, clip)?;
+    let (raw, rate, actual_start) = decode(media, clip)?;
     if raw.is_empty() {
         return Err(anyhow!("le fichier ne contient pas de son exploitable"));
     }
@@ -302,9 +306,10 @@ fn run() -> Result<()> {
         refine(&mut words, &envelope, duration);
     }
     if let Some((start, _)) = clip {
+        let base = actual_start.unwrap_or(start);
         for word in &mut words {
-            word.t0 += start;
-            word.t1 += start;
+            word.t0 += base;
+            word.t1 += base;
         }
     }
     emit(serde_json::json!({"type":"done","duration":duration,"words":words}));
