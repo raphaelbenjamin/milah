@@ -714,5 +714,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Fixed Reader blank-screen hook-order crash on lesson open by moving scrollPageStarts useMemo above the loading early returns in src/views/reader/Reader.tsx, plus permanent static hook-order guard in scripts/reader-popovers.test.mjs. 36/36 JS tests passed, tsc -b/vite build clean, strict deep ad hoc codesign and 6/6 embedded production assets verified from eb0c7b5."
+  },
+  {
+    "revision": "00106726cf5b37cd09439a9e54a89c93bef0d636",
+    "sha256": "43a863311cc6f407b6715f019a03105f464a0752ceaa55ddac25863cef1021d1",
+    "executableModifiedAt": "2026-12-17T11:11:59.882Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-oNOhcHoz.js",
+      "Reader-CdkTyxsN.js",
+      "Settings-CQzWC8pL.js",
+      "index-Dj3r7VsH.js",
+      "index-Ft48UGUx.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Milah 2.0.60 macOS native Reader audio. Offline 1× render of eight short bursts verified 65,616 consecutive samples and silent pauses. 13 JS tests passed. Strict deep ad hoc signature, 6/6 production assets and native transport symbols checked. Live output latency unmeasured."
   }
 ]
