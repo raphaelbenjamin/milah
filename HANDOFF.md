@@ -1,5 +1,9 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Mandarin word boundaries and Study tables
+- Mandarin lookup and batch/repair prompts share concise lexical and grammar guidance. Mandarin-only cache version changed. Added classifier and verb-complement splits, contextual length contrast, neutral classifier and erhua readings. Syllable dots now opt-in.
+- Initial boundary fixture failed on 这家 / 一个 / 一张 / 剪短 and pronunciation fixture caught 相反. After fixes, `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- chinese word_preload media::tests` → `22 passed; 0 failed; 5 ignored`, `node --test scripts/pinyin.test.mjs` → `8 pass, 0 fail`. Table integration pending. Package still 272c8f3.
+
 ## Instant audio play/pause, Virtuoso scroll anchoring & unified 150-word Tutor
 Implementation `272c8f3` (based on `40a6e07`).
 - **Zero-latency Spacebar play/pause (`src/views/reader/Player.tsx`):** Removed the `seekTo(m.currentTime - RESUME_REWIND)` call right before `m.play()` (which flushed WebKit/AVFoundation's audio decode ring buffer on every toggle) and restricted page-turn resume seeks to paged mode. When `reader_resume_rewind` is enabled and playback ran `>= 400 ms`, `pauseMedia` now pre-rewinds quietly after `180 ms` while paused (cancelled on quick resume) so AVFoundation pre-primes the buffer in the background and rapid Spacebar spamming never seeks.

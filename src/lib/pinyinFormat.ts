@@ -42,7 +42,7 @@ const TRAIL_SPACE_RE = /[.,!?:;”’)\]…\d]$/;
 
 export function spellSyllables(parts: string[], syllableDots = false): string {
   if (!parts.length) return "";
-  if (syllableDots) return parts.join("·");
+  if (syllableDots) return parts.map((part, i) => i && part !== "r" ? "·" + part : part).join("");
   return parts
     .map((part, i) => (i && /^[aoe]/i.test(part.normalize("NFD")) ? "’" + part : part))
     .join("");

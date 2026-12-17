@@ -211,7 +211,7 @@ export function Reader() {
     lessonPromotedKnown.current.clear();
   }, [lessonId]);
   const pinyinOnly = data?.lesson.lang === "zh" && settings.chinese_pinyin_only === "1";
-  const pinyinSyllableDots = pinyinOnly && settings.chinese_pinyin_syllables !== "0";
+  const pinyinSyllableDots = pinyinOnly && settings.chinese_pinyin_syllables === "1";
   const annotationSpacing = pinyinOnly || readerAnnotationSpacing(settings);
   const inline = useInlineTranslations(inlineEnabled, lessonId);
   const look = readerLook(settings, data?.lesson.lang ?? settings.lang);

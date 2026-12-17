@@ -165,6 +165,18 @@ pub fn tokenize(text: &str, lang: &str) -> Vec<Token> {
         *pos += len16;
     };
     for piece in pieces(text, lang) {
+        // Jieba joins some productive classifier pairs and verb complements.
+        // Keep lexical units like 这个, 有人, 一点儿 and 理发师 intact.
+        if lang == "zh" && matches!(piece,
+            "这家" | "這家" | "那家" | "一家" | "一个" | "一個" | "一张" | "一張" |
+            "这张" | "這張" | "那张" | "那張" | "一位" | "一只" | "一隻" | "一条" | "一條" |
+            "剪短" | "放低" | "拉长" | "拉長"
+        ) {
+            let (left, right) = piece.split_at(piece.chars().next().unwrap().len_utf8());
+            push(left, &mut out, &mut utf16_pos);
+            push(right, &mut out, &mut utf16_pos);
+            continue;
+        }
         if splits_elision(lang) && is_learnable(piece) {
             if let Some(idx) = piece.find(|c| c == '\'' || c == '’') {
                 let (head, rest) = piece.split_at(idx);
@@ -215,6 +227,31 @@ mod tests {
         assert_eq!(sentences(&j).len(), 2);
         let z = tokenize("我们是学生！你呢？", "zh");
         assert_eq!(sentences(&z).len(), 2);
+    }
+
+    #[test]
+    fn chinese_study_boundaries() {
+        let cases = [
+            ("这家店的价格比较低", "这 家 店 的 价格 比较 低"),
+            ("也有人说", "也 有人 说"),
+            ("请把声音放低一点儿", "请 把 声音 放 低 一点儿"),
+            ("形容人的身高一般说", "形容 人 的 身高 一般 说"),
+            ("这个人很低", "这个 人 很 低"),
+            ("但说一个人的声音低", "但 说 一 个 人 的 声音 低"),
+            ("或者一张桌子很低", "或者 一 张 桌子 很 低"),
+            ("是可以的", "是 可以 的"),
+            ("短和长相反", "短 和 长 相反"),
+            ("我想把头发剪短一点儿", "我 想 把 头发 剪 短 一点儿"),
+            ("理发师问", "理发师 问"),
+            ("这么短可以吗", "这么 短 可以 吗"),
+        ];
+        let actual: Vec<_> = cases.iter().map(|(s, _)| word_keys(s, "zh").join(" ")).collect();
+        assert_eq!(actual, cases.map(|(_, expected)| expected));
+        let source = "🌿这家店，一个人把头发剪短。";
+        let utf16: Vec<_> = source.encode_utf16().collect();
+        for token in tokenize(source, "zh") {
+            assert_eq!(String::from_utf16(&utf16[token.s..token.e]).unwrap(), token.t);
+        }
     }
 
     #[test]

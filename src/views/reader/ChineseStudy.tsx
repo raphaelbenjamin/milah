@@ -98,7 +98,7 @@ export function PinyinOptions({ review }: { review?: PinyinReview }) {
   const settings = useApp(s => s.settings);
   const setSetting = useApp(s => s.setSetting);
   const on = settings.chinese_pinyin_only === "1";
-  const syllableDots = settings.chinese_pinyin_syllables !== "0";
+  const syllableDots = settings.chinese_pinyin_syllables === "1";
   const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
   const uncertain = useMemo(() => review?.readings.filter(r => r?.uncertain).length ?? 0, [review?.readings, review?.version]);
   const corrections = useMemo(() => review?.readings.filter(r => r?.correction).length ?? 0, [review?.readings, review?.version]);
@@ -178,7 +178,7 @@ export function MandarinReaderStudy({ review }: { review: PinyinReview }) {
     : settings.chinese_beginner === "1"
       ? "study"
       : "hanzi";
-  const syllableDots = settings.chinese_pinyin_syllables !== "0";
+  const syllableDots = settings.chinese_pinyin_syllables === "1";
   const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
   const uncertain = useMemo(() => review.readings.filter((r) => r?.uncertain).length, [review.readings, review.version]);
   const corrections = useMemo(() => review.readings.filter((r) => r?.correction).length, [review.readings, review.version]);

@@ -155,7 +155,7 @@ export const LOOK_DEFAULTS: Record<string, string> = {
   word_style: "line",
   blur_known_words: "0",
   chinese_pinyin_only: "0",
-  chinese_pinyin_syllables: "1",
+  chinese_pinyin_syllables: "0",
   chinese_pinyin: "1",
   chinese_gloss: "1",
   chunk_mode: "0",

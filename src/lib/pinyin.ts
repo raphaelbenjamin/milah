@@ -24,6 +24,7 @@ export {
 addTraditionalDict(traditional);
 addDict(modern);
 customPinyin({
+  相反: "xiāng fǎn",
   还钱: "huán qián",
   还债: "huán zhài",
   还书: "huán shū",
@@ -117,6 +118,13 @@ function computeBlock(tokens: Token[], blockStart: number, blockEnd: number, tar
       const refined = contextualDe(tokens, i);
       if (refined) syllables[0] = refined;
     }
+    // A length contrast disambiguates 长 even when the phrase dictionary prefers zhǎng.
+    if (/^[长長]$/.test(t) && (
+      (tokens[i - 2]?.t === "短" && /^(和|与|與|或|跟)$/.test(tokens[i - 1]?.t)) ||
+      (tokens[i + 2]?.t === "短" && /^(和|与|與|或|跟)$/.test(tokens[i + 1]?.t))
+    )) syllables[0] = "cháng";
+    if (/^(一点|一點|一会|一會|哪|这|這|那)[儿兒]$/.test(t)) syllables[syllables.length - 1] = "r";
+    if (/^[个個]$/.test(t) && tokens[i - 1]?.t === "一") syllables[0] = "ge";
     const joined = spellSyllables(syllables, false);
     out[i - targetStart] = { text: joined, syllables };
     if (targetByIndex) {

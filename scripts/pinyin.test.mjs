@@ -140,3 +140,12 @@ test("lantern-translate skips Known/Ignored words and Z cycles New -> Learning -
   ], 6);
   assert.deepEqual(overlaps, [10]);
 });
+
+test("length contrasts, classifiers and erhua keep word boundaries in both reading paths", () => {
+  const input = tokens("短 和 长 相反 。 一 个 人 一 张 桌子 。 剪 短 一点儿 。 女儿 长 大 了 。");
+  for (const readings of [prepare(input).readings, prepareRange(input, 0, input.length)]) {
+    assert.equal(readings.map(r => r.text).join(" "),
+      "duǎn hé cháng xiāngfǎn 。 yí ge rén yì zhāng zhuōzi 。 jiǎn duǎn yìdiǎnr 。 nǚ’ér zhǎng dà le 。");
+    assert.equal(buildPinyinTokens(input, readings, true)[14].t, "yì·diǎnr");
+  }
+});
