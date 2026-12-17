@@ -729,5 +729,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Milah 2.0.60 macOS native Reader audio. Offline 1× render of eight short bursts verified 65,616 consecutive samples and silent pauses. 13 JS tests passed. Strict deep ad hoc signature, 6/6 production assets and native transport symbols checked. Live output latency unmeasured."
+  },
+  {
+    "revision": "4e756969fd6339feb385d05678f5d147cd66e323",
+    "sha256": "cfa0c1774a76113532c0d78247a7ad0f60cfbdab518b5630db9a5ec0a654d466",
+    "executableModifiedAt": "2026-12-17T11:23:55.206Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-CisskVl9.js",
+      "Reader-CGUxC96r.js",
+      "Settings-DJVt-ztS.js",
+      "index-DUn9wqjI.js",
+      "index-Ft48UGUx.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Milah 2.0.60 Reader pause snapshot and tighter pinyin lantern. 21 JS tests passed, mocked pause and font metrics verified. Deep strict ad hoc signature and 6/6 production assets checked. Native visual review pending."
   }
 ]
