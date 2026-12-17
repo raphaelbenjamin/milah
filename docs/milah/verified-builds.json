@@ -624,5 +624,20 @@
       "pinyin.worker-Dx_J7nwL.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Mandarin sentence tables, grammar-aware word glosses, revised segmentation, pinyin and timing interpolation. 24 JS tests passed, 23 Rust passed with 5 ignored, four synthetic SSR combinations passed. Strict deep ad hoc signature and 6/6 embedded production asset names verified. No live model or native UI tests."
+  },
+  {
+    "revision": "53e88e42c91cb5e28ce13b0c984a8abd7af4a41f",
+    "sha256": "f1b87bc08d175f8115fe9eeec4ca24f47ef03f4c9897ec686621359f673c0713",
+    "executableModifiedAt": "2026-12-17T06:15:20.750Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-DT3ReM8k.js",
+      "Reader-DdS2Rts0.js",
+      "Settings-DgoUuz05.js",
+      "index-CPL_iAvg.js",
+      "index-DMiH5awh.css",
+      "pinyin.worker-Dx_J7nwL.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Unified Tutor, inspected word encounters, colored text and optional Known Hanzi. 27 JS tests and 14 Rust tests passed. Strict deep ad hoc signature and 6/6 embedded production asset names verified. No live AI or native visual tests."
   }
 ]
