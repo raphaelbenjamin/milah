@@ -804,5 +804,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Canonical continuous Reader build. Strict deep signature and 6/6 embedded production asset names verified. 62 Node tests passed. Offscreen WebKit checked 10 playback positions across 4 pages. Physical F8, trackpad and live audio review pending."
+  },
+  {
+    "revision": "6effc55f1b68ba1cba9330e62c8ed81b4c652d79",
+    "sha256": "49f72e9412dd4a2cc3838ffc16c9fe491c7ebac9ad84a2ff8d89fb22c93760b2",
+    "executableModifiedAt": "2026-12-17T16:35:12.827Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-Ox4_WvJT.js",
+      "Reader-B2Ytsu_Z.js",
+      "Settings-NZGpvnJu.js",
+      "index-BNPltIsT.css",
+      "index-DKmCtBgC.js",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Canonical Milah.app (112.36 MiB) with ElevenReader-matched Reader overhaul between the header and Milah's existing bottom player bar: pure-black reference dark canvas, Inter 14px / 1.8 line-height (25.2px) & 1.35em paragraph rhythm, 550px centered prose independent of collapsible Contents sidebar, 56px header with prose-aligned title, Customize Preferences drawer and overflow menu (Find in text, Bookmarks, Rename, Complete, Delete, Simplify, Chat, Timeline, Panel toggle), two smooth lamp modes (Read-along word-by-word contrast sweep with instant detach restore, and crisp ElevenReader Highlight gold spring lamp #6a591c + charcoal active paragraph #3e3e3e, plus Underline), and calibrated cubic-bezier(0.28, 0.06, 0.11, 1.0) rAF scroll engine (85% trigger -> 16.5% line-center landing, instant zero-fight user takeover, centered white Back-to-current pill). Verified 62/62 Node Reader tests, native WKWebView probe (10 positions + Highlight lamp + Read-along detach/return), strict deep ad hoc signature, and 6/6 embedded production assets. Reopened in background on default profile (PID 83644)."
   }
 ]
