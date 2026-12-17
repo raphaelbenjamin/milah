@@ -834,5 +834,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Canonical Milah.app (112.34 MiB) restoring Milah's clean original Reader top bar and Aa Appearance popover (removing the unwanted Chapters sidebar and overflow/header chrome), keeping the between-the-bars ElevenReader scrolling/Back-to-current engine and both smooth lamp modes (Read-along now preserves distinct dimmed blue New and warm-gold Learning colors/marks ahead of the playhead vs dim gray Known words, plus ElevenReader Highlight gold spring lamp #6a591c + Underline), moving Copy page text into Reader Options, and removing Copy page text and redundant Preload whole lesson from the Word panel footer. Verified 62/62 Node Reader tests, native WKWebView probe, strict deep ad hoc signature, and 6/6 embedded production assets. Reopened in background on default profile (PID 89103)."
+  },
+  {
+    "revision": "2cb72f45e6b0886d8530c6df0f579f056f2dfa05",
+    "sha256": "b44b180671d58f3a78d336a635477315e82579fe7d275cc897ac3d60440c6ba4",
+    "executableModifiedAt": "2026-12-17T17:43:09.355Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-D2BI5CNd.js",
+      "Reader-C-3YGgzJ.js",
+      "Settings-CR0Tr73S.js",
+      "index-BX7JajDj.css",
+      "index-CijxCOsm.js",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Canonical Milah.app (112.30 MiB) matching ElevenLabs Reader's compact typography and layout: simplified Reader themes strictly to 4 (Auto, Light #ffffff, Dark #000000, Paper #f6f1e6) with legacy ID migration; tuned defaults to Inter 17px, Comfortable 1.85 line-height (Compact 1.52, Airy 2.2), Normal 680px width, 0.88em paragraph spacing, and tighter horizontal padding; shrunk under-word translations to crisp single-line ~10px sub-glosses and replaced the flat 2.85 line-height override with distinct annotation-aware tiers (Compact 1.85 / Comfortable 2.05 / Airy 2.35 at 17px, preserving Hebrew >= 1.8 and Mandarin Pinyin-only 2.65); and updated media::airy() to group imported transcripts/captions into compact ~65–95 word multi-sentence paragraphs (breaking naturally on >= 1.4s pauses after >= 28 words while preserving UTF-16 word timings). Verified npm run build, 62/62 Node Reader tests, 16/16 Rust media & captions tests, native WKWebView probe, strict deep ad hoc signature, and 6/6 embedded production assets. Reopened in background on default profile (PID 91111)."
   }
 ]
