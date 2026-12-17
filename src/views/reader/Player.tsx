@@ -46,6 +46,7 @@ interface Props {
   page: number;
   onPage(p: number): void;
   onCursor(i: number): void;
+  onSeek?(): void;
   settingsHost: HTMLDivElement | null;
   pageControls?: ReactNode;
   followPill?: ReactNode;
@@ -178,7 +179,7 @@ export function lastLE(n: number, get: (i: number) => number, x: number): number
   return ans;
 }
 
-export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, settingsHost, pageControls, followPill, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
+export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, onSeek, settingsHost, pageControls, followPill, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const hasMedia = !!lesson.media_path;
@@ -738,6 +739,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       phraseTime: (a, b, full) => timing ? phraseTiming(timing.raw, tokens, a, b, lanternOffset, full) : null,
       replayPhrase(start, end) {
         if (!master() || end <= start) return;
+        onSeek?.();
         seekTo(start);
         replayEnd.current = end;
         playMedia(true);
@@ -756,6 +758,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       },
       stopShadowLoop: clearShadowLoop,
       playFrom(i: number) {
+        onSeek?.();
         if (hasMedia) {
           seekToToken(i);
           playMedia();
@@ -807,6 +810,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const skip = (d: number) => {
     const m = master();
     if (m && m.readyState >= 1) {
+      onSeek?.();
       const target = m.currentTime + d;
       seekTo(Number.isFinite(m.duration) ? Math.min(m.duration, target) : target);
     }
@@ -816,12 +820,14 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     const r = e.currentTarget.getBoundingClientRect();
     const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     if (hasMedia && duration) {
+      onSeek?.();
       seekTo(f * duration);
       if (timing) {
         const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], f * duration + lanternLead - lanternOffset);
         setCursor(timing.tokIdx[k] ?? -1);
       }
     } else if (!hasMedia) {
+      onSeek?.();
       const range = pages[pageRef.current];
       speakFrom(Math.floor(range.start + f * (range.end - range.start)));
     }

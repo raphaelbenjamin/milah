@@ -31,3 +31,26 @@ export function playbackScrollTarget(
   const target = Math.max(0, Math.min(maxScroll, scrollTop + word.top - viewport.top - inset));
   if (Math.abs(target - scrollTop) > 2) return target;
 }
+
+/** Pure viewport visibility of a target word: -1 above, 0 visible, 1 below. */
+export function tokenVisibility(
+  word: { top: number; bottom: number },
+  viewport: { top: number; bottom: number },
+  tolerance = 2,
+): -1 | 0 | 1 {
+  if (word.bottom <= viewport.top + tolerance) return -1;
+  if (word.top >= viewport.bottom - tolerance) return 1;
+  return 0;
+}
+
+/**
+ * Whether a manually scrolled reader should seamlessly re-engage auto-follow once scrolling settles.
+ * Requires the spoken word to sit comfortably inside the viewport (away from the auto-advance bottom edge)
+ * so re-engaging never unexpectedly yanks the page.
+ */
+export function shouldAutoReattach(
+  word: { top: number; bottom: number },
+  viewport: { top: number; bottom: number },
+): boolean {
+  return word.top >= viewport.top + 2 && word.bottom <= viewport.bottom - 20;
+}

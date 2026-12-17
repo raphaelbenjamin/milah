@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildScrollChunks,
+  estimateChunkHeights,
+  VirtualScrollLedger,
+  visibleChunkRange,
+} from "../src/views/reader/virtualScroll.ts";
+import {
+  playbackScrollTarget,
+  shouldAutoReattach,
+  tokenVisibility,
+} from "../src/views/reader/readerScroll.ts";
+
+function makeTokens(paragraphs) {
+  const tokens = [];
+  let offset = 0;
+  for (let p = 0; p < paragraphs; p++) {
+    for (let w = 0; w < 22; w++) {
+      const t = w % 2 === 0 ? "环境" : "变化";
+      tokens.push({ t, w: true, k: t, s: offset, e: offset + t.length });
+      offset += t.length;
+    }
+    const sep = "。\n";
+    tokens.push({ t: sep, w: false, k: "", s: offset, e: offset + sep.length });
+    offset += sep.length;
+  }
+  return tokens;
+}
+
+/**
+ * Simulates a real browser scroll container with `overflow-anchor: none`,
+ * real DOM chunk heights that wildly disagree with initial estimates,
+ * and verifies that visible content NEVER teleports by even 0.5px.
+ */
+test("VirtualScrollLedger preserves 0px anchor stability when scrolling up into wildly overestimated unmeasured chunks", () => {
+  const tokens = makeTokens(200);
+  const chunks = buildScrollChunks(tokens);
+  assert.ok(chunks.length >= 25, `expected >= 25 chunks, got ${chunks.length}`);
+
+  // Deliberately corrupt initial estimates to be 2.2x larger than actual DOM heights (reproducing the video teleport).
+  const realHeights = chunks.map((_, i) => 420 + (i % 5) * 65);
+  const badEstimates = Float64Array.from(realHeights, (h) => Math.round(h * 2.2));
+  const ledger = new VirtualScrollLedger(badEstimates);
+
+  const headerH = 120;
+  const viewportH = 720;
+
+  // Start deep in the lesson (chunk 18, like 16:04 into a 4-hour audiobook where chunks 0..14 are unmeasured).
+  let scrollTop = headerH + ledger.offsets[18];
+  let win = visibleChunkRange(ledger.offsets, scrollTop, viewportH, headerH);
+
+  const measureWindow = (w) => {
+    const m = new Map();
+    for (let i = w.mountStart; i <= w.mountEnd; i++) m.set(i, realHeights[i]);
+    return m;
+  };
+
+  // Initial commit at start position.
+  ledger.commit(win.mountStart, win.mountEnd, measureWindow(win), Math.max(0, scrollTop - headerH), false);
+
+  // Track exact screen Y of a visible reference chunk before and after each scroll step.
+  const screenYOf = (chunkIdx, currentTopSpacer, currentWin, currentScrollTop) => {
+    let y = headerH + currentTopSpacer;
+    for (let i = currentWin.mountStart; i < chunkIdx; i++) {
+      y += realHeights[i];
+    }
+    return y - currentScrollTop;
+  };
+
+  // Scroll UP 150 steps of 60px each (9,000px total), crossing ~15 unmeasured chunks above!
+  for (let step = 0; step < 150; step++) {
+    const userDelta = -60;
+    const prevWin = win;
+    const prevTopSpacer = ledger.topSpacer(prevWin.mountStart);
+    const refChunk = Math.max(prevWin.mountStart, Math.min(prevWin.mountEnd, prevWin.visibleStart));
+
+    // User scrolls up by 60px: expected new screen Y of refChunk is oldY + 60px.
+    const oldScreenY = screenYOf(refChunk, prevTopSpacer, prevWin, scrollTop);
+    scrollTop = Math.max(0, scrollTop + userDelta);
+    const expectedScreenY = oldScreenY - userDelta;
+
+    const nextWin = visibleChunkRange(ledger.offsets, scrollTop, viewportH, headerH);
+    const res = ledger.commit(
+      nextWin.mountStart,
+      nextWin.mountEnd,
+      measureWindow(nextWin),
+      Math.max(0, scrollTop - headerH),
+      true,
+    );
+    scrollTop = Math.max(0, scrollTop + res.scrollDelta);
+    win = nextWin;
+
+    // Verify refChunk did NOT teleport (unless clamped at top of document scrollTop === 0).
+    if (scrollTop > 0 && refChunk >= win.mountStart && refChunk <= win.mountEnd) {
+      const actualScreenY = screenYOf(refChunk, res.topSpacer, win, scrollTop);
+      assert.ok(
+        Math.abs(actualScreenY - expectedScreenY) < 0.5,
+        `step ${step}: refChunk ${refChunk} jumped by ${(actualScreenY - expectedScreenY).toFixed(1)}px`,
+      );
+    }
+
+    // Also verify unrelated re-renders (e.g. setCursor / setLanternPins) NEVER revert topSpacer!
+    assert.equal(ledger.topSpacer(win.mountStart), res.topSpacer);
+    assert.equal(ledger.bottomSpacer(win.mountEnd), res.bottomSpacer);
+  }
+});
+
+test("VirtualScrollLedger preserves 0px anchor stability when Pinyin arrives asynchronously above viewport", () => {
+  const chunks = buildScrollChunks(makeTokens(200));
+  assert.ok(chunks.length >= 25);
+  const initial = estimateChunkHeights(chunks, {
+    width: 640,
+    fontSize: 20,
+    lineHeight: 2.85,
+    pinyinOnly: true,
+    chineseStudy: false,
+  });
+  const ledger = new VirtualScrollLedger(initial);
+  const headerH = 100;
+  const viewportH = 700;
+
+  // Mount window around chunk 12 with initial Hanzi heights (400px each).
+  const domHeights = chunks.map(() => 400);
+  const startWin = visibleChunkRange(ledger.offsets, headerH + ledger.offsets[12], viewportH, headerH);
+  const measure = () => {
+    const m = new Map();
+    for (let i = startWin.mountStart; i <= startWin.mountEnd; i++) m.set(i, domHeights[i]);
+    return m;
+  };
+  ledger.commit(startWin.mountStart, startWin.mountEnd, measure(), ledger.offsets[12], false);
+  // Settle viewport squarely on chunk 12 (just like jumpToScrollToken does on lesson open).
+  let scrollTop = headerH + ledger.offsets[12] + 40;
+  const visibleChunk = 12;
+  const beforeScreenY = headerH + ledger.offsets[visibleChunk] - scrollTop;
+
+  // Pinyin arrives for two chunks strictly ABOVE visibleChunk (+320px each) and one BELOW (+400px).
+  domHeights[startWin.mountStart] += 320;
+  domHeights[startWin.mountStart + 1] += 320;
+  domHeights[visibleChunk + 2] += 400;
+
+  const res = ledger.commit(startWin.mountStart, startWin.mountEnd, measure(), Math.max(0, scrollTop - headerH), true);
+  assert.equal(res.scrollDelta, 640);
+  scrollTop += res.scrollDelta;
+
+  const afterScreenY = headerH + ledger.offsets[visibleChunk] - scrollTop;
+  assert.equal(afterScreenY, beforeScreenY);
+});
+
+test("VirtualScrollLedger skips compensation on non-overlapping teleport jumps (e.g. scrollbar drag)", () => {
+  const initial = new Float64Array(40).fill(600);
+  const ledger = new VirtualScrollLedger(initial);
+
+  const first = new Map([[0, 500], [1, 500], [2, 500], [3, 500]]);
+  ledger.commit(0, 3, first, 200, false);
+
+  const far = new Map([[25, 800], [26, 800], [27, 800], [28, 800]]);
+  const res = ledger.commit(25, 28, far, 15200, true);
+  assert.equal(res.scrollDelta, 0);
+});
+
+test("tokenVisibility and shouldAutoReattach drive honest Back-to-current and seamless re-engagement", () => {
+  const vp = { top: 80, bottom: 760, height: 680 };
+
+  // Word visible in middle of viewport -> away === 0 (never show Back to current), safe to auto-reattach.
+  assert.equal(tokenVisibility({ top: 300, bottom: 332 }, vp), 0);
+  assert.equal(shouldAutoReattach({ top: 300, bottom: 332 }, vp), true);
+
+  // Word scrolled off top -> away === -1 (show Back to current), do not auto-reattach.
+  assert.equal(tokenVisibility({ top: 40, bottom: 72 }, vp), -1);
+  assert.equal(shouldAutoReattach({ top: 40, bottom: 72 }, vp), false);
+
+  // Word scrolled off bottom -> away === 1 (show Back to current), do not auto-reattach.
+  assert.equal(tokenVisibility({ top: 762, bottom: 794 }, vp), 1);
+  assert.equal(shouldAutoReattach({ top: 762, bottom: 794 }, vp), false);
+
+  // Word barely touching bottom edge (within 20px) -> visible (0), but wait before auto-reattaching so it doesn't yank.
+  assert.equal(tokenVisibility({ top: 720, bottom: 752 }, vp), 0);
+  assert.equal(shouldAutoReattach({ top: 720, bottom: 752 }, vp), false);
+
+  // Playback target advances once word crosses bottom edge.
+  assert.equal(playbackScrollTarget({ top: 762, bottom: 794 }, vp, 1000, 5000, false), 1666);
+});
