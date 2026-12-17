@@ -1,5 +1,13 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex → Antigravity · 17 December 2026
+
+Continue from local HEAD on `codex/milah-reading-room` in `~/Documents/Milah`. Run `npm run session` first. The verified app contains `84da166`. Commit `83a578a` records that build. This handoff changes documentation only. At transfer, `npm run session` reported no tracked production differences. Leave untracked agent files and screenshot folders untouched.
+
+**Await the user’s direction.** The open question is live AI Tutor speed and quality. The 48-word mock showed about 31× faster first delivery and 5.7× faster completion. It does not establish a 100× speedup or equivalent live output. The user handles native testing. Useful feedback would include time to the first usable note and all 48 uncached notes, missing sections, Mandarin readings, and any rate limits.
+
+If follow-up is requested, start with `src/views/reader/tutorQueue.ts` (scheduling), `pagePreload.ts` (priority and shared requests), `src/lib/api.ts` (stream events) and `src-tauri/src/commands.rs` (decoding and caching). Preserve the separate 300-word translation path. Earlier 48- and 150-word Tutor request sizes below are historical. Per-language reading profiles remain out of scope.
+
 ## Faster AI Tutor preload
 - Native streaming checkpoint. Accept complete Tutor rows as they arrive, validate and cache each occurrence immediately, and keep the existing response fallback. No change to model, prompt, or cache version. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- tutor word_preload explain_can` → `14 passed; 0 failed; 0 ignored`, including malformed, duplicate and incomplete streams.
 - Reader prioritizes current selection/study cursor/playback position on the starting page. ChatGPT runs up to six interleaved requests of eight words at once. Local stays serial in threes. Clicks and progress see streamed notes, and Stop or provider errors cancel the remaining jobs. More prompt overhead and possible quota pressure online. No live AI or native visual tests.
