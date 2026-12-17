@@ -1,8 +1,14 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Antigravity → Next Session · 17 December 2026
+## Antigravity → Codex · 17 December 2026
 
-Packaged canonical `Milah.app` from `eb0c7b5` on `codex/milah-reading-room` (hotfix on top of `30a244d` / `f04af3e`). Native visual, Whisper live alignment, and scroll-feel testing is reserved for the user.
+Continue from local `HEAD` on `codex/milah-reading-room` in `~/Documents/Milah`. Run `npm run session` first. Canonical `Milah.app` (`112.17 MiB`, SHA-256 `5c8b5d3055e0254ed4e4e628d70efd51b01992247a8a31bfe2f77df1185db896`) is packaged cleanly from `eb0c7b5` (recorded in `965fef7`), with zero tracked production diffs and canonical `Milah.app` running in the background on the default profile. Leave untracked `.agent/`, `.agents/`, `skills-lock.json`, and screenshot folders untouched.
+
+**Await the user's live feedback.** Native visual, Whisper realignment (HSK 1–3), and scroll/lantern feel checks are pending user testing. If follow-up is requested:
+- **Reader top-bar popovers:** `src/views/reader/{Display,ChineseStudy,PagePreloadMenu,Reader}.tsx` (`Mandarin`, `Appearance`, `Options`, `AI tools`) and `src/styles/{reader,milah-system}.css`.
+- **Whisper alignment & sidecar:** `src-tauri/src/{timing_range,media,commands}.rs`, `src-tauri/milah-whisper/src/main.rs`, and `src/views/reader/Player.tsx`.
+- **Scroll, page markers, lantern & Back-to-current:** `src/views/reader/{Reader,Player,readerScroll,virtualScroll}.ts(x)`.
+- **Known minor pre-existing defect (out of scope):** `scripts/milah-surfaces.test.mjs` still asserts 7 desktop Settings tabs vs the 5 consolidated groups from `6440047`.
 
 ### Fix Reader blank-screen hook-order crash (`eb0c7b5`)
 - Moved `scrollPageStarts = useMemo(...)` above `if (!lessonId)` / `if (!data || !lesson || waitingInitialPinyin)` in `src/views/reader/Reader.tsx` (previously triggered React `Rendered more hooks than during the previous render` when a lesson finished loading, blanking the window). Added permanent hook-order regression guard in `scripts/reader-popovers.test.mjs`.
