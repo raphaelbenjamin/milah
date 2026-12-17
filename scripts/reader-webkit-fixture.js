@@ -10,7 +10,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const assert = (ok, message) => { if (!ok) throw Error(message); };
 const $ = selector => document.querySelector(selector);
 async function test() {
-  const settings = { ...DEFAULTS, lang:"it", ui_lang:"en", reader_layout:"scroll", media_rate:"1.5",
+  const settings = { ...DEFAULTS, lang:"it", ui_lang:"en", reader_layout:"scroll", media_rate:"1.5", reader_smooth_follow:"1",
     reader_highlight_word:"1", reader_highlight_paragraph:"0", reader_sidebar:"1", reader_hover_translation_it:"1" };
   const text = "Il treno arriva domani. La strada verso il mare è tranquilla.\n\n".repeat(82);
   const tokens = tokenize(text, "it");
@@ -42,6 +42,12 @@ async function test() {
   assert(sc && lamp && nodes.length && sc.scrollHeight>sc.clientHeight, "missing Reader layout");
   assert(!$(".virtual-spacer"), "ordinary lesson substituted a spacer");
   const boundary = words.findIndex(t => t.s >= tokens[pages[2].start].s);
+  const requests = [];
+  const original = sc.scrollTo.bind(sc);
+  sc.scrollTo = options => {
+    requests.push(options.behavior);
+    original(options);
+  };
   let changes = 0, lastTop = sc.scrollTop, direction = 1;
   const checkGeometry = () => {
     const view = sc.getBoundingClientRect();
@@ -56,11 +62,11 @@ async function test() {
     assert(nodes.every(n => n.isConnected), "passage replaced during scroll");
   };
   sc.addEventListener("scroll", checkGeometry);
-  const samples = [boundary-4, boundary-1, boundary, boundary+1, boundary+4, boundary+36, boundary+64, words.length-2, 1];
+  const samples = [boundary-4, boundary-1, boundary, boundary+1, boundary+4, boundary+36, boundary+64, boundary+125, words.length-2, 1];
   for (const i of samples) {
     direction = i === 1 ? -1 : 1;
     time = i/3 + 0.02;
-    report("sample "+i+" token "+tokens.indexOf(words[i])+" at "+time);
+    report("sample "+i+" token "+tokens.indexOf(words[i])+" at "+time+" scrollTop "+sc.scrollTop+" of "+sc.scrollHeight+" viewport "+sc.clientHeight);
     for (let frame=0; frame<25 && +$("[data-spoken]")?.dataset.i !== tokens.indexOf(words[i]); frame++) await wait(80);
     await wait(450);
     checkGeometry();
@@ -68,11 +74,15 @@ async function test() {
     assert(word && +word.dataset.i === tokens.indexOf(words[i]), "wrong word at "+i+" expected "+tokens.indexOf(words[i])+" got "+word?.dataset.i+" time "+time+" paused "+paused+" hidden "+document.hidden);
     const rect = word.getBoundingClientRect(), view = sc.getBoundingClientRect();
     assert(rect.top>=view.top-2 && rect.bottom<=view.bottom+2, "lost word "+i+" at "+rect.top+" scroll "+sc.scrollTop);
+    const page = pages.findIndex(p => +word.dataset.i >= p.start && +word.dataset.i < p.end);
+    assert(+$(".page[data-reader-page]").dataset.readerPage === page, "wrong playback page at "+i);
     assert(nodes.every(n => n.isConnected) && lamp === $(".lantern"), "passage or lantern remounted");
     assert(Math.abs(lamp.getBoundingClientRect().left - rect.left + 3)<2, "lantern drift at "+i);
     assert(!$(".follow-pill"), "unexpected return button");
   }
   assert(changes>=3, "missing scroll progression");
-  report("PASS "+changes+" position changes, "+pages.length+" pages, "+words.length+" words, "+samples.length+" playback positions, stable passages and lantern");
+  assert(requests.includes("smooth"), "no nearby glide "+requests);
+  assert(requests.length <= samples.length, "competing scroll requests "+requests);
+  report("PASS "+requests.join("/")+", "+changes+" position changes, "+pages.length+" pages, "+words.length+" words, "+samples.length+" playback positions, stable passages and lantern");
 }
 test().catch(error=>report(String(error)+" "+error.stack));

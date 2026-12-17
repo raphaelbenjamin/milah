@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
         [config.userContentController addScriptMessageHandler:[Probe new] name:@"result"];
         WKWebView *view = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 1440, 900) configuration:config];
         [view loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithUTF8String:argv[1]]]]];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 90 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
             NSLog(@"Reader probe timed out: %@", view.URL);
             exit(1);
         });

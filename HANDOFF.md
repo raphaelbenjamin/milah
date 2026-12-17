@@ -16,6 +16,14 @@ At 0.50s text shifted roughly −319 then +487 px. At 35.8–36.1s, 1.5× playba
 - `node --test scripts/reader-{scroll-engine,lantern-regression}.test.mjs` → `ℹ pass 15`, `ℹ fail 0`. `npx tsc -b` exited 0, `git diff --check` clean.
 - `node scripts/reader-webkit.mjs` → `PASS 3 position changes, 4 pages, 902 words, 9 playback positions, stable passages and lantern`. Nonpersistent offscreen WebKit with synthetic timestamps. Initial harness required Vite entry/production configuration and allowing the hidden test view to keep scheduling. Geometry checks only, no visible frames or live input.
 
+
+## Codex · Reader release checks · 17 December 2026
+
+Added Reader Options → Playback & controls → Smooth playback scrolling. Inherits system motion preference until changed. Offscreen WebKit reported reduced motion true. Earlier nine-position test exercised only instant jumps. The extended motion test exposed a suspended spring in a hidden window. Hidden lantern now snaps to the target. Manual alignment waits for pending chunk work to finish and rejects stale session results. Source checkpoints d84982e, 994d560 and d8930af below, packaging pending.
+
+- `npm run test:reader:webkit` → `PASS instant/smooth/smooth/instant, 12 position changes, 4 pages, 902 words, 10 playback positions, stable passages and lantern`. Synthetic 1.5× setting and playback clock with Reader motion enabled. Geometry and page verified at samples, no physical gesture or visible frame-rate test.
+- `npm run build` → `✓ built in 742ms`. `npm run test:reader` → `ℹ pass 62`, `ℹ fail 0`. `git diff --check` clean. `tmp=$(mktemp -d); xcrun clang -Wno-deprecated-declarations -fobjc-arc -framework Foundation -framework AVFoundation scripts/reader-audio-test.m -o "$tmp/probe" && MILAH_DATA_DIR="$tmp" "$tmp/probe" "$tmp/sample.wav"` → `8 bursts, 65616 continuous samples, 8 silent pauses`.
+
 ## Codex · Reader playback and scrolling · 17 December 2026
 
 Native AVAudioEngine playback now publishes macOS Now Playing state and routes play/pause/toggle over a lesson-specific Tauri channel. Plain F8 also reaches the Reader shortcut. No system-wide key interception. Native checkpoint eac9d4c. Canonical package matches 1f6bffe.

@@ -16,7 +16,10 @@ const server = createServer((req, res) => {
   if (req.url === "/") {
     res.setHeader("Content-Type","text/html");
     res.end(`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/fixture.css">
-      <script>window.onerror=(msg,url,line)=>${report}(msg+" "+line);
+      <script>
+      const mediaQuery = window.matchMedia.bind(window);
+      ${report}("sample WebKit reduced motion: "+mediaQuery("(prefers-reduced-motion)").matches);
+      window.onerror=(msg,url,line)=>${report}(msg+" "+line);
       window.onunhandledrejection=e=>${report}(String(e.reason));</script>
       <div id="root" class="app immersive" style="display:flex;height:900px;width:1440px"></div>
       <script type="module" src="/fixture.js"></script>`);

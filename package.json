@@ -13,6 +13,8 @@
     "build": "tsc -b && vite build",
     "sample-data": "node scripts/create-sample-data.mjs",
     "visuals": "node scripts/capture-visuals.mjs",
+    "test:reader": "node --test scripts/reader-*.test.mjs scripts/audio-align-chunks.test.mjs scripts/pinyin.test.mjs scripts/translation-cache.test.mjs",
+    "test:reader:webkit": "node scripts/reader-webkit.mjs",
     "test:reader-dictionary": "node --test scripts/reader-dictionary.test.mjs",
     "preview": "vite preview",
     "sidecar": "node scripts/build-sidecar.mjs",

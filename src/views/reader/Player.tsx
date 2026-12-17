@@ -287,17 +287,29 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const [autoChunkSync, setAutoChunkSync] = useState<{ index: number; total: number; stage: string; progress?: number } | null>(null);
   const [alignedCount, setAlignedCount] = useState(0);
   const [autoPumpTick, setAutoPumpTick] = useState(0);
-  const inFlightChunkRef = useRef<{ index: number } | null>(null);
+  const inFlightChunkRef = useRef<{ index: number; done: Promise<void>; cancelling: boolean } | null>(null);
+  const alignmentSession = useRef(0);
+  const stopRequested = useRef(false);
+  const cancelChunk = useCallback(async () => {
+    const job = inFlightChunkRef.current;
+    if (!job) return;
+    if (!job.cancelling) {
+      job.cancelling = true;
+      await api().modelCancel(chunkSyncKey).catch(() => {});
+    }
+    await job.done;
+  }, [chunkSyncKey]);
   const alignedChunksRef = useRef<Set<number>>(new Set());
   const failedChunksRef = useRef<Set<number>>(new Set());
   const chunkAnchorsRef = useRef<Map<number, ChunkAnchor>>(new Map());
   const chunkLayoutRef = useRef<{ key: string; chunks: AlignChunk[] }>({ key: "", chunks: [] });
   useEffect(() => () => {
+    alignmentSession.current++;
     if (pageSyncActive.current) void api().modelCancel(pageSyncKey).catch(() => {});
     if (fullResyncActive.current) void api().modelCancel(fullResyncKey).catch(() => {});
-    if (inFlightChunkRef.current) void api().modelCancel(chunkSyncKey).catch(() => {});
+    void cancelChunk();
     if (!isIOS) void api().lessonAlignRelease().catch(() => {});
-  }, [pageSyncKey, fullResyncKey, chunkSyncKey]);
+  }, [pageSyncKey, fullResyncKey, cancelChunk]);
   const maxAhead = Math.max(0, Math.min(20, pages.length - page - 1));
   const effectiveScope = !isIOS && !!lesson.timings
     ? (alignScope === "next5" && maxAhead < 3 ? (maxAhead >= 1 ? "next2" : "page")
@@ -309,22 +321,20 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const pageSyncEnd = tokens[(pages[endPage]?.end ?? 0) - 1]?.e;
   const syncPages = async () => {
     if (pageSyncActive.current || fullResyncActive.current || pageSyncStart == null || pageSyncEnd == null) return;
-    if (inFlightChunkRef.current) {
-      await api().modelCancel(chunkSyncKey).catch(() => {});
-      for (let i = 0; i < 15 && inFlightChunkRef.current; i++) {
-        await new Promise((resolve) => window.setTimeout(resolve, 40));
-      }
-    }
+    const session = alignmentSession.current;
+    stopRequested.current = false;
     pageSyncActive.current = true;
     setPageSync({ stage: "decode" });
     const app = useApp.getState();
     try {
+      await cancelChunk();
+      if (stopRequested.current || alignmentSession.current !== session) return;
       const result = await api().lessonResyncPages(lesson.id, pageSyncStart, pageSyncEnd, (event) => {
         setPageSync((s) => s?.stopping ? s : event.type === "stage"
           ? { stage: event.stage, progress: event.stage === "transcribe" ? 0 : undefined }
           : { stage: "transcribe", progress: event.value });
       });
-      if (result && app.lessonId === useApp.getState().lessonId) {
+      if (result && session === alignmentSession.current && lesson.id === useApp.getState().lessonId) {
         onResynced?.(result);
         app.toast(
           ahead === 0
@@ -345,6 +355,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     }
   };
   const stopPageSync = () => {
+    stopRequested.current = true;
     setPageSync((job) => job && { ...job, stopping: true });
     void api().modelCancel(pageSyncKey).catch((error) => useApp.getState().toast(errorText(error), "error"));
   };
@@ -359,20 +370,19 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const punctuate = lesson.lang !== "zh" && runOn && !punctTried;
   const recaler = async () => {
     if (fullResyncActive.current || pageSyncActive.current) return;
-    if (inFlightChunkRef.current) {
-      await api().modelCancel(chunkSyncKey).catch(() => {});
-      for (let i = 0; i < 15 && inFlightChunkRef.current; i++) {
-        await new Promise((resolve) => window.setTimeout(resolve, 40));
-      }
-    }
+    const session = alignmentSession.current;
+    stopRequested.current = false;
     fullResyncActive.current = true;
     setResync({ stage: "decode" });
     try {
+      await cancelChunk();
+      if (stopRequested.current || alignmentSession.current !== session) return;
       const r = await api().lessonResync(lesson.id, (e) => {
         setResync((s) => s?.stopping ? s : e.type === "stage"
           ? { stage: e.stage, progress: e.stage === "transcribe" ? 0 : undefined }
           : { stage: "transcribe", progress: e.value });
       });
+      if (session !== alignmentSession.current || useApp.getState().lessonId !== lesson.id) return;
       onResynced?.(r);
       if (lanternOffset) changeOffset(0);
       if (autoAlign) void setSetting(autoAlignKey, "0").catch(() => {});
@@ -402,6 +412,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     }
   };
   const stopFullResync = () => {
+    stopRequested.current = true;
     setResync((job) => job && { ...job, stopping: true });
     void api().modelCancel(fullResyncKey).catch((error) => useApp.getState().toast(errorText(error), "error"));
   };
@@ -459,7 +470,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     (on: boolean) => {
       void setSetting(autoAlignKey, on ? "1" : "0").catch((error) => useApp.getState().toast(errorText(error), "error"));
       if (!on) {
-        if (inFlightChunkRef.current) void api().modelCancel(chunkSyncKey).catch(() => {});
+        void cancelChunk();
         void api().lessonAlignRelease().catch(() => {});
         setAutoChunkSync(null);
       } else {
@@ -467,7 +478,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         setAutoPumpTick((n) => n + 1);
       }
     },
-    [autoAlignKey, chunkSyncKey, setSetting],
+    [autoAlignKey, cancelChunk, setSetting],
   );
 
   useEffect(() => {
@@ -478,7 +489,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     const inFlight = inFlightChunkRef.current;
     if (inFlight) {
       if (inFlight.index < activeChunkIdx || inFlight.index > activeChunkIdx + 2) {
-        void api().modelCancel(chunkSyncKey).catch(() => {});
+        void cancelChunk();
       }
       return;
     }
@@ -486,13 +497,14 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     const next = pickNextAlignChunk(alignChunks, activeChunkIdx, alignedChunksRef.current, failedChunksRef.current, 2);
     if (!next) return;
 
-    let stale = false;
-    inFlightChunkRef.current = { index: next.index };
+    const session = alignmentSession.current;
+    const job = { index: next.index, done: Promise.resolve(), cancelling: false };
+    inFlightChunkRef.current = job;
     setAutoChunkSync({ index: next.index, total: alignChunks.length, stage: "decode" });
     const clipHint = computeChunkClipHint(alignChunks, next.index, chunkAnchorsRef.current, duration || undefined);
     const activeLessonId = lesson.id;
 
-    void (async () => {
+    job.done = (async () => {
       try {
         const result = await api().lessonAlignChunk(
           activeLessonId,
@@ -501,7 +513,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
           clipHint ? clipHint[0] : null,
           clipHint ? clipHint[1] : null,
           (event) => {
-            if (stale) return;
+            if (session !== alignmentSession.current || inFlightChunkRef.current !== job || job.cancelling) return;
             setAutoChunkSync((cur) => {
               if (!cur || cur.index !== next.index) return cur;
               return event.type === "stage"
@@ -510,7 +522,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
             });
           },
         );
-        if (result && useApp.getState().lessonId === activeLessonId) {
+        if (result && session === alignmentSession.current && useApp.getState().lessonId === activeLessonId) {
           alignedChunksRef.current.add(next.index);
           chunkAnchorsRef.current.set(next.index, {
             alignedStart: result.aligned_start,
@@ -522,6 +534,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
           onResynced?.({ timings: result.timings, timing_v: result.timing_v, text: null });
         }
       } catch (e) {
+        if (session !== alignmentSession.current || job.cancelling) return;
         const msg = errorText(e);
         if (isNoModel(e)) {
           void setSetting(autoAlignKey, "0").catch(() => {});
@@ -531,15 +544,14 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
           failedChunksRef.current.add(next.index);
         }
       } finally {
-        stale = true;
-        if (inFlightChunkRef.current?.index === next.index) {
+        if (inFlightChunkRef.current === job) {
           inFlightChunkRef.current = null;
         }
         setAutoChunkSync(null);
         setAutoPumpTick((n) => n + 1);
       }
     })();
-  }, [autoAlign, alignChunks, activeChunkIdx, autoPumpTick, pageSync, resync, chunkSyncKey, chunkLedgerKey, chunkFingerprint, autoAlignKey, duration, lesson.id, onResynced, setSetting]);
+  }, [autoAlign, alignChunks, activeChunkIdx, autoPumpTick, pageSync, resync, cancelChunk, chunkLedgerKey, chunkFingerprint, autoAlignKey, duration, lesson.id, onResynced, setSetting]);
 
   const pageOf = useCallback((i: number) => {
     const p = pagesRef.current.findIndex((r) => i >= r.start && i < r.end);
@@ -797,6 +809,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const playMedia = (userInitiated = false) => {
     const m = master();
     if (!m) return;
+    autoplayRef.current = false;
     window.clearTimeout(pauseRewindTimer.current);
     pauseRewindTimer.current = 0;
     position.resume();
@@ -816,6 +829,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     if (dual && !idleRef.current) void videoRef.current?.play().catch(() => {});
   };
   const pauseMedia = () => {
+    autoplayRef.current = false;
     clearShadowLoop();
     window.clearTimeout(pauseRewindTimer.current);
     pauseRewindTimer.current = 0;
@@ -846,6 +860,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         cur.currentTime = targetTime;
         if (dual && videoRef.current) videoRef.current.currentTime = targetTime;
         updateMediaTime(cur, true);
+        remember(cur.currentTime, true);
       }, 180);
     }
   };
@@ -1017,7 +1032,10 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     } else if (!hasMedia) {
       onSeek?.();
       const range = pages[pageRef.current];
-      if (range) speakFrom(Math.min(range.end - 1, Math.floor(range.start + f * (range.end - range.start))));
+      if (!range) return;
+      let target = Math.min(range.end - 1, Math.floor(range.start + f * (range.end - range.start)));
+      while (target > range.start && !tokens[target]?.w) target--;
+      speakFrom(target);
     }
   };
 

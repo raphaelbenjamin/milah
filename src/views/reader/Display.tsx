@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
 import { Icon } from "../../components/Icon";
 import { Segmented, Switch } from "../../components/ui";
 import { t } from "../../lib/i18n";
@@ -329,6 +330,7 @@ export function ReaderOptionsMenu({ open, onClose, media, lang }: {
   const setSetting = useApp((s) => s.setSetting);
   const ref = useRef<HTMLDivElement>(null);
   const activeLang = lang ?? settings.lang;
+  const reducedMotion = useReducedMotion();
   const set = (key: string) => (value: string) => void setSetting(key, value);
   const toggle = (key: string, label: string, initial = false, hint?: string) => (
     <div className="look-row">
@@ -369,6 +371,8 @@ export function ReaderOptionsMenu({ open, onClose, media, lang }: {
         <div className="look-group">
           <span className="look-group-title">{t("Lecture et contrôles", "Playback & controls")}</span>
           {toggle("auto_turn", t("Suivre la lecture", "Follow playback"), true, t("Fait défiler ou tourner les pages avec l’audio.", "Scrolls or turns pages automatically."))}
+          {toggle("reader_smooth_follow", t("Défilement fluide", "Smooth playback scrolling"), !reducedMotion,
+            t("Anime le suivi du texte et la lanterne dans le lecteur.", "Glide to the current passage and animate the lantern in Reader."))}
           {media && toggle(
             "reader_resume_rewind",
             t("Reculer légèrement à la reprise", "Rewind slightly on resume"),

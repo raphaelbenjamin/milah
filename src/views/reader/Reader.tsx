@@ -242,6 +242,8 @@ export function Reader() {
   const inline = useInlineTranslations(inlineEnabled, lessonId);
   const look = readerLook(settings, activeLang);
   const reducedMotion = useReducedMotion();
+  const smoothPlayback = settings.reader_smooth_follow === undefined
+    ? !reducedMotion : settings.reader_smooth_follow === "1";
   const highlightWord = settings.reader_highlight_word !== "0";
   const highlightParagraph = settings.reader_highlight_paragraph === "1";
   const chunkMode = false;
@@ -1839,8 +1841,9 @@ export function Reader() {
       } else {
         playerRef.current?.stop();
         // leçon terminée : la prochaine lecture repart du début
-        await playerRef.current?.forget();
+        const forgotten = playerRef.current?.forget();
         anchorRef.current = { id: lesson.id, want: 0, saved: 0 };
+        await forgotten;
         await api().lessonUpdate(lesson.id, { completed: true, page: 0, position: 0, anchor: 0 });
         bump();
         // le temps de la séance compte tout de suite (objectif du jour, série)
@@ -2470,7 +2473,7 @@ export function Reader() {
     lanternEl.style.height = `${target.height}px`;
     const previous = lanternPosition.current;
     const sameLine =
-      !reducedMotion &&
+      smoothPlayback && !document.hidden &&
       lang !== "zh" &&
       !!previous &&
       previous.source === trackHost &&
@@ -2478,7 +2481,7 @@ export function Reader() {
       Math.abs(target.x - spring.target.x) <= Math.max(target.width, spring.target.width) + target.height * 2 &&
       Math.abs(target.y - previous.y) <= target.height * 0.5;
     lanternPosition.current = { source: trackHost, el: lanternEl, y: target.y };
-    lanternEl.style.transition = reducedMotion ? "none" : "opacity 140ms ease";
+    lanternEl.style.transition = smoothPlayback ? "opacity 140ms ease" : "none";
     lanternEl.style.opacity = "1";
 
     if (!sameLine) {
@@ -2515,12 +2518,12 @@ export function Reader() {
     }
   }, [currentWord, directCursor, cursor, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy, studyTable,
     pinyinOnly, knownHanzi, pinyinSyllableDots, measuredTokens, review.version, terms, inline.pins, lanternPins, lanternHiddenPins,
-    hover.preview, retainedHover, lanternSync.active, settings.reader_lantern_style, waitingInitialPinyin, reducedMotion,
+    hover.preview, retainedHover, lanternSync.active, settings.reader_lantern_style, waitingInitialPinyin, smoothPlayback,
     chunkSize, showChunkNotes, breakdown.saved, look.size, look.lineHeight, look.width, look.font.id, annotations]);
 
   useLayoutEffect(() => () => {
     cancelFollowAnimation();
-  }, [lessonId, paged, chunkMode, reducedMotion, scrollLayoutKey, cancelFollowAnimation]);
+  }, [lessonId, paged, chunkMode, smoothPlayback, scrollLayoutKey, cancelFollowAnimation]);
 
   useLayoutEffect(() => {
     const source = pageRef.current;
@@ -2551,12 +2554,12 @@ export function Reader() {
     if (target !== undefined) {
       window.clearTimeout(scrollTimer.current);
       setAwaySafe(0);
-      scrollDriver.follow(scroller, target, !!reducedMotion, () => {
+      scrollDriver.follow(scroller, target, !smoothPlayback, () => {
         if (scrollRef.current === scroller) setAwaySafe(computeAway());
       });
     } else setAwaySafe(computeAway());
   }, [scrollDriver, jumpVersion, currentWord, cursor, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, chunkSize, showChunkNotes, paged, breakdown.saved,
-    mediaPlaying, follow, reducedMotion, studyClass, pinyinOnly, pinyinSyllableDots, measuredTokens, readLang, cancelFollowAnimation, setScrollTopProgrammatic, computeAway, setAwaySafe]);
+    mediaPlaying, follow, smoothPlayback, studyClass, pinyinOnly, pinyinSyllableDots, measuredTokens, readLang, cancelFollowAnimation, setScrollTopProgrammatic, computeAway, setAwaySafe]);
 
   useLayoutEffect(() => {
     const element = pageRef.current;
