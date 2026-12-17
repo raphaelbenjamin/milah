@@ -849,5 +849,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Canonical Milah.app (112.30 MiB) matching ElevenLabs Reader's compact typography and layout: simplified Reader themes strictly to 4 (Auto, Light #ffffff, Dark #000000, Paper #f6f1e6) with legacy ID migration; tuned defaults to Inter 17px, Comfortable 1.85 line-height (Compact 1.52, Airy 2.2), Normal 680px width, 0.88em paragraph spacing, and tighter horizontal padding; shrunk under-word translations to crisp single-line ~10px sub-glosses and replaced the flat 2.85 line-height override with distinct annotation-aware tiers (Compact 1.85 / Comfortable 2.05 / Airy 2.35 at 17px, preserving Hebrew >= 1.8 and Mandarin Pinyin-only 2.65); and updated media::airy() to group imported transcripts/captions into compact ~65–95 word multi-sentence paragraphs (breaking naturally on >= 1.4s pauses after >= 28 words while preserving UTF-16 word timings). Verified npm run build, 62/62 Node Reader tests, 16/16 Rust media & captions tests, native WKWebView probe, strict deep ad hoc signature, and 6/6 embedded production assets. Reopened in background on default profile (PID 91111)."
+  },
+  {
+    "revision": "b4fa98be1e645e29c3a323309d229610bded60f2",
+    "sha256": "19ea8deba6d14862ca88cd43229175c42e232037e1d274d7733612ee60b20026",
+    "executableModifiedAt": "2026-12-17T18:55:53.349Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-ECQwz7qZ.js",
+      "Reader-C3tqlMSS.js",
+      "Settings-BlAu4ZZJ.js",
+      "index-BjcSWNrL.css",
+      "index-Cj50Mxms.js",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Canonical Milah.app (112.30 MiB) refining Reader reading surface, typography, uniform annotated vertical rhythm, dimmed vocabulary contrast, adaptive dimmed underlines, playback sync/responsiveness, and scroll engine/anchoring (sidebars, bottom player chrome, and library navigation untouched). Added Small/Medium/Large size presets (14/11/12px, 17/13/14px, 20/15/17px primary/gloss/sentence sizes) alongside the 12–40px slider; fixed uneven annotated line spacing with an explicit pixel line-box strut (Compact 36/42/48px, Comfortable +6px, Airy +12px) and uniform 1.18 line-height on both .w and .nw spans; consolidated conflicting !important reader CSS rules and removed silent gloss truncation; upgraded Dark/Light/Paper Read-along dimming palettes to WCAG >= 4.5:1 with optional paint-only 1px adaptive dimmed underlines (reader_dimmed_underlines, default on) and independent selection/vocab color layers; added O(1) advancing timestamp cursor, explicit transport states (paused/starting/playing/buffering) with deterministic command sequencing, O(1) incremental paragraph data-read tracking, and pause-cancels-auto-follow; refined 3-state scroll machine (following/browsing/returning) with 80% annotated-line trigger -> 18% landing, 250–350ms follow / 200–450ms return ease-out curve with distant staging and live target tracking, plus unified resize/sidebar/reflow scroll anchoring. Verified npm run build, 64/64 Node Reader tests (including WCAG contrast, preset/line-grid, advancing-cursor, and scroll checks), offscreen macOS WKWebView probe (42px uniform annotated rhythm, 13px glosses, adaptive dimmed underlines, zero selection geometry shift, highlight lamp & read-along detach/return), strict deep ad hoc signature, and 6/6 embedded production assets. Reopened in background on default profile (PID 288)."
   }
 ]
