@@ -1,22 +1,17 @@
 /* ==========================================================================
-   Milah Reader · ElevenReader-matched Canvas, Dual Lamp & Scroll Styling
-   Scoped strictly to .reader.er-reader so Library and other views stay untouched.
+   Milah Reader · Between-the-Bars Prose Canvas, Dual Lamp & Back-to-Current
+   Leaves Milah's top bar, bottom player bar, Word panel, and other views intact.
    ========================================================================== */
 
-/* ---------- 1. Continuous Canvas & Theme Tokens ---------- */
+/* ---------- 1. Theme Tokens ---------- */
 
 .app.immersive .reader.er-reader {
-  --er-canvas: #ffffff;
-  --er-text: #141518;
-  --er-muted: #6e737d;
-  --er-hairline: rgba(0, 0, 0, 0.08);
-  --er-hover-bg: rgba(0, 0, 0, 0.055);
-  --er-drawer-bg: #f8f8fa;
-  --er-drawer-border: rgba(0, 0, 0, 0.1);
   --er-pill-bg: #111111;
   --er-pill-fg: #ffffff;
   --read-along-bright: #141518;
-  --read-along-dim: rgba(20, 21, 24, 0.30);
+  --read-along-dim: rgba(20, 21, 24, 0.34);
+  --read-along-new-dim: color-mix(in srgb, var(--milah-word-new, #536ac8) 58%, transparent);
+  --read-along-learn-dim: color-mix(in srgb, var(--milah-word-learning, #a66d10) 64%, transparent);
   --er-hl-word-bg: rgba(214, 170, 38, 0.34);
   --er-hl-word-fg: #141518;
   --er-hl-para-bg: rgba(20, 21, 24, 0.065);
@@ -24,470 +19,59 @@
 
 :root[data-theme="dark"] .app.immersive .reader.er-reader:not(.paper-light):not(.paper-dusk):not(.paper-night),
 .app.immersive .reader.er-reader.paper-ink {
-  --er-canvas: #000000;
-  --er-text: #f3f3f3;
-  --er-muted: #767676;
-  --er-hairline: rgba(255, 255, 255, 0.08);
-  --er-hover-bg: rgba(255, 255, 255, 0.08);
-  --er-drawer-bg: #121212;
-  --er-drawer-border: rgba(255, 255, 255, 0.11);
   --er-pill-bg: #ffffff;
   --er-pill-fg: #0a0a0a;
-  --read-along-bright: #fdfdfd;
-  --read-along-dim: #464646;
+  --read-along-bright: #f8f8f8;
+  --read-along-dim: #525252;
+  --read-along-new-dim: rgba(143, 168, 255, 0.56);
+  --read-along-learn-dim: rgba(226, 162, 58, 0.62);
   --er-hl-word-bg: #6a591c;
   --er-hl-word-fg: #ffffff;
   --er-hl-para-bg: #3e3e3e;
 
   --bg: #000000;
   --panel: #000000;
-  --bg-elev: #141414;
   --bg-sunk: #000000;
-  --raised: #1e1e1e;
   --text: #f3f3f3;
-  --muted: #828282;
-  --faint: #525252;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --chip: rgba(255, 255, 255, 0.07);
-  --chip-hover: rgba(255, 255, 255, 0.12);
   background: #000000;
   color: #f3f3f3;
 }
 
 .app.immersive .reader.er-reader.paper-paper,
 .app.immersive .reader.er-reader.paper-sepia {
-  --er-canvas: var(--bg);
-  --er-text: var(--text);
-  --er-muted: var(--muted);
-  --er-hairline: var(--border);
-  --er-hover-bg: var(--chip);
-  --er-drawer-bg: var(--bg-elev);
-  --er-drawer-border: var(--border-strong);
   --er-pill-bg: #171411;
   --er-pill-fg: #ffffff;
   --read-along-bright: var(--text);
-  --read-along-dim: color-mix(in srgb, var(--text) 30%, transparent);
+  --read-along-dim: color-mix(in srgb, var(--text) 34%, transparent);
+  --read-along-new-dim: color-mix(in srgb, var(--milah-word-new, #536ac8) 58%, transparent);
+  --read-along-learn-dim: color-mix(in srgb, var(--milah-word-learning, #a66d10) 64%, transparent);
   --er-hl-word-bg: rgba(214, 170, 38, 0.32);
   --er-hl-word-fg: var(--text);
   --er-hl-para-bg: color-mix(in srgb, var(--text) 7%, transparent);
-  background: var(--bg);
-  color: var(--text);
 }
 
 .app.immersive .reader.er-reader.paper-dusk,
 .app.immersive .reader.er-reader.paper-night {
-  --er-canvas: var(--bg);
-  --er-text: var(--text);
-  --er-muted: var(--muted);
-  --er-hairline: var(--border);
-  --er-hover-bg: var(--chip);
-  --er-drawer-bg: var(--bg-elev);
-  --er-drawer-border: var(--border-strong);
   --er-pill-bg: #ffffff;
   --er-pill-fg: #0c0b0a;
   --read-along-bright: var(--text);
-  --read-along-dim: color-mix(in srgb, var(--text) 32%, transparent);
+  --read-along-dim: color-mix(in srgb, var(--text) 36%, transparent);
+  --read-along-new-dim: rgba(143, 168, 255, 0.56);
+  --read-along-learn-dim: rgba(226, 162, 58, 0.62);
   --er-hl-word-bg: #6a591c;
   --er-hl-word-fg: #ffffff;
   --er-hl-para-bg: rgba(255, 255, 255, 0.14);
-  background: var(--bg);
-  color: var(--text);
 }
 
-:root[data-theme="light"] .app.immersive .reader.er-reader:not(.paper-dark):not(.paper-paper):not(.paper-sepia) {
-  background: #ffffff;
-  color: #141518;
-}
-
-/* ---------- 2. Fixed 56px Header Bar (with macOS Traffic-Light Safe Zone) ---------- */
-
-.app.immersive .reader.er-reader .reader-top.er-header {
-  position: relative;
-  z-index: 48;
-  height: 56px;
-  min-height: 56px;
-  padding-inline: 20px 20px;
-  display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, var(--col-w, 550px)) minmax(max-content, 1fr);
-  align-items: center;
-  gap: 12px;
-  background: var(--er-canvas);
-  border-bottom: 1px solid var(--er-hairline);
-  flex-shrink: 0;
-}
-
-/* macOS overlay traffic lights at (20, 24), 78x52px safe zone */
-:root.vibrant:not(.cinema-mode) .app.immersive .reader.er-reader .reader-top.er-header {
-  padding-inline-start: 84px;
-}
-
-.er-header-left,
-.er-header-right {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  z-index: 2;
-}
-
-.er-header-left {
-  justify-self: start;
-}
-
-.er-header-right {
-  justify-self: end;
-}
-
-.er-header-icon,
-.er-header-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 30px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--er-text);
-  font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 450;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
-}
-
-.er-header-icon {
-  position: relative;
-  width: 30px;
-  padding: 0;
-}
-
-.er-header-btn {
-  padding: 0 9px;
-}
-
-.er-header-icon:hover,
-.er-header-btn:hover {
-  background: var(--er-hover-bg);
-}
-
-.er-header-icon.on,
-.er-header-btn.on {
-  background: var(--er-hover-bg);
-}
-
-.er-header-icon:focus-visible,
-.er-header-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.er-header-right .icon-btn.look-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  color: var(--er-text);
-}
-
-.er-header-right .icon-btn.look-btn:hover,
-.er-header-right .icon-btn.look-btn.on {
-  background: var(--er-hover-bg);
-}
-
-.er-aa {
-  font-size: 12px;
-  font-weight: 550;
-  letter-spacing: -0.03em;
-}
-
-/* Title lives in the center grid track aligned with the prose column; never collides with side controls */
-.er-header-title {
-  min-width: 0;
-  width: 100%;
-  font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--er-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: start;
-  pointer-events: none;
-}
-
-.er-hidden-anchor {
-  position: relative;
-  width: 0;
-  height: 0;
-}
-
-/* ---------- 3. Inline Find-in-Text Bar ---------- */
-
-.er-find-bar {
-  position: absolute;
-  top: 62px;
-  inset-inline-end: 20px;
-  z-index: 60;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: var(--er-drawer-bg);
-  border: 1px solid var(--er-drawer-border);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
-  color: var(--er-text);
-}
-
-.er-find-bar input {
-  width: 180px;
-  border: 0;
-  background: transparent;
-  color: var(--er-text);
-  font-size: 13px;
-  outline: none;
-}
-
-.er-find-count {
-  font-size: 11.5px;
-  color: var(--er-muted);
-  min-width: 30px;
-  text-align: end;
-}
-
-.er-find-nav {
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--er-text);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-
-.er-find-nav:hover:not(:disabled) {
-  background: var(--er-hover-bg);
-}
-
-.er-find-nav:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.page .w.find-hit {
-  background: rgba(250, 204, 21, 0.32);
-  border-radius: 3px;
-  color: var(--er-text);
-}
-
-/* ---------- 4. Stage & Collapsible Contents Sidebar ---------- */
-
-.er-stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.er-main-pane {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.er-contents {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  inset-inline-start: 0;
-  width: 212px;
-  z-index: 18;
-  display: flex;
-  flex-direction: column;
-  padding: 24px 12px 92px 22px;
-  background: transparent;
-  border: 0;
-  overflow: hidden;
-}
-
-.er-contents.overlay {
-  width: min(290px, 82vw);
-  background: var(--er-drawer-bg);
-  border-inline-end: 1px solid var(--er-drawer-border);
-  box-shadow: 12px 0 36px rgba(0, 0, 0, 0.45);
-  z-index: 54;
-}
-
-.er-contents-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 52;
-  background: rgba(0, 0, 0, 0.45);
-}
-
-.er-contents-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 14px;
-  padding-inline-end: 8px;
-  flex-shrink: 0;
-}
-
-.er-contents-title {
-  font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--er-text);
-}
-
-.er-contents-switch {
-  border: 0;
-  background: transparent;
-  color: var(--er-muted);
-  font-size: 11.5px;
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 5px;
-}
-
-.er-contents-switch:hover {
-  color: var(--er-text);
-  background: var(--er-hover-bg);
-}
-
-.er-contents-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  padding-inline-end: 8px;
-  scrollbar-width: none;
-}
-
-.er-contents-list::-webkit-scrollbar {
-  width: 0;
-  display: none;
-}
-
-.er-contents-item {
-  width: 100%;
-  flex-shrink: 0;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--er-muted);
-  font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 32px;
-  text-align: start;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  transition: color 120ms ease;
-}
-
-.er-contents-item:hover {
-  color: var(--er-text);
-}
-
-.er-contents-item.active {
-  color: var(--er-text);
-  font-weight: 500;
-}
-
-.er-contents-item.part {
-  margin-top: 6px;
-  letter-spacing: 0.01em;
-}
-
-.er-contents-empty {
-  margin: 8px 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--er-muted);
-}
-
-.er-bookmark-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.er-bookmark-btn {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-}
-
-.er-bookmark-excerpt {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.er-bookmark-time {
-  font-size: 11px;
-  color: var(--er-muted);
-  flex-shrink: 0;
-}
-
-.er-bookmark-del {
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--er-muted);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 120ms ease, background-color 120ms ease;
-}
-
-.er-bookmark-row:hover .er-bookmark-del,
-.er-bookmark-del:focus-visible {
-  opacity: 1;
-}
-
-.er-bookmark-del:hover {
-  background: var(--er-hover-bg);
-  color: var(--er-text);
-}
-
-/* ---------- 5. Reading Surface, Prose Rhythm & Slim Edge Scrollbar ---------- */
+/* ---------- 2. Prose Rhythm, Alignment, Hover & Slim Scrollbar ---------- */
 
 .app.immersive .reader.er-reader .reader-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overflow-anchor: none;
-  padding-bottom: 16px;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 
 .app.immersive .reader.er-reader .reader-scroll:hover {
-  scrollbar-color: rgba(128, 128, 128, 0.35) transparent;
+  scrollbar-color: rgba(130, 130, 130, 0.34) transparent;
 }
 
 .app.immersive .reader.er-reader .reader-scroll::-webkit-scrollbar {
@@ -507,62 +91,23 @@
   background: rgba(130, 130, 130, 0.32);
 }
 
-.app.immersive .reader.er-reader .reader-inner {
-  width: 100%;
-  max-width: calc(var(--col-w, 550px) + 64px);
-  margin: 0 auto;
-  padding: 18px 32px 110px;
-}
-
-/* Keep the lesson header quiet and restrained (no giant headline or heavy divider) */
-.app.immersive .reader.er-reader .folio-heading {
-  gap: 4px;
-  padding-block: 4px 0;
-  border-bottom: 0;
-  margin-bottom: 20px;
-}
-
-.app.immersive .reader.er-reader .folio-heading h1 {
-  font-family: var(--read-font, "Inter Variable", -apple-system, system-ui, sans-serif);
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.35;
-  letter-spacing: -0.015em;
-  color: var(--er-text);
-}
-
-.app.immersive .reader.er-reader .folio-heading .reader-crumb,
-.app.immersive .reader.er-reader .folio-byline {
-  font-size: 12px;
-  color: var(--er-muted);
-}
-
-.app.immersive .reader.er-reader .page {
-  color: var(--er-text);
-  font-weight: 400;
-  -webkit-font-smoothing: antialiased;
-}
-
 .app.immersive .reader.er-reader .page p {
-  margin: 0 0 1.35em;
+  margin: 0 0 1.25em;
 }
 
 .app.immersive .reader.er-reader[data-text-align="justify"] .page p {
   text-align: justify;
 }
 
-/* Quiet ElevenReader hover underline on interactive words */
 .app.immersive .reader.er-reader .page .w:hover {
-  background: transparent;
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in srgb, var(--er-text) 55%, transparent);
 }
 
-/* ---------- 6. Dual ElevenReader Lamp Modes ---------- */
+/* ---------- 3. Dual Smooth ElevenReader Lamps ---------- */
 
-/* Mode 1: Read-along ("Simple") — bright spoken words, dim charcoal upcoming words */
+/* Mode 1: Read-along — spoken bright, upcoming normal words dimmed while preserving New (blue) & Learning (gold) distinction */
 .app.immersive .reader.er-reader[data-lantern-style="read-along"] .lantern {
   display: none !important;
 }
@@ -572,35 +117,58 @@
   transition: color 130ms ease-out, opacity 130ms ease-out;
 }
 
-.app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="past"] {
-  color: var(--read-along-bright);
-}
-
-.app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="future"] {
-  color: var(--read-along-dim);
-}
-
+.app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="past"],
 .app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="active"] {
   color: var(--read-along-bright);
 }
 
+.app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="future"],
 .app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="active"] [data-spoken] ~ * {
   color: var(--read-along-dim);
 }
 
-/* Keep upcoming vocabulary marks subdued during read-along, full strength when spoken or hovered */
-.app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="future"] .w:not(:hover):not(.sel),
-.app.immersive .reader.er-reader .page[data-read-along="1"] p[data-read="active"] [data-spoken] ~ .w:not(:hover):not(.sel) {
-  color: var(--read-along-dim);
-  text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
+/* Keep New (s0 = blue) and Learning (s1-s3 = gold) unmistakably distinguishable from normal/Known (s4/s5) words ahead */
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-text p[data-read="future"] .w.s0:not(:hover):not(.sel),
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-text p[data-read="active"] [data-spoken] ~ .w.s0:not(:hover):not(.sel) {
+  color: var(--read-along-new-dim);
 }
 
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-text p[data-read="future"] :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel),
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-text p[data-read="active"] [data-spoken] ~ :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel) {
+  color: var(--read-along-learn-dim);
+}
+
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-line p[data-read="future"] .w.s0:not(:hover):not(.sel),
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-line p[data-read="active"] [data-spoken] ~ .w.s0:not(:hover):not(.sel) {
+  color: color-mix(in srgb, var(--read-along-dim) 70%, var(--milah-word-new, #8fa8ff) 30%);
+  text-decoration-color: var(--read-along-new-dim);
+}
+
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-line p[data-read="future"] :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel),
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-line p[data-read="active"] [data-spoken] ~ :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel) {
+  color: color-mix(in srgb, var(--read-along-dim) 65%, var(--milah-word-learning, #e2a23a) 35%);
+  text-decoration-color: var(--read-along-learn-dim);
+}
+
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-tint p[data-read="future"] .w.s0:not(:hover):not(.sel),
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-tint p[data-read="active"] [data-spoken] ~ .w.s0:not(:hover):not(.sel) {
+  color: color-mix(in srgb, var(--read-along-dim) 60%, var(--milah-word-new, #8fa8ff) 40%);
+  background: color-mix(in srgb, var(--milah-word-new, #8fa8ff) 14%, transparent);
+}
+
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-tint p[data-read="future"] :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel),
+.app.immersive .reader.er-reader .page[data-read-along="1"].mark-tint p[data-read="active"] [data-spoken] ~ :is(.w.s1, .w.s2, .w.s3):not(:hover):not(.sel) {
+  color: color-mix(in srgb, var(--read-along-dim) 55%, var(--milah-word-learning, #e2a23a) 45%);
+  background: color-mix(in srgb, var(--milah-word-learning, #e2a23a) 16%, transparent);
+}
+
+/* Hovering or selecting any upcoming word brings it immediately to full contrast */
 .app.immersive .reader.er-reader .page[data-read-along="1"] .w:hover,
 .app.immersive .reader.er-reader .page[data-read-along="1"] .w.sel {
   color: var(--read-along-bright);
 }
 
-/* Mode 2: Highlight (ElevenReader crisp gold spring-gliding lamp + charcoal active paragraph) */
+/* Mode 2: Highlight — crisp ElevenReader gold spring-gliding lamp + charcoal active paragraph */
 .app.immersive .reader.er-reader[data-lantern-style="highlight"] .lantern {
   border-radius: 6px;
 }
@@ -633,7 +201,7 @@
   }
 }
 
-/* ---------- 7. Stationary Centered White "Back to current" Pill ---------- */
+/* ---------- 4. Stationary Centered White "Back to current" Pill ---------- */
 
 @keyframes er-pill-in {
   from { opacity: 0; transform: translate(-50%, 6px) scale(0.97); }
@@ -661,7 +229,7 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
-  font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-size: 13px;
   font-weight: 500;
   letter-spacing: -0.005em;
@@ -682,179 +250,4 @@
 [data-reduce-transparency="1"] .app.immersive .reader.er-reader .milah-reader-pill-lane .follow-pill.er-back-to-current {
   background: var(--er-pill-bg) !important;
   color: var(--er-pill-fg) !important;
-}
-
-/* ---------- 8. Overflow (...) Menu & Customize Preferences Drawer ---------- */
-
-.er-overflow-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  inset-inline-end: 0;
-  z-index: 70;
-  min-width: 214px;
-  padding: 6px;
-  border-radius: 12px;
-  background: var(--er-drawer-bg);
-  border: 1px solid var(--er-drawer-border);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.er-overflow-menu button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--er-text);
-  font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 450;
-  text-align: start;
-  cursor: pointer;
-  transition: background-color 100ms ease;
-}
-
-.er-overflow-menu button:hover {
-  background: var(--er-hover-bg);
-}
-
-.er-overflow-menu button.danger {
-  color: #ef5350;
-}
-
-.er-overflow-menu button.danger:hover {
-  background: rgba(239, 83, 80, 0.14);
-}
-
-.er-menu-sep {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--er-hairline);
-}
-
-/* Preferences Drawer ("Customize") */
-.app.immersive .reader.er-reader .look-pop.er-prefs-drawer {
-  width: min(352px, calc(100vw - 24px));
-  max-height: min(740px, calc(100vh - 84px));
-  padding: 16px;
-  border-radius: 14px;
-  background: var(--er-drawer-bg);
-  border: 1px solid var(--er-drawer-border);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
-  color: var(--er-text);
-}
-
-.er-pref-label {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--er-text);
-}
-
-.er-pref-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-.er-pref-select {
-  width: 100%;
-  height: 36px;
-  border-radius: 8px;
-  font-size: 13px !important;
-}
-
-.er-size-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* Visual Highlight Style Cards (Read-along / Highlight / Underline) */
-.er-hl-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.er-hl-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 10px;
-  border: 1px solid var(--er-drawer-border);
-  background: var(--er-canvas);
-  color: var(--er-text);
-  text-align: start;
-  cursor: pointer;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
-}
-
-.er-hl-card:hover {
-  border-color: color-mix(in srgb, var(--er-text) 35%, transparent);
-}
-
-.er-hl-card.on {
-  border-color: var(--er-text);
-  box-shadow: 0 0 0 1px var(--er-text);
-}
-
-.er-hl-sample {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 9.5px;
-  line-height: 1.35;
-}
-
-.er-hl-sample .s-line {
-  display: block;
-}
-
-.er-hl-sample.preview-read-along .s-past,
-.er-hl-sample.preview-read-along .s-cur {
-  color: var(--read-along-bright);
-  font-weight: 500;
-}
-
-.er-hl-sample.preview-read-along .s-future {
-  color: var(--read-along-dim);
-}
-
-.er-hl-sample.preview-highlight .s-past,
-.er-hl-sample.preview-highlight .s-future {
-  background: var(--er-hl-para-bg);
-  border-radius: 2px;
-  padding: 0 2px;
-}
-
-.er-hl-sample.preview-highlight .s-cur {
-  background: var(--er-hl-word-bg);
-  color: var(--er-hl-word-fg);
-  border-radius: 3px;
-  padding: 0 3px;
-}
-
-.er-hl-sample.preview-underline .s-cur {
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 2px;
-}
-
-.er-hl-name {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--er-muted);
-}
-
-.er-hl-card.on .er-hl-name {
-  color: var(--er-text);
 }
