@@ -54,3 +54,26 @@ export function shouldAutoReattach(
 ): boolean {
   return word.top >= viewport.top + 2 && word.bottom <= viewport.bottom - 20;
 }
+
+/** In continuous text, move before the next line disappears. Keep paged
+ * reading's full-page step independent from this comfort band. */
+export function continuousTarget(
+  word: { top: number; bottom: number },
+  view: { top: number; bottom: number; height: number },
+  top: number, max: number, requested: boolean,
+) {
+  const margin = Math.min(view.height * 0.18, (word.bottom - word.top) * 1.6);
+  if (!requested && word.top >= view.top - 1 && word.bottom <= view.bottom - margin) return;
+  return playbackScrollTarget(word, view, top, max, true);
+}
+
+/** Ease both ends, including the first WebKit frame which can predate the click. */
+export function followProgress(elapsed: number, duration: number) {
+  const t = Math.max(0, Math.min(1, elapsed / duration));
+  return t * t * (3 - 2 * t);
+}
+
+export function followDuration(distance: number, height: number, reduced: boolean) {
+  if (reduced || height <= 0 || distance > height * 2.5) return 0;
+  return Math.min(440, 190 + 165 * distance / height);
+}

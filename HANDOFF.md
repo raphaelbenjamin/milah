@@ -2,10 +2,13 @@
 
 ## Codex · Reader playback and scrolling · 17 December 2026
 
-Native AVAudioEngine playback now publishes macOS Now Playing state and routes play/pause/toggle over a lesson-specific Tauri channel. Plain F8 also reaches the Reader shortcut. No system-wide key interception. Baseline package remains 554485f pending the scrolling batch.
+Native AVAudioEngine playback now publishes macOS Now Playing state and routes play/pause/toggle over a lesson-specific Tauri channel. Plain F8 also reaches the Reader shortcut. No system-wide key interception. Native checkpoint eac9d4c. Package pending.
 
 - `PATH="$HOME/.cargo/bin:$PATH" cargo check --offline --manifest-path src-tauri/Cargo.toml --lib` → `Finished \`dev\` profile [unoptimized + debuginfo] target(s) in 8.29s` after correcting optional channel deserialization (SDK deprecation warnings). `npx tsc -b && git diff --check` exited 0.
 - `node --test scripts/reader-native-audio.test.mjs` → `ℹ pass 3`, `ℹ fail 0`. `tmp=$(mktemp -d); xcrun clang -Wno-deprecated-declarations -fobjc-arc -framework Foundation -framework AVFoundation scripts/reader-audio-test.m -o "$tmp/probe" && "$tmp/probe" "$tmp/sample.wav"` → `8 bursts, 65616 continuous samples, 8 silent pauses`. Physical media key routing pending native review.
+
+- Recording 14.59.14 around 13–17s showed an abrupt return. Continuous reading now follows before the lower edge, eases both ends of nearby returns and yields on manual input. Unmounted/distant destinations use exact jumps. Page resolution runs on settle. Plain virtual prose updates the active marker without redrawing the chunk. Lantern springs use transforms. Native polling capped near 30 Hz, with display-frame interpolation.
+- `npm run build` → `✓ built in 651ms` after normalizing nullable reduced motion. `node --test scripts/{reader-lantern-regression,audio-align-chunks,reader-native-audio,reader-popovers,reader-scroll-engine,pinyin,reader-chunks,reader-dictionary,reader-tutor,translation-cache}.test.mjs` → `ℹ pass 48`, `ℹ fail 0`. `git diff --check` clean. Native scroll and listening review pending.
 
 ## Antigravity → Codex · Fix Italian/non-ZH lantern height, 1.6 smooth spring, clock interpolation & per-language study modes · 17 December 2026
 

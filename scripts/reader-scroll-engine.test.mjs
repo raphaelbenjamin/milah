@@ -187,3 +187,30 @@ test("tokenVisibility and shouldAutoReattach drive honest Back-to-current and se
   // Visible word inside viewport does not trigger unnecessary scroll.
   assert.equal(playbackScrollTarget({ top: 200, bottom: 232 }, vp, 1000, 5000, false), undefined);
 });
+
+test("continuous follow leaves room for the next line, then holds still", async () => {
+  const { continuousTarget } = await import("../src/views/reader/readerScroll.ts");
+  const view = { top: 50, bottom: 650, height: 600 };
+  assert.equal(continuousTarget({ top: 530, bottom: 560 }, view, 100, 2000, false), undefined);
+  const target = continuousTarget({ top: 600, bottom: 630 }, view, 100, 2000, false);
+  assert.equal(target, 440);
+  assert.equal(continuousTarget({ top: 260, bottom: 290 }, view, target, 2000, false), undefined);
+  assert.equal(continuousTarget({ top: -50, bottom: -20 }, view, 700, 2000, true), 390);
+  assert.equal(continuousTarget({ top: 620, bottom: 650 }, view, 2000, 2000, false), undefined);
+});
+
+test("return never reverses or overshoots, even with late and early frames", async () => {
+  const { followDuration, followProgress } = await import("../src/views/reader/readerScroll.ts");
+  assert.equal(followDuration(600, 700, true), 0);
+  assert.equal(followDuration(3000, 700, false), 0);
+  const duration = followDuration(700, 700, false);
+  assert.ok(duration > 0 && duration < 450);
+  let prev = 0;
+  for (const ms of [-12, 0, 8, 24, 92, 250, 305, 500]) {
+    const value = followProgress(ms, duration);
+    assert.ok(value >= prev && value <= 1);
+    prev = value;
+  }
+  assert.equal(prev, 1);
+  assert.equal(followProgress(-12, duration), 0);
+});

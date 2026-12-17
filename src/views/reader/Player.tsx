@@ -616,10 +616,15 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   useEffect(() => {
     if (!hasMedia || !playing) return;
     let raf = 0;
-    const tick = () => {
+    let nextPoll = 0;
+    const tick = (now: number) => {
       const el = master();
       if (el && !el.paused) {
-        nativeRef.current?.poll();
+        // Interpolate every display frame, sample the engine at most ~30 Hz.
+        if (nativeRef.current && now >= nextPoll) {
+          nativeRef.current.poll();
+          nextPoll = now + 32;
+        }
         const t = el.currentTime;
         if (shadowLoopRef.current && t >= shadowLoopRef.current.end) {
           const loop = shadowLoopRef.current;
@@ -791,10 +796,14 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       m.currentTime = Math.max(0, t);
       if (dual && videoRef.current) videoRef.current.currentTime = m.currentTime;
       updateMediaTime(m, true);
+      if (timing) {
+        const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], m.currentTime + lanternLead - lanternOffset);
+        setCursor(timing.tokIdx[k] ?? -1);
+      }
       remember(m.currentTime, true);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dual, single, remember, updateMediaTime],
+    [dual, single, remember, updateMediaTime, timing, setCursor, lanternLead, lanternOffset],
   );
 
   const seekToToken = useCallback(
@@ -1029,10 +1038,6 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     if (hasMedia && duration) {
       onSeek?.();
       seekTo(f * duration);
-      if (timing) {
-        const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], f * duration + lanternLead - lanternOffset);
-        setCursor(timing.tokIdx[k] ?? -1);
-      }
     } else if (!hasMedia) {
       onSeek?.();
       const range = pages[pageRef.current];

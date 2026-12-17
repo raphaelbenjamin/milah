@@ -406,6 +406,7 @@
 .page .ph.p4 {
   text-decoration-color: transparent;
 }
+.page .w[data-spoken],
 .page .w.cur {
   color: var(--text);
 }
