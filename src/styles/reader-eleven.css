@@ -108,9 +108,9 @@
   height: 56px;
   min-height: 56px;
   padding-inline: 20px 20px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, var(--col-w, 550px)) minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   background: var(--er-canvas);
   border-bottom: 1px solid var(--er-hairline);
@@ -129,6 +129,14 @@
   gap: 4px;
   flex-shrink: 0;
   z-index: 2;
+}
+
+.er-header-left {
+  justify-self: start;
+}
+
+.er-header-right {
+  justify-self: end;
 }
 
 .er-header-icon,
@@ -194,11 +202,10 @@
   letter-spacing: -0.03em;
 }
 
-/* Title aligned precisely to the left edge of the centered prose column */
+/* Title lives in the center grid track aligned with the prose column; never collides with side controls */
 .er-header-title {
-  position: absolute;
-  inset-inline-start: calc(50% - var(--col-w, 550px) / 2);
-  max-width: min(var(--col-w, 550px), 38vw);
+  min-width: 0;
+  width: 100%;
   font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-size: 13px;
   font-weight: 400;
@@ -206,18 +213,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: start;
   pointer-events: none;
-}
-
-@media (max-width: 1020px) {
-  .er-header-title {
-    position: static;
-    flex: 1;
-    min-width: 0;
-    max-width: none;
-    text-align: start;
-    padding-inline: 6px;
-  }
 }
 
 .er-hidden-anchor {
@@ -310,12 +307,12 @@
   top: 0;
   bottom: 0;
   inset-inline-start: 0;
-  width: 224px;
+  width: 212px;
   z-index: 18;
   display: flex;
   flex-direction: column;
   padding: 24px 12px 92px 22px;
-  background: var(--er-canvas);
+  background: transparent;
   border: 0;
   overflow: hidden;
 }

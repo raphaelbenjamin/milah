@@ -224,7 +224,7 @@ export function Reader() {
   const toggleTool = useCallback((tool: "lang" | "appearance" | "options" | "ai" | "overflow") => {
     setOpenTool((cur) => (cur === tool ? null : tool));
   }, []);
-  const [compactContents, setCompactContents] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 1060 : false));
+  const [compactContents, setCompactContents] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 1120 : false));
   const [overlayContentsOpen, setOverlayContentsOpen] = useState(false);
   const [contentsTab, setContentsTab] = useState<"chapters" | "bookmarks">("chapters");
   const [findOpen, setFindOpen] = useState(false);
@@ -1920,16 +1920,20 @@ export function Reader() {
   const [narrow, setNarrow] = useState(() => window.innerWidth < need);
   useLayoutEffect(() => {
     const el = rootRef.current;
+    const col = colRef.current;
     if (!el) return;
     const check = () => {
       setNarrow(el.clientWidth < need);
-      setCompactContents(el.clientWidth < 1060);
+      const colW = col ? col.clientWidth : el.clientWidth;
+      // Require >= 260px clear gutter on each side of the centered prose column before docking Contents inline.
+      setCompactContents(colW < look.width + 520);
     };
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);
+    if (col && col !== el) ro.observe(col);
     return () => ro.disconnect();
-  }, [data, need]);
+  }, [data, need, look.width]);
   const [lanternSentenceOpen, setLanternSentenceOpen] = useState(false);
   const [lanternPins, setLanternPins] = useState<Record<number, { word: string; translation: string; revealedAt: number }>>({});
   const [lanternHiddenPins, setLanternHiddenPins] = useState<ReadonlySet<number>>(() => new Set());
