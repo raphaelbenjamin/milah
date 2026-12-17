@@ -2,7 +2,9 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { createPortal } from "react-dom";
 import { Dock } from "open-glass-ui";
 import { RotateCcw, RotateCw } from "lucide-react";
-import { phraseTiming, splitMandarinTimings } from "./phrase";
+import { phraseTiming } from "./phrase";
+import { lastLE, playbackTiming } from "./playbackTiming";
+export { lastLE } from "./playbackTiming";
 import {
   alignLessonFingerprint,
   buildAlignChunks,
@@ -19,6 +21,7 @@ import { Switch } from "../../components/ui";
 import { api, errorText, isNoModel, isTauri } from "../../lib/api";
 import { confirmAsk } from "../../lib/dialogs";
 import { t } from "../../lib/i18n";
+import { ReaderClips, ReaderPosition } from "./playbackSession";
 import { NativeReaderAudio } from "./NativeReaderAudio";
 import { isIOS, isWindows } from "../../lib/platform";
 import { naturalVoiceSpeaks, stopPronunciation } from "../../lib/pronounce";
@@ -41,7 +44,7 @@ export interface PlayerHandle {
   /** avance ou recule dans l'audio ou la vidéo (secondes) */
   skip(secs: number): void;
   /** oublie la position mémorisée (leçon terminée : la prochaine lecture repart du début) */
-  forget(): void;
+  forget(): Promise<void>;
   /** repart du tout début et lit (playlist d'une seule leçon, en boucle) */
   restart(): void;
 }
@@ -57,6 +60,7 @@ interface Props {
   tokens: Token[];
   pages: PageRange[];
   page: number;
+  paged: boolean;
   onPage(p: number): void;
   onCursor(i: number): void;
   onSeek?(): void;
@@ -178,22 +182,7 @@ function MakeAudio({ lesson, again, onVoiced }: { lesson: Lesson; again?: boolea
 const LANTERN_LEAD = 0.06;
 const RESUME_REWIND = 0.2;
 
-/** Dernier indice i tel que get(i) <= x (recherche dichotomique). */
-export function lastLE(n: number, get: (i: number) => number, x: number): number {
-  let lo = 0;
-  let hi = n - 1;
-  let ans = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (get(mid) <= x) {
-      ans = mid;
-      lo = mid + 1;
-    } else hi = mid - 1;
-  }
-  return ans;
-}
-
-export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, onPage, onCursor, onSeek, onAudioBusy, settingsHost, pageControls, followPill, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
+export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, tokens, pages, page, paged, onPage, onCursor, onSeek, onAudioBusy, settingsHost, pageControls, followPill, videoHost, videoOff, onState, onResynced, onVoiced, autoplay, onFinished }, ref) {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const hasMedia = !!lesson.media_path;
@@ -206,18 +195,14 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const replayEnd = useRef<number | null>(null);
+  const [clips] = useState(() => new ReaderClips());
   const playStartSeconds = useRef(0);
   const pauseRewindTimer = useRef(0);
-  const shadowLoopRef = useRef<{ start: number; end: number } | null>(null);
-  const shadowTimerRef = useRef(0);
   const [shadowLooping, setShadowLooping] = useState(false);
   const clearShadowLoop = useCallback(() => {
-    window.clearTimeout(shadowTimerRef.current);
-    shadowTimerRef.current = 0;
-    shadowLoopRef.current = null;
+    clips.clear();
     setShadowLooping(false);
-  }, []);
+  }, [clips]);
   const nativeRef = useRef<NativeReaderAudio | null>(null);
   const master = () => nativeRef.current ?? (single ? videoRef.current : audioRef.current);
   // image seule et fermée : elle ne suit plus le son (une vidéo qui porte le son, elle, continue)
@@ -266,28 +251,24 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   // La seconde atteinte est écrite au plus une fois par seconde pendant
   // l'écoute, puis à chaque pause, saut ou sortie : fermer Milah n'en
   // perd au pire qu'une seconde.
-  const posRef = useRef(lesson.position || 0);
-  const savedPos = useRef(lesson.position || 0);
+  const [position] = useState(() => new ReaderPosition(lesson.position || 0));
   const savedDuration = useRef(lesson.duration || 0);
   // voix du système : mot où la lecture s'était arrêtée
   const resumeRef = useRef(hasMedia ? -1 : lesson.anchor || -1);
   const remember = useCallback(
     (t: number, force = false) => {
-      posRef.current = t;
-      if (!hasMedia || Math.abs(t - savedPos.current) < (force ? 0.05 : 1)) return;
-      savedPos.current = t;
-      void api().lessonUpdate(lesson.id, { position: Math.round(t * 10) / 10 });
+      if (hasMedia) position.remember(t, force, value => api().lessonUpdate(lesson.id, { position: value }));
     },
-    [hasMedia, lesson.id],
+    [hasMedia, lesson.id, position],
   );
   useEffect(() => {
-    const flush = () => remember(posRef.current, true);
+    const flush = () => remember(position.current, true);
     window.addEventListener("pagehide", flush);
     return () => {
       window.removeEventListener("pagehide", flush);
       flush();
     };
-  }, [remember]);
+  }, [remember, position]);
 
   // ---------- recalage de la lanterne (Whisper), ponctuation oubliée ----------
   const offsetKey = `lantern_offset_${lesson.id}`;
@@ -440,25 +421,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   }, [playing, time, duration, onState]);
 
   // ---------- horodatages ----------
-  const timing = useMemo(() => {
-    if (!lesson.timings) return null;
-    try {
-      const saved = JSON.parse(lesson.timings) as number[][];
-      const raw = lesson.lang === "zh" ? splitMandarinTimings(saved, tokens) : saved;
-      const words = tokens.map((t, i) => ({ t, i })).filter((x) => x.t.w);
-      const tokIdx = raw.map(([s, e]) => {
-        const k = lastLE(words.length, (j) => words[j].t.s, Math.max(s, 0));
-        const cand = words[k];
-        if (cand && cand.t.s >= s && cand.t.s < e) return cand.i;
-        const next = words[k + 1];
-        if (next && next.t.s < e) return next.i;
-        return cand ? cand.i : -1;
-      });
-      return { raw, tokIdx };
-    } catch {
-      return null;
-    }
-  }, [lesson.timings, lesson.lang, tokens]);
+  const timing = useMemo(() => playbackTiming(lesson.timings, lesson.lang, tokens),
+    [lesson.timings, lesson.lang, tokens]);
 
   // ---------- automatic chunk lookahead ("Minecraft chunks", opt-in per lesson) ----------
   const alignChunks = useMemo(() => {
@@ -612,12 +576,33 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     }
   }, []);
 
+  const resumeClip = useCallback((start: number) => {
+    const m = master();
+    if (!m || !clips.looping) return;
+    m.currentTime = start;
+    if (dual && videoRef.current) videoRef.current.currentTime = start;
+    if (nativeRef.current) setPlaying(true);
+    void m.play().catch(() => {
+      if (master() === m && m.paused) clearShadowLoop();
+    });
+    if (dual && !idleRef.current) void videoRef.current?.play().catch(() => {});
+  }, [clips, single, dual, clearShadowLoop]);
+
+  const finishMedia = useCallback((media: HTMLMediaElement | NativeReaderAudio) => {
+    setPlaying(false);
+    if (dual) videoRef.current?.pause();
+    updateMediaTime(media, true);
+    if (clips.reached(Infinity, resumeClip)) return;
+    remember(0, true);
+    finishedRef.current?.();
+  }, [clips, dual, remember, resumeClip, updateMediaTime]);
+
   // ---------- boucle de synchronisation (texte et image) ----------
   useEffect(() => {
     if (!hasMedia || !playing) return;
     let raf = 0;
     let nextPoll = 0;
-    const tick = (now: number) => {
+    const sync = (now: number) => {
       const el = master();
       if (el && !el.paused) {
         // Interpolate every display frame, sample the engine at most ~30 Hz.
@@ -626,39 +611,16 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
           nextPoll = now + 32;
         }
         const t = el.currentTime;
-        if (shadowLoopRef.current && t >= shadowLoopRef.current.end) {
-          const loop = shadowLoopRef.current;
+        if (clips.reached(t, resumeClip)) {
           el.pause();
           if (dual) videoRef.current?.pause();
-          window.clearTimeout(shadowTimerRef.current);
-          // 750ms shadow pause so the learner can speak the sentence aloud before it repeats.
-          shadowTimerRef.current = window.setTimeout(() => {
-            if (!shadowLoopRef.current || shadowLoopRef.current !== loop) return;
-            const m = master();
-            if (!m) return;
-            m.currentTime = Math.max(0, loop.start);
-            if (dual && videoRef.current) videoRef.current.currentTime = m.currentTime;
-            if (nativeRef.current) setPlaying(true);
-            void m.play().catch(() => {});
-            if (dual && !idleRef.current) void videoRef.current?.play().catch(() => {});
-          }, 750);
-        } else if (replayEnd.current !== null && t >= replayEnd.current) {
-          replayEnd.current = null;
-          el.pause();
         }
         updateMediaTime(el);
         remember(t);
-        if (timing) {
-          const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], t + lanternLead - lanternOffset);
-          if (k >= 0) {
-            const [, , , t1] = timing.raw[k];
-            const nextStart = timing.raw[k + 1]?.[2] ?? Infinity;
-            if (t - lanternOffset <= t1 + 0.5 || t - lanternOffset < nextStart) setCursor(timing.tokIdx[k]);
-          } else setCursor(-1);
-        }
+        if (timing) setCursor(timing.at(t, lanternLead, lanternOffset));
         // l'image suit le son : petite correction de vitesse, ou saut si l'écart est grand
         const v = videoRef.current;
-        if (dual && v && !idleRef.current && v.readyState >= 2) {
+        if (!el.paused && dual && v && !v.ended && !idleRef.current && v.readyState >= 2) {
           const d = v.currentTime - t;
           if (Math.abs(d) > 0.35) {
             v.currentTime = t;
@@ -671,16 +633,33 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
           if (v.paused) void v.play().catch(() => {});
         }
       }
+    };
+    const tick = (now: number) => {
+      sync(now);
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [hasMedia, playing, timing, setCursor, single, dual, rate, remember, lanternOffset, lanternLead, updateMediaTime]);
+    // WKWebView suspends animation frames for a hidden window. Keep end,
+    // loop and position handling alive without running two clocks at once.
+    let background = 0;
+    const visibility = () => {
+      cancelAnimationFrame(raf);
+      window.clearInterval(background);
+      if (document.hidden) background = window.setInterval(() => sync(performance.now()), 100);
+      else raf = requestAnimationFrame(tick);
+    };
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.clearInterval(background);
+      cancelAnimationFrame(raf);
+    };
+  }, [hasMedia, playing, timing, setCursor, single, dual, rate, remember, lanternOffset, lanternLead, updateMediaTime, clips, resumeClip]);
 
   useEffect(() => {
-    if (!hasMedia || !timing || playing) return;
-    const index = lastLE(timing.raw.length, (j) => timing.raw[j][2], time + lanternLead - lanternOffset);
-    setCursor(timing.tokIdx[index] ?? -1);
+    if (!hasMedia) return;
+    if (!timing) setCursor(-1);
+    else if (!playing) setCursor(timing.at(time, lanternLead, lanternOffset));
   }, [hasMedia, timing, playing, time, lanternOffset, lanternLead, setCursor]);
 
   // temps d'écoute
@@ -700,7 +679,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     () => () => {
       if (listenSecs.current > 0) void api().activityAdd(lesson.lang, 0, listenSecs.current);
       window.clearTimeout(nextSpeech.current);
-      window.clearTimeout(shadowTimerRef.current);
+      clips.clear();
       speakRef.current?.stop();
     },
     [lesson.lang],
@@ -720,18 +699,19 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     (start: number) => {
       if (!canSpeak) return false;
       window.clearTimeout(nextSpeech.current);
-      window.clearTimeout(shadowTimerRef.current);
+      clips.clear();
       speakRef.current?.stop();
       // le mot touché se tait : la leçon reprend la parole
       stopPronunciation();
       const p = pageOf(start);
       const range = pagesRef.current[p];
-      let a = start;
-      while (a < range.end && !tokens[a].w) a++;
+      if (!range) return false;
+      let a = Math.max(0, start);
+      while (a < range.end && !tokens[a]?.w) a++;
       if (a >= range.end) return false;
       const base = tokens[a].s;
       const text = lesson.text.slice(base, tokens[range.end - 1].e);
-      const words = tokens.map((t, i) => ({ t, i })).filter((x) => x.t.w && x.i >= a && x.i < range.end);
+      const words = tokens.slice(a, range.end).map((t, i) => ({ t, i: a + i })).filter(x => x.t.w);
       setPlaying(true);
       setCursor(a);
       speakRef.current = speak(text, {
@@ -791,15 +771,13 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       const m = master();
       if (!m) return;
       window.clearTimeout(pauseRewindTimer.current);
-      replayEnd.current = null;
       clearShadowLoop();
-      m.currentTime = Math.max(0, t);
+      position.resume();
+      if (!Number.isFinite(t)) return;
+      m.currentTime = Math.max(0, Number.isFinite(m.duration) && m.duration > 0 ? Math.min(t, m.duration) : t);
       if (dual && videoRef.current) videoRef.current.currentTime = m.currentTime;
       updateMediaTime(m, true);
-      if (timing) {
-        const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], m.currentTime + lanternLead - lanternOffset);
-        setCursor(timing.tokIdx[k] ?? -1);
-      }
+      if (timing) setCursor(timing.at(m.currentTime, lanternLead, lanternOffset));
       remember(m.currentTime, true);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -810,12 +788,10 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     (i: number) => {
       // aucun mot minuté (chanson sans paroles minutées) : rien où sauter
       if (!timing || !timing.raw.length) return;
-      const k = timing.tokIdx.findIndex((t) => t >= i);
-      const idx = k === -1 ? timing.tokIdx.length - 1 : k;
-      seekTo(timing.raw[idx][2] + lanternOffset - 0.05);
-      setCursor(timing.tokIdx[idx]);
+      const idx = timing.seekIndex(i);
+      seekTo(timing.raw[idx][2] + lanternOffset - Math.min(0.05, lanternLead));
     },
-    [timing, seekTo, setCursor, lanternOffset],
+    [timing, seekTo, lanternOffset, lanternLead],
   );
 
   const playMedia = (userInitiated = false) => {
@@ -823,6 +799,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     if (!m) return;
     window.clearTimeout(pauseRewindTimer.current);
     pauseRewindTimer.current = 0;
+    position.resume();
     playStartSeconds.current = m.currentTime;
     if (nativeRef.current) {
       stopPronunciation();
@@ -839,7 +816,6 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     if (dual && !idleRef.current) void videoRef.current?.play().catch(() => {});
   };
   const pauseMedia = () => {
-    replayEnd.current = null;
     clearShadowLoop();
     window.clearTimeout(pauseRewindTimer.current);
     pauseRewindTimer.current = 0;
@@ -887,16 +863,15 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const resumesAway = (cur: number) => !followRef.current && cur >= 0 && (pausedOn.current === null || pausedOn.current === pagesRef.current[pageRef.current]?.start);
 
   const toggle = useCallback(() => {
-    replayEnd.current = null;
     if (hasMedia) {
       const m = master();
       if (!m) return;
+      clearShadowLoop();
       if (m.paused) {
         const cur = cursorRef.current;
         const r = pages[pageRef.current];
-        const isPaged = useApp.getState().settings.reader_layout !== "scroll";
         // Never seek before play on rapid toggles or in scroll mode — keeps Spacebar latency instant like YouTube.
-        if (isPaged && timing && r && !resumesAway(cur) && pausedOn.current !== r.start && (cur < r.start || cur >= r.end)) {
+        if (paged && !m.ended && timing && r && !resumesAway(cur) && pausedOn.current !== r.start && (cur < r.start || cur >= r.end)) {
           seekToToken(r.start);
         }
         playMedia(true);
@@ -918,7 +893,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     }
     if (playing) {
       window.clearTimeout(nextSpeech.current);
-      window.clearTimeout(shadowTimerRef.current);
+      clips.clear();
       speakRef.current?.stop();
       setPlaying(false);
       markPause();
@@ -928,7 +903,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       speakFrom(resumesAway(cur) || (cur >= r.start && cur < r.end) ? cur : r.start);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasMedia, canSpeak, playing, pages, timing, seekTo, seekToToken, speakFrom, lesson.lang, single, dual]);
+  }, [hasMedia, canSpeak, playing, pages, paged, timing, seekTo, seekToToken, speakFrom, lesson.lang, single, dual]);
 
   toggleRef.current = toggle;
 
@@ -955,18 +930,18 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         if (!master() || end <= start) return;
         onSeek?.();
         seekTo(start);
-        replayEnd.current = end;
+        clips.start(end);
         playMedia(true);
       },
       toggleShadowLoop(start, end) {
-        if (shadowLoopRef.current) {
+        if (clips.looping) {
           clearShadowLoop();
           return false;
         }
         if (!master() || end <= start) return false;
         onSeek?.();
         seekTo(start);
-        shadowLoopRef.current = { start, end };
+        clips.start(end, start);
         setShadowLooping(true);
         playMedia(true);
         return true;
@@ -997,9 +972,9 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       isPlaying: () => nativeRef.current ? !nativeRef.current.paused : playing,
       skip: (secs: number) => skip(secs),
       forget() {
-        posRef.current = 0;
-        savedPos.current = 0;
+        window.clearTimeout(pauseRewindTimer.current);
         resumeRef.current = -1;
+        return position.forget();
       },
       restart() {
         onSeek?.();
@@ -1034,6 +1009,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
 
   const onTimeline = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
+    if (!r.width) return;
     const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     if (hasMedia && duration) {
       onSeek?.();
@@ -1041,7 +1017,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     } else if (!hasMedia) {
       onSeek?.();
       const range = pages[pageRef.current];
-      speakFrom(Math.floor(range.start + f * (range.end - range.start)));
+      if (range) speakFrom(Math.min(range.end - 1, Math.floor(range.start + f * (range.end - range.start))));
     }
   };
 
@@ -1067,30 +1043,24 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     },
     // écoutée jusqu'au bout : la prochaine fois, on repart du début
     onEnded: (e: React.SyntheticEvent<HTMLMediaElement>) => {
-      updateMediaTime(e.currentTarget, true);
-      setPlaying(false);
-      remember(0, true);
-      finishedRef.current?.();
+      if (!nativeRef.current && e.currentTarget.ended) finishMedia(e.currentTarget);
     },
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => {
       const el = e.currentTarget;
       const d = el.duration || 0;
-      setDuration(d);
+      if (!nativeRef.current && Number.isFinite(d)) setDuration(d);
       el.playbackRate = rate;
-      if (d && Math.abs(d - savedDuration.current) > 0.5) {
+      if (Number.isFinite(d) && d > 0 && Math.abs(d - savedDuration.current) > 0.5) {
         savedDuration.current = d;
         void api().lessonUpdate(lesson.id, { duration: Math.round(d * 10) / 10 });
       }
       if (nativeRef.current) return;
       // reprise exacte là où l'écoute s'était arrêtée
-      const p = posRef.current;
+      const p = position.current;
       if (p > 0 && (!d || p < d - 0.5)) {
         el.currentTime = p;
         if (dual && videoRef.current && videoRef.current.readyState >= 1) videoRef.current.currentTime = p;
-        if (timing) {
-          const k = lastLE(timing.raw.length, (j) => timing.raw[j][2], p + lanternLead - lanternOffset);
-          setCursor(timing.tokIdx[k] ?? -1);
-        }
+        if (timing) setCursor(timing.at(p, lanternLead, lanternOffset));
       }
       updateMediaTime(el, true);
       if (autoplayRef.current) {
@@ -1105,8 +1075,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
 
   // Use the native sample clock for local audio. Keep the media element as
   // fallback for unsupported codecs, other platforms and muxed video.
-  const nativeCallbacks = useRef({ markPause, playMedia, rate });
-  nativeCallbacks.current = { markPause, playMedia, rate };
+  const nativeCallbacks = useRef({ markPause, playMedia, rate, finishMedia });
+  nativeCallbacks.current = { markPause, playMedia, rate, finishMedia };
   useEffect(() => {
     const audio = audioRef.current;
     if (!isTauri || isIOS || isWindows || single || !audio || !lesson.media_path) return;
@@ -1118,27 +1088,25 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       updateMediaTime(native, true);
       remember(native.currentTime, true);
     }, () => {
-      setPlaying(false);
-      videoRef.current?.pause();
-      updateMediaTime(native, true);
-      remember(0, true);
-      finishedRef.current?.();
+      nativeCallbacks.current.finishMedia(native);
     }, () => {
+      const resume = !native.paused;
+      const fallbackAt = native.currentTime;
       native.close();
       nativeRef.current = null;
-      audio.currentTime = native.currentTime;
+      audio.currentTime = fallbackAt;
       audio.playbackRate = nativeCallbacks.current.rate;
-      if (!native.paused) nativeCallbacks.current.playMedia(true);
-      else setPlaying(false);
+      setPlaying(false);
+      if (resume) nativeCallbacks.current.playMedia(true);
     });
     const activate = () => {
-      if (disposed || !audio.paused || audio.ended) return;
+      if (disposed || !audio.paused || audio.ended || clips.waiting) return;
       audio.removeEventListener("pause", activate);
       nativeRef.current = native;
-      remember(audio.readyState ? audio.currentTime : posRef.current);
+      remember(audio.readyState ? audio.currentTime : position.current);
       native.playbackRate = nativeCallbacks.current.rate;
-      const start = audio.readyState ? audio.currentTime : posRef.current;
-      if (start > 0 && start < native.duration - 0.5) native.currentTime = start;
+      const start = audio.readyState ? audio.currentTime : position.current;
+      if (start > 0 && start < native.duration) native.currentTime = start;
       setDuration(native.duration);
       updateMediaTime(native, true);
       if (autoplayRef.current) {
@@ -1150,7 +1118,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       if (!disposed && nativeRef.current === native) toggleRef.current();
     }).then(() => {
       if (disposed) return;
-      if (audio.paused) activate();
+      if (audio.paused && !clips.waiting) activate();
       else audio.addEventListener("pause", activate);
     }, () => native.close());
     const close = () => {
@@ -1164,7 +1132,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       window.removeEventListener("pagehide", close);
       close();
     };
-  }, [lesson.id, lesson.media_path, single, remember, updateMediaTime]);
+  }, [lesson.id, lesson.media_path, single, remember, updateMediaTime, clips, position]);
 
   const video = videoPath ? (
     <video
@@ -1176,7 +1144,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       onClick={toggle}
       {...(single ? masterEvents : {})}
       // image seule : elle se cale sur la position reprise du son
-      onLoadedMetadata={single ? masterEvents.onLoadedMetadata : (e) => (e.currentTarget.currentTime = posRef.current)}
+      onLoadedMetadata={single ? masterEvents.onLoadedMetadata : (e) => (e.currentTarget.currentTime = position.current)}
     />
   ) : null;
 

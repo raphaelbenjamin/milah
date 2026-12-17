@@ -1804,7 +1804,7 @@ export function Reader() {
       } else {
         playerRef.current?.stop();
         // leçon terminée : la prochaine lecture repart du début
-        playerRef.current?.forget();
+        await playerRef.current?.forget();
         anchorRef.current = { id: lesson.id, want: 0, saved: 0 };
         await api().lessonUpdate(lesson.id, { completed: true, page: 0, position: 0, anchor: 0 });
         bump();
@@ -3529,6 +3529,7 @@ ${question}` : question);
           tokens={tokens}
           pages={pages}
           page={page}
+          paged={paged}
           onPage={onPlayerPage}
           onCursor={setCursor}
           onSeek={onPlayerSeek}

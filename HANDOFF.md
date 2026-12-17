@@ -1,5 +1,10 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+
+## Codex · Reader edge cases · 17 December 2026
+
+Packaged baseline 1f6bffe pending batch. Validated playback timing, session-specific clip/position handling, native clock stalls, hidden-window polling, same-file EOF and completion resets. `node --test scripts/reader-{native-audio,playback,lantern-regression}.test.mjs` → `ℹ pass 14`, `ℹ fail 0`. `npx tsc -b && git diff --check` exited 0.
+
 ## Codex · Reader playback and scrolling · 17 December 2026
 
 Native AVAudioEngine playback now publishes macOS Now Playing state and routes play/pause/toggle over a lesson-specific Tauri channel. Plain F8 also reaches the Reader shortcut. No system-wide key interception. Native checkpoint eac9d4c. Canonical package matches 1f6bffe.

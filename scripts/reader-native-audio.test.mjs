@@ -83,3 +83,71 @@ test("remote commands are idempotent and expire when the lesson closes", async (
   await drain();
   assert.deepEqual(actions, [0, 1, 2, 1, 5]);
 });
+
+test("late controls, invalid input and duplicate play cannot disturb a closed or active engine", async () => {
+  const calls = [];
+  globalThis.window = { __TAURI_INTERNALS__: { invoke: async (_, { action }) => {
+    calls.push(action);
+    return action === 0 ? 20 : 2;
+  } } };
+  const audio = new NativeReaderAudio(2, assert.fail, assert.fail, assert.fail);
+  await audio.open();
+  await audio.play();
+  audio.currentTime = NaN;
+  audio.playbackRate = Infinity;
+  audio.playbackRate = 0;
+  await audio.play();
+  audio.close();
+  audio.pause();
+  audio.currentTime = 3;
+  audio.playbackRate = 1.5;
+  await audio.play();
+  audio.poll();
+  await drain();
+  assert.equal(audio.paused, true);
+  assert.deepEqual(calls, [0, 1, 5]);
+});
+
+test("stalled polls and speed changes never bounce the displayed word backwards", async t => {
+  let now = 100;
+  t.mock.method(performance, "now", () => now);
+  globalThis.window = { __TAURI_INTERNALS__: { invoke: async (_, { action }) =>
+    action === 0 ? 60 : action === 1 ? 0 : 1 } };
+  const audio = new NativeReaderAudio(3, () => {}, assert.fail, assert.fail);
+  await audio.open();
+  await audio.play();
+  audio.poll();
+  await drain();
+  now += 240;
+  const before = audio.currentTime;
+  assert.equal(before, 1.24);
+  audio.poll();
+  await drain();
+  audio.playbackRate = 1.5;
+  await drain();
+  assert.ok(audio.currentTime >= before);
+  audio.pause();
+  await drain();
+  assert.equal(audio.currentTime, 1);
+  audio.close();
+  await drain();
+});
+
+test("seeking to the end while paused restarts at zero and end is delivered once", async () => {
+  let ends = 0;
+  globalThis.window = { __TAURI_INTERNALS__: { invoke: async (_, { action }) => action === 1 ? 0 : 20 } };
+  const audio = new NativeReaderAudio(4, assert.fail, () => ends++, assert.fail);
+  await audio.open();
+  audio.currentTime = 100;
+  await drain();
+  assert.equal(ends, 0);
+  const started = audio.play();
+  assert.equal(audio.currentTime, 0);
+  await started;
+  audio.poll();
+  await drain();
+  audio.poll();
+  assert.equal(ends, 1);
+  audio.close();
+  await drain();
+});

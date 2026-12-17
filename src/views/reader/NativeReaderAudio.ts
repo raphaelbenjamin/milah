@@ -46,7 +46,9 @@ export class NativeReaderAudio {
       if (this.closed) return;
       if (action === 0 || (action === Play && this.paused) || (action === Pause && !this.paused)) toggle();
     }) : undefined;
-    this.duration = await this.send(Open, 0, remote, title);
+    const duration = await this.send(Open, 0, remote, title);
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error("Invalid Reader duration");
+    this.duration = duration;
   }
 
   private async command(action: number, value = 0) {
@@ -54,13 +56,13 @@ export class NativeReaderAudio {
     try {
       const seconds = await this.send(action, value);
       if (this.closed || revision !== this.revision) return;
-      if (action === Position && !this.paused) {
+      if (!Number.isFinite(seconds) || seconds < 0) throw new Error("Invalid Reader position");
+      if ((action === Position || action === Rate) && !this.paused) {
         const advanced = seconds > this.seconds + 1e-4;
         this.seconds = seconds;
-        if (advanced) this.clockAt = performance.now();
-        if (seconds > this.rendered || this.rendered - seconds > 0.15) {
-          this.rendered = seconds;
-        }
+        if (advanced || action === Rate) this.clockAt = performance.now();
+        // Repeated samples during a stall must not make the lantern oscillate.
+        this.rendered = Math.max(this.rendered, seconds);
       } else {
         this.seconds = seconds;
         this.rendered = seconds;
@@ -90,6 +92,7 @@ export class NativeReaderAudio {
     return this.rendered;
   }
   set currentTime(value: number) {
+    if (this.closed || !Number.isFinite(value)) return;
     this.revision++;
     this.ended = false;
     this.seconds = Math.min(this.duration, Math.max(0, value));
@@ -100,7 +103,7 @@ export class NativeReaderAudio {
 
   get playbackRate() { return this.speed; }
   set playbackRate(value: number) {
-    if (this.speed === value) return;
+    if (this.closed || this.speed === value || !Number.isFinite(value) || value < 0.25 || value > 4) return;
     if (!this.paused && this.clockAt > 0) {
       this.seconds = this.currentTime;
       this.clockAt = performance.now();
@@ -110,8 +113,9 @@ export class NativeReaderAudio {
   }
 
   play() {
+    if (this.closed || !this.paused) return Promise.resolve();
     this.revision++;
-    if (this.ended) {
+    if (this.ended || this.seconds >= this.duration) {
       this.seconds = 0;
       this.rendered = 0;
     }
@@ -121,7 +125,7 @@ export class NativeReaderAudio {
   }
 
   pause() {
-    if (this.paused) return;
+    if (this.closed || this.paused) return;
     this.seconds = this.currentTime;
     this.rendered = this.seconds;
     this.clockAt = 0;
@@ -133,6 +137,7 @@ export class NativeReaderAudio {
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.paused = true;
     void this.send(Close).catch(() => {});
   }
 }
