@@ -759,5 +759,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Canonical Milah.app (112.37 MiB) adds opt-in per-lesson Auto-align ahead (Minecraft-style sentence-aligned ~22 s chunk lookahead, +2 chunks ahead, seek preemption, drift-chained search windows, persisted chunk ledger) backed by a warm milah-whisper --daemon sidecar (greedy beam=1, zero temperature fallback, chunk-seeded prompt, automatic 45 s idle memory release and immediate release on toggle-off/lesson close). Preserves Codex's native AVAudioEngine 1x direct path, pause sample lock, and tightened pinyin highlights. 42/42 Node unit tests, 2/2 milah-whisper Rust tests, 18/18 timing_range + media::tests Rust tests, strict deep ad hoc signature, sidecar SHA-256 (0210504172e7976062658c6d885fb7eea4ec8299de12cfead2064dbdb6cf1c66), and 6/6 production assets verified. Native live listening & alignment review pending."
+  },
+  {
+    "revision": "554485f389ae52e63f5ec462a27785be053fe007",
+    "sha256": "2e781e9d719aad8fe59fff36ea3ace349cce40b9e53a963bbe8874c32c3eaa10",
+    "executableModifiedAt": "2026-12-17T12:23:04.419Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-THpbPBgr.js",
+      "Reader-Bii7al-7.js",
+      "Settings-DC2ALeye.js",
+      "index-BuHRLOab.js",
+      "index-Ft48UGUx.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Canonical Milah.app (112.37 MiB) fixes Italian and non-Chinese regressions: isolates study translation modes per language (reader_lantern_translate, reader_hover_translation, reader_keep_hover_translations, reader_inline_translations, reader_click_known_cycle — migrating legacy global flags strictly to zh), restores exact 1.6 Latin lantern height ('H' cap instead of stacked Pinyin 'ĀǙ' plus inline-block half-leading correction), restores 1.6 smooth spring lantern motion via direct-ref rAF LanternSpring (stiffness 760, damping 50, mass 0.5), adds monotonic render-clock interpolation in NativeReaderAudio to stop CoreAudio/IPC word skips while preserving pause sample lock, and fixes Translate-with-lantern immediate under-word reveal + post-advance AI upgrade + non-destructive inline pin handling. 45/45 Node unit tests, strict deep ad hoc signature, and 6/6 production assets verified. Reopened in background on default profile."
   }
 ]
