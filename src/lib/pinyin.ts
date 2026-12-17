@@ -72,6 +72,67 @@ function alternatives(first: string, others: string[]): string[] {
   return [...choices];
 }
 
+const DI_NOUN_PREV = new Set([
+  "在", "从", "從", "到", "离", "離", "向", "往", "朝", "对", "對", "把", "被", "将", "將",
+  "让", "讓", "给", "給", "扫", "掃", "打扫", "打掃", "拖", "擦", "洗", "种", "種", "耕", "犁",
+  "占", "佔", "倒", "落", "掉", "坐", "躺", "跪", "趴", "踩", "踏", "贴", "貼", "接", "圈",
+  "买", "買", "卖", "賣", "租", "分", "批", "拿", "拍", "找", "有", "没", "沒", "没有", "沒有",
+  "是", "成", "为", "為", "变", "變", "留", "过", "過", "去", "来", "來", "回", "进", "進", "出",
+  "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "两", "兩", "几", "幾",
+  "这", "這", "那", "每", "各", "全", "满", "滿", "半", "多", "很多", "不少", "多少",
+  "片", "块", "塊", "亩", "畝", "寸", "尺", "处", "處", "方", "的", "之",
+  "土", "田", "草", "沙", "泥", "雪", "冰", "空", "平", "荒", "绿", "綠", "林", "山", "盆", "谷",
+  "湿", "濕", "本", "外", "内", "內", "当", "當", "原", "实", "實", "异", "異", "故", "旧", "舊",
+  "新", "圣", "聖", "宝", "寶", "福", "险", "險", "绝", "絕", "死", "墓", "坟", "墳", "工", "场", "場",
+  "营", "營", "基", "驻", "駐", "阵", "陣", "战", "戰", "禁", "领", "領", "属", "屬",
+  "目的", "所在", "发源", "根据", "发祥", "殖民",
+]);
+const DI_NOUN_NEXT = new Set([
+  "上", "下", "里", "裡", "面", "边", "邊", "旁", "中", "板", "的", "之",
+  "方", "区", "區", "点", "點", "址", "球", "图", "圖", "铁", "鐵", "震", "位", "狱", "獄",
+  "盘", "盤", "带", "帶", "势", "勢", "形", "理", "质", "質", "税", "稅", "租", "主", "道",
+  "摊", "攤", "毯", "砖", "磚", "暖", "窖", "库", "庫", "沟", "溝", "洞", "基", "标", "標",
+  "层", "層", "壳", "殼", "心", "表", "步",
+]);
+const DI_DEGREE_PREV = new Set(["很", "太", "真", "挺", "更", "最", "越", "非常", "十分", "特别", "特別", "比较", "比較", "不"]);
+const ZHANG_DE_DIRECT = new Set([
+  "像", "高", "矮", "胖", "瘦", "大", "小", "帅", "帥", "美", "漂亮", "好看", "难看", "難看",
+  "可爱", "可愛", "结实", "結實", "壮", "壯", "快", "慢", "好", "不错", "不錯", "一样", "一樣",
+]);
+const ZHANG_DE_DEGREE = new Set(["很", "太", "真", "非常", "挺", "比较", "比較", "特别", "特別", "十分", "更", "最", "越来越", "越來越"]);
+
+function isReduplicatedAdverbStem(stem: string): boolean {
+  const chars = Array.from(stem);
+  if (chars.length === 2) return chars[0] === chars[1];
+  if (chars.length === 3) return chars[1] === chars[2] && chars[0] !== chars[1];
+  if (chars.length === 4) return chars[0] === chars[1] && chars[2] === chars[3];
+  return false;
+}
+
+function contextualDi(tokens: Token[], index: number): string | null {
+  const prev = tokens[index - 1]?.w ? tokens[index - 1].t : "";
+  const next = tokens[index + 1]?.w ? tokens[index + 1].t : "";
+  if (!prev) return null;
+  if (!next) return isReduplicatedAdverbStem(prev) ? "de" : null;
+  if (!HAN_RE.test(next) || DI_NOUN_NEXT.has(next) || DI_NOUN_PREV.has(prev)) return null;
+  const prevLen = Array.from(prev).length;
+  if (prevLen >= 2 && HAN_RE.test(prev)) return "de";
+  const prev2 = tokens[index - 2]?.w ? tokens[index - 2].t : "";
+  if (prevLen === 1 && HAN_RE.test(prev) && DI_DEGREE_PREV.has(prev2)) return "de";
+  return null;
+}
+
+function isZhangDeComplement(tokens: Token[], afterDeIndex: number): boolean {
+  const first = tokens[afterDeIndex]?.w ? tokens[afterDeIndex].t : "";
+  if (!first) return false;
+  if (ZHANG_DE_DIRECT.has(first)) return true;
+  if (ZHANG_DE_DEGREE.has(first)) {
+    const second = tokens[afterDeIndex + 1]?.w ? tokens[afterDeIndex + 1].t : "";
+    return !!second && HAN_RE.test(second);
+  }
+  return false;
+}
+
 function contextualDe(tokens: Token[], index: number): string | null {
   const prev = tokens[index - 1]?.w ? tokens[index - 1].t : "";
   const next = tokens[index + 1]?.w ? tokens[index + 1].t : "";
@@ -117,6 +178,18 @@ function computeBlock(tokens: Token[], blockStart: number, blockEnd: number, tar
     if (t === "得" && syllables.length === 1) {
       const refined = contextualDe(tokens, i);
       if (refined) syllables[0] = refined;
+    }
+    if (t === "地" && syllables.length === 1) {
+      const refined = contextualDi(tokens, i);
+      if (refined) syllables[0] = refined;
+    } else if (syllables.length >= 3 && t.endsWith("地") && isReduplicatedAdverbStem(t.slice(0, -1))) {
+      syllables[syllables.length - 1] = "de";
+    }
+    if (/^[长長]$/.test(t) && tokens[i + 1]?.t === "得" && isZhangDeComplement(tokens, i + 2)) {
+      syllables[0] = "zhǎng";
+    } else if (/^[长長]得$/.test(t) && isZhangDeComplement(tokens, i + 1)) {
+      syllables[0] = "zhǎng";
+      syllables[1] = "de";
     }
     // A length contrast disambiguates 长 even when the phrase dictionary prefers zhǎng.
     if (/^[长長]$/.test(t) && (

@@ -437,6 +437,17 @@ fn resolve_lesson_glosses(
     }
 
     let (word_version, batch_version) = crate::commands::word_cache_versions(lang, native);
+    let batch_versions: Vec<&str> = if lang == "zh" { vec![batch_version, "word-preload-2"] } else { vec![batch_version] };
+    let word_versions: Vec<&str> = if lang == "zh" {
+        vec![word_version, if native == "en" { "w4en" } else { "w4" }]
+    } else {
+        vec![word_version]
+    };
+    let tutor_versions: Vec<&str> = if lang == "zh" {
+        vec![crate::commands::tutor_unified_version(lang), "tutor-unified-v1"]
+    } else {
+        vec![crate::commands::tutor_unified_version(lang)]
+    };
     let sentences = text::sentences(tokens);
     let mut out = HashMap::new();
 
@@ -486,51 +497,57 @@ fn resolve_lesson_glosses(
             let mut reading: Option<String> = None;
 
             // 1. Preloaded 300-word batch cache
-            for model in &preload_models {
-                let k = cache_hash(&[batch_version, model, lang, native, word, &sentence, &offset_s]);
-                if let Some(v) = tcache.get(&k) {
-                    if compact_word_gloss(v) {
-                        gloss = v.trim().to_string();
-                        src = Some("preload");
-                        break;
+            'preload: for bv in &batch_versions {
+                for model in &preload_models {
+                    let k = cache_hash(&[bv, model, lang, native, word, &sentence, &offset_s]);
+                    if let Some(v) = tcache.get(&k) {
+                        if compact_word_gloss(v) {
+                            gloss = v.trim().to_string();
+                            src = Some("preload");
+                            break 'preload;
+                        }
                     }
                 }
             }
 
             // 2. Single-word contextual cache
             if gloss.is_empty() {
-                for brain_id in &brain_ids {
-                    let k = cache_hash(&[word_version, brain_id, lang, &tk.k, &sentence]);
-                    if let Some(v) = tcache.get(&k) {
-                        let first = v.split('\u{1f}').next().unwrap_or("");
-                        if compact_word_gloss(first) {
-                            gloss = first.trim().to_string();
-                            src = Some("context");
-                            break;
+                'ctx: for wv in &word_versions {
+                    for brain_id in &brain_ids {
+                        let k = cache_hash(&[wv, brain_id, lang, &tk.k, &sentence]);
+                        if let Some(v) = tcache.get(&k) {
+                            let first = v.split('\u{1f}').next().unwrap_or("");
+                            if compact_word_gloss(first) {
+                                gloss = first.trim().to_string();
+                                src = Some("context");
+                                break 'ctx;
+                            }
                         }
                     }
                 }
             }
 
-            // 3. Mandarin contextual reading (pinyin) from `tutor-unified-v1`
+            // 3. Mandarin contextual reading (pinyin) from unified Tutor cache
             if lang == "zh" {
-                'tutor: for brain_id in &brain_ids {
-                    for level in &levels {
-                        let base = cache_hash(&["tutor-v5", brain_id, lang, native, level, word, &sentence]);
-                        let k = cache_hash(&["tutor-unified-v1", &base, &offset_s]);
-                        if let Some(raw) = tcache.get(&k) {
-                            if let Ok(val) = serde_json::from_str::<Value>(raw) {
-                                if let Some(r) = val.get("reading").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
-                                    reading = Some(r.to_string());
-                                }
-                                if gloss.is_empty() {
-                                    if let Some(m) = val.get("meaning").and_then(Value::as_str).filter(|s| compact_word_gloss(s)) {
-                                        gloss = m.trim().to_string();
-                                        src = Some("tutor");
+                'tutor: for tv in &tutor_versions {
+                    for brain_id in &brain_ids {
+                        for level in &levels {
+                            let base = cache_hash(&["tutor-v5", brain_id, lang, native, level, word, &sentence]);
+                            let k = cache_hash(&[tv, &base, &offset_s]);
+                            if let Some(raw) = tcache.get(&k) {
+                                if let Ok(val) = serde_json::from_str::<Value>(raw) {
+                                    if let Some(r) = val.get("reading").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+                                        reading = Some(r.to_string());
+                                    }
+                                    if gloss.is_empty() {
+                                        if let Some(m) = val.get("meaning").and_then(Value::as_str).filter(|s| compact_word_gloss(s)) {
+                                            gloss = m.trim().to_string();
+                                            src = Some("tutor");
+                                        }
                                     }
                                 }
+                                break 'tutor;
                             }
-                            break 'tutor;
                         }
                     }
                 }

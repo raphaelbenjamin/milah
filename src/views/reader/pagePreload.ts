@@ -46,7 +46,8 @@ export function tutorPreferences(settings: Record<string, string>) {
 
 export function tutorSettingsKey(settings: Record<string, string>, lang: LangCode) {
   const { engine, model } = tutorPreferences(settings);
-  return JSON.stringify(["unified-v1", settings.ui_lang, engine, engine === "chatgpt" ? model : settings.llm_model, settings[`level_${lang}`]]);
+  const version = lang === "zh" ? "unified-v2" : "unified-v1";
+  return JSON.stringify([version, settings.ui_lang, engine, engine === "chatgpt" ? model : settings.llm_model, settings[`level_${lang}`]]);
 }
 
 function sentenceTutorKey(lang: LangCode, sentence: string) {

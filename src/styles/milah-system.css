@@ -3655,6 +3655,15 @@
 }
 .unified-tutor .word-tutor-row { padding-block: 1px; }
 .unified-tutor .word-tutor-list { gap: 3px; }
+.unified-tutor .word-context-breakdown {
+  margin: 5px 0 2px 2px;
+  padding-left: 10px;
+  border-left: 1.5px solid var(--milah-hairline);
+  gap: 2px;
+}
+.unified-tutor .word-context-breakdown .word-tutor-reading { font-size: 13px; }
+.unified-tutor .word-context-breakdown .word-tutor-gloss { font-size: 12.5px; }
+.unified-tutor .word-context-current .word-tutor-reading { font-weight: 620; }
 .unified-tutor .word-tutor-source { font-weight: 540; }
 .unified-tutor .word-tutor-reading { font-size: 14px; color: var(--milah-ink); }
 .unified-tutor .word-tutor-source bdi[lang="zh"] {

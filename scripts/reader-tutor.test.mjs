@@ -68,6 +68,39 @@ test("unified Tutor separates occurrences, shares in-flight batches and renders 
     const html = render();
     for (const text of ["In this context", "Common patterns", "Word structure", "hěn fāngbiàn", "inconvenient", "way", "2 encounters"]) assert.ok(html.includes(text), text);
     assert.doesNotMatch(html, /must never replace|>Insight<|>Explore</);
+
+    // Rich Mandarin breakdown: expression + nested constituent breakdown + context note + productive patterns + compound structure.
+    const rich = {
+      reading: "bùnéng",
+      meaning: "must never overwrite",
+      compact: true,
+      vocabulary: { chunks: [line("不能用了", "bùnéng yòng le", "can no longer be used")], relatives: [], forms: [] },
+      context_parts: [line("不能", "bùnéng", "cannot"), line("用", "yòng", "use"), line("了", "le", "change of state")],
+      insight: "了 signals a new state: usable before, no longer usable now.",
+      examples: [
+        line("能不能", "néng bu néng", "can you…?"),
+        line("不能……了", "bùnéng … le", "can no longer…"),
+        line("能够", "nénggòu", "be able to"),
+      ],
+      parts: [line("不", "bù", "not"), line("能", "néng", "be able to")],
+      usage: "不 negates 能.",
+    };
+    const richHtml = renderToStaticMarkup(createElement(WordPanel, {
+      lang: "zh",
+      terms: { 用: { lang: "zh", term: "用", status: 1, translation: "use", note: "", lemma: "", context: "", created_at: 0, updated_at: 0 } },
+      encounters: 3,
+      preparedTranslation: { translation: "cannot", note: "", cached: true, preloaded: true },
+      preparedTutor: rich,
+      sel: { surface: "不能", sentence: "这台空调不能用了。", before: "这台空调", after: "用了。", key: "不能", tokenIndex: 2, words: 1, isPhrase: false },
+    }));
+    for (const text of [
+      "word-context-breakdown", "不能用了", "can no longer be used", "change of state",
+      "signals a new state", "能不能", "不能……了", "能够", "be able to", "不 negates 能.",
+      "data-status=\"learning\"", "data-status=\"new\"",
+    ]) {
+      assert.ok(richHtml.includes(text), `missing in rich sidebar: ${text}`);
+    }
+    assert.doesNotMatch(richHtml, /must never overwrite/);
     // Zustand server rendering reads the initial snapshot.
     useApp.getInitialState().settings.reader_show_tutor = "0";
     assert.doesNotMatch(render(), /Common patterns|Word structure|data-tutor-word-btn/);

@@ -168,7 +168,11 @@ export function resolveLessonGlosses(db, lesson, tokens, settings) {
     "B1",
     "B2",
   ].filter(Boolean))];
-  const wordVersion = (lesson.lang === "zh" ? "w4" : "w3") + (native === "en" ? "en" : "");
+  const wordVersions = lesson.lang === "zh"
+    ? [`w5${native === "en" ? "en" : ""}`, `w4${native === "en" ? "en" : ""}`]
+    : [`w3${native === "en" ? "en" : ""}`];
+  const batchVersions = lesson.lang === "zh" ? ["word-preload-3", "word-preload-2"] : ["word-preload-1"];
+  const tutorVersions = lesson.lang === "zh" ? ["tutor-unified-v2", "tutor-unified-v1"] : ["tutor-unified-v1"];
 
   const cacheStmt = db.prepare("SELECT v FROM tcache WHERE k = ?");
   const getCache = (k) => cacheStmt.get(k)?.v ?? null;
@@ -193,19 +197,21 @@ export function resolveLessonGlosses(db, lesson, tokens, settings) {
     let source = "";
     let reading = "";
 
-    // 1. Preloaded 300-word batch cache (word-preload-1) — highest priority
-    for (const model of preloadModels) {
-      const key = cacheHash([lesson.lang === "zh" ? "word-preload-2" : "word-preload-1", model, lesson.lang, native, word, sentence, String(ctx.offset)]);
-      const hit = getCache(key);
-      if (hit && compactWordGloss(hit)) {
-        gloss = hit.trim();
-        source = "preload";
-        preloadedHits++;
-        break;
+    // 1. Preloaded 300-word batch cache — highest priority
+    preloadLoop: for (const bv of batchVersions) {
+      for (const model of preloadModels) {
+        const key = cacheHash([bv, model, lesson.lang, native, word, sentence, String(ctx.offset)]);
+        const hit = getCache(key);
+        if (hit && compactWordGloss(hit)) {
+          gloss = hit.trim();
+          source = "preload";
+          preloadedHits++;
+          break preloadLoop;
+        }
       }
     }
 
-    // 2. Single-word contextual cache (w3en / w3)
+    // 2. Single-word contextual cache
     if (!gloss) {
       const ctxKey = `${tk.k}\u0000${sentence}`;
       if (contextCache.has(ctxKey)) {
@@ -217,14 +223,16 @@ export function resolveLessonGlosses(db, lesson, tokens, settings) {
         }
       } else {
         let found = null;
-        for (const brainId of brainIds) {
-          const key = cacheHash([wordVersion, brainId, lesson.lang, tk.k, sentence]);
-          const hit = getCache(key);
-          if (hit) {
-            const [tr] = hit.split("\u001f");
-            if (tr && compactWordGloss(tr)) {
-              found = { gloss: tr.trim(), source: "context" };
-              break;
+        wordLoop: for (const wv of wordVersions) {
+          for (const brainId of brainIds) {
+            const key = cacheHash([wv, brainId, lesson.lang, tk.k, sentence]);
+            const hit = getCache(key);
+            if (hit) {
+              const [tr] = hit.split("\u001f");
+              if (tr && compactWordGloss(tr)) {
+                found = { gloss: tr.trim(), source: "context" };
+                break wordLoop;
+              }
             }
           }
         }
@@ -237,28 +245,30 @@ export function resolveLessonGlosses(db, lesson, tokens, settings) {
       }
     }
 
-    // 3. Mandarin contextual reading (pinyin) or fallback meaning from tutor-unified-v1
+    // 3. Mandarin contextual reading (pinyin) or fallback meaning from unified Tutor cache
     if (lesson.lang === "zh" || !gloss) {
-      outer: for (const brainId of brainIds) {
-        for (const level of levels) {
-          const base = cacheHash(["tutor-v5", brainId, lesson.lang, native, level, word, sentence]);
-          const tutorKey = cacheHash(["tutor-unified-v1", base, String(ctx.offset)]);
-          const raw = getCache(tutorKey);
-          if (raw) {
-            try {
-              const parsed = JSON.parse(raw);
-              if (typeof parsed.reading === "string" && parsed.reading.trim()) {
-                reading = parsed.reading.trim();
-                readingHits++;
+      outer: for (const tv of tutorVersions) {
+        for (const brainId of brainIds) {
+          for (const level of levels) {
+            const base = cacheHash(["tutor-v5", brainId, lesson.lang, native, level, word, sentence]);
+            const tutorKey = cacheHash([tv, base, String(ctx.offset)]);
+            const raw = getCache(tutorKey);
+            if (raw) {
+              try {
+                const parsed = JSON.parse(raw);
+                if (typeof parsed.reading === "string" && parsed.reading.trim()) {
+                  reading = parsed.reading.trim();
+                  readingHits++;
+                }
+                if (!gloss && typeof parsed.meaning === "string" && compactWordGloss(parsed.meaning)) {
+                  gloss = parsed.meaning.trim();
+                  source = "tutor";
+                }
+              } catch {
+                // ignore malformed entry
               }
-              if (!gloss && typeof parsed.meaning === "string" && compactWordGloss(parsed.meaning)) {
-                gloss = parsed.meaning.trim();
-                source = "tutor";
-              }
-            } catch {
-              // ignore malformed entry
+              break outer;
             }
-            break outer;
           }
         }
       }

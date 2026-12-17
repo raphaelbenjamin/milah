@@ -195,3 +195,27 @@ test("known Hanzi display is reversible without modifying pronunciation or token
   assert.equal(buildPinyinTokens(input, readings, true)[1].t, "xǐ·huan");
   assert.deepEqual(readings, original);
 });
+
+test("contextual 地 distinguishes adverbial de from ground/place dì and 长得 uses zhǎng de", () => {
+  const cases = [
+    ["安全 地 吃", "ānquán de chī"],
+    ["慢慢 地 走", "mànmàn de zǒu"],
+    ["认真 地 看", "rènzhēn de kàn"],
+    ["高高兴兴 地 回家", "gāogāoxìngxìng de huíjiā"],
+    ["很 好 地 完成", "hěn hǎo de wánchéng"],
+    ["慢慢地 走", "mànmànde zǒu"],
+    ["地 上 有 水", "dì shàng yǒu shuǐ"],
+    ["把 地 打扫 干净", "bǎ dì dǎsǎo gānjìng"],
+    ["打扫 地 的 时候", "dǎsǎo dì de shíhou"],
+    ["扫 地 。", "sǎo dì 。"],
+    ["这 片 地 很 大", "zhè piàn dì hěn dà"],
+    ["她 长 得 很 漂亮", "tā zhǎng de hěn piàoliang"],
+    ["这 条 路 长 得 很 。", "zhè tiáo lù cháng de hěn 。"],
+  ];
+  for (const [source, expected] of cases) {
+    const input = tokens(source);
+    for (const readings of [prepare(input).readings, prepareRange(input, 0, input.length)]) {
+      assert.equal(readings.map(r => r.text).join(" "), expected, source);
+    }
+  }
+});
