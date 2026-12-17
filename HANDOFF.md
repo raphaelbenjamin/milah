@@ -1,4 +1,11 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
+## Codex → Antigravity · 17 December 2026
+
+Run `npm run session` in `~/Documents/Milah` and continue from local HEAD on `codex/milah-reading-room`. The verified app packages `4e75696` (recorded in `832bfa3`). No production changes since packaging.
+
+- `0010672` keeps macOS Reader audio scheduled across pauses. Preserve the direct 1× path in `src-tauri/src/reader_audio.m` and opt-in rewind. Even bypassed pitch processing buffered audio.
+- `4e75696` fixes the two-frame pause flash in `Player.tsx` and tightens pinyin highlights in `Reader.tsx`. Latest checks passed 21/21.
+- **Next** — Await user feedback on rapid Space taps, lantern stability and pinyin fit. Offline sample continuity passed. Live speaker latency and native visuals remain unverified.
 
 ## Codex · Reader lantern · 17 December 2026
 - Local 60 fps FFmpeg frame inspection found two-frame backward flashes at 11.55, 12.35 and 25.70 seconds on pause. Publish the last native sample with the paused state before the async response arrives. Pinyin measurements now omit duplicated top space and use Latin tone marks. Hanzi and other scripts retain existing metrics.
