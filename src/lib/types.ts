@@ -196,9 +196,10 @@ export interface TutorVocabulary {
   relatives: TutorRelative[];
 }
 
-export type TutorDepth = "quick" | "deep";
+export type TutorDepth = "unified";
 
 export interface Explanation {
+  context_parts?: ExplanationLine[];
   base?: ExplanationLine;
   meaning: string;
   form?: string;

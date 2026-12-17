@@ -1640,21 +1640,6 @@ fn tutor_language_guidance(lang: &str) -> &'static str {
     }
 }
 
-#[cfg(test)]
-fn omit_source_sentence(note: &mut Explanation, sentence: &str) {
-    let normalize = |text: &str| text.chars().filter(|ch| ch.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
-    let source = normalize(sentence);
-    let useful = |text: &str| source.is_empty() || normalize(text) != source;
-    note.sentence_translation.clear();
-    if !useful(&note.usage) { note.usage.clear(); }
-    if !useful(&note.insight) { note.insight.clear(); }
-    note.base = note.base.take().filter(|line| useful(&line.text));
-    note.examples.retain(|line| useful(&line.text));
-    if let Some(vocabulary) = note.vocabulary.as_mut() {
-        vocabulary.chunks.retain(|line| useful(&line.text));
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TutorDepth {
@@ -1683,7 +1668,7 @@ fn tutor_unified_cache_is_occurrence_specific() {
         "parts":[["火","fire","huǒ"],["车","vehicle","chē"]],
         "context_parts":[["坐","ride","zuò"]]
     })], true).unwrap();
-    validate_tutor_context(&mut note, word, sentence, Some(2));
+    validate_tutor_context(&mut note, word, sentence, Some(2), true);
     cache.store(&c, &key, note, false).unwrap();
     let mut note = cache.cached(&c, &key).unwrap();
     assert_eq!(note.examples.len(), 2);
@@ -1691,7 +1676,7 @@ fn tutor_unified_cache_is_occurrence_specific() {
     assert_eq!(note.context_parts[0].text, "坐");
     assert_eq!(note.vocabulary.as_ref().unwrap().chunks.len(), 1);
     assert!(note.meaning.is_empty());
-    validate_tutor_context(&mut note, word, "火车来了，我坐火车。", Some(0));
+    validate_tutor_context(&mut note, word, "火车来了，我坐火车。", Some(0), true);
     assert!(note.vocabulary.unwrap().chunks.is_empty() && note.context_parts.is_empty());
 }
 
@@ -1736,7 +1721,7 @@ pub async fn explain_selection(state: State<'_, AppState>, lang: String, selecti
             .filter_map(|row| fast_word_note(row, lang == "zh"))
             .find_map(|(index, note)| (index == 0).then_some(note))
             .ok_or_else(|| t("La réponse du tuteur est incomplète. Réessayez.", "The tutor’s answer was incomplete. Try again.").to_string())?;
-        validate_tutor_context(&mut result, selection, &sentence, offset);
+        validate_tutor_context(&mut result, selection, &sentence, offset, lang == "zh");
         return cache.store(&state.db.lock(), &key, result, false).map(Some);
     }
     let input = serde_json::json!({
@@ -1827,15 +1812,19 @@ const UNIFIED_TUTOR_PROMPT: &str = r#"Return one compact JSON array per target, 
 expression: smallest meaningful contiguous phrase containing this exact occurrence, copied verbatim. Omit for independent uses. Avoid full sentences unless the entire short utterance is the expression. context_parts: useful surrounding pieces in order, without duplicating parts.
 patterns: up to three distinct frequent everyday combinations using the target, easy to reuse. Avoid duplicate frames, synonyms, or minor substitutions.
 parts: prioritize genuine components of the selected word or construction in order. For inflections optionally give base as a single row. note: at most one short line explaining how pieces combine if useful. Never force a decomposition, invent an etymology or present a mnemonic as historical fact.
-Mandarin requires contextual tone-marked pinyin for target and every row. For 一件 in 做一件事, expression ["做一件事","do something","zuò yí jiàn shì"], parts [["一","one","yí"],["件","classifier for matters","jiàn"]], context_parts [["事","matter","shì"]]. For 方便 consider 很方便, 不方便, 方便吗？ and distinguish 方 (way) and 便 (convenient) only where helpful. Omit unused keys, non-Mandarin readings and unhelpful rows. Return [id] if nothing useful applies."#;
+Mandarin requires contextual tone-marked pinyin for target and every row. Parts must reconstruct the target or its exact two-part compound, e.g. 剪 + 短 in 剪短, even when only 剪 is selected. Omit opaque names, transliterations and speculative associations. For 一件 in 做一件事, expression ["做一件事","do something","zuò yí jiàn shì"], parts [["一","one","yí"],["件","classifier for matters","jiàn"]], context_parts [["事","matter","shì"]]. Only for 方便 consider 很方便, 不方便, 方便吗？ and distinguish 方 (way) and 便 (convenient) only where helpful. Omit unused keys, non-Mandarin readings and unhelpful rows. Return [id] if nothing useful applies."#;
 
-fn validate_tutor_context(note: &mut Explanation, word: &str, sentence: &str, offset: Option<usize>) {
+fn validate_tutor_context(note: &mut Explanation, word: &str, sentence: &str, offset: Option<usize>, chinese: bool) {
+    if word.is_empty() { return; }
+    let normalize = |text: &str| text.chars().filter(|ch| ch.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    let source = normalize(sentence);
+    if normalize(&note.usage) == source { note.usage.clear(); }
     let at = byte_at_utf16(sentence, offset.unwrap_or_default());
     let mut seen = std::collections::HashSet::from([word.trim().to_lowercase()]);
     if let Some(vocab) = note.vocabulary.as_mut() {
         vocab.chunks.retain(|line| {
             let phrase = line.text.trim();
-            phrase != word && (phrase.chars().count() <= 32 || phrase != sentence.trim()) &&
+            phrase != word && (normalize(phrase) != source || (phrase.split_whitespace().count() <= 5 && phrase.chars().count() <= if chinese { 8 } else { 32 })) &&
                 sentence.get(at..).is_some_and(|tail| tail.starts_with(word)) &&
                 phrase.match_indices(word).any(|(prefix, _)| at.checked_sub(prefix)
                     .and_then(|start| sentence.get(start..)).is_some_and(|tail| tail.starts_with(phrase))) &&
@@ -1844,7 +1833,16 @@ fn validate_tutor_context(note: &mut Explanation, word: &str, sentence: &str, of
     }
     let phrase = note.vocabulary.as_ref().and_then(|v| v.chunks.first());
     note.context_parts.retain(|line| phrase.is_some_and(|p| p.text.contains(&line.text)) && line.text != word);
-    note.examples.retain(|line| seen.insert(line.text.trim().to_lowercase()));
+    note.examples.retain(|line| normalize(&line.text) != source && (!chinese || line.text.contains(word))
+        && seen.insert(line.text.trim().to_lowercase()));
+    if chinese && !note.parts.is_empty() {
+        let combined = note.parts.iter().map(|line| line.text.trim()).collect::<String>();
+        // Allow a short resultative compound (剪 + 短) even if the tokens are independently selectable.
+        if note.parts.len() < 2 || (combined != word && !phrase.is_some_and(|p| p.text == combined)) {
+            note.parts.clear();
+            note.usage.clear();
+        }
+    }
 }
 
 fn fast_word_note(row: Vec<serde_json::Value>, require_reading: bool) -> Option<(usize, Explanation)> {
@@ -1865,37 +1863,40 @@ fn fast_word_note(row: Vec<serde_json::Value>, require_reading: bool) -> Option<
         })
     };
     let base = data.get("base").and_then(line);
-    let relatives: Vec<TutorRelative> = match data.get("related") {
-        Some(value) if value.as_array().and_then(|arr| arr.first()).is_some_and(|first| first.is_array()) => {
-            value.as_array().into_iter().flatten().filter_map(line).take(2).map(|line| TutorRelative {
-                line, relation: "semantic".into(), lookup: String::new(),
-            }).collect()
-        }
-        Some(value) => line(value).into_iter().map(|line| TutorRelative {
-            line, relation: "semantic".into(), lookup: String::new(),
-        }).collect(),
-        None => Vec::new(),
-    };
     let expression = data.get("expression").and_then(line);
     let lines = |key: &str| data.get(key).and_then(|v| v.as_array()).into_iter().flatten().filter_map(line).take(6).collect::<Vec<_>>();
     let patterns = lines("patterns");
     let context_parts = lines("context_parts");
-    let parts: Vec<_> = data.get("parts").and_then(|value| value.as_array())
-        .into_iter().flatten().filter_map(line).take(6).collect();
+    let parts = lines("parts");
     let usage = data.get("note").and_then(|value| text(value, 160));
     let reading = data.get("reading").and_then(|value| text(value, 100));
-    if base.is_none() && relatives.is_empty() && expression.is_none() && patterns.is_empty() && parts.is_empty() && usage.is_none() && reading.is_none() {
+    if base.is_none() && expression.is_none() && patterns.is_empty() && parts.is_empty() && usage.is_none() && reading.is_none() {
         return None;
     }
     let fields = serde_json::json!({
         "compact": true, "base": base, "chunks": expression.into_iter().collect::<Vec<_>>(),
-        "relatives": relatives, "parts": parts, "context_parts": context_parts, "examples": patterns, "usage": usage, "reading": reading,
+        "parts": parts, "context_parts": context_parts, "examples": patterns, "usage": usage, "reading": reading,
     });
     parse_explanation(&fields.to_string(), require_reading).map(|note| (index, note))
 }
 
 #[test]
-fn tutor_insights_keep_compact_associations_and_valid_partial_rows() {
+fn tutor_checks_exact_mandarin_components_and_utf16_context() {
+    let (_, mut note) = fast_word_note(vec![0.into(), serde_json::json!({
+        "reading":"jiǎn", "expression":["剪短","cut shorter","jiǎn duǎn"],
+        "parts":[["剪","cut","jiǎn"],["短","short","duǎn"]],
+        "patterns":[["理发","haircut","lǐfà"],["剪纸","paper cutting","jiǎnzhǐ"]]
+    })], true).unwrap();
+    validate_tutor_context(&mut note, "剪", "😀把头发剪短。", Some(5), true);
+    assert_eq!(note.parts.len(), 2);
+    assert_eq!(note.examples.len(), 1);
+    note.parts[0].text = "减".to_string();
+    validate_tutor_context(&mut note, "剪", "😀把头发剪短。", Some(5), true);
+    assert!(note.parts.is_empty());
+}
+
+#[test]
+fn tutor_keeps_valid_partial_rows() {
     let raw = r#"[0,{"note":"Literary imperfect of comparire; takes essere in compound past.","base":["comparire","to appear"],"expression":["comparire davanti al giudice","to appear in court"]}]
 [1,{"note":"In farcela, ce + la attach to fare to mean 'manage to do it'.","base":["farcela","to manage / make it"]}]
 [2]
@@ -1908,7 +1909,7 @@ fn tutor_insights_keep_compact_associations_and_valid_partial_rows() {
     assert!(italian.usage.contains("essere"));
     assert_eq!(italian.base.as_ref().unwrap().text, "comparire");
     let source = italian.vocabulary.as_ref().unwrap().chunks[0].text.clone();
-    omit_source_sentence(&mut italian, &source);
+    validate_tutor_context(&mut italian, "compariva", &source, Some(0), false);
     assert!(italian.vocabulary.unwrap().chunks.is_empty());
 
     let (_, clitic) = notes.next().unwrap();
@@ -2093,7 +2094,7 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         let c = state.db.lock();
         for (index, mut note) in parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter().filter_map(|row| fast_word_note(row, chinese)) {
             if requested.contains(&index) && results[index].is_none() {
-                validate_tutor_context(&mut note, &targets[index].selection, &targets[index].sentence, targets[index].offset);
+                validate_tutor_context(&mut note, &targets[index].selection, &targets[index].sentence, targets[index].offset, chinese);
                 results[index] = Some(cache.store(&c, &keys[index], note, false)?);
             }
         }

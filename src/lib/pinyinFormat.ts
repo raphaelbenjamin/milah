@@ -87,7 +87,7 @@ export function formatReadingText(reading: Reading, syllableDots: boolean): stri
  * Derive display tokens for pagination and rendering without mutating source
  * tokens (vocabulary keys and UTF-16 offsets remain tied to the Hanzi text).
  */
-export function buildPinyinTokens(tokens: Token[], readings: (Reading | undefined)[], syllableDots: boolean): Token[] {
+export function buildPinyinTokens(tokens: Token[], readings: (Reading | undefined)[], syllableDots: boolean, known?: ReadonlySet<string>): Token[] {
   if (!readings.length) return tokens;
   let sentenceStart = true;
   return tokens.map((token, i) => {
@@ -105,6 +105,7 @@ export function buildPinyinTokens(tokens: Token[], readings: (Reading | undefine
       if (/[。！？.!?\n]/.test(token.t)) sentenceStart = true;
       text = formatPinyinNonWord(token.t, tokens[i + 1]);
     }
+    if (token.w && known?.has(token.k) && /\p{Script=Han}/u.test(token.t)) return token;
     return { ...token, t: text };
   });
 }

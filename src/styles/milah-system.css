@@ -3637,3 +3637,37 @@
   border-radius: 0;
   filter: none;
 }
+
+/* Colored vocabulary keeps the original word-state palette and paper contrast. */
+.app.immersive .reader .mark-text .w.s0 { color: var(--milah-word-new); }
+.app.immersive .reader .mark-text .w:is(.s1,.s2,.s3) { color: var(--milah-word-learning); }
+.app.immersive .reader .mark-text .w.s4 { color: inherit; }
+
+.word-tutor-details.unified-tutor {
+  gap: 16px;
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+}
+.unified-tutor h3 {
+  margin: 0 0 4px;
+  color: var(--milah-ink-secondary);
+  font: 600 12px/1.4 var(--milah-font);
+}
+.unified-tutor .word-tutor-row { padding-block: 1px; }
+.unified-tutor .word-tutor-list { gap: 3px; }
+.unified-tutor .word-tutor-source { font-weight: 540; }
+.unified-tutor .word-tutor-reading { font-size: 14px; color: var(--milah-ink); }
+.unified-tutor .word-tutor-source bdi[lang="zh"] {
+  font: 400 12.5px/1.5 var(--font-chinese);
+  color: var(--milah-ink-secondary);
+}
+.unified-tutor .word-tutor-gloss { font-size: 13px; }
+.unified-tutor p, .word-encounters {
+  margin: 3px 0 0;
+  color: var(--milah-ink-secondary);
+  font: 400 12.5px/1.45 var(--milah-font);
+}
+.word-encounters { margin-top: auto; padding-top: 12px; }
+@media (hover: hover) {
+  .unified-tutor .word-tutor-row:not(:hover):not(:focus-within) .word-chunk-actions { opacity: 0; }
+}

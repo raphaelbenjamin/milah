@@ -515,6 +515,7 @@ export function createMockApi(): Api {
     ];
   };
 
+  const encounters = new Map<string, Set<string>>();
   const mock: Api = {
     async appInfo() {
       return {
@@ -710,6 +711,12 @@ export function createMockApi(): Api {
         if (prev?.status !== 4 && u.status === 4) bump(u.lang, "known_added", 1);
       }
       commit();
+    },
+    async recordWordEncounter(lesson, lang, term, position) {
+      const key = JSON.stringify([lang, term]);
+      const rows = encounters.get(key) ?? new Set<string>();
+      encounters.set(key, rows);
+      return rows.add(JSON.stringify([lesson, position])).size;
     },
     async tutorTerms(lang, expressions) {
       return Object.fromEntries(expressions.flatMap((expression) => {
@@ -920,7 +927,7 @@ export function createMockApi(): Api {
     },
     async cachedExplanation() { return null; },
     async explainSelection(lang, selection, sentence, _translation, depth, _offset) {
-      if (depth === "quick") {
+      if (depth === "unified") {
         await sleep(160);
         if (lang === "zh") {
           return { meaning: "", form: "", usage: `Contextual note for “${selection}” (preview mode).`, related: [], reading: "kàn bu dǒng", parts: [], examples: [], compact: true };
@@ -1576,6 +1583,7 @@ export function createMockApi(): Api {
       return {
         models: [
           { id: "gpt-6.2-sol", name: "GPT-6.2 Sol" },
+          { id: "gpt-6.3-astra", name: "GPT-6.3 Astra" },
           { id: "gpt-6.2-astra", name: "GPT-6.2 Astra" },
           { id: "gpt-6.1-mini", name: "GPT-6.1 Mini" },
         ],

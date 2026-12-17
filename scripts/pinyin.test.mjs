@@ -184,3 +184,14 @@ test("existing audio timings split only across two separate Han words", () => {
   assert.deepEqual(splitMandarinTimings(raw, input), [[0, 1, 0, 0.3], [1, 2, 0.3, 0.6], ...raw.slice(1)]);
   assert.deepEqual(raw[0], [0, 2, 0, 0.6]);
 });
+
+test("known Hanzi display is reversible without modifying pronunciation or token identity", () => {
+  const input = tokens("我 喜欢 北京 。");
+  const { readings } = prepare(input);
+  const original = structuredClone(readings);
+  const mixed = buildPinyinTokens(input, readings, false, new Set(["喜欢"]));
+  assert.deepEqual(mixed.map(t => t.t), ["Wǒ", "喜欢", "běijīng", "."]);
+  assert.strictEqual(mixed[1], input[1]);
+  assert.equal(buildPinyinTokens(input, readings, true)[1].t, "xǐ·huan");
+  assert.deepEqual(readings, original);
+});

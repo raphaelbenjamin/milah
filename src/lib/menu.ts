@@ -455,6 +455,7 @@ function formatMenu(s: Snap): SubmenuOptions {
     sub(
       t("Marquage des mots", "Word Marking"),
       options("word_style", marks, [
+        ["text", "Colored text"],
         ["tint", t("Teinte", "Tint")],
         ["line", t("Soulignés", "Underlined")],
       ]),

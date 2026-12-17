@@ -33,29 +33,19 @@ export function translationPreloadCount(settings: Record<string, string>) {
   return settings.translation_preload_ahead ?? (settings.translation_preload_engine === "chatgpt" ? "20" : "5");
 }
 
-const tutorKeys = {
-  quick: { engine: "online_explain_engine", model: "online_model_chatgpt_explain", scope: "tutor_preload_ahead", auto: "tutor_preload_on_open" },
-  deep: { engine: "online_deep_explain_engine", model: "online_model_chatgpt_deep_explain", scope: "tutor_deep_preload_scope", auto: "tutor_deep_preload_on_open" },
-};
-
-export function tutorDepthLabel(depth: TutorDepth) {
-  return depth === "quick" ? t("Éclairage", "Insight") : t("Explorer", "Explore");
-}
-
-export function tutorPreferences(settings: Record<string, string>, depth: TutorDepth) {
-  const keys = tutorKeys[depth];
-  const engine: TranslationPreloadEngine = (settings[keys.engine] ?? settings.online_explain_engine) === "chatgpt" ? "chatgpt" : "local";
+export function tutorPreferences(settings: Record<string, string>) {
+  const keys = { engine: "online_explain_engine", model: "online_model_chatgpt_explain", scope: "tutor_preload_ahead", auto: "tutor_preload_on_open" };
+  const engine: TranslationPreloadEngine = settings[keys.engine] === "chatgpt" ? "chatgpt" : "local";
   return {
-    keys, engine,
-    model: settings[keys.model] || settings.online_model_chatgpt_explain || settings.online_model_chatgpt,
-    scope: settings[keys.scope] ?? (depth === "deep" ? "0" : engine === "chatgpt" ? "3" : "1"),
-    auto: settings[keys.auto] === "1",
+    keys, engine, model: settings[keys.model] || settings.online_model_chatgpt,
+    scope: settings[keys.scope] ?? (engine === "chatgpt" ? "3" : "1"),
+    auto: settings[keys.auto] === "1" && settings.reader_show_tutor !== "0",
   };
 }
 
-export function tutorSettingsKey(settings: Record<string, string>, lang: LangCode, depth: TutorDepth = "quick") {
-  const { engine, model } = tutorPreferences(settings, depth);
-  return JSON.stringify([depth, settings.ui_lang, engine, engine === "chatgpt" ? model : settings.llm_model, settings[`level_${lang}`]]);
+export function tutorSettingsKey(settings: Record<string, string>, lang: LangCode) {
+  const { engine, model } = tutorPreferences(settings);
+  return JSON.stringify(["unified-v1", settings.ui_lang, engine, engine === "chatgpt" ? model : settings.llm_model, settings[`level_${lang}`]]);
 }
 
 function sentenceTutorKey(lang: LangCode, sentence: string) {
@@ -90,23 +80,23 @@ export function requestSentenceTutor(lang: LangCode, sentence: string): Promise<
   return request;
 }
 
-function explanationKey(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth) {
-  return JSON.stringify([lang, pageWordKey(selection, sentence), depth, tutorSettingsKey(useApp.getState().settings, lang, depth)]);
+function explanationKey(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth, offset?: number) {
+  return JSON.stringify([lang, pageWordKey(selection, sentence, offset), depth, tutorSettingsKey(useApp.getState().settings, lang)]);
 }
 
-export function cachedExplanationMemory(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth): Explanation | null {
-  return explanationCache.get(explanationKey(lang, selection, sentence, depth)) ?? null;
+export function cachedExplanationMemory(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth, offset?: number): Explanation | null {
+  return explanationCache.get(explanationKey(lang, selection, sentence, depth, offset)) ?? null;
 }
 
 const explanationPeeks = new Map<string, Promise<Explanation | null>>();
 
-export function readCachedExplanation(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth) {
-  const key = explanationKey(lang, selection, sentence, depth);
+export function readCachedExplanation(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth, offset?: number) {
+  const key = explanationKey(lang, selection, sentence, depth, offset);
   const hit = explanationCache.get(key);
   if (hit) return Promise.resolve(hit);
   const current = explanationPeeks.get(key);
   if (current) return current;
-  const request = api().cachedExplanation(lang, selection, sentence, depth).then((row) =>
+  const request = api().cachedExplanation(lang, selection, sentence, depth, offset).then((row) =>
     explanationCache.get(key) ?? (row && remember(explanationCache, key, row)),
   ).finally(() => explanationPeeks.delete(key));
   explanationPeeks.set(key, request);
@@ -114,12 +104,12 @@ export function readCachedExplanation(lang: LangCode, selection: string, sentenc
 }
 
 export function requestExplanation(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string, depth?: TutorDepth, offset?: number): Promise<Explanation> {
-  const key = explanationKey(lang, selection, sentence, depth);
+  const key = explanationKey(lang, selection, sentence, depth, offset);
   const hit = explanationCache.get(key);
   if (hit && (depth || hit.expanded)) return Promise.resolve(hit);
   const current = pending.get(key);
   if (current) return current.then((answer) =>
-    !depth && answer.compact && explanationKey(lang, selection, sentence, depth) === key ? requestExplanation(lang, selection, sentence, contextualTranslation, depth, offset) : answer,
+    !depth && answer.compact && explanationKey(lang, selection, sentence, depth, offset) === key ? requestExplanation(lang, selection, sentence, contextualTranslation, depth, offset) : answer,
   );
   const request = api().explainSelection(lang, selection, sentence, contextualTranslation, depth, offset)
     .then((res) => remember(explanationCache, key, res))
@@ -129,8 +119,8 @@ export function requestExplanation(lang: LangCode, selection: string, sentence: 
 }
 
 export async function requestExplanationBatch(lang: LangCode, targets: (Omit<Target, "offset"> & { offset?: number })[], depth?: TutorDepth, signal?: AbortSignal) {
-  const keys = targets.map(({ selection, sentence, requireReading }) =>
-    explanationKey(lang, selection, sentence, depth) + (requireReading ? ":quiz" : ""));
+  const keys = targets.map(({ selection, sentence, requireReading, offset }) =>
+    explanationKey(lang, selection, sentence, depth, offset) + (requireReading ? ":quiz" : ""));
   const missing = new Map<string, (typeof targets)[number]>();
   const slots = keys.map((key, index) => {
     const hit = explanationCache.get(key);
@@ -223,7 +213,7 @@ export function collectPreloadTargets(text: string, tokens: Token[], start: numb
     }
     previousStart = token.s;
     if (translation && (Array.from(selection).length > 160 || sentence.length > 16_000)) continue;
-    const key = pageWordKey(selection, sentence, translation ? offset : undefined);
+    const key = pageWordKey(selection, sentence, offset);
     onOccurrence?.(index, key);
     if (!cached?.has(key)) targets.set(key, { selection, sentence, offset });
   }
@@ -405,14 +395,13 @@ export function useTranslationLookahead({ scope, lessonId, engine, auto, default
   };
 }
 
-export function useTutorLookahead({ scope, lessonId, auto, count, depth, engine, acquire, lang, text, tokens, terms, pages, page, ready, blocked }: {
+export function useTutorLookahead({ scope, lessonId, auto, count, engine, acquire, lang, text, tokens, terms, pages, page, ready, blocked }: {
   scope: string;
   lessonId: number | null;
   auto: boolean;
   count: number | null;
-  depth: TutorDepth;
   engine: TranslationPreloadEngine;
-  acquire(depth: TutorDepth): (() => void) | null;
+  acquire(): (() => void) | null;
   lang: LangCode;
   text: string | undefined;
   tokens: Token[];
@@ -423,9 +412,10 @@ export function useTutorLookahead({ scope, lessonId, auto, count, depth, engine,
   blocked: boolean;
 }) {
   const loadBatch = useCallback((lang: LangCode, targets: Target[], signal: AbortSignal) =>
-    requestExplanationBatch(lang, targets, depth, signal), [depth]);
-  const batchSize = engine === "local" ? 3 : depth === "quick" ? 150 : 8;
-  const job = usePagePreload(scope, requestExplanation, loadBatch, false, batchSize, depth === "deep");
+    requestExplanationBatch(lang, targets, "unified", signal), []);
+  // Leave room for all three sections within the online response budget.
+  const batchSize = engine === "local" ? 3 : 48;
+  const job = usePagePreload(scope, requestExplanation, loadBatch, false, batchSize);
   const [plan, setPlan] = useState<{ scope: string; count: number | null; from: number } | null>(null);
   const currentPlan = plan?.scope === scope ? plan : null;
   const attempted = useRef<string | null>(null);
@@ -459,14 +449,14 @@ export function useTutorLookahead({ scope, lessonId, auto, count, depth, engine,
         start === undefined || end === undefined || start >= end) return;
     const window = `${start}:${end}`;
     if (attempted.current === window) return;
-    const release = acquire(depth);
+    const release = acquire();
     if (!release) return;
     attempted.current = window;
     const current = generation.current;
     void job.prepare(lang, text, tokens, start, end, terms).then(() => {
       if (generation.current === current) setPlan(null);
     }).finally(release);
-  }, [currentPlan, ready, blocked, acquire, depth, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end, wholeLesson]);
+  }, [currentPlan, ready, blocked, acquire, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end, wholeLesson]);
 
   return {
     answers: job.answers,

@@ -6,7 +6,8 @@ import { t } from "../../lib/i18n";
 import { pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
 import { displayText } from "../../lib/tokenize";
-import type { LangCode } from "../../lib/types";
+import { WordTutorDetails } from "./WordTutorDetails";
+import type { Explanation, LangCode } from "../../lib/types";
 import { cachedExplanationMemory } from "./pagePreload";
 
 const sentenceGlossCache = new Map<string, string>();
@@ -41,7 +42,9 @@ export function LanternWordPanel({
   word,
   lang,
   sentence,
-  reading,
+  offset,
+  preparedTutor,
+  reading: sourceReading,
   pinyinPrimary,
   meaning,
   provisionalMeaning,
@@ -56,6 +59,8 @@ export function LanternWordPanel({
   word: string;
   lang: LangCode;
   sentence: string;
+  offset?: number;
+  preparedTutor?: Explanation;
   reading?: string;
   pinyinPrimary?: boolean;
   meaning?: string;
@@ -69,8 +74,10 @@ export function LanternWordPanel({
   onInspect(): void;
 }) {
   const voice = useApp((s) => s.settings[`voice_${lang}`]);
-  const showPinyinFirst = !!pinyinPrimary && !!reading;
-  const cachedNote = cachedExplanationMemory(lang, word, sentence, "quick");
+  const showTutor = useApp(s => s.settings.reader_show_tutor !== "0");
+  const cachedNote = showTutor ? preparedTutor ?? cachedExplanationMemory(lang, word, sentence, "unified", offset) : null;
+  const reading = cachedNote?.reading || sourceReading;
+  const showPinyinFirst = (lang === "zh" || !!pinyinPrimary) && !!reading;
   const isNew = status === 0;
   const isLearning = status >= 1 && status <= 3;
   const isKnown = status === 4;
@@ -194,9 +201,7 @@ export function LanternWordPanel({
             </div>
           )}
 
-          {cachedNote?.usage && (
-            <p className="wp-explanation-usage" dir="auto">{cachedNote.usage}</p>
-          )}
+          {cachedNote && <WordTutorDetails answer={cachedNote} selected={word} gloss={meaning ?? ""} lang={lang} />}
 
           {sentenceOpen && (
             <div className="lantern-sentence-gloss">

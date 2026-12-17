@@ -126,6 +126,7 @@ export interface Api {
   bookCreate(book: NewBook, cover: Uint8Array | null): Promise<CreatedBook>;
   bookGroup(lang: LangCode, name: string, lessons: number[]): Promise<number>;
   termSet(update: TermUpdate): Promise<void>;
+  recordWordEncounter(lesson: number, lang: LangCode, term: string, position: number): Promise<number>;
   tutorTerms(lang: LangCode, expressions: string[]): Promise<Record<string, Term>>;
   saveTutorExpression(lang: LangCode, expression: string, translation: string): Promise<Term>;
   termsMarkKnown(lang: LangCode, keys: string[], wordsRead: number): Promise<number>;
@@ -149,7 +150,7 @@ export interface Api {
   chunkBreakdown(lang: LangCode, text: string, cachedOnly: boolean): Promise<PassageChunk[] | null>;
   learningPhraseGlosses(lang: LangCode, phrases: string[]): Promise<(string | null)[]>;
   explainSelection(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string, depth?: TutorDepth, offset?: number): Promise<Explanation>;
-  cachedExplanation(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth): Promise<Explanation | null>;
+  cachedExplanation(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth, offset?: number): Promise<Explanation | null>;
   explainPageBatch(lang: LangCode, targets: { selection: string; sentence: string; offset?: number; requireReading?: boolean }[], depth?: TutorDepth, signal?: AbortSignal): Promise<(Explanation | null)[]>;
   tutorSentence(lang: LangCode, sentence: string, cachedOnly?: boolean): Promise<SentenceTutor | null>;
   aiWarmup(): Promise<boolean>;
@@ -304,6 +305,7 @@ async function createTauriApi(): Promise<Api> {
     bookCreate: (book, cover) => invoke("book_create", { book, cover: cover ? Array.from(cover) : null }),
     bookGroup: (lang, name, lessons) => invoke("book_group", { lang, name, lessons }),
     termSet: (update) => invoke("term_set", { update }),
+    recordWordEncounter: (lesson, lang, term, position) => invoke("record_word_encounter", { lesson, lang, term, position }),
     tutorTerms: (lang, expressions) => invoke("tutor_terms", { lang, expressions }),
     saveTutorExpression: (lang, expression, translation) => invoke("save_tutor_expression", { lang, expression, translation }),
     termsMarkKnown: (lang, keys, wordsRead) => invoke("terms_mark_known", { lang, keys, wordsRead }),
@@ -331,7 +333,7 @@ async function createTauriApi(): Promise<Api> {
     chunkBreakdown: (lang, text, cachedOnly) => invoke("ai_chunk_breakdown", { lang, text, cachedOnly }),
     learningPhraseGlosses: (lang, phrases) => invoke("learning_phrase_glosses", { lang, phrases }),
     explainSelection: (lang, selection, sentence, contextualTranslation, depth, offset) => invoke("explain_selection", { lang, selection, sentence, contextualTranslation, depth, offset }),
-    cachedExplanation: (lang, selection, sentence, depth) => invoke("explain_selection", { lang, selection, sentence, depth, cachedOnly: true }),
+    cachedExplanation: (lang, selection, sentence, depth, offset) => invoke("explain_selection", { lang, selection, sentence, depth, offset, cachedOnly: true }),
     explainPageBatch: async (lang, targets, depth, signal) => {
       if (!signal) return invoke("explain_page_batch", { lang, targets, depth, onReady: ch<null>(() => {}) });
       signal.throwIfAborted();

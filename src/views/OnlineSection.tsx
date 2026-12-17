@@ -10,7 +10,6 @@ import { latency, onlineProviders, useChatGpt, useOnline, type OnlineProvider } 
 import { isIOS } from "../lib/platform";
 import { useApp } from "../lib/store";
 import type { ChatGptModelCatalog, OnlineCheck } from "../lib/types";
-import { tutorDepthLabel, tutorPreferences } from "./reader/pagePreload";
 
 /* Réglages › IA : où travaille l'IA (sur ce Mac ou en ligne), et l'IA en ligne :
    fournisseur, clé vérifiée, modèle, ce qu'elle prend en charge. */
@@ -299,7 +298,7 @@ function useChatGptControls(enabled: boolean, words: boolean) {
     const value = settings[key] ?? "";
     const options = catalog?.models ?? [];
     const missing = !!value && !options.some((option) => option.id === value);
-    const fallback = key === "online_model_chatgpt_deep_explain" ? settings.online_model_chatgpt_explain || model : model;
+    const fallback = model;
     const defaultName = options.find((option) => option.id === fallback)?.name ?? fallback;
     return (
       <div className="online-model">
@@ -469,8 +468,7 @@ function OnlineFeatureSettings() {
     st.words &&
     st.chat &&
     batchPreload &&
-    st.explain &&
-    settings.online_deep_explain_engine === "chatgpt";
+    st.explain;
 
   const useChatGptEverywhere = () => {
     void setSetting("online_provider", "chatgpt");
@@ -478,7 +476,6 @@ function OnlineFeatureSettings() {
     void setSetting("online_chat_engine", "provider");
     void setSetting("translation_preload_engine", "chatgpt");
     void setSetting("online_explain_engine", "chatgpt");
-    void setSetting("online_deep_explain_engine", "chatgpt");
   };
 
   const local = t("Modèle local", "Local model");
@@ -487,7 +484,7 @@ function OnlineFeatureSettings() {
     {
       key: "online_translation_engine",
       modelKey: "online_model_chatgpt",
-      title: t("Traduction instantanée", "Instant AI translation"),
+      title: t("Traduction instantanée", "Instant translations"),
       description: t("Sens des mots et traduction des phrases pendant la lecture.", "Word meanings and sentence translations as you read."),
       value: st.words ? "provider" : "local",
       remote: "provider",
@@ -511,16 +508,11 @@ function OnlineFeatureSettings() {
       remote: "provider",
       label: provider,
     },
-    ...(["quick", "deep"] as const).map((depth) => {
-      const { keys, engine } = tutorPreferences(settings, depth);
-      return {
-        key: keys.engine, modelKey: keys.model, value: engine, remote: "chatgpt", label: "ChatGPT",
-        title: t(`Tuteur · ${tutorDepthLabel(depth)}`, `Tutor · ${tutorDepthLabel(depth)}`),
-        description: depth === "quick"
-          ? "Short contextual insight shown when you inspect a word."
-          : "Deeper forms, related words, and usage patterns on demand.",
-      };
-    }),
+    {
+      key: "online_explain_engine", modelKey: "online_model_chatgpt_explain",
+      value: st.explain ? "chatgpt" : "local", remote: "chatgpt", label: "ChatGPT",
+      title: "AI Tutor", description: "Context, common patterns and word structure for lookups and preloading.",
+    },
   ];
 
   const usingOtherProvider = st.on && !chatgptProvider;
@@ -533,7 +525,7 @@ function OnlineFeatureSettings() {
           <span className="ai-rec-badge">Recommended</span>
         </div>
         <p>
-          Recommended for the sharpest contextual translations, Word Tutor insights, and fast chapter preloading. Sign in with your existing ChatGPT Plus or Pro subscription—no API key needed. Prefer staying offline? Download a free local model below.
+          Recommended for the sharpest contextual translations, AI Tutor explanations, and fast chapter preloading. Sign in with your existing ChatGPT Plus or Pro subscription—no API key needed. Prefer staying offline? Download a free local model below.
         </p>
         <div className="set-card">
           <div className="set-row">

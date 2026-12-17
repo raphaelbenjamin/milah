@@ -97,7 +97,7 @@ function createSyntheticMilahDb(dbPath) {
     JSON.stringify({ [luzToken.s]: { word: luzToken.t, translation: "light", pinnedAt: 1700000080 } }),
   );
 
-  // 2. Mandarin lesson with tutor-insight-v4 contextual pinyin reading
+  // 2. Mandarin lesson with tutor-unified-v1 contextual pinyin reading
   const zhText = "我坐火车回家。";
   db.prepare(
     `INSERT INTO lessons(id, uid, lang, title, collection, kind, text, word_count, page, anchor, completed, created_at, opened_at)
@@ -108,7 +108,7 @@ function createSyntheticMilahDb(dbPath) {
   assert.ok(trainIdx >= 0, "Mandarin segmentation should isolate 火车");
   const zhCtx = selectionContext(zhText, zhTokens, trainIdx);
   const tutorBase = cacheHash(["tutor-v5", "chatgpt:gpt-6.2-sol", "zh", "en", "B1", "火车", zhCtx.sentence]);
-  const tutorKey = cacheHash(["tutor-insight-v4", tutorBase]);
+  const tutorKey = cacheHash(["tutor-unified-v1", tutorBase, String(zhCtx.offset)]);
   db.prepare("INSERT INTO tcache(k, v, created_at) VALUES (?, ?, ?)").run(
     tutorKey,
     JSON.stringify({ reading: "huǒchē", meaning: "train" }),

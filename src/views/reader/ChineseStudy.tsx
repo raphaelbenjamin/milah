@@ -113,6 +113,11 @@ export function PinyinOptions({ review }: { review?: PinyinReview }) {
       <Switch label="Read in pinyin" on={on} onChange={value => void setSetting("chinese_pinyin_only", value ? "1" : "0")} />
     </div>
     {on && <div className={row}>
+      <span>Known words in Chinese characters</span>
+      <Switch label="Known words in Chinese characters" on={settings.chinese_known_hanzi === "1"}
+        onChange={value => void setSetting("chinese_known_hanzi", value ? "1" : "0")} />
+    </div>}
+    {on && <div className={row}>
       <div className="grow">
         <span>Syllable dots</span>
         {!review && <span>Separate syllables inside multi-syllable words (tú·shū·guǎn) so word boundaries stand out.</span>}
@@ -245,6 +250,11 @@ export function MandarinReaderStudy({ review }: { review: PinyinReview }) {
             </div>
             <Switch label={t("Points de syllabes", "Syllable dots")} on={syllableDots}
               onChange={(v) => void setSetting("chinese_pinyin_syllables", v ? "1" : "0")} />
+          </div>
+          <div className="look-row">
+            <span>Known words in Chinese characters</span>
+            <Switch label="Known words in Chinese characters" on={settings.chinese_known_hanzi === "1"}
+              onChange={value => void setSetting("chinese_known_hanzi", value ? "1" : "0")} />
           </div>
           <details className="reader-preference-details" open={!!review.stop}>
             <summary>

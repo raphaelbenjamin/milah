@@ -213,6 +213,7 @@ export function Reader() {
     lessonPromotedKnown.current.clear();
   }, [lessonId]);
   const pinyinOnly = data?.lesson.lang === "zh" && settings.chinese_pinyin_only === "1";
+  const knownHanzi = pinyinOnly && settings.chinese_known_hanzi === "1";
   const pinyinSyllableDots = pinyinOnly && settings.chinese_pinyin_syllables === "1";
   const annotationSpacing = pinyinOnly || readerAnnotationSpacing(settings);
   const inline = useInlineTranslations(inlineEnabled, lessonId);
@@ -430,16 +431,10 @@ export function Reader() {
   const translationEngine = settings.translation_preload_engine === "chatgpt" ? "chatgpt" : "local";
   const translationModel = settings.online_model_chatgpt_preload || settings.online_model_chatgpt;
   const translationCount = translationPreloadCount(settings);
-  const tutorSlot = useRef<"quick" | "deep" | null>(null);
-  const [activeTutor, setActiveTutor] = useState<"quick" | "deep" | null>(null);
-  const acquireTutor = useCallback((depth: "quick" | "deep") => {
-    if (tutorSlot.current) return null;
-    tutorSlot.current = depth;
-    setActiveTutor(depth);
-    return () => {
-      tutorSlot.current = null;
-      setActiveTutor(null);
-    };
+  const [activeTutor, setActiveTutor] = useState(false);
+  const acquireTutor = useCallback(() => {
+    setActiveTutor(true);
+    return () => setActiveTutor(false);
   }, []);
   const translationJob = useChapterPreparation((state) => lessonId === null ? undefined : state.jobs[lessonId]?.translations);
   const translations = useTranslationLookahead({
@@ -452,19 +447,12 @@ export function Reader() {
   });
   const tutorInput = { lessonId, lang, text: lesson?.id === lessonId ? lesson?.text : undefined, tokens, terms, pages, page,
     ready: !paged || fittedOk, acquire: acquireTutor };
-  const quickPreferences = tutorPreferences(settings, "quick");
-  const deepPreferences = tutorPreferences(settings, "deep");
-  const quickTutor = useTutorLookahead({
-    ...tutorInput, depth: "quick", engine: quickPreferences.engine, auto: quickPreferences.auto,
-    scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang, "quick")]),
-    count: quickPreferences.scope === "lesson" ? null : Number(quickPreferences.scope) || 0,
-    blocked: !!translations.progress?.running || activeTutor === "deep",
-  });
-  const deepTutor = useTutorLookahead({
-    ...tutorInput, depth: "deep", engine: deepPreferences.engine, auto: deepPreferences.auto,
-    scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang, "deep")]),
-    count: deepPreferences.scope === "lesson" ? null : Number(deepPreferences.scope) || 0,
-    blocked: !!translations.progress?.running || activeTutor === "quick",
+  const preferences = tutorPreferences(settings);
+  const tutor = useTutorLookahead({
+    ...tutorInput, engine: preferences.engine, auto: preferences.auto,
+    scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang)]),
+    count: preferences.scope === "lesson" ? null : Number(preferences.scope) || 0,
+    blocked: !!translations.progress?.running || chapterPreloadPending(translationJob),
   });
   const showInlineTranslation = useCallback((index: number, forcePrepared = false) => {
     if (lesson?.id !== lessonId || !lesson) return;
@@ -502,7 +490,7 @@ export function Reader() {
     ? ` zh-study${settings.chinese_pinyin === "0" ? " zh-no-pinyin" : ""}${settings.chinese_gloss === "0" ? " zh-no-gloss" : ""}`
     : "";
 
-  const scrollLayoutKey = `${pinyinOnly ? "zh-Latn" : lang}|${chineseStudy}|${studyTable}|${pinyinSyllableDots}|${look.size}|${look.lineHeight}|${look.width}|${look.font.id}|${annotationSpacing}`;
+  const scrollLayoutKey = `${pinyinOnly ? "zh-Latn" : lang}|${chineseStudy}|${studyTable}|${knownHanzi}|${pinyinSyllableDots}|${look.size}|${look.lineHeight}|${look.width}|${look.font.id}|${annotationSpacing}`;
   const chunkHeightsCache = useRef<{ tokens: Token[]; map: Map<string, Float64Array> }>({ tokens: [], map: new Map() });
   const scrollMetrics = useMemo(() => {
     if (chunkHeightsCache.current.tokens !== tokens) {
@@ -551,10 +539,12 @@ export function Reader() {
   );
   const pinyinPending = paged && pinyinOnly && tokens.length > 0 && !review.fullReady;
   const readLang = pinyinOnly && !pinyinPending ? "zh-Latn" : lang;
+  const knownLayout = useMemo(() => paged && knownHanzi
+    ? JSON.stringify(Object.keys(terms).filter(key => terms[key].status === 4).sort()) : "", [terms, paged, knownHanzi]);
   const measuredTokens = useMemo(
-    () => (paged && pinyinOnly && review.fullReady ? buildPinyinTokens(tokens, review.readings, pinyinSyllableDots) : tokens),
+    () => (paged && pinyinOnly && review.fullReady ? buildPinyinTokens(tokens, review.readings, pinyinSyllableDots, knownLayout ? new Set<string>(JSON.parse(knownLayout)) : undefined) : tokens),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [paged, pinyinOnly, tokens, review.fullReady, review.version, pinyinSyllableDots],
+    [paged, pinyinOnly, tokens, review.fullReady, review.version, pinyinSyllableDots, knownLayout],
   );
   const renderStart = paged ? pr.start : virtualScroll ? mountedTokenStart : 0;
   const renderEnd = paged ? pr.end : virtualScroll ? mountedTokenEnd : tokens.length;
@@ -715,7 +705,7 @@ export function Reader() {
     if (fittedCache.current.tokens !== tokens) {
       fittedCache.current = { tokens, map: new Map() };
     }
-    const cacheKey = `${readLang}|${chineseStudy}|${pinyinSyllableDots}|${review.version}|${look.size}|${look.lineHeight}|${look.width}|${look.font.id}|${Math.round(available)}|${Math.round(head)}|${box.clientWidth}|${annotationSpacing}`;
+    const cacheKey = `${knownLayout}|${readLang}|${chineseStudy}|${pinyinSyllableDots}|${review.version}|${look.size}|${look.lineHeight}|${look.width}|${look.font.id}|${Math.round(available)}|${Math.round(head)}|${box.clientWidth}|${annotationSpacing}`;
     const hit = fittedCache.current.map.get(cacheKey);
     if (hit) {
       setFitted((prev) => (prev && prev.tokens === tokens && samePages(prev.pages, hit) ? prev : { tokens, pages: hit }));
@@ -1336,14 +1326,22 @@ export function Reader() {
     [lesson, tokens, settings],
   );
 
+  const [encounter, setEncounter] = useState<{ lesson: number; index: number; count: number }>();
+  const lastInspection = useRef(0);
   const select = useCallback(
-    (a: number, b: number, sound: number | false = 0, clickedStatus?: 1 | 4) => {
+    (a: number, b: number, sound: number | false = 0, clickedStatus?: 1 | 4, record = true) => {
       if (a > b) [a, b] = [b, a];
       // retire la ponctuation aux extrémités
       while (a < b && !tokens[a].w) a++;
       while (b > a && !tokens[b].w) b--;
       if (!tokens[a]?.w) return;
       setRange({ a, b });
+      const request = ++lastInspection.current;
+      if (record && lesson && a === b) {
+        void api().recordWordEncounter(lesson.id, lesson.lang, tokens[a].k, tokens[a].s).then(count => {
+          if (request === lastInspection.current) setEncounter({ lesson: lesson.id, index: a, count });
+        }).catch(() => {});
+      }
       if (sound !== false) hear(a, b, sound);
       if (a === b) {
         const k = tokens[a].k;
@@ -2554,13 +2552,16 @@ export function Reader() {
   useEffect(() => {
     const show = (e: Event) => {
       const i = (e as CustomEvent<number>).detail;
-      if (!rangeRef.current && tokens[i]?.w) select(i, i, false);
+      if (!rangeRef.current && tokens[i]?.w) select(i, i, false, undefined, false);
     };
     window.addEventListener("milah:tour-word", show);
     return () => window.removeEventListener("milah:tour-word", show);
   }, [tokens, select]);
 
   const lanternActive = lanternTranslate ? lanternSync.active : undefined;
+  const lanternTutorOffset = useMemo(() => lesson && lanternActive && tokens[lanternActive.index]
+    ? selectionContext(lesson.text, tokens, lanternActive.index, lanternActive.index).offset : undefined,
+    [lesson, tokens, lanternActive?.index]);
   const lanternHomophones = useMemo(() => {
     if (!lanternActive || lang !== "zh" || !lanternActive.reading) return undefined;
     const norm = lanternActive.reading.replace(/·/g, "").toLowerCase();
@@ -2617,7 +2618,7 @@ export function Reader() {
 
   // ---------- rendu de la page ----------
   const blurKnown = settings.blur_known_words === "1";
-  const markClass = blurKnown || settings.word_style === "line" ? "mark-line" : "mark-tint";
+  const markClass = settings.word_style === "text" ? "mark-text" : settings.word_style === "tint" && !blurKnown ? "mark-tint" : "mark-line";
   const activeParagraph = highlightParagraph ? playbackParagraph(tokens, cursor, renderStart, renderEnd) : undefined;
   const total = Math.max(1, pr.end - pr.start);
   const candidateHover = hover.preview;
@@ -2635,7 +2636,7 @@ export function Reader() {
     const inPhrase = ph && i > ph.a && i <= ph.b;
     const inSel = range && range.a !== range.b && i > range.a && i < range.b;
     const reading = pinyinOnly && !pinyinPending ? review.readings[i] : undefined;
-    const visible = reading
+    const visible = knownHanzi && t.w && statusOf(t.k) === 4 && /\p{Script=Han}/u.test(t.t) ? t.t : reading
       ? t.w
         ? (paged ? measuredTokens[i].t : formatPinyinTokenText(tokens, i, reading, pinyinSyllableDots) ?? displayText(source, lang))
         : formatPinyinNonWord(source, tokens[i + 1])
@@ -2873,7 +2874,7 @@ export function Reader() {
                   {chunkHasLantern && lanternNode}
                   <ReadingSlice values={[
                     tokens, end, lang, terms, phraseCover, chineseStudy, showPinyin, showGloss, annotations,
-                    pinyinOnly, pinyinSyllableDots, chunkPinyinSig, chunkLanternSig, studyTable,
+                    pinyinOnly, knownHanzi, pinyinSyllableDots, chunkPinyinSig, chunkLanternSig, studyTable,
                     studyTable ? translations.answers : null, studyTable ? review.version : null,
                     blurKnown, inlineEnabled, clickKnownCycle, hoverEnabled, inline.pins, keepHoverTranslations ? retainedHover : undefined,
                     glowKeys, selected, tutorSentenceRange, contains(resumeAt) ? resumeAt : -1,
@@ -2916,7 +2917,7 @@ export function Reader() {
         })}
     </div>
   );
-  const selectedWord = selection ? pageWordKey(selection.surface, selection.sentence) : null;
+  const selectedWord = selection ? pageWordKey(selection.surface, selection.sentence, selection.before.length) : null;
   const selectedPage = selection ? basePages[pageOfToken(basePages, selection.tokenIndex)] : undefined;
   const selectedChunks = breakdown.get(segmentText(selectedPage));
   const chunkStart = selection ? tokens[selection.tokenIndex].s - (tokens[selectedPage?.start ?? 0]?.s ?? 0) : -1;
@@ -2987,6 +2988,8 @@ ${question}` : question);
           word={lanternActive.word}
           lang={lang}
           sentence={lanternActive.sentence}
+          offset={lanternTutorOffset}
+          preparedTutor={tutor.answers[pageWordKey(lanternActive.word, lanternActive.sentence, lanternTutorOffset)]}
           reading={lanternActive.reading}
           pinyinPrimary={pinyinOnly}
           meaning={lanternActive.meaning}
@@ -3017,8 +3020,8 @@ ${question}` : question);
       onExplore={exploreWord}
       sel={selection}
       term={selection ? terms[selection.key] : undefined}
-      preparedQuickNote={selectedWord ? quickTutor.answers[selectedWord] : undefined}
-      preparedDeepExplanation={selectedWord ? deepTutor.answers[selectedWord] : undefined}
+      preparedTutor={selectedWord ? tutor.answers[selectedWord] : undefined}
+      encounters={selection?.words === 1 && encounter?.lesson === lesson.id && encounter.index === selection.tokenIndex ? encounter.count : undefined}
       mandarinReading={selectedPinyin}
       pinyinPrimary={pinyinOnly}
       pinyinCorrection={selectedReading?.correction}
@@ -3272,11 +3275,10 @@ ${question}` : question);
           <PagePreloadMenu
             key={lesson.id}
             hasText={!!pageText.trim()}
-            simplify={() => setSimplify(true)}
             translationEngine={translationEngine}
             paged={paged}
             translationModel={translationModel}
-            tutors={{ quick: quickTutor, deep: deepTutor }}
+            tutor={tutor}
             onAiSettings={() => useApp.getState().openSettings("ai")}
             translations={{
               progress: translations.progress,

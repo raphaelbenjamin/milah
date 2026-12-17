@@ -6,7 +6,7 @@ import { t } from "../../lib/i18n";
 import { pronounce } from "../../lib/pronounce";
 import { useApp } from "../../lib/store";
 import { displayText } from "../../lib/tokenize";
-import type { Explanation, ExplanationLine, LangCode, Term, TutorForm, TutorRelative } from "../../lib/types";
+import type { Explanation, ExplanationLine, LangCode, Term, TutorRelative } from "../../lib/types";
 
 function TermStatus({ term }: { term?: Term }) {
   if (!term || term.status < 1 || term.status > 4) return null;
@@ -31,8 +31,8 @@ function TutorText({ line, lang, term, tag }: { line: ExplanationLine; lang: Lan
     <span className="word-tutor-line" data-stacked={stacked || undefined}>
       <span className="word-tutor-source">
         <TermStatus term={term} />
-        <bdi lang={lang}>{displayText(line.text, lang)}</bdi>
         {line.reading && <bdi className="word-tutor-reading" lang={`${lang}-Latn`}>{line.reading}</bdi>}
+        <bdi lang={lang}>{displayText(line.text, lang)}</bdi>
         {tag && <span className="word-form-tag">{tag}</span>}
       </span>
       <bdi className="word-tutor-gloss">{line.translation}</bdi>
@@ -79,17 +79,6 @@ function SaveButton({ line, lang, term, onSaved }: { line: ExplanationLine; lang
   );
 }
 
-function FormRow({ form, lang, term }: { form: TutorForm; lang: LangCode; term?: Term }) {
-  return (
-    <li className="word-tutor-row">
-      <TutorText line={form} lang={lang} term={term} tag={form.label} />
-      <div className="word-chunk-actions">
-        <SpeakButton text={form.text} lang={lang} />
-      </div>
-    </li>
-  );
-}
-
 function NavigableRow({ relative, lang, term, tag, onRelated }: {
   relative: TutorRelative;
   lang: LangCode;
@@ -133,163 +122,88 @@ function tutorLines(answer?: Explanation | null) {
     ...(answer?.vocabulary?.relatives ?? []),
     ...(answer?.vocabulary?.chunks ?? []),
     ...(answer?.vocabulary?.forms ?? []),
+    ...(answer?.context_parts ?? []),
     ...(answer?.parts ?? []),
     ...(answer?.examples ?? []),
   ];
 }
 
-export function WordTutorDetails({ mode, answer, prior, selected, gloss, lang, terms, onSaved, onRelated }: {
-  mode: "insight" | "explore";
+export function WordTutorDetails({ answer, selected, gloss, lang, terms = {}, onSaved, onRelated }: {
   answer: Explanation;
-  prior?: Explanation | null;
   selected: string;
   gloss: string;
   lang: LangCode;
-  terms: Record<string, Term>;
-  onSaved(term: Term): void;
-  onRelated(relative: TutorRelative, record: Term | undefined, button: HTMLButtonElement): void;
+  terms?: Record<string, Term>;
+  onSaved?(term: Term): void;
+  onRelated?(relative: TutorRelative, record: Term | undefined, button: HTMLButtonElement): void;
 }) {
   const vocabulary = answer.vocabulary;
   const expressions = useMemo(() => [...new Set(tutorLines(answer).map((line) => line.text))]
     .filter((text) => Array.from(text).length <= 160).slice(0, 16), [answer]);
   const [records, setRecords] = useState<Record<string, Term>>({});
   useEffect(() => {
-    if (!expressions.length) return;
+    if (!expressions.length || !onSaved) return;
     let current = true;
     void api().tutorTerms(lang, expressions).then((result) => {
       if (current) setRecords(result);
     }).catch(() => {});
     return () => { current = false; };
-  }, [lang, expressions]);
+  }, [lang, expressions, !!onSaved]);
 
   const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  const seen = new Set([prior?.usage, prior?.insight, ...tutorLines(prior).map((line) => line.text)]
-    .filter((text): text is string => !!text).map(normalize));
-  const distinct = (text: string) => {
-    const key = normalize(text);
+  const seen = new Set([normalize(selected)]);
+  function distinct(line: ExplanationLine) {
+    const key = normalize(line.text);
     if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
-  };
-  const selectedKey = normalize(selected);
-  const glossKey = normalize(gloss);
-  const newLine = (line: ExplanationLine) =>
-    (normalize(line.text) !== selectedKey || normalize(line.translation) !== glossKey) && distinct(line.text);
-  const base = answer.base && normalize(answer.base.text) !== selectedKey && newLine(answer.base)
-    ? { ...answer.base, relation: "inflection" as const }
-    : undefined;
-  const forms = vocabulary?.forms.filter(newLine) ?? [];
-  const relatives = vocabulary?.relatives.filter(newLine) ?? [];
-  const chunks = vocabulary?.chunks.filter(newLine) ?? [];
-  const parts = answer.parts.filter(newLine);
-  const examples = answer.examples.filter(newLine);
-  const expressionsList = [...chunks, ...examples];
-  const note = [answer.usage, answer.insight].find((text): text is string =>
-    !!text && normalize(text) !== glossKey && distinct(text));
+  }
+  const context = vocabulary?.chunks.filter(distinct).slice(0, 1) ?? [];
+  if (lang === "zh" && answer.parts.length > 1) seen.delete(normalize(selected));
+  const parts = answer.parts.filter(distinct);
+  seen.add(normalize(selected));
+  const base = answer.base && distinct(answer.base) ? [answer.base] : [];
+  const nearby = context.length ? answer.context_parts?.filter(distinct) ?? [] : [];
+  const patterns = answer.examples.filter(distinct).slice(0, 3);
+  const note = answer.usage && normalize(answer.usage) !== normalize(gloss) ? answer.usage : "";
   const statusOf = (text: string) => {
     const row = records[text];
     return row ? terms[row.term] ?? row : terms[text];
   };
-
-  if (mode === "insight") {
-    const hasInsight = !!(note || base || expressionsList.length || relatives.length || parts.length || answer.correction);
-    if (!hasInsight) {
-      return (
-        <div className="word-tutor-details word-insight-card" data-tutor-snippet="">
-          <p className="wp-note">{t("Aucune note particulière pour ce mot.", "No extra insight needed for this word.")}</p>
-        </div>
-      );
-    }
-    return (
-      <div className="word-tutor-details word-insight-card" data-tutor-snippet="">
-        {answer.correction && (
-          <p className="word-context-usage">{t("Mot probablement entendu", "Likely intended word")} · <bdi lang={lang}>{answer.correction}</bdi></p>
-        )}
-        {note && <p className="word-context-usage word-insight-note">{note}</p>}
-        {(base || relatives.length > 0 || parts.length > 0 || expressionsList.length > 0) && (
-          <ul className="word-tutor-list" aria-label={t("Éclairage", "Insight")}>
-            {base && (
-              <NavigableRow key={base.text} relative={base} lang={lang} term={statusOf(base.text)}
-                tag={t("Base", "Base")} onRelated={onRelated} />
-            )}
-            {relatives.map((row) => (
-              <NavigableRow key={row.text} relative={row} lang={lang} term={statusOf(row.text)} onRelated={onRelated} />
-            ))}
-            {parts.map((line) => (
-              <NavigableRow key={line.text} relative={{ ...line, relation: "family" }} lang={lang} term={statusOf(line.text)} onRelated={onRelated} />
-            ))}
-            {expressionsList.map((line) => (
-              <ChunkRow key={line.text} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />
-            ))}
-          </ul>
-        )}
-      </div>
-    );
-  }
-
-  const hasExplore = !!(base || forms.length || relatives.length || parts.length || expressionsList.length || note || answer.correction);
-  if (!hasExplore) {
-    return (
-      <div className="word-tutor-details word-explore-panel" data-tutor-snippet="">
-        <p className="wp-note">{t("Aucun complément pour ce mot.", "No further details for this word.")}</p>
-      </div>
-    );
-  }
-
+  const plain = (line: ExplanationLine) => (
+    <li key={line.text} className="word-tutor-row"><TutorText line={line} lang={lang} /></li>
+  );
+  const expression = (line: ExplanationLine) => !onSaved ? plain(line) : (
+    <ChunkRow key={line.text} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />
+  );
+  const component = (line: ExplanationLine) => !onRelated ? plain(line) : (
+    <NavigableRow key={line.text} relative={{ ...line, relation: "family" }} lang={lang}
+      term={statusOf(line.text)} onRelated={onRelated} />
+  );
+  const structure = [...base, ...parts];
+  if (!context.length && !patterns.length && !structure.length && !note) return null;
   return (
-    <div className="word-tutor-details word-explore-panel" data-tutor-snippet="" aria-label={t("Explorer", "Explore")}>
-      {base && (
-        <section className="word-explore-group">
-          <span className="word-explore-label">{t("Forme de base", "Base form")}</span>
-          <ul className="word-tutor-list">
-            <NavigableRow relative={base} lang={lang} term={statusOf(base.text)} onRelated={onRelated} />
-          </ul>
+    <div className="word-tutor-details unified-tutor" aria-label="AI Tutor" data-tutor-snippet="">
+      {!!context.length && (
+        <section>
+          <h3>In this context</h3>
+          <ul className="word-tutor-list">{context.map(expression)}{nearby.map(component)}</ul>
         </section>
       )}
-      {forms.length > 0 && (
-        <section className="word-explore-group">
-          <span className="word-explore-label">{t("Formes", "Forms")}</span>
-          <ul className="word-tutor-list">
-            {forms.map((form) => (
-              <FormRow key={form.text} form={form} lang={lang} term={statusOf(form.text)} />
-            ))}
-          </ul>
+      {!!patterns.length && (
+        <section>
+          <h3>Common patterns</h3>
+          <ul className="word-tutor-list">{patterns.map(expression)}</ul>
         </section>
       )}
-      {parts.length > 0 && (
-        <section className="word-explore-group">
-          <span className="word-explore-label">{lang === "zh" ? t("Composants", "Components") : t("Éléments", "Parts")}</span>
-          <ul className="word-tutor-list">
-            {parts.map((line) => (
-              <NavigableRow key={line.text} relative={{ ...line, relation: "family" }} lang={lang} term={statusOf(line.text)} onRelated={onRelated} />
-            ))}
-          </ul>
+      {!!structure.length && (
+        <section>
+          <h3>Word structure</h3>
+          <ul className="word-tutor-list">{structure.map(component)}</ul>
+          {note && <p>{note}</p>}
         </section>
       )}
-      {relatives.length > 0 && (
-        <section className="word-explore-group">
-          <span className="word-explore-label">{t("Mots liés", "Related")}</span>
-          <ul className="word-tutor-list">
-            {relatives.map((row) => (
-              <NavigableRow key={row.text} relative={row} lang={lang} term={statusOf(row.text)} onRelated={onRelated} />
-            ))}
-          </ul>
-        </section>
-      )}
-      {expressionsList.length > 0 && (
-        <section className="word-explore-group">
-          <span className="word-explore-label">{t("Expressions", "Expressions")}</span>
-          <ul className="word-tutor-list">
-            {expressionsList.map((line) => (
-              <ChunkRow key={line.text} line={line} lang={lang} term={statusOf(line.text)} onSaved={onSaved} />
-            ))}
-          </ul>
-        </section>
-      )}
-      {answer.correction && (
-        <p className="word-context-usage">{t("Mot probablement entendu", "Likely intended word")} · <bdi lang={lang}>{answer.correction}</bdi></p>
-      )}
-      {note && <p className="word-context-usage">{note}</p>}
+      {note && !structure.length && <p>{note}</p>}
     </div>
   );
 }

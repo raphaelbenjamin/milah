@@ -168,7 +168,7 @@ export function resolveLessonGlosses(db, lesson, tokens, settings) {
     "B1",
     "B2",
   ].filter(Boolean))];
-  const wordVersion = native === "en" ? "w3en" : "w3";
+  const wordVersion = (lesson.lang === "zh" ? "w4" : "w3") + (native === "en" ? "en" : "");
 
   const cacheStmt = db.prepare("SELECT v FROM tcache WHERE k = ?");
   const getCache = (k) => cacheStmt.get(k)?.v ?? null;
@@ -195,7 +195,7 @@ export function resolveLessonGlosses(db, lesson, tokens, settings) {
 
     // 1. Preloaded 300-word batch cache (word-preload-1) — highest priority
     for (const model of preloadModels) {
-      const key = cacheHash(["word-preload-1", model, lesson.lang, native, word, sentence, String(ctx.offset)]);
+      const key = cacheHash([lesson.lang === "zh" ? "word-preload-2" : "word-preload-1", model, lesson.lang, native, word, sentence, String(ctx.offset)]);
       const hit = getCache(key);
       if (hit && compactWordGloss(hit)) {
         gloss = hit.trim();
@@ -237,13 +237,13 @@ export function resolveLessonGlosses(db, lesson, tokens, settings) {
       }
     }
 
-    // 3. Mandarin contextual reading (pinyin) or fallback meaning from tutor-insight-v4
+    // 3. Mandarin contextual reading (pinyin) or fallback meaning from tutor-unified-v1
     if (lesson.lang === "zh" || !gloss) {
       outer: for (const brainId of brainIds) {
         for (const level of levels) {
           const base = cacheHash(["tutor-v5", brainId, lesson.lang, native, level, word, sentence]);
-          const insightKey = cacheHash(["tutor-insight-v4", base]);
-          const raw = getCache(insightKey);
+          const tutorKey = cacheHash(["tutor-unified-v1", base, String(ctx.offset)]);
+          const raw = getCache(tutorKey);
           if (raw) {
             try {
               const parsed = JSON.parse(raw);

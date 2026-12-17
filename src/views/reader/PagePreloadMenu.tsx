@@ -3,7 +3,6 @@ import { Icon } from "../../components/Icon";
 import { Switch } from "../../components/ui";
 import { errorText } from "../../lib/api";
 import { useApp } from "../../lib/store";
-import type { TutorDepth } from "../../lib/types";
 import { t } from "../../lib/i18n";
 import { tutorPreferences, type TranslationPreloadEngine } from "./pagePreload";
 
@@ -59,19 +58,17 @@ function JobStatus({ progress, ready }: { progress: Progress; ready?: boolean })
 
 export function PagePreloadMenu({
   translations,
-  tutors,
+  tutor,
   hasText,
-  simplify,
   paged,
   translationEngine,
   translationModel,
   onAiSettings,
 }: {
   translations: PageJob;
-  tutors: Record<TutorDepth, TutorJob>;
+  tutor: TutorJob;
   hasText: boolean;
   paged: boolean;
-  simplify(): void;
   translationEngine: TranslationPreloadEngine;
   translationModel?: string;
   onAiSettings(): void;
@@ -81,8 +78,8 @@ export function PagePreloadMenu({
   const setSetting = useApp((s) => s.setSetting);
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const tutorActive = tutors.quick.enabled || !!tutors.quick.progress?.running;
-  const running = !!translations.progress?.running || !!tutors.quick.progress?.running;
+  const tutorActive = tutor.enabled || !!tutor.progress?.running;
+  const running = !!translations.progress?.running || !!tutor.progress?.running;
   const label = t("Outils IA", "AI tools");
   const countLabel = paged ? t("Pages d’avance", "Pages ahead") : t("Passages suivants", "Sections ahead");
   const runAction = (run: () => void) => {
@@ -136,7 +133,7 @@ export function PagePreloadMenu({
             <PageJobRow
               key={`tr-${translationEngine}`}
               icon="layers"
-              label={t("Traductions", "Translations")}
+              label={t("Traductions", "Instant translations")}
               job={translations}
               countLabel={countLabel}
               disabled={!hasText || running}
@@ -149,22 +146,9 @@ export function PagePreloadMenu({
             <ModelLink engine={translationEngine} model={translationModel} onClick={() => runAction(onAiSettings)} />
           </div>
 
-          <TutorPreload tutor={tutors.quick}
+          <TutorPreload tutor={tutor}
             disabled={!hasText || running} onAiSettings={() => runAction(onAiSettings)} />
 
-          <div className="page-ai-row milah-ai-preload-row--sep">
-            <span className="page-ai-label"><Icon name="sparkle" size={14} /> {t("Simplifier", "Simplify text")}</span>
-            <span />
-            <button
-              type="button"
-              className="btn sm soft"
-              disabled={!hasText}
-              onClick={() => runAction(simplify)}
-              aria-label={t("Ouvrir la simplification", "Open text simplification")}
-            >
-              {t("Ouvrir", "Open")}
-            </button>
-          </div>
         </div>
       )}
     </div>
@@ -189,7 +173,7 @@ function TutorPreload({ tutor, disabled, onAiSettings }: {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const toast = useApp((s) => s.toast);
-  const { keys, scope, engine, model, auto } = tutorPreferences(settings, "quick");
+  const { keys, scope, engine, model, auto } = tutorPreferences(settings);
   const active = tutor.enabled || !!tutor.progress?.running;
   const save = (key: string, value: string) => {
     void setSetting(key, value).catch((error) => toast(errorText(error), "error"));
@@ -197,7 +181,11 @@ function TutorPreload({ tutor, disabled, onAiSettings }: {
 
   const counts = [...new Set(["0", "1", "3", "5", "10", scope].filter((value) => /^\d+$/.test(value)))]
     .sort((a, b) => Number(a) - Number(b));
-  const preload = () => tutor.start(scope === "lesson" ? null : Number(scope) || 0);
+  const visible = settings.reader_show_tutor !== "0";
+  const preload = () => {
+    if (!visible) save("reader_show_tutor", "1");
+    tutor.start(scope === "lesson" ? null : Number(scope) || 0);
+  };
 
   return (
     <section className="milah-ai-preload-row milah-ai-preload-row--sep" aria-label={t("Tuteur", "Tutor")}>
@@ -220,9 +208,16 @@ function TutorPreload({ tutor, disabled, onAiSettings }: {
       </div>
       <JobStatus progress={tutor.progress} />
       <div className="milah-ai-auto-row">
+        <span>Show Tutor in sidebar</span>
+        <Switch label="Show Tutor in sidebar" on={visible} onChange={(on) => {
+          if (!on && active) tutor.stop();
+          save("reader_show_tutor", on ? "1" : "0");
+        }} />
+      </div>
+      <div className="milah-ai-auto-row">
         <span>{t("Précharger à l’ouverture", "Auto-preload on open")}</span>
         <Switch label={t("Précharger le tuteur à l’ouverture", "Auto-preload tutor on open")}
-          on={auto} onChange={(on) => save(keys.auto, on ? "1" : "0")} />
+          on={auto} onChange={(on) => { if (on) save("reader_show_tutor", "1"); save(keys.auto, on ? "1" : "0"); }} />
       </div>
       <ModelLink engine={engine} model={model} onClick={onAiSettings} />
     </section>

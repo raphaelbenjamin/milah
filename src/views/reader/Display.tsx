@@ -346,10 +346,11 @@ export function DisplayMenu({ open, onClose, lang, media, onPlaybackHost, review
             <span>{t("Marquage des mots", "Vocabulary marks")}</span>
             <MilahSegmented<string>
               label={t("Marquage des mots", "Vocabulary marks")}
-              value={settings.word_style === "tint" ? "tint" : "line"}
+              value={settings.word_style === "text" ? "text" : settings.word_style === "tint" ? "tint" : "line"}
               onChange={set("word_style")}
               options={[
-                { value: "tint", label: t("Teinte", "Tint") },
+                ...(settings.word_style === "tint" ? [{ value: "tint", label: "Tint" }] : []),
+                { value: "text", label: "Colored text" },
                 { value: "line", label: t("Soulignés", "Underlined") },
               ]}
             />

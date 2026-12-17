@@ -3,8 +3,8 @@ import { Icon } from "../../components/Icon";
 import { errorText } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { useApp } from "../../lib/store";
-import type { Explanation, ExplanationLine, LangCode, SentenceTutor, TutorDepth } from "../../lib/types";
-import { cachedExplanationMemory, cachedSentenceTutor, readCachedExplanation, requestExplanation, requestSentenceTutor, tutorDepthLabel, tutorSettingsKey } from "./pagePreload";
+import type { Explanation, ExplanationLine, LangCode, SentenceTutor } from "../../lib/types";
+import { cachedExplanationMemory, cachedSentenceTutor, readCachedExplanation, requestExplanation, requestSentenceTutor, tutorSettingsKey } from "./pagePreload";
 
 export function ExplanationParts({ parts, lang }: { parts: ExplanationLine[]; lang: LangCode }) {
   return (
@@ -22,33 +22,33 @@ export function ExplanationParts({ parts, lang }: { parts: ExplanationLine[]; la
   );
 }
 
-export function useWordTutor(lang: LangCode, word: string, sentence: string, prepared?: Explanation, contextualTranslation?: string, depth: TutorDepth = "deep", offset?: number) {
+export function useWordTutor(lang: LangCode, word: string, sentence: string, prepared?: Explanation, contextualTranslation?: string, offset?: number) {
   const settings = useApp((s) => s.settings);
-  const scope = JSON.stringify([lang, word, sentence, tutorSettingsKey(settings, lang, depth)]);
+  const scope = JSON.stringify([lang, word, sentence, offset, tutorSettingsKey(settings, lang)]);
   const active = useRef(scope);
   active.current = scope;
   const [loaded, setLoaded] = useState<{ scope: string; answer: Explanation }>();
   const [request, setRequest] = useState<{ scope: string; busy: boolean; error?: string }>();
-  const memory = word ? cachedExplanationMemory(lang, word, sentence, depth) : null;
+  const memory = word ? cachedExplanationMemory(lang, word, sentence, "unified", offset) : null;
   const latest = loaded?.scope === scope ? loaded.answer : memory;
   const answer = latest ?? prepared;
   const state = request?.scope === scope ? request : undefined;
   const available = !!word.trim() && Array.from(word).length <= 320;
 
   useEffect(() => {
-    if (!available || prepared) return;
+    if (!available || prepared || memory) return;
     let current = true;
-    void readCachedExplanation(lang, word, sentence, depth).then((row) => {
+    void readCachedExplanation(lang, word, sentence, "unified", offset).then((row) => {
       if (current && row) setLoaded({ scope, answer: row });
     }).catch(() => {});
     return () => { current = false; };
-  }, [scope, lang, word, sentence, available, prepared, depth]);
+  }, [scope, lang, word, sentence, available, prepared, memory, offset]);
 
   const explain = async () => {
     if (!available || state?.busy) return;
     setRequest({ scope, busy: true });
     try {
-      const row = await requestExplanation(lang, word, sentence, contextualTranslation, depth, offset);
+      const row = await requestExplanation(lang, word, sentence, contextualTranslation, "unified", offset);
       if (active.current !== scope) return;
       setLoaded({ scope, answer: row });
       setRequest({ scope, busy: false });
@@ -57,36 +57,29 @@ export function useWordTutor(lang: LangCode, word: string, sentence: string, pre
     }
   };
 
-  return { answer, explain, busy: !!state?.busy, error: state?.error, available, scope, depth };
+  return { answer, explain, busy: !!state?.busy, error: state?.error, available, scope };
 }
 
-export function WordTutorAction({ tutor, onSelect, expanded, showStatus = true }: {
+export function WordTutorAction({ tutor, onSelect }: {
   tutor: ReturnType<typeof useWordTutor>;
   onSelect(): void;
-  expanded?: boolean;
-  showStatus?: boolean;
 }) {
   const openSettings = useApp((s) => s.openSettings);
   if (!tutor.available) return null;
-  const isExplore = tutor.depth === "deep";
   return (
     <div className="word-tutor-request">
       <button
         type="button"
-        className={`word-tutor-action${isExplore ? " word-explore-toggle" : ""}`}
+        className="word-tutor-action"
         data-tutor-word-btn=""
-        aria-expanded={isExplore ? !!expanded : undefined}
         aria-busy={tutor.busy}
         onClick={onSelect}
       >
-        <Icon name={isExplore ? "layers" : "bulb"} size={14} />
-        <span>{tutorDepthLabel(tutor.depth)}</span>
-        {isExplore && (
-          <Icon name={expanded ? "chevron" : "right"} size={12} />
-        )}
+        <Icon name="bulb" size={14} />
+        <span>AI Tutor</span>
       </button>
-      {showStatus && tutor.busy && <span className="wp-note" role="status">{t("Préparation…", "Preparing…")}</span>}
-      {showStatus && tutor.error && (
+      {tutor.busy && <span className="wp-note" role="status">{t("Préparation…", "Preparing…")}</span>}
+      {tutor.error && (
         <div className="wp-note milah-tutor-error" role="status">
           <span>{tutor.error}</span>
           <button type="button" className="btn sm ghost" onClick={() => openSettings("ai")}>
