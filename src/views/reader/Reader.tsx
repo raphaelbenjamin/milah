@@ -449,7 +449,7 @@ export function Reader() {
     ready: !paged || fittedOk, acquire: acquireTutor };
   const preferences = tutorPreferences(settings);
   const tutor = useTutorLookahead({
-    ...tutorInput, engine: preferences.engine, auto: preferences.auto,
+    ...tutorInput, engine: preferences.engine, auto: preferences.auto, focus: range?.a ?? studyFocus ?? cursor,
     scope: JSON.stringify([lessonId, lang, tutorSettingsKey(settings, lang)]),
     count: preferences.scope === "lesson" ? null : Number(preferences.scope) || 0,
     blocked: !!translations.progress?.running || chapterPreloadPending(translationJob),

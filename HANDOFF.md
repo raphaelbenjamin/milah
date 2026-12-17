@@ -1,5 +1,10 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Faster AI Tutor preload
+- Native streaming checkpoint. Accept complete Tutor rows as they arrive, validate and cache each occurrence immediately, and keep the existing response fallback. No change to model, prompt, or cache version. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- tutor word_preload explain_can` → `14 passed; 0 failed; 0 ignored`, including malformed, duplicate and incomplete streams.
+- Reader prioritizes current selection/study cursor/playback position on the starting page. ChatGPT runs up to six interleaved requests of eight words at once. Local stays serial in threes. Clicks and progress see streamed notes, and Stop or provider errors cancel the remaining jobs. More prompt overhead and possible quota pressure online. No live AI or native visual tests.
+- `npx tsc -b` exited 0. `node --test scripts/reader-tutor.test.mjs` → `4 pass, 0 fail`. `node --test scripts/{reader-tutor,pinyin,reader-chunks,reader-dictionary,translation-cache,mobile-sync}.test.mjs` → `30 pass, 0 fail`, `Mock 48 words (ms), previous first/all 437 streamed first 14 all 77` (4 ms request setup, 8 ms per word, simulated provider only). `npm run build` → `built in 716ms`. `git diff --check` clean. Packaging pending.
+
 ## Unified vocabulary sidebar
 - Rust Tutor uses one model route, one prompt for individual and batch requests, and offset-aware `tutor-unified-v1` entries. Unique inspected positions recorded in SQLite by language, term, lesson and UTF-16 position, with deletion cascading from the lesson. No historical counts inferred. Initial compile rejected SQLite usize bindings, corrected to i64.
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- tutor word_encounters mobile_sync_snapshot word_preload explain_can` → `13 passed; 0 failed; 0 ignored`. Backend checkpoint `a77995c`.

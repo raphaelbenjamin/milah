@@ -1595,21 +1595,35 @@ fn tutor_cache_rehydrates_lexical_content_and_preserves_legacy_notes() {
 }
 
 async fn generate_tutor(state: &AppState, brain: &Brain, messages: &[(&str, String)], max_tokens: usize, priority: Priority) -> anyhow::Result<String> {
+    stream_tutor(state, brain, messages, max_tokens, priority, |_| true).await
+}
+
+async fn stream_tutor(
+    state: &AppState, brain: &Brain, messages: &[(&str, String)], max_tokens: usize,
+    priority: Priority, mut on_text: impl FnMut(&str) -> bool,
+) -> anyhow::Result<String> {
     match brain {
         Brain::Online(cfg) => {
             let ask = online::Ask { messages, max_tokens, think: None, exact: false };
-            Ok(online::run(cfg, ask, online::halter(&state.ai, &priority), |_| true).await?.answer)
+            let output = online::run(cfg, ask, online::halter(&state.ai, &priority), |piece| match piece {
+                ai::Piece::Answer(text) => on_text(text),
+                ai::Piece::Thought(_) => true,
+            }).await?;
+            Ok(output.answer)
         }
-        Brain::Local(_) => generate(state, brain, messages, max_tokens, priority, None).await,
+        Brain::Local(model) => {
+            let path = models::path_of(&state.data_dir, model);
+            tokio::task::block_in_place(|| state.ai.generate(&path, messages, max_tokens, priority, on_text))
+        }
     }
 }
 
 async fn generate_tutor_batch(
     state: &AppState, brain: &Brain, messages: &[(&str, String)], max_tokens: usize,
-    cancel_id: Option<String>, on_ready: Channel<()>,
+    cancel_id: Option<String>, on_ready: Channel<()>, on_text: impl FnMut(&str) -> bool,
 ) -> R<String> {
     let Some(id) = cancel_id.filter(|id| id.starts_with("tutor:") && id.len() <= 80) else {
-        return generate_tutor(state, brain, messages, max_tokens, Priority::Background).await.map_err(err);
+        return stream_tutor(state, brain, messages, max_tokens, Priority::Background, on_text).await.map_err(err);
     };
     let flag = Arc::new(AtomicBool::new(false));
     {
@@ -1618,7 +1632,7 @@ async fn generate_tutor_batch(
         jobs.insert(id.clone(), flag.clone());
     }
     if on_ready.send(()).is_err() { flag.store(true, Ordering::Relaxed); }
-    let result = generate_tutor(state, brain, messages, max_tokens, Priority::Stoppable(flag)).await;
+    let result = stream_tutor(state, brain, messages, max_tokens, Priority::Stoppable(flag), on_text).await;
     state.downloads.lock().remove(&id);
     result.map_err(err)
 }
@@ -2005,8 +2019,78 @@ fn tutor_italian_clitics_register_and_forms() {
     assert!(compact_word_gloss("to get used to"));
 }
 
+/// Decode complete JSON lines as the model writes them. The final pass handles
+/// unterminated last lines, fenced answers and providers returning an outer array.
+struct TutorStream {
+    pending: std::collections::HashSet<usize>,
+    line: String,
+    chinese: bool,
+}
+
+impl TutorStream {
+    fn new(indices: impl Iterator<Item = usize>, chinese: bool) -> Self {
+        Self { pending: indices.collect(), line: String::new(), chinese }
+    }
+
+    fn push(&mut self, text: &str, accept: &mut impl FnMut(usize, Explanation) -> R<()>) -> R<()> {
+        for part in text.split_inclusive('\n') {
+            self.line.push_str(part);
+            if part.ends_with('\n') {
+                let line = std::mem::take(&mut self.line);
+                self.decode(&line, accept)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn decode(&mut self, text: &str, accept: &mut impl FnMut(usize, Explanation) -> R<()>) -> R<()> {
+        for row in parse_json_rows::<Vec<serde_json::Value>>(text) {
+            if let Some((index, note)) = fast_word_note(row, self.chinese) {
+                if self.pending.remove(&index) { accept(index, note)?; }
+            }
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self, raw: &str, accept: &mut impl FnMut(usize, Explanation) -> R<()>) -> R<()> {
+        let last = std::mem::take(&mut self.line);
+        if !last.is_empty() { self.decode(&last, accept)?; }
+        if !self.pending.is_empty() && last != raw { self.decode(raw, accept)?; }
+        Ok(())
+    }
+}
+
+#[test]
+fn tutor_stream_publishes_only_complete_requested_rows_once() {
+    let mut decoder = TutorStream::new([0, 2, 3].into_iter(), true);
+    let mut seen = Vec::new();
+    let mut raw = String::new();
+    for piece in ["```json\n[2,{\"reading\":\"fāng", "biàn\"}]\n[1]\n[2]\n", "[300]\n[0,{\"reading\":\"shēn\",\"parts\":[[\"身\",\"body\",\"shēn\"]]}]\n[3,{"] {
+        raw.push_str(piece);
+        decoder.push(piece, &mut |id, note| { seen.push((id, note.reading)); Ok(()) }).unwrap();
+        if raw.ends_with("fāng") { assert!(seen.is_empty()); }
+        if raw.ends_with("[2]\n") { assert_eq!(seen, [(2, "fāngbiàn".to_string())]); }
+    }
+    decoder.finish(&raw, &mut |id, note| { seen.push((id, note.reading)); Ok(()) }).unwrap();
+    assert_eq!(seen, [(2, "fāngbiàn".to_string()), (0, "shēn".to_string())]);
+    assert!(decoder.pending.contains(&3));
+}
+
+#[test]
+fn tutor_stream_accepts_unterminated_rows_and_array_fallback() {
+    for raw in ["[0]\n[1]", "[[0],[1]]", "[\n [0],\n [1]\n]"] {
+        let mut decoder = TutorStream::new(0..2, false);
+        let mut seen = Vec::new();
+        let mut accept = |id, _: Explanation| { seen.push(id); Ok(()) };
+        decoder.push(raw, &mut accept).unwrap();
+        decoder.finish(raw, &mut accept).unwrap();
+        seen.sort();
+        assert_eq!(seen, [0, 1]);
+    }
+}
+
 #[tauri::command]
-pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, targets: Vec<ExplanationTarget>, depth: Option<TutorDepth>, cancel_id: Option<String>, on_ready: Channel<()>) -> R<Vec<Option<Explanation>>> {
+pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, targets: Vec<ExplanationTarget>, depth: Option<TutorDepth>, cancel_id: Option<String>, on_ready: Channel<()>, on_row: Channel<serde_json::Value>) -> R<Vec<Option<Explanation>>> {
     let quiz = targets.iter().any(|target| target.require_reading);
     let depth = if quiz { None } else { depth };
     let compact = !quiz && depth.is_some();
@@ -2066,6 +2150,10 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
     }
     if missing.is_empty() { return Ok(results); }
     if compact {
+        // A mixed batch should not hold already cached words behind the network.
+        for (index, note) in results.iter().enumerate() {
+            if let Some(note) = note { let _ = on_row.send(serde_json::json!([index, note])); }
+        }
         let mut contexts = Vec::new();
         let mut context_indexes = std::collections::HashMap::new();
         let rows: Vec<_> = missing.iter().map(|(index, selection, _, translation)| {
@@ -2089,15 +2177,25 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         let guidance = tutor_language_guidance(&lang);
         let messages = [("system", format!("{UNIFIED_TUTOR_PROMPT} {guidance}")), ("user", input.to_string())];
         let max_tokens = (missing.len() * 340 + 240).min(16_384);
-        let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, max_tokens, cancel_id, on_ready).await?;
-        let requested: std::collections::HashSet<_> = missing.iter().map(|(index, ..)| *index).collect();
-        let c = state.db.lock();
-        for (index, mut note) in parse_json_rows::<Vec<serde_json::Value>>(&raw).into_iter().filter_map(|row| fast_word_note(row, chinese)) {
-            if requested.contains(&index) && results[index].is_none() {
-                validate_tutor_context(&mut note, &targets[index].selection, &targets[index].sentence, targets[index].offset, chinese);
-                results[index] = Some(cache.store(&c, &keys[index], note, false)?);
+        let mut accept = |index: usize, mut note: Explanation| -> R<()> {
+            let target = &targets[index];
+            validate_tutor_context(&mut note, &target.selection, &target.sentence, target.offset, chinese);
+            let note = cache.store(&state.db.lock(), &keys[index], note, false)?;
+            let _ = on_row.send(serde_json::json!([index, &note]));
+            results[index] = Some(note);
+            Ok(())
+        };
+        let mut decoder = TutorStream::new(missing.iter().map(|(index, ..)| *index), chinese);
+        let mut failure = None;
+        let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, max_tokens, cancel_id, on_ready, |text| {
+            if let Err(error) = decoder.push(text, &mut accept) {
+                failure = Some(error);
+                return false;
             }
-        }
+            true
+        }).await?;
+        if let Some(error) = failure { return Err(error); }
+        decoder.finish(&raw, &mut accept)?;
         return Ok(results);
     }
     let max_tokens = missing.len() * (if chinese { 720 } else { 585 }) + 200;
@@ -2110,7 +2208,7 @@ pub async fn explain_page_batch(state: State<'_, AppState>, lang: String, target
         format!("{TUTOR_PROMPT} Each target is [index, word, context_index, contextual_translation, dictionary, quiz]. Return a JSON array with one compact record per target and its original numeric index, even for empty notes. For quiz targets also return reading and meaning, copying the contextual translation exactly if supplied. Keep each list short.")
     };
     let messages = [("system", prompt), ("user", input.to_string())];
-    let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, max_tokens, cancel_id, on_ready).await?;
+    let raw = generate_tutor_batch(state.inner(), &tutor_brain, &messages, max_tokens, cancel_id, on_ready, |_| true).await?;
     let answers = tutor_batch_rows(&raw);
     let c = state.db.lock();
     for answer in answers {

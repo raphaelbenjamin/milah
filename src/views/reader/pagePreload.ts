@@ -5,6 +5,7 @@ import { onlineState } from "../../lib/online";
 import { useApp } from "../../lib/store";
 import { sentenceBounds } from "../../lib/tokenize";
 import type { Explanation, LangCode, SentenceTutor, Term, Token, TutorDepth, WordAnswer } from "../../lib/types";
+import { runTutorQueue } from "./tutorQueue";
 import { compactWordGloss } from "./wordGloss";
 
 export function pageWordKey(selection: string, sentence: string, offset?: number) {
@@ -118,7 +119,7 @@ export function requestExplanation(lang: LangCode, selection: string, sentence: 
   return request;
 }
 
-export async function requestExplanationBatch(lang: LangCode, targets: (Omit<Target, "offset"> & { offset?: number })[], depth?: TutorDepth, signal?: AbortSignal) {
+export async function requestExplanationBatch(lang: LangCode, targets: (Omit<Target, "offset"> & { offset?: number })[], depth?: TutorDepth, signal?: AbortSignal, onResult?: (index: number, row: Explanation) => void) {
   const keys = targets.map(({ selection, sentence, requireReading, offset }) =>
     explanationKey(lang, selection, sentence, depth, offset) + (requireReading ? ":quiz" : ""));
   const missing = new Map<string, (typeof targets)[number]>();
@@ -130,18 +131,34 @@ export async function requestExplanationBatch(lang: LangCode, targets: (Omit<Tar
   targets.forEach((target, index) => {
     if (!slots[index]) missing.set(keys[index], target);
   });
-  const batch = missing.size ? api().explainPageBatch(lang, [...missing.values()], depth, signal) : null;
-  if (batch) {
-    [...missing.keys()].forEach((key, slot) => {
-      const promise = batch.then((rows) => {
-        const row = rows[slot];
-        if (!row) throw new Error(t("Cette explication est incomplète. Réessayez.", "This explanation was incomplete. Try again."));
-        return remember(explanationCache, key, row);
-      }).finally(() => pending.delete(key));
-      pending.set(key, promise);
+  // Each click shares just its own row, without waiting for the rest of the response.
+  const deliveries = [...missing.keys()].map((key) => {
+    let deliver!: (answer: Explanation) => void;
+    let fail!: (error: unknown) => void;
+    const promise = new Promise<Explanation>((resolve, reject) => {
+      deliver = resolve;
+      fail = reject;
+    }).then(row => remember(explanationCache, key, row)).finally(() => pending.delete(key));
+    pending.set(key, promise);
+    return { deliver, fail };
+  });
+  const answers = Promise.all(keys.map(async (key, index) => {
+    const row = await (slots[index] ?? pending.get(key))?.catch(() => null);
+    if (row) onResult?.(index, row);
+    return row ?? null;
+  }));
+  const batch = missing.size ? api().explainPageBatch(lang, [...missing.values()], depth, signal,
+    (slot, row) => deliveries[slot]?.deliver(row)).then(rows => {
+    // The full result also covers cache-only requests and late IPC events.
+    deliveries.forEach(({ deliver, fail }, slot) => {
+      const row = rows[slot];
+      if (row) deliver(row);
+      else fail(new Error(t("Cette explication est incomplète. Réessayez.", "This explanation was incomplete. Try again.")));
     });
-  }
-  const answers = Promise.all(keys.map((key, index) => (slots[index] ?? pending.get(key))?.catch(() => null) ?? null));
+  }, error => {
+    deliveries.forEach(({ fail }) => fail(error));
+    throw error;
+  }) : null;
   if (batch) await batch;
   return answers;
 }
@@ -241,8 +258,8 @@ export async function preloadChapterTranslations(
 }
 
 export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T>,
-  loadBatch?: (lang: LangCode, targets: Target[], signal: AbortSignal) => Promise<(T | null)[]>,
-  translation = false, batchSize = 300, learningOnly = false) {
+  loadBatch?: (lang: LangCode, targets: Target[], signal: AbortSignal, onResult: (index: number, answer: T) => void) => Promise<(T | null)[]>,
+  translation = false, onlineTutor = false) {
   const active = useRef<AbortController | null>(null);
   const cached = useRef(new Set<string>());
   const [progress, setProgress] = useState<{ done: number; total: number; running: boolean; stopping?: boolean } | null>(null);
@@ -265,36 +282,61 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
     setProgress((previous) => previous && { ...previous, stopping: true });
   }
 
-  const prepare = useCallback(async (lang: LangCode, text: string, tokens: Token[], start: number, end: number, terms: Record<string, Term>) => {
+  const prepare = useCallback(async (lang: LangCode, text: string, tokens: Token[], start: number, end: number,
+    terms: Record<string, Term>, priorityStart = start) => {
     if (active.current) return;
-    const targets = collectPreloadTargets(text, tokens, start, end, terms, translation, cached.current, learningOnly);
+    let first: string | undefined;
+    const targets = collectPreloadTargets(text, tokens, start, end, terms, translation, cached.current, false,
+      priorityStart > start ? (i, key) => {
+        if (first === undefined && i >= priorityStart && !cached.current.has(key)) first = key;
+      } : undefined);
     if (!targets.size) {
-      setProgress(learningOnly ? { done: 0, total: 0, running: false } : null);
+      setProgress(null);
       return true;
     }
     const batch = new AbortController();
     active.current = batch;
     let done = 0;
+    let ready: Record<string, T> = {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const flush = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      if (active.current !== batch || !Object.keys(ready).length) return;
+      const updates = ready;
+      ready = {};
+      setAnswers(previous => ({ ...previous, ...updates }));
+      setProgress({ done, total: targets.size, running: true, stopping: batch.signal.aborted });
+    };
     setProgress({ done, total: targets.size, running: true });
     try {
       const entries = [...targets];
-      const size = loadBatch ? batchSize : 1;
-      for (let i = 0; i < entries.length; i += size) {
-        if (batch.signal.aborted) break;
-        const group = entries.slice(i, i + size);
-        const results = loadBatch ? await loadBatch(lang, group.map(([, target]) => target), batch.signal)
-          : [await load(lang, group[0][1].selection, group[0][1].sentence)];
-        if (active.current !== batch || (translation && batch.signal.aborted)) break;
-        const ready: Record<string, T> = {};
-        group.forEach(([key], slot) => {
-          const answer = results[slot];
-          if (answer == null) return;
-          done++;
+      const pivot = first === undefined ? 0 : entries.findIndex(([key]) => key === first);
+      if (pivot > 0) entries.splice(0, pivot).forEach(entry => entries.push(entry));
+      const loadGroup = async (group: [string, Target][]) => {
+        const publish = (slot: number, answer: T | null) => {
+          if (active.current !== batch || answer == null || !group[slot]) return;
+          const key = group[slot][0];
+          if (cached.current.has(key)) return;
           cached.current.add(key);
           ready[key] = answer;
-        });
-        setAnswers((previous) => ({ ...previous, ...ready }));
-        setProgress({ done, total: targets.size, running: true });
+          done++;
+          // Coalesce bursts of cache hits. The in-memory Tutor cache is already live.
+          if (!translation && timer === undefined) timer = setTimeout(flush, 40);
+        };
+        const results = loadBatch ? await loadBatch(lang, group.map(([, target]) => target), batch.signal, publish)
+          : [await load(lang, group[0][1].selection, group[0][1].sentence)];
+        if (active.current !== batch || (translation && batch.signal.aborted)) return;
+        results.forEach((answer, slot) => publish(slot, answer));
+        if (translation) flush();
+      };
+      if (translation) {
+        const size = loadBatch ? 300 : 1;
+        for (let i = 0; i < entries.length && !batch.signal.aborted; i += size) {
+          await loadGroup(entries.slice(i, i + size));
+        }
+      } else {
+        await runTutorQueue(entries, onlineTutor, batch, loadGroup);
       }
       if (loadBatch && !batch.signal.aborted && done < targets.size) {
         const missing = targets.size - done;
@@ -304,15 +346,16 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
       }
       return true;
     } catch (error) {
-      if (!batch.signal.aborted) toast(errorText(error), "error");
+      if (active.current === batch && (!batch.signal.aborted || !translation)) toast(errorText(error), "error");
       return batch.signal.aborted;
     } finally {
+      flush();
       if (active.current === batch) {
         active.current = null;
         setProgress({ done, total: targets.size, running: false });
       }
     }
-  }, [load, loadBatch, toast, translation, batchSize, learningOnly]);
+  }, [load, loadBatch, toast, translation, onlineTutor]);
 
   return { answers, progress, prepare, stop };
 }
@@ -395,7 +438,7 @@ export function useTranslationLookahead({ scope, lessonId, engine, auto, default
   };
 }
 
-export function useTutorLookahead({ scope, lessonId, auto, count, engine, acquire, lang, text, tokens, terms, pages, page, ready, blocked }: {
+export function useTutorLookahead({ scope, lessonId, auto, count, engine, acquire, lang, text, tokens, terms, pages, page, focus, ready, blocked }: {
   scope: string;
   lessonId: number | null;
   auto: boolean;
@@ -408,14 +451,13 @@ export function useTutorLookahead({ scope, lessonId, auto, count, engine, acquir
   terms: Record<string, Term>;
   pages: { start: number; end: number }[];
   page: number;
+  focus: number;
   ready: boolean;
   blocked: boolean;
 }) {
-  const loadBatch = useCallback((lang: LangCode, targets: Target[], signal: AbortSignal) =>
-    requestExplanationBatch(lang, targets, "unified", signal), []);
-  // Leave room for all three sections within the online response budget.
-  const batchSize = engine === "local" ? 3 : 48;
-  const job = usePagePreload(scope, requestExplanation, loadBatch, false, batchSize);
+  const loadBatch = useCallback((lang: LangCode, targets: Target[], signal: AbortSignal, onResult: (index: number, row: Explanation) => void) =>
+    requestExplanationBatch(lang, targets, "unified", signal, onResult), []);
+  const job = usePagePreload(scope, requestExplanation, loadBatch, false, engine === "chatgpt");
   const [plan, setPlan] = useState<{ scope: string; count: number | null; from: number } | null>(null);
   const currentPlan = plan?.scope === scope ? plan : null;
   const attempted = useRef<string | null>(null);
@@ -442,6 +484,8 @@ export function useTutorLookahead({ scope, lessonId, auto, count, engine, acquir
 
   const from = currentPlan?.from ?? page;
   const wholeLesson = currentPlan?.count === null;
+  const origin = pages[from];
+  const priorityStart = origin && focus >= origin.start && focus < origin.end ? focus : origin?.start ?? 0;
   const start = wholeLesson ? 0 : pages[from]?.start;
   const end = wholeLesson ? tokens.length : pages[Math.min(from + (currentPlan?.count ?? 0), pages.length - 1)]?.end;
   useEffect(() => {
@@ -453,10 +497,10 @@ export function useTutorLookahead({ scope, lessonId, auto, count, engine, acquir
     if (!release) return;
     attempted.current = window;
     const current = generation.current;
-    void job.prepare(lang, text, tokens, start, end, terms).then(() => {
+    void job.prepare(lang, text, tokens, start, end, terms, priorityStart).then(() => {
       if (generation.current === current) setPlan(null);
     }).finally(release);
-  }, [currentPlan, ready, blocked, acquire, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end, wholeLesson]);
+  }, [currentPlan, ready, blocked, acquire, job.progress?.running, job.prepare, lang, text, tokens, terms, start, end, priorityStart, wholeLesson]);
 
   return {
     answers: job.answers,

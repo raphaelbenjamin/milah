@@ -151,7 +151,7 @@ export interface Api {
   learningPhraseGlosses(lang: LangCode, phrases: string[]): Promise<(string | null)[]>;
   explainSelection(lang: LangCode, selection: string, sentence: string, contextualTranslation?: string, depth?: TutorDepth, offset?: number): Promise<Explanation>;
   cachedExplanation(lang: LangCode, selection: string, sentence: string, depth?: TutorDepth, offset?: number): Promise<Explanation | null>;
-  explainPageBatch(lang: LangCode, targets: { selection: string; sentence: string; offset?: number; requireReading?: boolean }[], depth?: TutorDepth, signal?: AbortSignal): Promise<(Explanation | null)[]>;
+  explainPageBatch(lang: LangCode, targets: { selection: string; sentence: string; offset?: number; requireReading?: boolean }[], depth?: TutorDepth, signal?: AbortSignal, onResult?: (slot: number, row: Explanation) => void): Promise<(Explanation | null)[]>;
   tutorSentence(lang: LangCode, sentence: string, cachedOnly?: boolean): Promise<SentenceTutor | null>;
   aiWarmup(): Promise<boolean>;
   /** cartes graphiques que l'IA locale peut employer, et où calcule le modèle chargé (Réglages › IA, sous Windows) */
@@ -334,8 +334,9 @@ async function createTauriApi(): Promise<Api> {
     learningPhraseGlosses: (lang, phrases) => invoke("learning_phrase_glosses", { lang, phrases }),
     explainSelection: (lang, selection, sentence, contextualTranslation, depth, offset) => invoke("explain_selection", { lang, selection, sentence, contextualTranslation, depth, offset }),
     cachedExplanation: (lang, selection, sentence, depth, offset) => invoke("explain_selection", { lang, selection, sentence, depth, offset, cachedOnly: true }),
-    explainPageBatch: async (lang, targets, depth, signal) => {
-      if (!signal) return invoke("explain_page_batch", { lang, targets, depth, onReady: ch<null>(() => {}) });
+    explainPageBatch: async (lang, targets, depth, signal, onResult) => {
+      const onRow = ch<[number, Explanation]>(([index, row]) => onResult?.(index, row));
+      if (!signal) return invoke("explain_page_batch", { lang, targets, depth, onRow, onReady: ch<null>(() => {}) });
       signal.throwIfAborted();
       const cancelId = `tutor:${crypto.randomUUID()}`;
       const cancel = () => { void invoke("model_cancel", { id: cancelId }).catch(() => {}); };
@@ -347,7 +348,7 @@ async function createTauriApi(): Promise<Api> {
         else signal.addEventListener("abort", cancel, { once: true });
       });
       try {
-        return await invoke("explain_page_batch", { lang, targets, depth, cancelId, onReady });
+        return await invoke("explain_page_batch", { lang, targets, depth, cancelId, onReady, onRow });
       } finally {
         finished = true;
         signal.removeEventListener("abort", cancel);
