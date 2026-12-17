@@ -61,6 +61,11 @@ export class LanternSpring {
   /** Advance the spring by `dtSec` seconds. Returns `true` if another frame is needed. */
   step(dtSec: number): boolean {
     if (!this.active) return false;
+    // A suspended window has already spent the transition budget.
+    if (!Number.isFinite(dtSec) || dtSec >= 0.15) {
+      this.snap(this.target);
+      return false;
+    }
     const clamped = Math.min(0.05, Math.max(0.001, dtSec));
     const steps = Math.max(1, Math.ceil(clamped / MAX_SUBSTEP));
     const h = clamped / steps;

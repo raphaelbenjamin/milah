@@ -19,11 +19,13 @@ export function loadVoices(): Promise<SpeechSynthesisVoice[]> {
   }
   return new Promise((resolve) => {
     const done = () => {
+      clearTimeout(timeout);
+      speechSynthesis.removeEventListener("voiceschanged", done);
       voicesCache = speechSynthesis.getVoices();
       resolve(voicesCache);
     };
     speechSynthesis.addEventListener("voiceschanged", done, { once: true });
-    setTimeout(done, 1200);
+    const timeout = setTimeout(done, 1200);
   });
 }
 
@@ -73,14 +75,16 @@ export function speak(text: string, opts: SpeakOptions): SpeakHandle {
   let stopped = false;
   let fallbackTimer: number | undefined;
   let startedAt = 0;
+  let pausedAt: number | undefined;
 
   // estimation : ~14 caractères par seconde à vitesse 1
   const starts: number[] = [];
-  text.replace(/\S+/g, (m, off: number) => {
+  text.replace(opts.lang === "zh" ? /\S/gu : /\S+/g, (m, off: number) => {
     starts.push(off);
     return m;
   });
   const runFallback = () => {
+    if (gotBoundary || ended || pausedAt !== undefined) return;
     const elapsed = (performance.now() - startedAt) / 1000;
     const pos = Math.min(text.length - 1, Math.floor(elapsed * 14 * opts.rate));
     let w = 0;
@@ -90,37 +94,44 @@ export function speak(text: string, opts: SpeakOptions): SpeakHandle {
   };
 
   u.onstart = () => {
+    if (ended) return;
     startedAt = performance.now();
-    window.setTimeout(() => {
-      if (!gotBoundary && !ended) runFallback();
-    }, 700);
+    fallbackTimer = window.setTimeout(runFallback, 700);
   };
   u.onboundary = (e) => {
-    if (e.name && e.name !== "word") return;
+    if (ended || stopped || pausedAt !== undefined || (e.name && e.name !== "word")) return;
     gotBoundary = true;
     if (fallbackTimer) window.clearTimeout(fallbackTimer);
     opts.onWord(e.charIndex);
   };
-  const finish = () => {
+  const finish = (completed: boolean) => {
     if (ended) return;
     ended = true;
     if (fallbackTimer) window.clearTimeout(fallbackTimer);
-    opts.onEnd(!stopped);
+    opts.onEnd(completed && !stopped);
   };
-  u.onend = finish;
-  u.onerror = finish;
+  u.onend = () => finish(true);
+  u.onerror = () => finish(false);
   synth.speak(u);
 
   return {
     stop() {
+      if (ended) return;
       stopped = true;
       synth.cancel();
-      finish();
+      finish(false);
     },
     pause() {
+      if (ended || pausedAt !== undefined) return;
+      pausedAt = performance.now();
+      window.clearTimeout(fallbackTimer);
       synth.pause();
     },
     resume() {
+      if (ended || pausedAt === undefined) return;
+      startedAt += performance.now() - pausedAt;
+      pausedAt = undefined;
+      if (!gotBoundary) fallbackTimer = window.setTimeout(runFallback, 120);
       synth.resume();
     },
   };

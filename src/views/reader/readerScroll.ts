@@ -77,3 +77,21 @@ export function followDuration(distance: number, height: number, reduced: boolea
   if (reduced || height <= 0 || distance > height * 2.5) return 0;
   return Math.min(440, 190 + 165 * distance / height);
 }
+
+/** Punctuation and trailing whitespace have no DOM node. Resolve before
+ * choosing the virtual window, including anchors on a chunk boundary. */
+export function anchorWord(tokens: readonly { w: boolean }[], token: number): number {
+  if (!tokens.length || !Number.isInteger(token)) return -1;
+  const start = Math.max(0, Math.min(tokens.length - 1, token));
+  for (let i = start; i < tokens.length; i++) if (tokens[i].w) return i;
+  for (let i = start - 1; i >= 0; i--) if (tokens[i].w) return i;
+  return -1;
+}
+
+export function layoutAnchorFor(
+  following: boolean, cursor: number, saved: { token: number; viewportY: number } | null,
+  fallback: number, viewportY: number,
+) {
+  if (following && cursor >= 0) return { token: cursor, viewportY };
+  return saved ?? { token: fallback, viewportY };
+}

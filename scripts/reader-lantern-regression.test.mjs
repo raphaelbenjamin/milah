@@ -108,3 +108,39 @@ test("NativeReaderAudio interpolates smoothly between advancing render polls and
   assert.ok(pausedAt >= interpolated - 1e-6);
   audio.close();
 });
+
+test("a suspended animation snaps to the latest RTL word on wake", async () => {
+  const { LanternSpring } = await import("../src/views/reader/lanternSpring.ts");
+  const spring = new LanternSpring();
+  spring.snap({ x: 200, y: 80, width: 52, height: 24 });
+  const word = { x: 100, y: 80, width: 80, height: 24 };
+  spring.moveTo(word);
+  assert.ok(spring.step(1/120));
+  assert.equal(spring.step(2), false);
+  assert.deepEqual(spring.current, word);
+});
+
+test("speech errors, cancellation and late boundaries cannot finish a lesson or move the lantern", async () => {
+  await withVite(async load => {
+    const { speak } = await load("/src/lib/tts.ts");
+    const utterances = [], events = [];
+    globalThis.SpeechSynthesisUtterance = class {};
+    globalThis.speechSynthesis = {
+      cancel() {}, speak(u) { utterances.push(u); },
+    };
+    globalThis.window = { setTimeout, clearTimeout };
+    const opts = { lang: "it", rate: 1, onWord: i => events.push(i), onEnd: ok => events.push(ok) };
+    speak("uno due", opts);
+    utterances[0].onerror();
+    utterances[0].onend();
+    utterances[0].onboundary({charIndex: 4});
+    const second = speak("uno due", opts);
+    utterances[1].onstart();
+    second.stop();
+    utterances[1].onboundary({charIndex: 4});
+    speak("uno due", opts);
+    utterances[2].onboundary({charIndex: 0});
+    utterances[2].onend();
+    assert.deepEqual(events, [false, false, 0, true]);
+  });
+});

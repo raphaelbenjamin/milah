@@ -214,3 +214,23 @@ test("return never reverses or overshoots, even with late and early frames", asy
   assert.equal(prev, 1);
   assert.equal(followProgress(-12, duration), 0);
 });
+
+test("virtual anchor resolution crosses punctuation, handles the last token and empty lessons", async () => {
+  const { anchorWord } = await import("../src/views/reader/readerScroll.ts");
+  const words = [false, true, false, false, true, false].map(w => ({ w }));
+  assert.equal(anchorWord(words, 0), 1);
+  assert.equal(anchorWord(words, 2), 4);
+  assert.equal(anchorWord(words, 5), 4);
+  assert.equal(anchorWord(words, 800), 4);
+  assert.equal(anchorWord([], 0), -1);
+  assert.equal(anchorWord([{w:false}], 0), -1);
+});
+
+test("reflow uses the playing word only when following, otherwise preserves browsing", async () => {
+  const { layoutAnchorFor } = await import("../src/views/reader/readerScroll.ts");
+  const saved = {token: 300, viewportY: 87};
+  assert.deepEqual(layoutAnchorFor(true, 52, saved, 4, 200), { token: 52, viewportY: 200 });
+  assert.equal(layoutAnchorFor(false, 52, saved, 4, 200), saved);
+  assert.equal(layoutAnchorFor(true, -1, saved, 4, 200), saved);
+  assert.deepEqual(layoutAnchorFor(false, 52, null, 4, 200), { token: 4, viewportY: 200 });
+});
