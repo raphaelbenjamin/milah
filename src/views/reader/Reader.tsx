@@ -97,9 +97,9 @@ const samePages = (a: PageRange[], b: PageRange[]) => a.length === b.length && a
 const fontMarks = new Map<string, { ascent: number; capMid: number; half: number }>();
 
 // Fit the glow around the letters (including tone marks), independent of line spacing.
-function readingMarks(el: HTMLElement) {
+function readingMarks(el: HTMLElement, pinyin: boolean) {
   const style = getComputedStyle(el);
-  const key = `${style.fontSize}|${style.fontFamily}|${style.fontWeight}`;
+  const key = `${pinyin}|${style.fontSize}|${style.fontFamily}|${style.fontWeight}`;
   let marks = fontMarks.get(key);
   if (!marks) {
     const ctx = document.createElement("canvas").getContext("2d");
@@ -108,10 +108,13 @@ function readingMarks(el: HTMLElement) {
     const size = parseFloat(style.fontSize) || 23;
     const cap = Math.max(
       ctx.measureText("H").actualBoundingBoxAscent,
-      ctx.measureText("ĀǙ").actualBoundingBoxAscent,
+      ctx.measureText(pinyin ? "Āǚ" : "ĀǙ").actualBoundingBoxAscent,
     );
     const desc = ctx.measureText("gpqyj").actualBoundingBoxDescent;
-    marks = { ascent: ctx.measureText("Hg").fontBoundingBoxAscent, capMid: cap / 2, half: cap / 2 + desc + size * 0.06 };
+    // Pinyin needs room for tone marks above and descenders below the
+    // baseline. Avoid mirroring the descender space above the tones.
+    const capMid = pinyin ? (cap - desc) / 2 : cap / 2;
+    marks = { ascent: ctx.measureText("Hg").fontBoundingBoxAscent, capMid, half: capMid + desc + size * 0.06 };
     if (document.fonts.status === "loaded") fontMarks.set(key, marks);
   }
   return { ...marks, padTop: parseFloat(style.paddingTop) || 0 };
@@ -2379,7 +2382,8 @@ export function Reader() {
     }
     const box = trackHost.getBoundingClientRect();
     const rect = word.getBoundingClientRect();
-    const marks = chineseStudy ? null : readingMarks(word);
+    const pinyinWord = readLang === "zh-Latn" && !/\p{Script=Han}/u.test(word.firstChild?.textContent ?? "");
+    const marks = chineseStudy ? null : readingMarks(word, pinyinWord);
     const center = marks ? rect.top - box.top + marks.padTop + marks.ascent - marks.capMid : 0;
     const target = {
       x: rect.left - box.left - 3,

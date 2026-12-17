@@ -680,7 +680,13 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       markPause();
     }
     m?.pause();
-    if (nativeRef.current) setPlaying(false);
+    if (nativeRef.current) {
+      // The progress label updates once per second. Publish the last rendered
+      // sample with the pause so the paused cursor never reads that older time
+      // while waiting for the native pause acknowledgement.
+      updateMediaTime(nativeRef.current, true);
+      setPlaying(false);
+    }
     if (dual) videoRef.current?.pause();
     // Optional study preference. Normal resume never seeks.
     const rewindOnResume = useApp.getState().settings.reader_resume_rewind === "1";
