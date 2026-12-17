@@ -774,5 +774,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Canonical Milah.app (112.37 MiB) fixes Italian and non-Chinese regressions: isolates study translation modes per language (reader_lantern_translate, reader_hover_translation, reader_keep_hover_translations, reader_inline_translations, reader_click_known_cycle — migrating legacy global flags strictly to zh), restores exact 1.6 Latin lantern height ('H' cap instead of stacked Pinyin 'ĀǙ' plus inline-block half-leading correction), restores 1.6 smooth spring lantern motion via direct-ref rAF LanternSpring (stiffness 760, damping 50, mass 0.5), adds monotonic render-clock interpolation in NativeReaderAudio to stop CoreAudio/IPC word skips while preserving pause sample lock, and fixes Translate-with-lantern immediate under-word reveal + post-advance AI upgrade + non-destructive inline pin handling. 45/45 Node unit tests, strict deep ad hoc signature, and 6/6 production assets verified. Reopened in background on default profile."
+  },
+  {
+    "revision": "1f6bffefaac99b23a1091e4214036b400830748c",
+    "sha256": "eb0d8d9fd4073d6252995fef13a46ab1724d98d42fd91e4cb5d8f9f7bd50138f",
+    "executableModifiedAt": "2026-12-17T14:16:02.137Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-LBWq4YFG.js",
+      "Reader-D0UKXXFG.js",
+      "Settings-BelH82iV.js",
+      "index-BnmCuHS1.css",
+      "index-KkQKBBYP.js",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Canonical Reader build with session-bound macOS Now Playing, interruptible scroll returns, transform-based lantern and reduced native polling. Strict deep ad hoc signature and 6/6 embedded production asset names verified. 48 Node tests passed, offline native probe 65616 continuous samples across 8 bursts. Physical F8, trackpad and live audio review pending."
   }
 ]
