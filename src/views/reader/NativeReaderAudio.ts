@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 const Open = 0, Play = 1, Pause = 2, Seek = 3, Rate = 4, Close = 5, Position = 6;
 
@@ -32,16 +32,21 @@ export class NativeReaderAudio {
     this.onFailure = onFailure;
   }
 
-  private send(action: number, value = 0) {
+  private send(action: number, value = 0, remote?: Channel<number>, title?: string) {
     const request = pending.then(() => invoke<number>("reader_audio", {
-      id: this.id, session: this.session, action, value,
+      id: this.id, session: this.session, action, value, remote, title,
     }));
     pending = request.then(() => {}, () => {});
     return request;
   }
 
-  async open() {
-    this.duration = await this.send(Open);
+  async open(title?: string, toggle?: () => void) {
+    // macOS may send an explicit play/pause instead of a toggle, or repeat it.
+    const remote = toggle ? new Channel<number>((action) => {
+      if (this.closed) return;
+      if (action === 0 || (action === Play && this.paused) || (action === Pause && !this.paused)) toggle();
+    }) : undefined;
+    this.duration = await this.send(Open, 0, remote, title);
   }
 
   private async command(action: number, value = 0) {
@@ -67,7 +72,7 @@ export class NativeReaderAudio {
         this.onEnd();
       } else if (action === Pause) this.onPause();
     } catch {
-      if (!this.closed) this.onFailure();
+      if (!this.closed && revision === this.revision) this.onFailure();
     }
   }
 

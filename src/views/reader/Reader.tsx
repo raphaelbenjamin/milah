@@ -2120,6 +2120,11 @@ export function Reader() {
       if ((e.key === " " || e.key === "Enter") &&
           t.closest(".player-page-controls button, .leaf-arrow, .wp-pane button, .wp-pane summary, .aside-tabs button, .reader-timeline button, .reader-timeline summary, .timeline-margin-marker")) return;
       if (useApp.getState().importOpen || useMenu.getState().shortcuts || simplify || pageQuiz || complete || lookOpen || adding) return;
+      if ((e.key === "F8" || e.key === "MediaPlayPause") && !e.altKey && lesson?.media_path) {
+        e.preventDefault();
+        if (!e.repeat) playerRef.current?.toggle();
+        return;
+      }
       if (e.key.toLowerCase() === "r" && !e.altKey && lesson?.media_path) {
         e.preventDefault();
         if (!e.repeat) {

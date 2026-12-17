@@ -58,3 +58,28 @@ test("close during open runs before the next lesson opens", async () => {
   await drain();
   assert.deepEqual(calls, [[1,0],[1,5],[2,0],[2,5]]);
 });
+
+test("remote commands are idempotent and expire when the lesson closes", async () => {
+  let remote;
+  const actions = [];
+  globalThis.window = { __TAURI_INTERNALS__: {
+    transformCallback: () => 42,
+    invoke: async (_, request) => {
+      actions.push(request.action);
+      if (request.action === 0) {
+        assert.equal(request.title, "Sample");
+        remote = request.remote;
+        return 120;
+      }
+      return 10;
+    },
+  } };
+  const audio = new NativeReaderAudio(2, assert.fail, assert.fail, assert.fail);
+  await audio.open("Sample", () => audio.paused ? audio.play() : audio.pause());
+  for (const action of [1, 1, 2, 2, 0]) remote.onmessage(action);
+  await drain();
+  audio.close();
+  remote.onmessage(0);
+  await drain();
+  assert.deepEqual(actions, [0, 1, 2, 1, 5]);
+});

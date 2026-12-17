@@ -222,13 +222,25 @@ pub async fn lesson_terms(state: State<'_, AppState>, id: i64) -> R<HashMap<Stri
     db::terms_for_keys(&state.db.lock(), &lang, &keys).map_err(err)
 }
 
+// Commands travel through the same Player as clicks and keyboard shortcuts.
+// Match the channel captured when playback began, even across lesson changes.
+#[cfg(target_os = "macos")]
+static READER_REMOTE: std::sync::Mutex<Option<Channel<u8>>> = std::sync::Mutex::new(None);
+
+#[cfg(target_os = "macos")]
+#[no_mangle]
+pub extern "C" fn milah_remote_command(channel: u32, action: u8) -> bool {
+    let Ok(remote) = READER_REMOTE.lock() else { return false };
+    remote.as_ref().is_some_and(|r| r.id() == channel && r.send(action).is_ok())
+}
+
 /// One Reader per app. Serialize AVAudioEngine calls and reject stale session
 /// commands when the user switches lessons with requests still in flight.
 #[tauri::command]
-pub async fn reader_audio(state: State<'_, AppState>, id: i64, session: String, action: u8, value: f64) -> R<f64> {
+pub async fn reader_audio(state: State<'_, AppState>, id: i64, session: String, action: u8, value: f64, webview: tauri::Webview, remote: Option<tauri::ipc::JavaScriptChannelId>, title: Option<String>) -> R<f64> {
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (state, id, session, action, value);
+        let _ = (state, id, session, action, value, webview, remote, title);
         Err("Native Reader audio unavailable".into())
     }
     #[cfg(target_os = "macos")]
@@ -236,6 +248,7 @@ pub async fn reader_audio(state: State<'_, AppState>, id: i64, session: String, 
         use std::ffi::{c_char, CString};
         static OWNER: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
         extern "C" {
+            fn milah_set_remote(channel: u32, title: *const c_char);
             fn milah_reader_audio(path: *const c_char, action: i32, value: f64) -> f64;
         }
         let path = if action == 0 {
@@ -254,6 +267,11 @@ pub async fn reader_audio(state: State<'_, AppState>, id: i64, session: String, 
             return Err("Invalid Reader audio request".into());
         }
         if action == 0 {
+            let remote = remote.ok_or("Missing Reader channel")?.channel_on(webview);
+            let title = CString::new(title.unwrap_or_default()).map_err(err)?;
+            // SAFETY: the native transport copies the title under the owner lock.
+            unsafe { milah_set_remote(remote.id(), title.as_ptr()) };
+            *READER_REMOTE.lock().map_err(err)? = Some(remote);
             *owner = session;
         }
         // SAFETY: path stays alive for the synchronous open, other operations
@@ -261,7 +279,8 @@ pub async fn reader_audio(state: State<'_, AppState>, id: i64, session: String, 
         let result = unsafe {
             milah_reader_audio(path.as_ref().map_or(std::ptr::null(), |p| p.as_ptr()), action.into(), value)
         };
-        if action == 5 {
+        if action == 5 || result < 0.0 {
+            *READER_REMOTE.lock().map_err(err)? = None;
             owner.clear();
         }
         if result < 0.0 { Err("Reader audio unavailable".into()) } else { Ok(result) }

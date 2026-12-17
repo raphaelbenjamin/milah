@@ -5,6 +5,7 @@ fn main() {
     let target = |k: &str| std::env::var(k).unwrap_or_default();
     if target("CARGO_CFG_TARGET_OS") == "macos" {
         println!("cargo:rerun-if-changed=src/reader_audio.m");
+        println!("cargo:rustc-link-lib=framework=MediaPlayer");
         println!("cargo:rustc-link-lib=framework=AVFoundation");
         println!("cargo:rustc-link-lib=framework=Foundation");
         cc::Build::new().file("src/reader_audio.m").flag("-fobjc-arc").compile("reader_audio");

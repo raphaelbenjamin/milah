@@ -9,7 +9,68 @@ static AVAudioFile *file;
 static AVAudioFramePosition base, position;
 static BOOL playing;
 
+#ifndef MILAH_OFFLINE_RENDER
+#import <MediaPlayer/MediaPlayer.h>
+
+extern bool milah_remote_command(uint32_t channel, uint8_t action);
+static uint32_t remoteChannel;
+static NSString *lessonTitle;
+static BOOL published;
+
+// Serialized with the engine. All MediaPlayer objects stay on the main queue.
+void milah_set_remote(uint32_t channel, const char *title) {
+    remoteChannel = channel;
+    lessonTitle = [NSString stringWithUTF8String:title];
+}
+
+static void publishPlayback(BOOL clear) {
+    if (!published && (clear || !playing)) return;
+    published = !clear;
+    uint32_t channel = remoteChannel;
+    NSString *title = lessonTitle;
+    double rate = playing ? (pitch ? pitch.rate : 1) : 0;
+    double hz = file.processingFormat.sampleRate;
+    double elapsed = clear ? 0 : position / hz;
+    double duration = clear ? 0 : file.length / hz;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        static NSArray *handlers;
+        MPRemoteCommandCenter *center = MPRemoteCommandCenter.sharedCommandCenter;
+        MPNowPlayingInfoCenter *info = MPNowPlayingInfoCenter.defaultCenter;
+        NSArray<MPRemoteCommand *> *commands = @[center.togglePlayPauseCommand, center.playCommand, center.pauseCommand];
+        if (clear) {
+            for (NSUInteger i = 0; i < handlers.count; i++) {
+                [commands[i] removeTarget:handlers[i]];
+                commands[i].enabled = NO;
+            }
+            handlers = nil;
+            info.playbackState = MPNowPlayingPlaybackStateStopped;
+            info.nowPlayingInfo = nil;
+            return;
+        }
+        if (!handlers) {
+            NSMutableArray *targets = [NSMutableArray array];
+            for (NSUInteger i = 0; i < commands.count; i++) {
+                commands[i].enabled = YES;
+                [targets addObject:[commands[i] addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *event) {
+                    return milah_remote_command(channel, (uint8_t)i)
+                        ? MPRemoteCommandHandlerStatusSuccess : MPRemoteCommandHandlerStatusNoSuchContent;
+                }]];
+            }
+            handlers = targets;
+        }
+        info.nowPlayingInfo = @{MPMediaItemPropertyTitle: title.length ? title : @"Milah",
+                                MPMediaItemPropertyPlaybackDuration: @(duration),
+                                MPNowPlayingInfoPropertyElapsedPlaybackTime: @(elapsed),
+                                MPNowPlayingInfoPropertyPlaybackRate: @(rate)};
+        info.playbackState = rate > 0 ? MPNowPlayingPlaybackStatePlaying : MPNowPlayingPlaybackStatePaused;
+    });
+}
+#else
+static void publishPlayback(BOOL clear) {}
+#endif
+
 static void closeReader(void) {
+    publishPlayback(YES);
     [player stop];
     [engine stop];
     engine = nil;
@@ -83,7 +144,7 @@ double milah_reader_audio(const char *path, int action, double value) {
             if (!engine) return -1;
             double hz = file.processingFormat.sampleRate;
             if (action == 1) {
-                if (!engine.running && ![engine startAndReturnError:nil]) return -1;
+                if (!engine.running && ![engine startAndReturnError:nil]) { closeReader(); return -1; }
                 if (position >= file.length) schedule(0);
                 if (!playing) [player play];
                 playing = YES;
@@ -96,14 +157,15 @@ double milah_reader_audio(const char *path, int action, double value) {
                 if (playing && position < file.length) [player play];
             } else if (action == 4) {
                 if (playing) samplePosition();
-                if (!configure(value, position)) return -1;
+                if (!configure(value, position)) { closeReader(); return -1; }
                 if (playing && position < file.length) [player play];
             }
             if (playing) {
-                if (!engine.running) return -1;
+                if (!engine.running) { closeReader(); return -1; }
                 samplePosition();
                 if (position >= file.length) { [player pause]; playing = NO; }
             }
+            if (action != 6 || !playing) publishPlayback(NO);
             return position / hz;
         } @catch (NSException *exception) {
             NSLog(@"Reader audio: %@", exception.reason);

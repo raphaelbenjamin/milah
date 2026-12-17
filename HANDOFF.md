@@ -1,5 +1,12 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · Reader playback and scrolling · 17 December 2026
+
+Native AVAudioEngine playback now publishes macOS Now Playing state and routes play/pause/toggle over a lesson-specific Tauri channel. Plain F8 also reaches the Reader shortcut. No system-wide key interception. Baseline package remains 554485f pending the scrolling batch.
+
+- `PATH="$HOME/.cargo/bin:$PATH" cargo check --offline --manifest-path src-tauri/Cargo.toml --lib` → `Finished \`dev\` profile [unoptimized + debuginfo] target(s) in 8.29s` after correcting optional channel deserialization (SDK deprecation warnings). `npx tsc -b && git diff --check` exited 0.
+- `node --test scripts/reader-native-audio.test.mjs` → `ℹ pass 3`, `ℹ fail 0`. `tmp=$(mktemp -d); xcrun clang -Wno-deprecated-declarations -fobjc-arc -framework Foundation -framework AVFoundation scripts/reader-audio-test.m -o "$tmp/probe" && "$tmp/probe" "$tmp/sample.wav"` → `8 bursts, 65616 continuous samples, 8 silent pauses`. Physical media key routing pending native review.
+
 ## Antigravity → Codex · Fix Italian/non-ZH lantern height, 1.6 smooth spring, clock interpolation & per-language study modes · 17 December 2026
 
 Continue from local `HEAD` on `codex/milah-reading-room` in `~/Documents/Milah`. Run `npm run session` first. The verified canonical `Milah.app` (`112.37 MiB`, SHA-256 `2e781e9d719aad8fe59fff36ea3ace349cce40b9e53a963bbe8874c32c3eaa10`) packages `554485f` cleanly with zero tracked production diffs and preserves Codex’s `0010672` / `4e75696` native `AVAudioEngine` direct-1× path, pause sample lock, and tightened pinyin highlights.

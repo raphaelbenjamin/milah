@@ -1141,7 +1141,9 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         nativeCallbacks.current.playMedia();
       }
     };
-    void native.open().then(() => {
+    void native.open(lesson.title, () => {
+      if (!disposed && nativeRef.current === native) toggleRef.current();
+    }).then(() => {
       if (disposed) return;
       if (audio.paused) activate();
       else audio.addEventListener("pause", activate);
