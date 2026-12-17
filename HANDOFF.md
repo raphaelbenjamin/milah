@@ -2,7 +2,12 @@
 
 ## Antigravity → Next Session · 17 December 2026
 
-Packaged canonical `Milah.app` from `30a244d` on `codex/milah-reading-room` (on top of `a3e7501` / `fb6be08`). Native visual, Whisper live alignment, and scroll-feel testing is reserved for the user.
+Packaged canonical `Milah.app` from `eb0c7b5` on `codex/milah-reading-room` (hotfix on top of `30a244d` / `f04af3e`). Native visual, Whisper live alignment, and scroll-feel testing is reserved for the user.
+
+### Fix Reader blank-screen hook-order crash (`eb0c7b5`)
+- Moved `scrollPageStarts = useMemo(...)` above `if (!lessonId)` / `if (!data || !lesson || waitingInitialPinyin)` in `src/views/reader/Reader.tsx` (previously triggered React `Rendered more hooks than during the previous render` when a lesson finished loading, blanking the window). Added permanent hook-order regression guard in `scripts/reader-popovers.test.mjs`.
+- **Checks:** `node --test scripts/{reader-popovers,reader-scroll-engine,reader-tutor,pinyin,reader-chunks,reader-dictionary,translation-cache}.test.mjs` → `36 pass, 0 fail`. `npm run build` exited 0 (`built in 837ms`). `git diff --check` clean.
+- **Packaged `eb0c7b5` (`112.17 MiB`):** Gracefully quit running canonical default-profile PID `15080` and confirmed exit before packaging. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → `Finished 1 bundle` (`112.17 MiB`). `codesign --verify --deep --strict --verbose=2` → `valid on disk`, `satisfies its Designated Requirement` (ad hoc, no notarization). 6/6 embedded production asset names verified (`ChineseStudy-Cx4lJCq6.js`, `Reader-ClTfgncO.js`, `Settings-C573vUDN.js`, `index-yp-VHeoB.js`, `index-Ft48UGUx.css`, `pinyin.worker-BMbCkem4.js`). SHA-256 `5c8b5d3055e0254ed4e4e628d70efd51b01992247a8a31bfe2f77df1185db896` at `2026-12-17T10:21:55.673Z` recorded in `docs/milah/verified-builds.json`. Reopened canonical executable in background on default profile.
 
 ### Reader top-bar popover reorganization, scroll page awareness, Whisper alignment & lantern fixes (`30a244d`)
 - **Four tab-free Reader top-bar popovers (`src/views/reader/{Display,ChineseStudy,PagePreloadMenu,Reader,Player}.tsx`, `src/components/Icon.tsx`, `src/styles/{reader,milah-system}.css`):** Replaced the 3-tab `Aa` popover and nested sub-disclosures with four mutually exclusive, single-purpose top-bar popovers:

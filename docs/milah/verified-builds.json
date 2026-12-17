@@ -699,5 +699,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Milah 2.0.60 arm64. Reorganized Reader top-bar popovers into four tab-free single-purpose controls (Mandarin script, Appearance with Vocabulary marks & lantern style, Options for playback/study behavior, and AI tools housing Instant translations, AI Tutor, Mandarin pronunciation check, and Whisper audio alignment), removed the unusable 0.0 s offset slider, added quiet inline Page N dividers and live Page X / Y tracking in Scroll mode, upgraded Whisper clip alignment (±8s clip window, re-segmented Mandarin boundary replacement, seam-drift smoothing, actual clip start offset in milah-whisper, cancellable whole-lesson realign), and fixed Spacebar scroll-teleport (reader_layout vs reader_flow), upward auto-follow, programmatic scroll guard clearing, and lantern CSS opacity/deps. 36/36 JS tests, 17/17 Rust alignment tests, milah-whisper check, tsc -b/vite build, strict deep ad hoc codesign, and 6/6 embedded assets verified from 30a244d."
+  },
+  {
+    "revision": "eb0c7b56b3cc831c77bb80b6c9d09106d1e0febb",
+    "sha256": "5c8b5d3055e0254ed4e4e628d70efd51b01992247a8a31bfe2f77df1185db896",
+    "executableModifiedAt": "2026-12-17T10:21:55.673Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-Cx4lJCq6.js",
+      "Reader-ClTfgncO.js",
+      "Settings-C573vUDN.js",
+      "index-yp-VHeoB.js",
+      "index-Ft48UGUx.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Milah 2.0.60 arm64. Fixed Reader blank-screen hook-order crash on lesson open by moving scrollPageStarts useMemo above the loading early returns in src/views/reader/Reader.tsx, plus permanent static hook-order guard in scripts/reader-popovers.test.mjs. 36/36 JS tests passed, tsc -b/vite build clean, strict deep ad hoc codesign and 6/6 embedded production assets verified from eb0c7b5."
   }
 ]
