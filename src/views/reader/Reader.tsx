@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Bookmark } from "lucide-react";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { Duration, Orb, Sheet } from "../../components/ui";
@@ -11,7 +12,7 @@ import { studyTime, useStudyClock } from "../../lib/progress";
 import { formatNumber, useApp } from "../../lib/store";
 import { fitPages, pageOfToken } from "../../lib/pagefit";
 import { isMobile, isWindows } from "../../lib/platform";
-import { langStudyFlag, panelMode, readerAnnotationSpacing, readerLook, roomForSidePanel } from "../../lib/reading";
+import { langStudyFlag, panelMode, readerAnnotationSpacing, readerLook, readerTextAlign, resolveLanternStyle, roomForSidePanel } from "../../lib/reading";
 import { LanternSpring } from "./lanternSpring";
 import { displayText, paginate, playbackParagraph, sentenceBounds, type PageRange } from "../../lib/tokenize";
 import { lessonClips, readTrainingDeck, withLessonClip } from "../../lib/training";
@@ -30,7 +31,7 @@ import { MandarinTable } from "./MandarinTable";
 import { studyFallback } from "./mandarinRows";
 import { ChineseWord, MandarinLanguageMenu, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
 import { DisplayMenu, ReaderOptionsMenu } from "./Display";
-import { PlaylistStrip, UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
+import { UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
 import { AsideTabs, ReaderChat, type AsideTab } from "./ReaderChat";
 import { VideoStage } from "./VideoStage";
 import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
@@ -55,7 +56,8 @@ import { chapterPreloadPending, useChapterPreparation } from "./chapterPreparati
 import { LessonReview, lessonReviewWords } from "./LessonReview";
 import { readReviewQueue, resetReviewWord, reviewQueueKey } from "../../lib/reviewQueue";
 import { wheelPageStep } from "./pageWheel";
-import { anchorWord, layoutAnchorFor, continuousTarget, ReaderScrollDriver, playbackScrollTarget, scrollReadEnd, shouldAutoReattach, tokenVisibility, wordAbove } from "./readerScroll";
+import { anchorWord, FOLLOW_LANDING_RATIO, layoutAnchorFor, continuousTarget, ReaderScrollDriver, playbackScrollTarget, scrollReadEnd, tokenVisibility, wordAbove } from "./readerScroll";
+import { ReaderContentsSidebar, bookmarkSettingKey, readLessonBookmarks, type ReaderBookmark } from "./ReaderContents";
 import { nextStudyWord } from "./studyNavigation";
 
 interface Range {
@@ -199,7 +201,6 @@ export function Reader() {
   const [complete, setComplete] = useState<null | { read: number; known: number; lingqs: number; secs: number; next: number | null }>(null);
   const reviewedTerms = useRef(new Set<string>());
   const [reviewWords, setReviewWords] = useState<ReturnType<typeof lessonReviewWords> | null>(null);
-  const [scrolled, setScrolled] = useState(false);
   const [simplify, setSimplify] = useState(false);
   const [pageQuiz, setPageQuiz] = useState(false);
   const autoSaveClip = useRef<(index: number) => void>(() => {});
@@ -214,15 +215,53 @@ export function Reader() {
     else if (aside === "chat" && !visitedTabs.chat) setVisitedTabs((v) => ({ ...v, chat: true }));
   }, [aside, visitedTabs.timeline, visitedTabs.chat]);
   const [timelineChoice, setTimelineChoice] = useState<{ id: number; length: TimelineLength }>();
-  // menus de la barre supérieure : mutuellement exclusifs (Langue, Apparence, Options, IA)
-  const [openTool, setOpenTool] = useState<"lang" | "appearance" | "options" | "ai" | null>(null);
+  // menus de la barre supérieure : mutuellement exclusifs (Langue, Apparence, Options, IA, Plus)
+  const [openTool, setOpenTool] = useState<"lang" | "appearance" | "options" | "ai" | "overflow" | null>(null);
   const lookOpen = openTool !== null;
   const [playbackHost, setPlaybackHost] = useState<HTMLDivElement | null>(null);
   const [audioBusy, setAudioBusy] = useState(false);
   const closeTool = useCallback(() => setOpenTool(null), []);
-  const toggleTool = useCallback((tool: "lang" | "appearance" | "options" | "ai") => {
+  const toggleTool = useCallback((tool: "lang" | "appearance" | "options" | "ai" | "overflow") => {
     setOpenTool((cur) => (cur === tool ? null : tool));
   }, []);
+  const [compactContents, setCompactContents] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 1060 : false));
+  const [overlayContentsOpen, setOverlayContentsOpen] = useState(false);
+  const [contentsTab, setContentsTab] = useState<"chapters" | "bookmarks">("chapters");
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const [findMatchIdx, setFindMatchIdx] = useState(0);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
+  const overflowRef = useRef<HTMLDivElement | null>(null);
+  const findInputRef = useRef<HTMLInputElement | null>(null);
+  const contentsOpen = compactContents ? overlayContentsOpen : settings.reader_contents_open !== "0";
+  const toggleContents = useCallback(() => {
+    if (compactContents) {
+      setOverlayContentsOpen((v) => !v);
+    } else {
+      void setSetting("reader_contents_open", settings.reader_contents_open === "0" ? "1" : "0");
+    }
+  }, [compactContents, setSetting, settings.reader_contents_open]);
+
+  useEffect(() => {
+    if (openTool !== "overflow") return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || overflowRef.current?.contains(target) || target.closest("[data-reader-overflow]")) return;
+      setOpenTool(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setOpenTool(null);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [openTool]);
   // sens du dernier changement de page (1 : en avant), pour l'animation
   const [turn, setTurn] = useState(1);
   // « Ajouter à une playlist… » du menu Leçon : la leçon et celles de sa langue
@@ -246,6 +285,9 @@ export function Reader() {
     ? !reducedMotion : settings.reader_smooth_follow === "1";
   const highlightWord = settings.reader_highlight_word !== "0";
   const highlightParagraph = settings.reader_highlight_paragraph === "1";
+  const lanternStyle = resolveLanternStyle(settings.reader_lantern_style);
+  const isReadAlong = lanternStyle === "read-along";
+  const textAlign = readerTextAlign(settings, activeLang === "he" || activeLang === "ar");
   const chunkMode = false;
   const [sentenceTutorOpen, setSentenceTutorOpen] = useState(false);
   const chunkSize = look.size * (settings.chunk_size === "small" ? 0.85 : settings.chunk_size === "large" ? 1.15 : 1);
@@ -314,11 +356,13 @@ export function Reader() {
   }, []);
   // Unified scroll ownership state machine: "following" tracks playback; "browsing" yields to the user.
   const followModeRef = useRef<"following" | "browsing">("following");
+  const [isBrowsing, setIsBrowsing] = useState(false);
   const pendingSeekFollowRef = useRef(false);
   const [scrollDriver] = useState(() => new ReaderScrollDriver());
   const cancelFollowAnimation = useCallback(() => scrollDriver.cancel(), [scrollDriver]);
   const setFollowMode = useCallback((mode: "following" | "browsing") => {
     followModeRef.current = mode;
+    setIsBrowsing(mode === "browsing");
     if (mode === "browsing") {
       pendingSeekFollowRef.current = false;
       cancelFollowAnimation();
@@ -332,7 +376,6 @@ export function Reader() {
   const setScrollTopProgrammatic = useCallback((sc: HTMLDivElement, top: number) => {
     scrollDriver.jump(sc, top);
   }, [scrollDriver]);
-  const scrolledRef = useRef(false);
   const headerRef = useRef<HTMLDivElement | null>(null);
   const headerHeightRef = useRef(0);
   const topSpacerRef = useRef<HTMLDivElement | null>(null);
@@ -358,8 +401,6 @@ export function Reader() {
     setResumeAt(-1);
     restoredFor.current = null;
     lastVisibleAnchorRef.current = null;
-    scrolledRef.current = false;
-    setScrolled(false);
     pendingSeekFollowRef.current = false;
     setFollowMode("following");
     pendingJumpRef.current = null;
@@ -1186,11 +1227,6 @@ export function Reader() {
   const onReaderScroll = (e: React.UIEvent<HTMLDivElement>) => {
     hover.suspend();
     const sc = e.currentTarget;
-    const nowScrolled = sc.scrollTop > 90;
-    if (nowScrolled !== scrolledRef.current) {
-      scrolledRef.current = nowScrolled;
-      setScrolled(nowScrolled);
-    }
     const isProgrammatic = scrollDriver.owns(sc) || !!pendingJumpRef.current;
     if (virtualScroll && !pendingJumpRef.current && !scrollRaf.current) {
       scrollRaf.current = requestAnimationFrame(() => {
@@ -1208,21 +1244,10 @@ export function Reader() {
       const pg = pageRef.current;
       if (!range || !pg) return;
       const box = sc.getBoundingClientRect();
-      // Re-evaluate exact visibility once scrolling settles, and auto-reattach if user scrolled back onto the lantern.
+      // Keep browsing detached until the user explicitly returns via "Back to current" or seeks.
       const cur = cursorNow.current;
       const curEl = currentWord();
       setAwaySafe(computeAway());
-      const rect = curEl?.getBoundingClientRect();
-      if (follow && rect && shouldAutoReattach(rect, box) &&
-          (paged || continuousTarget(rect, box, sc.scrollTop, sc.scrollHeight - sc.clientHeight, false) === undefined)) {
-        setFollowMode("following");
-        if (!paged && cur >= 0) {
-          keepTok.current = anchorRef.current.want = cur;
-          lastVisibleAnchorRef.current = { token: cur, viewportY: rect.top - box.top };
-          setPage(pageOfToken(pages, cur));
-          return;
-        }
-      }
       if (!paged || chunkMode) {
         const line = box.top + sc.clientHeight * READ_LINE;
         const word = wordAbove(pg.querySelectorAll<HTMLElement>("[data-i]"), line);
@@ -1896,7 +1921,10 @@ export function Reader() {
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const check = () => setNarrow(el.clientWidth < need);
+    const check = () => {
+      setNarrow(el.clientWidth < need);
+      setCompactContents(el.clientWidth < 1060);
+    };
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);
@@ -2122,6 +2150,12 @@ export function Reader() {
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setFindOpen(true);
+        window.setTimeout(() => findInputRef.current?.focus(), 0);
+        return;
+      }
       if (e.defaultPrevented || t.closest('input, textarea, select, [contenteditable], [data-page-ai], [aria-modal="true"]') || e.metaKey || e.ctrlKey) return;
       if (e.key !== "Escape" && t.closest(".word-related-entry")) return;
       if ((e.key === " " || e.key === "Enter") &&
@@ -2413,11 +2447,24 @@ export function Reader() {
   const directCursor = continuous && !studyTable && !blurKnown && !highlightParagraph;
   const markedWord = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    const next = directCursor && highlightWord ? currentWord() : null;
+    const pageEl = pageRef.current;
+    const next = (directCursor || isReadAlong) && highlightWord ? currentWord() : null;
     if (markedWord.current !== next) {
       markedWord.current?.removeAttribute("data-spoken");
       next?.setAttribute("data-spoken", "");
       markedWord.current = next;
+    }
+    if (!pageEl) return;
+    const readAlongActive = isReadAlong && highlightWord && cursor >= 0 && !isBrowsing;
+    pageEl.dataset.readAlong = readAlongActive ? "1" : "0";
+    if (readAlongActive) {
+      const paras = pageEl.querySelectorAll<HTMLElement>("p[data-p-start]");
+      for (const p of paras) {
+        const ps = Number(p.dataset.pStart);
+        const pe = Number(p.dataset.pEnd);
+        const state = pe <= cursor ? "past" : ps > cursor ? "future" : "active";
+        if (p.dataset.read !== state) p.dataset.read = state;
+      }
     }
   });
 
@@ -2440,7 +2487,7 @@ export function Reader() {
       const sy = b.height / spring.target.height;
       el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) scale(${sx}, ${sy})`;
     };
-    if (!highlightWord || !trackHost || !word || !lanternEl) {
+    if (!highlightWord || isReadAlong || !trackHost || !word || !lanternEl) {
       cancelAnimationFrame(lanternRafRef.current);
       lanternRafRef.current = 0;
       spring.active = false;
@@ -2623,12 +2670,135 @@ export function Reader() {
     pendingJumpRef.current = null;
     if (virtualScroll && !currentWord()) {
       pendingSeekFollowRef.current = false;
-      jumpToScrollToken(c, (scrollRef.current?.clientHeight ?? 600) * 0.35, pinyinOnly);
+      jumpToScrollToken(c, (scrollRef.current?.clientHeight ?? 600) * FOLLOW_LANDING_RATIO, pinyinOnly);
     } else {
       pendingSeekFollowRef.current = true;
       if (!turned) setRelayout((n) => n + 1);
     }
   };
+
+  // ---------- Bookmarks, Find-in-text, Section jump & Rename ----------
+  const bookmarks = useMemo(
+    () => (lessonId ? readLessonBookmarks(settings[bookmarkSettingKey(lessonId)]) : []),
+    [lessonId, settings],
+  );
+  const currentBookmarkAnchor = cursor >= 0 ? cursor : keepTok.current;
+  const activeBookmark = useMemo(
+    () => bookmarks.find((bm) => Math.abs(bm.token - currentBookmarkAnchor) <= 18),
+    [bookmarks, currentBookmarkAnchor],
+  );
+  const toggleBookmark = useCallback(() => {
+    if (!lesson) return;
+    const key = bookmarkSettingKey(lesson.id);
+    if (activeBookmark) {
+      const next = bookmarks.filter((b) => b.id !== activeBookmark.id);
+      void setSetting(key, JSON.stringify(next));
+      toast(t("Signet retiré", "Bookmark removed"), "light");
+      return;
+    }
+    const anchor = cursorNow.current >= 0 ? cursorNow.current : keepTok.current;
+    const words: string[] = [];
+    for (let i = Math.max(0, anchor); i < tokens.length && words.length < 7; i++) {
+      if (tokens[i]?.w) words.push(tokens[i].t);
+    }
+    const entry: ReaderBookmark = {
+      id: `${Date.now()}-${anchor}`,
+      token: anchor,
+      time: 0,
+      excerpt: words.join(" ").trim() || lesson.title,
+      createdAt: Date.now(),
+    };
+    void setSetting(key, JSON.stringify([entry, ...bookmarks]));
+    toast(t("Signet enregistré", "Bookmark saved"), "light");
+  }, [lesson, activeBookmark, bookmarks, setSetting, toast, tokens]);
+
+  const removeBookmark = useCallback((id: string) => {
+    if (!lesson) return;
+    void setSetting(bookmarkSettingKey(lesson.id), JSON.stringify(bookmarks.filter((b) => b.id !== id)));
+  }, [lesson, bookmarks, setSetting]);
+
+  const jumpToToken = useCallback((tokenIndex: number, pageIndex?: number) => {
+    const resolved = anchorWord(tokens, tokenIndex);
+    if (resolved < 0) return;
+    const targetPage = pageIndex ?? pageOfToken(pages, resolved);
+    if (paged) {
+      goPage(targetPage);
+    } else if (virtualScroll) {
+      setFollowMode("browsing");
+      setPage(targetPage);
+      jumpToScrollToken(resolved, (scrollRef.current?.clientHeight ?? 600) * FOLLOW_LANDING_RATIO, pinyinOnly);
+    } else {
+      setFollowMode("browsing");
+      setPage(targetPage);
+      const sc = scrollRef.current;
+      const el = pageRef.current?.querySelector<HTMLElement>(`[data-i="${resolved}"]`);
+      if (sc && el) {
+        const scRect = sc.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        const top = sc.scrollTop + (rect.top + rect.bottom) / 2 - (scRect.top + scRect.height * FOLLOW_LANDING_RATIO);
+        setScrollTopProgrammatic(sc, Math.max(0, top));
+      }
+    }
+    keepTok.current = resolved;
+    anchorRef.current.want = resolved;
+  }, [tokens, pages, paged, goPage, virtualScroll, setFollowMode, jumpToScrollToken, pinyinOnly, setScrollTopProgrammatic]);
+
+  const jumpToBookmark = useCallback((bm: ReaderBookmark) => {
+    jumpToToken(bm.token);
+  }, [jumpToToken]);
+
+  const findMatches = useMemo(() => {
+    const q = findQuery.trim().toLowerCase();
+    if (!findOpen || !q || !lesson) return [];
+    const hits: number[] = [];
+    const haystack = lesson.text.toLowerCase();
+    let pos = 0;
+    let tokCursor = 0;
+    while (pos < haystack.length && hits.length < 300) {
+      const found = haystack.indexOf(q, pos);
+      if (found < 0) break;
+      while (tokCursor < tokens.length && tokens[tokCursor].e <= found) tokCursor++;
+      let idx = tokCursor;
+      while (idx < tokens.length && !tokens[idx].w) idx++;
+      if (idx < tokens.length && hits[hits.length - 1] !== idx) hits.push(idx);
+      pos = found + Math.max(1, q.length);
+    }
+    return hits;
+  }, [findOpen, findQuery, lesson, tokens]);
+
+  const activeFindToken = findOpen && findMatches.length > 0 ? findMatches[findMatchIdx % findMatches.length] : -1;
+  const stepFind = useCallback((dir: 1 | -1) => {
+    if (!findMatches.length) return;
+    const next = (findMatchIdx + dir + findMatches.length) % findMatches.length;
+    setFindMatchIdx(next);
+    jumpToToken(findMatches[next]);
+  }, [findMatches, findMatchIdx, jumpToToken]);
+
+  useEffect(() => {
+    if (findOpen && findMatches.length > 0) {
+      setFindMatchIdx(0);
+      jumpToToken(findMatches[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [findQuery, findOpen]);
+
+  const submitRename = useCallback(async () => {
+    const clean = renameDraft.trim();
+    if (!lesson || !clean || clean === lesson.title) {
+      setRenameOpen(false);
+      return;
+    }
+    try {
+      await api().lessonUpdate(lesson.id, { title: clean });
+      setData((d) => (d?.lesson.id === lesson.id ? { ...d, lesson: { ...d.lesson, title: clean } } : d));
+      bump();
+      toast(t("Titre mis à jour", "Title updated"), "light");
+    } catch (e) {
+      toast(errorText(e), "error");
+    } finally {
+      setRenameOpen(false);
+    }
+  }, [lesson, renameDraft, bump, toast]);
 
   const onPlayerSeek = useCallback(() => {
     nextRequest.current++;
@@ -2759,6 +2929,8 @@ export function Reader() {
           <span key={i} className={`${inPhrase ? `ph p${ph!.status}` : ""} ${inSel ? "sel-gap" : ""}`}>
             {visible}
           </span>
+        ) : isReadAlong ? (
+          <span key={i} className="nw">{visible}</span>
         ) : (
           visible
         ),
@@ -2772,6 +2944,7 @@ export function Reader() {
     let cls = `w s${st}${chineseStudy && !studyTable ? " zh-study-word" : ""}`;
     if (inTutorSent) cls += " tutor-sent";
     if (i === studyFocus) cls += " sel";
+    if (i === activeFindToken) cls += " find-hit";
     if (selected) cls += range!.a === range!.b ? " sel" : ` sel-range${i === range!.a ? " sel-a" : ""}${i === range!.b ? " sel-b" : ""}`;
     if (ph) cls += ` ph p${ph.status}`;
     if (!directCursor && i === cursor && highlightWord) cls += " cur";
@@ -2824,7 +2997,7 @@ export function Reader() {
       const pageBreak = scrollPageStarts.get(i);
       if (pageBreak !== undefined) {
         if (current.length) {
-          paragraphs.push(<p key={`pb${i}`} className={activeParagraph && cursor >= paragraphStart && cursor < i ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
+          paragraphs.push(<p key={`pb${i}`} data-p-start={paragraphStart} data-p-end={i} className={activeParagraph && cursor >= paragraphStart && cursor < i ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
           current = [];
         }
         paragraphStart = i;
@@ -2841,13 +3014,13 @@ export function Reader() {
         continue;
       }
       if (lines[0]) current.push(tokenPart(i, lines[0]));
-      if (current.length) paragraphs.push(<p key={`p${i}`} className={activeParagraph && cursor >= paragraphStart && cursor < i ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
+      if (current.length) paragraphs.push(<p key={`p${i}`} data-p-start={paragraphStart} data-p-end={i + 1} className={activeParagraph && cursor >= paragraphStart && cursor < i ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
       current = [];
       paragraphStart = i + 1;
       const tail = lines[lines.length - 1];
       if (tail.trim()) current.push(tokenPart(i, tail));
     }
-    if (current.length) paragraphs.push(<p key="last" className={activeParagraph && cursor >= paragraphStart && cursor < last ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
+    if (current.length) paragraphs.push(<p key="last" data-p-start={paragraphStart} data-p-end={last} className={activeParagraph && cursor >= paragraphStart && cursor < last ? "playback-paragraph" : undefined}>{knownRuns(current, blurKnown)}</p>);
     return paragraphs;
   };
 
@@ -2866,7 +3039,6 @@ export function Reader() {
   const isVideo = lesson.kind === "video" || !!lesson.video_path;
   // en arabe, la page suivante est à gauche
   const flip = li.rtl ? -1 : 1;
-  const showMini = paged ? page > 0 : scrolled;
 
   const hint =
     settings.finish_marks_known !== "0" && newOnPage > 0
@@ -3002,7 +3174,8 @@ export function Reader() {
                     lanternIndex !== undefined && contains(lanternIndex) ? lanternIndex : undefined,
                     lanternIndex !== undefined && contains(lanternIndex) ? lanternMeaning : undefined,
                     studyFocus !== null && contains(studyFocus) ? studyFocus : null,
-                    !directCursor && contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, blurKnown,
+                    activeFindToken >= 0 && contains(activeFindToken) ? activeFindToken : -1,
+                    !directCursor && contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, blurKnown, isReadAlong,
                   ]} draw={() => studyTable
                     ? <MandarinTable key={JSON.stringify([lesson.id, translationModel, settings.llm_model])}
                         tokens={tokens} text={lesson.text} start={start} end={end}
@@ -3179,13 +3352,13 @@ ${question}` : question);
     }
   };
 
-  // Show "Back to current" strictly when the spoken lantern word is off-screen (or on another page).
+  // Show "Back to current" as soon as browsing detaches follow (or when the spoken word is off-screen / on another page).
   const cursorPage = cursor >= 0 ? pageOfToken(pages, cursor) : -1;
   const effectiveAway = cursor < 0 || cinema || complete ? 0
     : paged && cursorPage !== page ? (cursorPage > page ? 1 : -1)
     : away;
 
-  const showBackToCurrent = effectiveAway !== 0;
+  const showBackToCurrent = cursor >= 0 && !cinema && !complete && (isBrowsing || effectiveAway !== 0);
 
   const jumpToTimelineEvent = (offset: number) => {
     const index = tokens.findIndex((token) => token.w && token.e > offset);
@@ -3218,19 +3391,15 @@ ${question}` : question);
     onClose={floating ? () => setAside("word") : undefined} />;
 
   const followPill = (
-    <motion.button
+    <button
       key="follow"
-      className="follow-pill"
+      type="button"
+      className="follow-pill er-back-to-current"
       onClick={catchUp}
-      initial={{ opacity: 0, y: 8, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 6, scale: 0.97, transition: { duration: 0.15 } }}
-      transition={{ type: "spring", stiffness: 420, damping: 32 }}
       title={t("Revenir au passage lu", "Return to the current playback position")}
     >
-      <span className="follow-position" aria-hidden="true" />
       {t("Revenir à la lecture", "Back to current")}
-    </motion.button>
+    </button>
   );
 
   const turnProps = {
@@ -3314,93 +3483,110 @@ ${question}` : question);
     );
   };
 
+  const headerTitle = pl && isBook(pl) ? pl.name : lesson.title;
+  const toggleCompleted = async () => {
+    try {
+      const nextCompleted = !lesson.completed;
+      await api().lessonUpdate(lesson.id, { completed: nextCompleted });
+      setData((d) => (d?.lesson.id === lesson.id ? { ...d, lesson: { ...d.lesson, completed: nextCompleted } } : d));
+      bump();
+      toast(nextCompleted ? t("Marquée comme terminée", "Marked as completed") : t("Marquée comme non lue", "Marked as unread"), "light");
+    } catch (e) {
+      toast(errorText(e), "error");
+    }
+  };
+
   return (
     <div
       ref={rootRef}
-      data-lantern-style={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
-      className={`reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
+      data-lantern-style={lanternStyle}
+      data-text-align={textAlign}
+      data-browsing={isBrowsing ? "1" : "0"}
+      className={`reader er-reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${contentsOpen && !compactContents ? "er-contents-open" : ""} ${look.className}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
       style={{ ...look.style, "--chunk-size": `${chunkSize}px` } as React.CSSProperties}
     >
-      <div className="reader-progress-hairline" aria-hidden="true">
-        <i style={{ width: `${pages.length > 0 ? Math.min(100, Math.round(((page + 1) / pages.length) * 100)) : 0}%` }} />
-      </div>
       <div className="reader-col" ref={colRef}>
-        <div className="reader-top drag" data-tauri-drag-region>
-          <button
-            className="icon-btn no-drag"
-            // un livre se range dans la bibliothèque, une playlist parmi les playlists
-            onClick={() => (pl && !isBook(pl) ? openPlaylist(pl.id) : go("library"))}
-            aria-label={pl && !isBook(pl) ? t("Retour à la playlist", "Back to the playlist") : t("Retour à la bibliothèque", "Back to the library")}
-            title={pl && !isBook(pl) ? t(`Retour à « ${pl.name} »`, `Back to “${pl.name}”`) : undefined}
-          >
-            <Icon name="back" size={18} />
-          </button>
-          {pl ? (
-            <div className="pl-strip-slot" data-tauri-drag-region>
-              <PlaylistStrip pl={pl} lessonId={lesson.id} playing={() => !!playerRef.current?.isPlaying()} />
-            </div>
-          ) : (
-            <span className={`title-mini ${showMini ? "show" : ""}`} data-tauri-drag-region>
-              {lesson.title}
-            </span>
-          )}
-          {/* vidéo fermée : elle revient d'un clic */}
-          <AnimatePresence initial={false}>
-            {isVideo && !videoShown && !cinema && (
-              <motion.span
-                key="video-back"
-                className="video-back no-drag"
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.14 } }}
-                transition={{ type: "spring", stiffness: 420, damping: 30 }}
-              >
-                <button className="btn sm soft" onClick={() => showVideo(true)} aria-label={t("Afficher la vidéo", "Show the video")} title={t("Afficher la vidéo (V)", "Show the video (V)")}>
-                  <Icon name="video" size={14} /> {t("Vidéo", "Video")}
+        <div className="reader-top er-header drag" data-tauri-drag-region>
+          <div className="er-header-left no-drag">
+            <button
+              type="button"
+              className="er-header-icon"
+              onClick={() => (pl && !isBook(pl) ? openPlaylist(pl.id) : go("library"))}
+              aria-label={pl && !isBook(pl) ? t("Retour à la playlist", "Back to the playlist") : t("Retour à la bibliothèque", "Back to the library")}
+              title={pl && !isBook(pl) ? t(`Retour à « ${pl.name} »`, `Back to “${pl.name}”`) : t("Retour à la bibliothèque", "Back to the library")}
+            >
+              <Icon name="left" size={18} stroke={1.6} />
+            </button>
+            <button
+              type="button"
+              className={`er-header-btn er-contents-toggle${contentsOpen ? " on" : ""}`}
+              onClick={toggleContents}
+              aria-expanded={contentsOpen}
+              aria-label={t("Sommaire", "Contents")}
+            >
+              <Icon name="rows" size={16} stroke={1.6} />
+              <span>{t("Sommaire", "Contents")}</span>
+            </button>
+          </div>
+
+          <span className="er-header-title" data-tauri-drag-region title={headerTitle}>
+            {headerTitle}
+          </span>
+
+          <div className="er-header-right no-drag">
+            <AnimatePresence initial={false}>
+              {isVideo && !videoShown && !cinema && (
+                <motion.span
+                  key="video-back"
+                  className="video-back no-drag"
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.14 } }}
+                  transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                >
+                  <button type="button" className="er-header-btn" onClick={() => showVideo(true)} aria-label={t("Afficher la vidéo", "Show the video")} title={t("Afficher la vidéo (V)", "Show the video (V)")}>
+                    <Icon name="video" size={15} /> <span>{t("Vidéo", "Video")}</span>
+                  </button>
+                </motion.span>
+              )}
+            </AnimatePresence>
+            {topPageControls}
+            {lang === "zh" && (
+              <div className="look-anchor no-drag">
+                <button
+                  type="button"
+                  className={`er-header-btn pinyin-mode-btn milah-lang-tool-btn${openTool === "lang" || pinyinOnly || chineseBeginner ? " on" : ""}`}
+                  data-reader-lang
+                  aria-expanded={openTool === "lang"}
+                  aria-label={t("Options du mandarin", "Mandarin script options")}
+                  onClick={() => toggleTool("lang")}
+                  title={t("Écriture chinoise (P bascule pinyin et caractères)", "Mandarin script (P switches Pinyin & Characters)")}
+                >
+                  <Icon name="languages" size={15} />
+                  <span>{pinyinOnly ? "Pinyin" : chineseBeginner ? t("Débutant", "Study") : "汉字"}</span>
                 </button>
-              </motion.span>
+                <MandarinLanguageMenu open={openTool === "lang"} onClose={closeTool} onModeChange={chooseMandarinMode} />
+              </div>
             )}
-          </AnimatePresence>
-          {topPageControls}
-          <div className="folio-tools no-drag">
-          {lang === "zh" && (
             <div className="look-anchor no-drag">
               <button
                 type="button"
-                className={`btn sm soft no-drag pinyin-mode-btn milah-lang-tool-btn${openTool === "lang" || pinyinOnly || chineseBeginner ? " on" : ""}`}
-                data-reader-lang
-                aria-expanded={openTool === "lang"}
-                aria-label={t("Options du mandarin", "Mandarin script options")}
-                onClick={() => toggleTool("lang")}
-                title={t("Écriture chinoise (P bascule pinyin et caractères)", "Mandarin script (P switches Pinyin & Characters)")}
-              >
-                <Icon name="languages" size={14} />
-                <span>{pinyinOnly ? "Pinyin" : chineseBeginner ? t("Débutant", "Study") : "汉字"}</span>
-              </button>
-              <MandarinLanguageMenu open={openTool === "lang"} onClose={closeTool} onModeChange={chooseMandarinMode} />
-            </div>
-          )}
-          <div className="look-anchor no-drag">
-              <button
-                type="button"
-                className={`icon-btn look-btn ${openTool === "appearance" ? "on" : ""}`}
+                className={`er-header-btn er-customize-btn${openTool === "appearance" ? " on" : ""}`}
                 data-tour="display"
                 data-reader-display
                 onClick={() => toggleTool("appearance")}
                 aria-expanded={openTool === "appearance"}
-                aria-label={t("Apparence", "Appearance")}
-                title={t("Apparence", "Appearance")}
+                aria-label={t("Personnaliser l'apparence", "Customize appearance")}
               >
-                <span className="aa">
-                  A<small>a</small>
-                </span>
+                <span className="er-aa" aria-hidden="true">AA</span>
+                <span>{t("Personnaliser", "Customize")}</span>
               </button>
               <DisplayMenu open={openTool === "appearance"} onClose={closeTool} lang={lang} />
-          </div>
-          <div className="look-anchor no-drag">
+            </div>
+            <div className="look-anchor no-drag">
               <button
                 type="button"
-                className={`icon-btn look-btn ${openTool === "options" ? "on" : ""}`}
+                className={`er-header-icon${openTool === "options" ? " on" : ""}`}
                 data-reader-options
                 onClick={() => toggleTool("options")}
                 aria-expanded={openTool === "options"}
@@ -3410,73 +3596,154 @@ ${question}` : question);
                 <Icon name="sliders" size={16} />
               </button>
               <ReaderOptionsMenu open={openTool === "options"} onClose={closeTool} media={!!lesson.media_path} lang={lang} />
-          </div>
-          <PagePreloadMenu
-            key={lesson.id}
-            open={openTool === "ai"}
-            onOpenChange={(next) => setOpenTool(next ? "ai" : null)}
-            hasText={!!pageText.trim()}
-            lang={lang}
-            review={review}
-            audioBusy={audioBusy}
-            onAudioHost={setPlaybackHost}
-            translationEngine={translationEngine}
-            paged={paged}
-            translationModel={translationModel}
-            tutor={tutor}
-            onAiSettings={() => useApp.getState().openSettings("ai")}
-            translations={{
-              progress: translations.progress,
-              stop: translations.stop,
-              enabled: translations.enabled,
-              savedCount: translationCount,
-              start: translations.start,
-              saveCount: (count) => {
-                void setSetting("translation_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
-              },
-            }}
-          />
-          {floating && (
-            <>
-              <button
-                className={`icon-btn no-drag chat-float-btn ${aside === "chat" ? "on" : ""}`}
-                onClick={() => setAside(aside === "chat" ? "word" : "chat")}
-                aria-expanded={aside === "chat"}
-                aria-label={t("Discuter de la leçon", "Chat about the lesson")}
-                title={t("Discuter de la leçon (C)", "Chat about the lesson (C)")}
-              >
-                <Icon name="chat" size={16} />
-                {chatBusy && aside !== "chat" && <span className="tab-live" />}
-              </button>
+            </div>
+            <PagePreloadMenu
+              key={lesson.id}
+              open={openTool === "ai"}
+              onOpenChange={(next) => setOpenTool(next ? "ai" : null)}
+              hasText={!!pageText.trim()}
+              lang={lang}
+              review={review}
+              audioBusy={audioBusy}
+              onAudioHost={setPlaybackHost}
+              translationEngine={translationEngine}
+              paged={paged}
+              translationModel={translationModel}
+              tutor={tutor}
+              onAiSettings={() => useApp.getState().openSettings("ai")}
+              translations={{
+                progress: translations.progress,
+                stop: translations.stop,
+                enabled: translations.enabled,
+                savedCount: translationCount,
+                start: translations.start,
+                saveCount: (count) => {
+                  void setSetting("translation_preload_ahead", String(count)).catch((error) => toast(errorText(error), "error"));
+                },
+              }}
+            />
+            <div className="look-anchor no-drag" ref={overflowRef}>
               <button
                 type="button"
-                className={`icon-btn no-drag${aside === "timeline" ? " on" : ""}`}
-                aria-label={t("Chronologie", "Timeline")}
-                title={t("Chronologie", "Timeline")}
-                aria-expanded={aside === "timeline"}
-                onClick={() => setAside(aside === "timeline" ? "word" : "timeline")}
+                className={`er-header-icon${openTool === "overflow" ? " on" : ""}`}
+                data-reader-overflow
+                onClick={() => toggleTool("overflow")}
+                aria-expanded={openTool === "overflow"}
+                aria-label={t("Plus d'actions", "More actions")}
+                title={t("Plus d'actions", "More actions")}
               >
-                <Icon name="clock" size={16} />
+                <Icon name="more" size={17} />
+                {chatBusy && <span className="page-ai-busy" aria-hidden="true" />}
               </button>
-            </>
-          )}
-          {!cinema && (
-            <button
-              className="icon-btn no-drag panel-btn"
-              onClick={togglePanel}
-              aria-label={floating ? t("Fixer le panneau du mot à droite", "Dock the word panel on the right") : t("Panneau du mot flottant", "Floating word panel")}
-              title={`${
-                floating
-                  ? t("Fixer le panneau du mot à droite", "Dock the word panel on the right")
-                  : t("Panneau du mot flottant, au-dessus du mot touché : tout l'écran pour le texte", "Floating word panel, above the word you tap: the whole screen for the text")
-              } (${isWindows ? "Ctrl+I" : "⌃⌘I"})`}
-            >
-              <Icon name="panel" size={18} />
-            </button>
-          )}
+              {openTool === "overflow" && (
+                <div className="er-overflow-menu" role="menu" aria-label={t("Actions de la leçon", "Lesson actions")}>
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); setFindOpen(true); window.setTimeout(() => findInputRef.current?.focus(), 0); }}>
+                    <Icon name="search" size={15} /> <span>{t("Rechercher dans le texte", "Find in text")}</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); toggleBookmark(); }}>
+                    <Bookmark size={15} strokeWidth={1.6} fill={activeBookmark ? "currentColor" : "none"} /> <span>{activeBookmark ? t("Retirer le signet ici", "Remove bookmark here") : t("Ajouter un signet ici", "Bookmark current spot")}</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => {
+                    closeTool();
+                    setContentsTab("bookmarks");
+                    if (compactContents) setOverlayContentsOpen(true);
+                    else if (!contentsOpen) void setSetting("reader_contents_open", "1");
+                  }}>
+                    <Bookmark size={15} strokeWidth={1.6} /> <span>{t("Signets", "Bookmarks")}{bookmarks.length ? ` (${bookmarks.length})` : ""}</span>
+                  </button>
+                  <div className="er-menu-sep" role="separator" />
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); setAside(aside === "chat" && floating ? "word" : "chat"); }}>
+                    <Icon name="chat" size={15} /> <span>{t("Chat sur la leçon", "Lesson chat")}</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); setAside(aside === "timeline" && floating ? "word" : "timeline"); }}>
+                    <Icon name="clock" size={15} /> <span>{t("Chronologie", "Timeline")}</span>
+                  </button>
+                  {!cinema && (
+                    <button type="button" role="menuitem" onClick={() => { closeTool(); togglePanel(); }}>
+                      <Icon name="panel" size={15} /> <span>{floating ? t("Fixer le panneau du mot", "Dock word panel") : t("Panneau du mot flottant", "Float word panel")}</span>
+                    </button>
+                  )}
+                  {isVideo && (
+                    <button type="button" role="menuitem" onClick={() => { closeTool(); showVideo(!videoShown); }}>
+                      <Icon name={videoShown ? "audio" : "video"} size={15} /> <span>{videoShown ? t("Afficher l'audio uniquement", "Display audio only") : t("Afficher la vidéo", "Show video")}</span>
+                    </button>
+                  )}
+                  <div className="er-menu-sep" role="separator" />
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); void addToPlaylist(); }}>
+                    <Icon name="plus" size={15} /> <span>{t("Ajouter à une playlist", "Add to collections")}</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); void toggleCompleted(); }}>
+                    <Icon name="read" size={15} /> <span>{lesson.completed ? t("Marquer comme non lu", "Mark as unread") : t("Marquer comme terminé", "Mark as completed")}</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); setSimplify(true); }}>
+                    <Icon name="layers" size={15} /> <span>{t("Simplifier le texte", "Simplify text")}</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); void changeCover(); }}>
+                    <Icon name="image" size={15} /> <span>{t("Changer la couverture", "Change cover")}</span>
+                  </button>
+                  <div className="er-menu-sep" role="separator" />
+                  <button type="button" role="menuitem" onClick={() => { closeTool(); setRenameDraft(lesson.title); setRenameOpen(true); }}>
+                    <Icon name="edit" size={15} /> <span>{t("Renommer", "Rename")}</span>
+                  </button>
+                  <button type="button" role="menuitem" className="danger" onClick={() => { closeTool(); void removeLesson(); }}>
+                    <Icon name="trash" size={15} /> <span>{t("Supprimer", "Delete")}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
+        {findOpen && (
+          <div className="er-find-bar no-drag" role="search" aria-label={t("Rechercher dans le texte", "Find in text")}>
+            <Icon name="search" size={14} />
+            <input
+              ref={findInputRef}
+              type="search"
+              value={findQuery}
+              onChange={(e) => setFindQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); }
+                else if (e.key === "Escape") { e.preventDefault(); setFindOpen(false); setFindQuery(""); }
+              }}
+              placeholder={t("Rechercher dans la leçon…", "Find in text…")}
+              aria-label={t("Rechercher dans le texte", "Find in text")}
+            />
+            <span className="er-find-count num">
+              {findQuery.trim() ? `${findMatches.length ? (findMatchIdx % findMatches.length) + 1 : 0}/${findMatches.length}` : ""}
+            </span>
+            <button type="button" className="er-find-nav" disabled={!findMatches.length} onClick={() => stepFind(-1)} aria-label={t("Résultat précédent", "Previous match")}>
+              <Icon name="left" size={14} />
+            </button>
+            <button type="button" className="er-find-nav" disabled={!findMatches.length} onClick={() => stepFind(1)} aria-label={t("Résultat suivant", "Next match")}>
+              <Icon name="right" size={14} />
+            </button>
+            <button type="button" className="er-find-nav" onClick={() => { setFindOpen(false); setFindQuery(""); }} aria-label={t("Fermer la recherche", "Close find")}>
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        )}
+
+        <div className="er-stage">
+          <ReaderContentsSidebar
+            open={contentsOpen && !cinema}
+            overlay={compactContents}
+            tab={contentsTab}
+            onTabChange={setContentsTab}
+            lesson={lesson}
+            pl={pl}
+            tokens={tokens}
+            pages={pages}
+            currentPage={page}
+            bookmarks={bookmarks}
+            onSelectLesson={(id) => openLesson(id, pl ? { playlist: pl.id, autoplay: !!playerRef.current?.isPlaying() } : undefined)}
+            onJumpToken={jumpToToken}
+            onJumpBookmark={jumpToBookmark}
+            onRemoveBookmark={removeBookmark}
+            onClose={() => setOverlayContentsOpen(false)}
+          />
+
+          <div className="er-main-pane">
         {isVideo && (
           <VideoStage
             key={`stage-${lesson.id}`}
@@ -3536,6 +3803,8 @@ ${question}` : question);
             </div>
           </div>
         )}
+          </div>
+        </div>
 
         <Player
           key={`player-${lesson.id}-${lesson.media_path ?? ""}`}
@@ -3551,7 +3820,7 @@ ${question}` : question);
           onAudioBusy={setAudioBusy}
           settingsHost={playbackHost}
           pageControls={cinema || !hasBottomPlayer ? undefined : pageControls}
-          followPill={hasBottomPlayer ? <AnimatePresence>{showBackToCurrent && followPill}</AnimatePresence> : undefined}
+          followPill={hasBottomPlayer && showBackToCurrent ? followPill : undefined}
           videoHost={videoHost}
           videoOff={isVideo && !videoShown && !cinema}
           onState={onPlayback}
@@ -3593,9 +3862,9 @@ ${question}` : question);
           )}
         </AnimatePresence>
 
-        {!hasBottomPlayer && (
+        {!hasBottomPlayer && showBackToCurrent && (
           <div className="follow-slot">
-            <AnimatePresence>{showBackToCurrent && followPill}</AnimatePresence>
+            {followPill}
           </div>
         )}
 
@@ -3759,6 +4028,28 @@ ${question}` : question);
         start={pr.start} end={pr.end} terms={terms} onClose={() => setPageQuiz(false)} />}
       <SimplifySheet open={simplify} onClose={() => setSimplify(false)} lessonTitle={lesson.title} text={lesson.text} lang={lang} />
       <AddToPlaylist lesson={adding?.lesson ?? null} all={adding?.all ?? []} onClose={() => setAdding(null)} />
+      <Sheet
+        open={renameOpen}
+        onClose={() => setRenameOpen(false)}
+        title={t("Renommer la leçon", "Rename lesson")}
+        footer={
+          <>
+            <button type="button" className="btn ghost" onClick={() => setRenameOpen(false)}>{t("Annuler", "Cancel")}</button>
+            <button type="button" className="btn primary" onClick={() => void submitRename()}>{t("Enregistrer", "Save")}</button>
+          </>
+        }
+      >
+        <form className="import-pane" onSubmit={(e) => { e.preventDefault(); void submitRename(); }}>
+          <input
+            type="text"
+            className="input"
+            value={renameDraft}
+            onChange={(e) => setRenameDraft(e.target.value)}
+            autoFocus
+            aria-label={t("Nouveau titre", "New title")}
+          />
+        </form>
+      </Sheet>
     </div>
   );
 }

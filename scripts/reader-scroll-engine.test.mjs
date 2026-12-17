@@ -178,59 +178,94 @@ test("tokenVisibility and shouldAutoReattach drive honest Back-to-current and se
   assert.equal(tokenVisibility({ top: 720, bottom: 752 }, vp), 0);
   assert.equal(shouldAutoReattach({ top: 720, bottom: 752 }, vp), false);
 
-  // Playback target advances once word crosses bottom edge.
-  assert.equal(playbackScrollTarget({ top: 762, bottom: 794 }, vp, 1000, 5000, false), 1666);
+  // Playback target advances once word crosses bottom edge, landing line center at 16.5% from viewport top.
+  assert.equal(playbackScrollTarget({ top: 762, bottom: 794 }, vp, 1000, 5000, false), 1000 + 778 - (80 + 680 * 0.165));
 
   // Playback target also follows upward if spoken word jumped above viewport (e.g. replay/loop/back-seek).
-  assert.equal(playbackScrollTarget({ top: 20, bottom: 52 }, vp, 1000, 5000, false), 770);
+  assert.equal(playbackScrollTarget({ top: 20, bottom: 52 }, vp, 1000, 5000, false), 1000 + 36 - (80 + 680 * 0.165));
 
   // Visible word inside viewport does not trigger unnecessary scroll.
   assert.equal(playbackScrollTarget({ top: 200, bottom: 232 }, vp, 1000, 5000, false), undefined);
 });
 
-test("continuous follow leaves room for the next line, then holds still", async () => {
-  const { continuousTarget } = await import("../src/views/reader/readerScroll.ts");
+test("continuous follow triggers at 85% and lands active line center at 16.5%, holding still until then", async () => {
+  const { continuousTarget, FOLLOW_LANDING_RATIO, glideEase, glideDurationMs } = await import("../src/views/reader/readerScroll.ts");
   const view = { top: 50, bottom: 650, height: 600 };
+  // Inside [3%, 85%] (line center 545 -> rel 82.5%): completely stationary.
   assert.equal(continuousTarget({ top: 530, bottom: 560 }, view, 100, 2000, false), undefined);
+  // Past 85% (line center 615 -> rel 94.2%): advances so line center lands at 16.5% (50 + 99 = 149).
   const target = continuousTarget({ top: 600, bottom: 630 }, view, 100, 2000, false);
-  assert.equal(target, 440);
-  assert.equal(continuousTarget({ top: 260, bottom: 290 }, view, target, 2000, false), undefined);
-  assert.equal(continuousTarget({ top: -50, bottom: -20 }, view, 700, 2000, true), 390);
+  assert.equal(target, 100 + 615 - (50 + 600 * FOLLOW_LANDING_RATIO));
+  // After landing near 16.5% (center ~149), stays completely still.
+  assert.equal(continuousTarget({ top: 135, bottom: 165 }, view, target, 2000, false), undefined);
+  // Explicit Back-to-current upward return lands at 16.5%.
+  assert.equal(continuousTarget({ top: -50, bottom: -20 }, view, 700, 2000, true), 700 + (-35) - (50 + 600 * FOLLOW_LANDING_RATIO));
+  // Clamped at bottom boundary.
   assert.equal(continuousTarget({ top: 620, bottom: 650 }, view, 2000, 2000, false), undefined);
+
+  // Verify calibrated ElevenReader glide curve (quick ease-in, long gentle ease-out, zero overshoot).
+  assert.equal(glideEase(0), 0);
+  assert.equal(glideEase(1), 1);
+  assert.ok(glideEase(0.2) > 0.25 && glideEase(0.2) < 0.45);
+  assert.ok(glideEase(0.4) > 0.72 && glideEase(0.4) < 0.88);
+  assert.ok(glideEase(0.6) > 0.89 && glideEase(0.6) < 0.97);
+  assert.ok(glideEase(0.8) > 0.96 && glideEase(0.8) <= 1);
+  assert.ok(glideDurationMs(150) >= 320 && glideDurationMs(150) <= 350);
+  assert.ok(glideDurationMs(492) >= 460 && glideDurationMs(492) <= 500);
 });
 
-test("manual takeover cancels a single WebKit glide and rejects late completions", async () => {
+test("manual takeover cancels rAF glide immediately and rejects late completions", async () => {
   const { ReaderScrollDriver } = await import("../src/views/reader/readerScroll.ts");
   const calls = [], timers = [];
+  let rafQueue = [];
+  let now = 1000;
+  const origPerf = globalThis.performance;
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCaf = globalThis.cancelAnimationFrame;
+  globalThis.performance = { now: () => now };
+  globalThis.requestAnimationFrame = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+  globalThis.cancelAnimationFrame = () => {};
   globalThis.window = { setTimeout(cb) { timers.push(cb); return timers.length; }, clearTimeout() {} };
-  const el = { isConnected:true, clientHeight:700, scrollHeight:5000, scrollTop:100,
-    scrollTo(request) { calls.push(request); if (request.behavior === "instant") this.scrollTop = request.top; } };
-  const driver = new ReaderScrollDriver();
-  let finished = 0;
-  driver.follow(el, 770, false, () => finished++);
-  for (const y of [103, 158, 200, 320]) {
-    el.scrollTop = y;
+  try {
+    const el = { isConnected: true, clientHeight: 700, scrollHeight: 5000, scrollTop: 100,
+      scrollTo(request) { calls.push(request); this.scrollTop = request.top; } };
+    const driver = new ReaderScrollDriver();
+    let finished = 0;
+    driver.follow(el, 770, false, () => finished++);
+    assert.equal(driver.moving, true);
+    // Step two rAF frames and verify driver owns them.
+    now += 100;
+    rafQueue.shift()(now);
     assert.equal(driver.owns(el), true);
+    const midTop = el.scrollTop;
+    assert.ok(midTop > 150 && midTop < 700, `Expected smooth intermediate scrollTop, got ${midTop}`);
+    // User manual takeover cancels glide without writing another scrollTop.
+    const callsBeforeCancel = calls.length;
+    driver.cancel();
+    assert.equal(calls.length, callsBeforeCancel);
+    assert.equal(driver.moving, false);
+    el.scrollTop = midTop - 50;
+    assert.equal(driver.owns(el), false);
+    // Stale timer callback from cancelled flight cannot fire done().
+    timers[0]();
+    assert.equal(finished, 0);
+    // Start a fresh glide and let it complete.
+    driver.follow(el, 630, false, () => finished++);
+    now += 600;
+    rafQueue.pop()(now);
+    assert.equal(finished, 1);
+    assert.equal(el.scrollTop, 630);
+    assert.equal(driver.moving, false);
+    // Reduced motion jumps immediately.
+    driver.follow(el, 800, true, () => finished++);
+    assert.equal(finished, 2);
+    assert.equal(el.scrollTop, 800);
+    assert.ok(driver.owns(el));
+  } finally {
+    globalThis.performance = origPerf;
+    globalThis.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = origCaf;
   }
-  assert.equal(calls.length, 1);
-  driver.cancel();
-  assert.deepEqual(calls[1], { top:320, behavior:"instant" });
-  el.scrollTop = 265;
-  assert.equal(driver.owns(el), false);
-  driver.follow(el, 630, false, () => finished++);
-  timers[0]();
-  assert.equal(finished, 0);
-  el.scrollTop = 630;
-  assert.ok(driver.owns(el));
-  timers[1]();
-  assert.equal(finished, 1);
-  assert.equal(driver.moving, false);
-  driver.follow(el, 800, true, () => finished++);
-  driver.follow(el, 5000, false, () => finished++);
-  assert.equal(finished, 3);
-  assert.equal(el.scrollTop, 4300);
-  assert.ok(driver.owns(el));
-  assert.equal(calls.filter(c => c.behavior === "smooth").length, 2);
 });
 
 test("four-page prose has no spacers and long books keep stable mounts across boundary reversals", async () => {

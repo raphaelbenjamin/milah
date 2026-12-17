@@ -70,15 +70,16 @@ test("the paragraph highlight follows the current word across Hebrew paragraphs 
 });
 
 test("playback finishes the last visible line before advancing a screenful", async () => {
-  const { playbackScrollTarget } = await import("../src/views/reader/readerScroll.ts");
+  const { playbackScrollTarget, FOLLOW_LANDING_RATIO } = await import("../src/views/reader/readerScroll.ts");
   const viewport = { top: 100, bottom: 700, height: 600 };
   assert.equal(playbackScrollTarget({ top: 105, bottom: 130 }, viewport, 600, 1800, false), undefined);
   assert.equal(playbackScrollTarget({ top: 610, bottom: 640 }, viewport, 600, 1800, false), undefined);
   assert.equal(playbackScrollTarget({ top: 675, bottom: 698 }, viewport, 600, 1800, false), undefined);
   assert.equal(playbackScrollTarget({ top: 677, bottom: 700 }, viewport, 600, 1800, false), undefined);
-  assert.equal(playbackScrollTarget({ top: 716, bottom: 739 }, viewport, 600, 1800, false), 1200);
+  // Lands active line center (727.5) at viewport.top + height * 0.165 (199): 600 + 727.5 - 199 = 1128.5
+  assert.equal(playbackScrollTarget({ top: 716, bottom: 739 }, viewport, 600, 1800, false), 600 + 727.5 - (100 + 600 * FOLLOW_LANDING_RATIO));
   assert.equal(playbackScrollTarget({ top: 116, bottom: 139 }, viewport, 1200, 1800, false), undefined);
-  assert.equal(playbackScrollTarget({ top: 40, bottom: 65 }, viewport, 600, 1800, true), 330);
+  assert.equal(playbackScrollTarget({ top: 40, bottom: 65 }, viewport, 600, 1800, true), 600 + 52.5 - (100 + 600 * FOLLOW_LANDING_RATIO));
   assert.equal(playbackScrollTarget({ top: 716, bottom: 739 }, viewport, 1800, 1800, false), undefined);
 });
 

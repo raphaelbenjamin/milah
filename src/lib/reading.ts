@@ -103,7 +103,20 @@ export const PAPERS: Paper[] = [
 ];
 
 /** Largeur de la colonne de texte (sans les marges). */
-export const WIDTHS: Record<string, number> = { narrow: 560, normal: 640, wide: 760 };
+export const WIDTHS: Record<string, number> = { narrow: 550, normal: 640, wide: 760 };
+
+export type LanternStyle = "read-along" | "highlight" | "underline";
+export type ReaderTextAlign = "left" | "justify";
+
+export function resolveLanternStyle(value: string | undefined): LanternStyle {
+  if (value === "read-along" || value === "underline" || value === "highlight") return value;
+  return "read-along";
+}
+
+export function readerTextAlign(settings: Record<string, string>, rtl = false): ReaderTextAlign {
+  if (rtl) return "left";
+  return settings.reader_text_align === "justify" ? "justify" : "left";
+}
 
 /** Panneau du mot : à droite du texte, flottant au-dessus du mot touché, ou selon la place. */
 export type PanelMode = "auto" | "side" | "float";
@@ -164,25 +177,27 @@ export function readerAnnotationSpacing(settings: Record<string, string>, lang?:
   );
 }
 
-export const SIZE_MIN = 16;
+export const SIZE_MIN = 12;
 export const SIZE_MAX = 40;
 
 /** Réglages de l'affichage et leurs valeurs d'origine (« Rétablir », DEFAULTS du store). */
 export const LOOK_DEFAULTS: Record<string, string> = {
   // "pages" : pages qui tiennent dans l'écran, sans défilement ; "scroll" : une longue page à faire défiler
-  reader_layout: "pages",
+  reader_layout: "scroll",
   reader_highlight_word: "1",
   reader_highlight_paragraph: "0",
-  reader_lantern_style: "highlight",
+  reader_lantern_style: "read-along",
+  reader_text_align: "left",
+  reader_contents_open: "1",
   reader_resume_rewind: "0",
   read_font: "inter",
-  font_size: "16",
+  font_size: "14",
   line_height: "1.8",
   reader_inline_translations: "0",
   reader_hover_translation: "0",
   reader_keep_hover_translations: "0",
   reader_lantern_translate: "0",
-  read_width: "normal",
+  read_width: "narrow",
   // couleur de la page : "auto" suit le thème de Milah
   read_paper: "auto",
   word_style: "line",

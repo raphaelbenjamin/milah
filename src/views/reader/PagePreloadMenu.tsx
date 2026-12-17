@@ -71,6 +71,7 @@ export function PagePreloadMenu({
   translationEngine,
   translationModel,
   onAiSettings,
+  hideTrigger = false,
 }: {
   open?: boolean;
   onOpenChange?(open: boolean): void;
@@ -85,6 +86,7 @@ export function PagePreloadMenu({
   translationEngine: TranslationPreloadEngine;
   translationModel?: string;
   onAiSettings(): void;
+  hideTrigger?: boolean;
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
@@ -109,7 +111,9 @@ export function PagePreloadMenu({
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target;
+      if (target instanceof Element && (anchor.current?.contains(target) || target.closest("[data-reader-audio-tools]"))) return;
+      setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -126,20 +130,22 @@ export function PagePreloadMenu({
   }, [open]);
 
   return (
-    <div ref={anchor} className="look-anchor no-drag" data-page-ai={open ? "" : undefined}>
-      <button
-        ref={trigger}
-        type="button"
-        className={`icon-btn look-btn ${open || translations.enabled || tutorActive || audioBusy ? "on" : ""}`}
-        onKeyDown={(event) => { if (event.key === " ") event.stopPropagation(); }}
-        aria-expanded={open}
-        aria-label={label}
-        title={label}
-        onClick={() => setOpen(!open)}
-      >
-        <Icon name="sparkle" size={17} />
-        {running && <span className="page-ai-busy" aria-hidden="true" />}
-      </button>
+    <div ref={anchor} className={`look-anchor no-drag${hideTrigger ? " er-hidden-anchor" : ""}`} data-page-ai={open ? "" : undefined}>
+      {!hideTrigger && (
+        <button
+          ref={trigger}
+          type="button"
+          className={`icon-btn look-btn ${open || translations.enabled || tutorActive || audioBusy ? "on" : ""}`}
+          onKeyDown={(event) => { if (event.key === " ") event.stopPropagation(); }}
+          aria-expanded={open}
+          aria-label={label}
+          title={label}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="sparkle" size={17} />
+          {running && <span className="page-ai-busy" aria-hidden="true" />}
+        </button>
+      )}
       {open && (
         <div className="look-pop page-ai-pop milah-ai-pop" role="dialog" aria-label={label}>
           <div className="look-head">

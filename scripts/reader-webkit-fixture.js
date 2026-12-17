@@ -11,7 +11,7 @@ const assert = (ok, message) => { if (!ok) throw Error(message); };
 const $ = selector => document.querySelector(selector);
 async function test() {
   const settings = { ...DEFAULTS, lang:"it", ui_lang:"en", reader_layout:"scroll", media_rate:"1.5", reader_smooth_follow:"1",
-    reader_highlight_word:"1", reader_highlight_paragraph:"0", reader_sidebar:"1", reader_hover_translation_it:"1" };
+    reader_highlight_word:"1", reader_highlight_paragraph:"0", reader_lantern_style:"highlight", reader_sidebar:"1", reader_hover_translation_it:"1" };
   const text = "Il treno arriva domani. La strada verso il mare è tranquilla.\n\n".repeat(82);
   const tokens = tokenize(text, "it");
   const pages = paginate(tokens);
@@ -81,8 +81,22 @@ async function test() {
     assert(!$(".follow-pill"), "unexpected return button");
   }
   assert(changes>=3, "missing scroll progression");
-  assert(requests.includes("smooth"), "no nearby glide "+requests);
-  assert(requests.length <= samples.length, "competing scroll requests "+requests);
-  report("PASS "+requests.join("/")+", "+changes+" position changes, "+pages.length+" pages, "+words.length+" words, "+samples.length+" playback positions, stable passages and lantern");
+  assert(requests.length >= 3, "missing scroll glide requests "+requests.length);
+  sc.removeEventListener("scroll", checkGeometry);
+  // Also verify Read-along lamp mode + browsing Back-to-current detach/restore cleanly at mid-document.
+  time = (boundary + 36) / 3 + 0.02;
+  await wait(450);
+  await useApp.getState().setSetting("reader_lantern_style", "read-along");
+  await wait(80);
+  assert($(".page").dataset.readAlong === "1", "read-along did not activate");
+  sc.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }));
+  await wait(80);
+  assert($(".follow-pill"), "Back to current pill missing on browse detach");
+  assert($(".page").dataset.readAlong === "0", "read-along dimming did not lift on browse detach");
+  $(".follow-pill").click();
+  await wait(580);
+  assert(!$(".follow-pill"), "Back to current pill stayed visible after return");
+  assert($(".page").dataset.readAlong === "1", "read-along did not restore after return");
+  report("PASS "+requests.length+" scroll steps, "+changes+" position changes, "+pages.length+" pages, "+words.length+" words, "+samples.length+" playback positions, stable passages, highlight lamp & read-along detach/return");
 }
 test().catch(error=>report(String(error)+" "+error.stack));

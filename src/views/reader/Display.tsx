@@ -10,11 +10,15 @@ import {
   panelOptions,
   READER_SPACING_PRESETS,
   readerProfile,
+  readerTextAlign,
   readFonts,
+  resolveLanternStyle,
   SIZE_MAX,
   SIZE_MIN,
   type LangStudySetting,
+  type LanternStyle,
   type ReaderLayout,
+  type ReaderTextAlign,
 } from "../../lib/reading";
 import { MilahSegmented } from "../../components/milah";
 import { useApp } from "../../lib/store";
@@ -111,7 +115,7 @@ export function PaperPicker({ value, onChange, font }: { value: string; onChange
 }
 
 /** Taille du texte : petit A, curseur, grand A. */
-export function SizeControl({ value, onChange }: { value: number; onChange(v: number): void }) {
+export function SizeControl({ value, onChange, showLabel = false }: { value: number; onChange(v: number): void; showLabel?: boolean }) {
   // Preview slider values locally. Repaginate and persist once per drag.
   const [draft, setDraft] = useState<number | null>(null);
   const commit = () => {
@@ -119,28 +123,36 @@ export function SizeControl({ value, onChange }: { value: number; onChange(v: nu
     setDraft(null);
   };
   const step = (d: number) => onChange(Math.min(SIZE_MAX, Math.max(SIZE_MIN, value + d)));
+  const shown = draft ?? value;
   return (
-    <div className="look-size">
-      <button className="icon-btn ls-a small" onClick={() => step(-1)} disabled={value <= SIZE_MIN} aria-label={t("Texte plus petit", "Smaller text")}>
-        A
-      </button>
-      <input
-        className="range"
-        type="range"
-        min={SIZE_MIN}
-        max={SIZE_MAX}
-        value={draft ?? value}
-        onChange={(e) => setDraft(e.target.valueAsNumber)}
-        onPointerUp={commit}
-        onKeyUp={commit}
-        onBlur={commit}
-        onPointerCancel={() => setDraft(null)}
-        aria-label={t("Taille du texte", "Text size")}
-      />
-      <button className="icon-btn ls-a big" onClick={() => step(1)} disabled={value >= SIZE_MAX} aria-label={t("Texte plus grand", "Larger text")}>
-        A
-      </button>
-      <span className="ls-value num">{draft ?? value} px</span>
+    <div className="er-size-wrap">
+      {showLabel && (
+        <div className="er-pref-label-row">
+          <span className="er-pref-label">{t(`Taille : ${shown}px`, `Font size: ${shown}px`)}</span>
+        </div>
+      )}
+      <div className="look-size">
+        <button type="button" className="icon-btn ls-a small" onClick={() => step(-1)} disabled={value <= SIZE_MIN} aria-label={t("Texte plus petit", "Smaller text")}>
+          A
+        </button>
+        <input
+          className="range"
+          type="range"
+          min={SIZE_MIN}
+          max={SIZE_MAX}
+          value={shown}
+          onChange={(e) => setDraft(e.target.valueAsNumber)}
+          onPointerUp={commit}
+          onKeyUp={commit}
+          onBlur={commit}
+          onPointerCancel={() => setDraft(null)}
+          aria-label={t("Taille du texte", "Text size")}
+        />
+        <button type="button" className="icon-btn ls-a big" onClick={() => step(1)} disabled={value >= SIZE_MAX} aria-label={t("Texte plus grand", "Larger text")}>
+          A
+        </button>
+        {!showLabel && <span className="ls-value num">{shown} px</span>}
+      </div>
     </div>
   );
 }
@@ -180,9 +192,15 @@ function usePopoverDismiss(open: boolean, ref: React.RefObject<HTMLDivElement | 
   }, [open, ref, triggerSelector, onClose]);
 }
 
+const HIGHLIGHT_CARDS: { id: LanternStyle; label: () => string; preview: "read-along" | "highlight" | "underline" }[] = [
+  { id: "read-along", label: () => t("Lecture suivie", "Read-along"), preview: "read-along" },
+  { id: "highlight", label: () => t("Surligné", "Highlight"), preview: "highlight" },
+  { id: "underline", label: () => t("Souligné", "Underline"), preview: "underline" },
+];
+
 /**
- * Menu « Aa » : uniquement l'apparence visuelle de la page, des mots et du panneau.
- * Sans onglets imbriqués.
+ * Panneau « Customize » / « Aa » : thème, police, taille, alignement, interligne,
+ * largeur, mise en page, style de lanterne (Read-along / Highlight / Underline) et marquage.
  */
 export function DisplayMenu({ open, onClose, lang }: {
   open: boolean;
@@ -212,29 +230,51 @@ export function DisplayMenu({ open, onClose, lang }: {
 
   if (!open) return null;
   const wordStyle = settings.word_style === "text" ? "text" : settings.word_style === "tint" ? "tint" : "line";
+  const lanternStyle = resolveLanternStyle(settings.reader_lantern_style);
+  const highlightWordOn = settings.reader_highlight_word !== "0";
+  const textAlign = readerTextAlign(settings, lang === "he" || lang === "ar");
+
   return (
-    <div ref={ref} className="look-pop reader-preferences no-drag" role="dialog"
+    <div ref={ref} className="look-pop reader-preferences er-prefs-drawer no-drag" role="dialog"
       aria-label={t("Apparence", "Appearance")}>
-      <div className="look-head">
-        <h3>{t("Apparence", "Appearance")}</h3>
+      <div className="look-head er-prefs-head">
+        <h3>{t("Préférences", "Preferences")}</h3>
         <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fermer", "Close")}><Icon name="close" size={16} /></button>
       </div>
       <section className="reader-preference-section">
         <div className="look-group">
-          <div className="look-row">
-            <label htmlFor="reader-font">{t("Police", "Typeface")}</label>
-            <select className="select" id="reader-font" value={profile.font.id}
+          <div className="milah-look-block">
+            <span className="er-pref-label">{t("Thème", "Theme")}</span>
+            <PaperPicker value={profile.paper.id} onChange={set("read_paper")} font={profile.font.stack} />
+          </div>
+
+          <div className="milah-look-block">
+            <label className="er-pref-label" htmlFor="reader-font">{t("Police", "Font")}</label>
+            <select className="select er-pref-select" id="reader-font" value={profile.font.id}
               style={{ fontFamily: profile.font.stack }} onChange={(e) => set("read_font")(e.target.value)}>
               {readFonts().map((font) => <option key={font.id} value={font.id} style={{ fontFamily: font.stack }}>{font.label}</option>)}
             </select>
           </div>
-          <SizeControl value={profile.size} onChange={(size) => set(profile.sizeKey)(String(size))} />
+
+          <SizeControl value={profile.size} onChange={(size) => set(profile.sizeKey)(String(size))} showLabel />
+
+          {lang !== "he" && lang !== "ar" && (
+            <div className="milah-look-block">
+              <span className="er-pref-label">{t("Alignement", "Text alignment")}</span>
+              <MilahSegmented<ReaderTextAlign>
+                label={t("Alignement", "Text alignment")}
+                value={textAlign}
+                onChange={set("reader_text_align")}
+                options={[
+                  { value: "left", label: t("À gauche", "Left align") },
+                  { value: "justify", label: t("Justifié", "Justify") },
+                ]}
+              />
+            </div>
+          )}
+
           <div className="milah-look-block">
-            <span className="milah-look-label">{t("Papier", "Paper")}</span>
-            <PaperPicker value={profile.paper.id} onChange={set("read_paper")} font={profile.font.stack} />
-          </div>
-          <div className="milah-look-block">
-            <span className="milah-look-label">{t("Interligne", "Line spacing")}</span>
+            <span className="er-pref-label">{t("Interligne", "Line spacing")}</span>
             <MilahSegmented<string>
               label={t("Interligne", "Line spacing")}
               value={
@@ -244,8 +284,9 @@ export function DisplayMenu({ open, onClose, lang }: {
               options={lineHeightOptions()}
             />
           </div>
+
           <div className="milah-look-block">
-            <span className="milah-look-label">{t("Largeur", "Width")}</span>
+            <span className="er-pref-label">{t("Largeur", "Width")}</span>
             <MilahSegmented<string>
               label={t("Largeur", "Width")}
               value={profile.width}
@@ -253,6 +294,7 @@ export function DisplayMenu({ open, onClose, lang }: {
               options={widthOptions()}
             />
           </div>
+
           <div className="look-row">
             <span>{t("Mise en page", "Layout")}</span>
             <MilahSegmented<ReaderLayout>
@@ -268,9 +310,56 @@ export function DisplayMenu({ open, onClose, lang }: {
         </div>
 
         <div className="look-group">
-          <span className="look-group-title">{t("Marquage et surbrillance", "Highlights & marks")}</span>
+          <span className="look-group-title">{t("Surbrillance", "Highlight")}</span>
+          {toggle(
+            "reader_highlight_word",
+            t("Surligner le mot lu", "Highlight current word"),
+            true,
+            t("Met en évidence le mot prononcé pendant la lecture.", "While reading highlight the current word"),
+          )}
+          {toggle(
+            "reader_highlight_paragraph",
+            t("Surligner le paragraphe lu", "Highlight current paragraph"),
+            false,
+            t("Met en évidence le paragraphe en cours.", "While reading highlight the current paragraph"),
+          )}
+
+          {highlightWordOn && (
+            <div className="milah-look-block">
+              <span className="er-pref-label">{t("Style de lecture", "Highlight style")}</span>
+              <div className="er-hl-grid" role="radiogroup" aria-label={t("Style de la lanterne", "Current word style")}>
+                {HIGHLIGHT_CARDS.map((card) => {
+                  const selected = lanternStyle === card.id;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      className={`er-hl-card${selected ? " on" : ""}`}
+                      onClick={() => set("reader_lantern_style")(card.id)}
+                    >
+                      <span className={`er-hl-sample preview-${card.preview}`} aria-hidden="true">
+                        <span className="s-past">In a world where</span>
+                        <span className="s-line">
+                          <span className="s-cur">melodies</span>{" "}
+                          <span className="s-future">dance and</span>
+                        </span>
+                        <span className="s-future">dreams take flight</span>
+                      </span>
+                      <span className="er-hl-name">{card.label()}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="look-group">
+          <span className="look-group-title">{t("Vocabulaire et panneau", "Vocabulary & panel")}</span>
           <div className="milah-look-block">
-            <span className="milah-look-label">{t("Mots du vocabulaire", "Vocabulary marks")}</span>
+            <span className="er-pref-label">{t("Mots du vocabulaire", "Vocabulary marks")}</span>
             <MilahSegmented<string>
               label={t("Mots du vocabulaire", "Vocabulary marks")}
               value={wordStyle}
@@ -282,24 +371,6 @@ export function DisplayMenu({ open, onClose, lang }: {
               ]}
             />
           </div>
-          {toggle("reader_highlight_word", t("Surligner le mot lu", "Highlight current word"), true)}
-          {settings.reader_highlight_word !== "0" && (
-            <div className="look-sub">
-              <div className="look-row">
-                <span>{t("Style de la lanterne", "Current word style")}</span>
-                <MilahSegmented<string>
-                  label={t("Style de la lanterne", "Current word style")}
-                  value={settings.reader_lantern_style === "underline" ? "underline" : "highlight"}
-                  onChange={set("reader_lantern_style")}
-                  options={[
-                    { value: "highlight", label: t("Surligné", "Highlight") },
-                    { value: "underline", label: t("Souligné", "Underline") },
-                  ]}
-                />
-              </div>
-            </div>
-          )}
-          {toggle("reader_highlight_paragraph", t("Surligner le paragraphe lu", "Highlight current paragraph"))}
           {toggle("blur_known_words", t("Flouter les mots connus", "Blur known words"), false, t("Raccourci : H", "Shortcut: H"))}
           <div className="look-row panel-choice">
             <span>{t("Panneau du mot", "Word panel")}</span>
