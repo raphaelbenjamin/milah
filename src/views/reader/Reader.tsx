@@ -305,7 +305,9 @@ export function Reader() {
   }, []);
   useLayoutEffect(() => () => { nextRequest.current++; }, [lessonId]);
   const lanternElRef = useRef<HTMLDivElement | null>(null);
-  const lanternPosition = useRef<{ source: HTMLElement; el: HTMLElement; y: number } | null>(null);
+  const outgoingLamp = useRef<HTMLDivElement | null>(null);
+  const lampFades = useRef<Animation[]>([]);
+  const lanternPosition = useRef<{ cursor: number; source: HTMLElement; el: HTMLElement; y: number } | null>(null);
   const lanternSpringRef = useRef(new LanternSpring());
   const lanternRafRef = useRef(0);
   // Geometric visibility of the active spoken word: -1 above viewport, 0 visible, 1 below viewport.
@@ -2519,6 +2521,10 @@ export function Reader() {
       const sy = b.height / spring.target.height;
       el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) scale(${sx}, ${sy})`;
     };
+    if (lanternStyle !== "highlight" || !highlightWord || !word) {
+      lampFades.current.forEach(fade => fade.cancel());
+      lampFades.current.length = 0;
+    }
     if (!highlightWord || isReadAlong || !trackHost || !word || !lanternEl) {
       cancelAnimationFrame(lanternRafRef.current);
       lanternRafRef.current = 0;
@@ -2547,20 +2553,33 @@ export function Reader() {
       width: rect.width + 6,
       height: marks ? marks.half * 2 : rect.height + 3,
     };
-    lanternEl.style.transformOrigin = "0 0";
-    lanternEl.style.width = `${target.width}px`;
-    lanternEl.style.height = `${target.height}px`;
     const previous = lanternPosition.current;
     const sameLine =
-      smoothPlayback && !document.hidden &&
+      smoothPlayback && !reducedMotion && !document.hidden &&
       lang !== "zh" &&
       !!previous &&
       previous.source === trackHost &&
       previous.el === lanternEl &&
       Math.abs(target.x - spring.target.x) <= Math.max(target.width, spring.target.width) + target.height * 2 &&
       Math.abs(target.y - previous.y) <= target.height * 0.5;
-    lanternPosition.current = { source: trackHost, el: lanternEl, y: target.y };
-    lanternEl.style.transition = smoothPlayback ? "opacity 140ms ease" : "none";
+    lanternPosition.current = { cursor, source: trackHost, el: lanternEl, y: target.y };
+    // Crossfade at line wraps and when spatial follow is off. Keep the two
+    // paint boxes outside the prose so selection and wrapping never change.
+    const outgoing = outgoingLamp.current;
+    if (!sameLine && previous?.source === trackHost && previous.cursor !== cursor &&
+        outgoing && !document.hidden && lanternStyle === "highlight") {
+      outgoing.style.width = lanternEl.style.width;
+      outgoing.style.height = lanternEl.style.height;
+      outgoing.style.transform = lanternEl.style.transform;
+      lampFades.current.forEach(fade => fade.cancel());
+      const timing = { duration: 100, easing: "ease-out" };
+      lampFades.current = [
+        outgoing.animate({ opacity: [1, 0] }, timing),
+        lanternEl.animate({ opacity: [0, 1] }, timing),
+      ];
+    }
+    lanternEl.style.width = `${target.width}px`;
+    lanternEl.style.height = `${target.height}px`;
     lanternEl.style.opacity = "1";
 
     if (!sameLine) {
@@ -2597,7 +2616,7 @@ export function Reader() {
     }
   }, [currentWord, directCursor, cursor, virtualScroll, mountStart, mountEnd, page, pages, relayout, chunkMode, paged, highlightWord, lang, readLang, chineseStudy, studyTable,
     pinyinOnly, knownHanzi, pinyinSyllableDots, measuredTokens, review.version, terms, inline.pins, lanternPins, lanternHiddenPins,
-    hover.preview, retainedHover, lanternSync.active, settings.reader_lantern_style, waitingInitialPinyin, smoothPlayback,
+    hover.preview, retainedHover, lanternSync.active, settings.reader_lantern_style, waitingInitialPinyin, smoothPlayback, reducedMotion,
     chunkSize, showChunkNotes, breakdown.saved, look.size, look.lineHeight, look.width, look.font.id, annotations]);
 
   useLayoutEffect(() => () => {
@@ -2868,10 +2887,8 @@ export function Reader() {
           <span key={i} className={`${inPhrase ? `ph p${ph!.status}` : ""} ${inSel ? "sel-gap" : ""}`}>
             {visible}
           </span>
-        ) : isReadAlong || annotationSpacing ? (
-          <span key={i} className="nw">{visible}</span>
         ) : (
-          visible
+          <span key={i} className="nw">{visible}</span>
         ),
       };
     }
@@ -3042,6 +3059,7 @@ export function Reader() {
   const lanternNode = (
     <div className="reader-lantern-track" aria-hidden="true">
       <div ref={lanternElRef} className="lantern" />
+      <div ref={outgoingLamp} className="lantern lantern-outgoing" />
     </div>
   );
 
@@ -3112,7 +3130,7 @@ export function Reader() {
                     lanternIndex !== undefined && contains(lanternIndex) ? lanternIndex : undefined,
                     lanternIndex !== undefined && contains(lanternIndex) ? lanternMeaning : undefined,
                     studyFocus !== null && contains(studyFocus) ? studyFocus : null,
-                    !directCursor && contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, blurKnown, isReadAlong, annotationSpacing,
+                    !directCursor && contains(cursor) ? cursor : -1, highlightWord, highlightParagraph, blurKnown, annotationSpacing,
                   ]} draw={() => studyTable
                     ? <MandarinTable key={JSON.stringify([lesson.id, translationModel, settings.llm_model])}
                         tokens={tokens} text={lesson.text} start={start} end={end}
@@ -3419,6 +3437,7 @@ ${question}` : question);
   return (
     <div
       ref={rootRef}
+      data-read-font={look.font.id}
       data-lantern-style={lanternStyle}
       data-dimmed-underlines={dimmedUnderlines ? "1" : "0"}
       data-text-align={textAlign}

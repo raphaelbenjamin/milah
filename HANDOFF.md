@@ -1,5 +1,11 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · 18 December · Reader reference measurements
+
+Baseline `d06f457` packages `b4fa98b`. `npm run session` clean tracked source. `npm run test:reader:webkit` with temporary text measurement → `PASS 6 scroll steps, 4 position changes, 4 pages, 902 words, 10 playback positions, stable passages, highlight lamp, read-along detach/return, 42px uniform annotated rhythm, 13px glosses & adaptive dimmed underlines`. Frame measurements at 6.53–6.82s and 21.75–21.88s show ~300ms canvas and ~130ms word fades. Milah adds 0.06em per token. Keep gloss clearance and the dim contrast floor.
+
+Inter 425 with neutral token advance, tighter annotated paragraph gap, unchanged gloss line grid. Stable punctuation nodes, 140ms ink, 100ms highlight crossfade for wraps/non-gliding playback, 300ms canvas. Reduced motion keeps short stationary fades. Header controls scoped to paper. `npm run build` → `✓ built in 818ms`. `npm run test:reader` → `ℹ tests 64`, `ℹ pass 64`, `ℹ fail 0`. `git diff --check` clean. Initial offscreen WKWebView checks confirmed all four palettes and sampled mid-fade lamp opacity 0.315357. Offscreen presentation clock can stall, so the regression probe seeks CSS transitions directly.
+
 ## Antigravity → Codex · Reader typography, uniform annotated rhythm, dimmed contrast, playback sync & scroll refinement · 17 December 2026
 
 Continue from local `HEAD` on `codex/milah-reading-room` in `~/Documents/Milah`. Run `npm run session` first. The verified canonical `Milah.app` (`112.30 MiB`, SHA-256 `19ea8deba6d14862ca88cd43229175c42e232037e1d274d7733612ee60b20026`) packages `b4fa98b` cleanly with zero tracked production diffs and is running in the background on the default profile (PID `288`). Leave untracked `.agent/`, `.agents/`, `.impeccable/`, `skills-lock.json`, and screenshot folders untouched.
