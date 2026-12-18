@@ -36,6 +36,63 @@ async function test() {
   assert($("audio"),"missing player "+document.body.innerText.slice(0,100));
   $("audio").dispatchEvent(new Event("loadedmetadata"));
   await wait(350);
+  await document.fonts.ready;
+  // Exercise the real menus with the reader palette opposite to the app.
+  // Headless WKWebView can suspend the presentation clock. Seek the
+  // actual CSS transitions rather than relying on wall-clock delays.
+  const settle = () => {
+    for (const animation of document.getAnimations()) {
+      if (animation instanceof CSSTransition) animation.cancel();
+    }
+  };
+  const set = (key, value) => useApp.getState().setSetting(key, value);
+  const css = selector => getComputedStyle($(selector));
+  document.documentElement.dataset.theme = "dark";
+  await set("read_paper", "dark");
+  await wait(120);
+  settle();
+  $("[data-reader-display]").click();
+  await wait(250);
+  const anchor = $(".page .w");
+  const initial = anchor.getBoundingClientRect();
+  assert(getComputedStyle(anchor).fontWeight === "425" &&
+    document.fonts.check('425 17px "Inter Variable"'), "Inter prose did not load");
+  const ctx = document.createElement("canvas").getContext("2d");
+  const brightness = color => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0,0,1,1);
+    const [r,g,b] = ctx.getImageData(0,0,1,1).data;
+    return (r+g+b)/3;
+  };
+  for (const paper of ["paper","light","auto","dark"]) {
+    if (paper === "dark") document.documentElement.dataset.theme = "light";
+    const dark = paper === "dark" || paper === "auto";
+    await set("read_paper", paper);
+    await wait(80);
+    settle();
+    const panel = css(".reader-preferences");
+    const ink = panel.color;
+    const selected = css(".reader-preferences .milah-segmented [aria-checked=true]");
+    assert(panel.colorScheme === (dark ? "dark" : "light"), "wrong control theme "+paper);
+    const sign = dark ? 1 : -1;
+    assert(sign * (brightness(css(".milah-look-label").color) - brightness(panel.backgroundColor)) > 120 &&
+      sign * (brightness(ink) - brightness(selected.backgroundColor)) > 165, "wrong panel contrast "+paper);
+    assert(selected.color === ink && css(".reader-preferences select").color === ink &&
+      css(".reader-preferences .switch.on").backgroundColor === ink &&
+      css(".reader-preferences .range").accentColor === ink, "wrong control colors "+paper);
+    assert(anchor.isConnected && anchor.getBoundingClientRect().width === initial.width, "theme changed word geometry");
+  }
+  await set("read_paper", "paper");
+  document.documentElement.dataset.theme = "dark";
+  $("[data-reader-options]").click();
+  await wait(120);
+  settle();
+  assert(brightness(css(".reader-preferences").backgroundColor) > 230 &&
+    brightness(css(".look-row-label").color) < 60 && brightness(css(".look-row-label small").color) < 110,
+    "unreadable paper options");
+  $("[data-reader-options]").click();
+  await wait(250);
+  settle();
   const sc = $(".reader-scroll");
   const nodes = [...document.querySelectorAll(".reader-chunk-host")];
   const lamp = $(".lantern");
@@ -86,9 +143,34 @@ async function test() {
   // Also verify Read-along lamp mode + browsing Back-to-current detach/restore cleanly at mid-document.
   time = (boundary + 36) / 3 + 0.02;
   await wait(450);
-  await useApp.getState().setSetting("reader_lantern_style", "read-along");
+  const future = $("[data-spoken] ~ .w");
+  settle();
+  const ink = getComputedStyle(future).color;
+  const geometry = future.getBoundingClientRect();
+  await set("reader_lantern_style", "read-along");
+  await wait(45);
+  for (const el of [future, lamp]) {
+    for (const a of el.getAnimations()) {
+      if (a instanceof CSSTransition) {
+        a.pause();
+        a.currentTime = a.effect.getTiming().duration / 2;
+      }
+    }
+  }
+  const midway = getComputedStyle(future).color;
+  const opacity = Number(getComputedStyle(lamp).opacity);
+  settle();
+  const dim = getComputedStyle(future).color;
+  assert(ink !== midway && midway !== dim && ink !== dim && opacity > 0 && opacity < 1,
+    "missing intermediate ink or lamp fade "+[ink, midway, dim, opacity]);
+  assert(future.isConnected && future.getBoundingClientRect().left === geometry.left, "mode shifted word");
   await wait(80);
   assert($(".page").dataset.readAlong === "1", "read-along did not activate");
+  time += 1/3;
+  for (let frame=0; frame<25 && $("[data-spoken]") !== future; frame++) await wait(80);
+  assert($("[data-spoken]") === future, "read-along word out of sync");
+  settle();
+  assert(getComputedStyle(future).color !== dim, "spoken word remained dim");
   sc.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }));
   await wait(80);
   assert($(".follow-pill"), "Back to current pill missing on browse detach");
@@ -137,6 +219,6 @@ async function test() {
     "selection altered word geometry");
   sampleWord.classList.remove("sel");
 
-  report("PASS "+requests.length+" scroll steps, "+changes+" position changes, "+pages.length+" pages, "+words.length+" words, "+samples.length+" playback positions, stable passages, highlight lamp, read-along detach/return, 42px uniform annotated rhythm, 13px glosses & adaptive dimmed underlines");
+  report("PASS "+requests.length+" scroll steps, "+changes+" position changes, "+pages.length+" pages, "+words.length+" words, "+samples.length+" playback positions, stable passages, highlight lamp, read-along detach/return, 42px uniform annotated rhythm, 13px glosses, adaptive dimmed underlines, four themes, options contrast and Lantern fades");
 }
 test().catch(error=>report(String(error)+" "+error.stack));
