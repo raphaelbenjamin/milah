@@ -864,5 +864,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Canonical Milah.app (112.30 MiB) refining Reader reading surface, typography, uniform annotated vertical rhythm, dimmed vocabulary contrast, adaptive dimmed underlines, playback sync/responsiveness, and scroll engine/anchoring (sidebars, bottom player chrome, and library navigation untouched). Added Small/Medium/Large size presets (14/11/12px, 17/13/14px, 20/15/17px primary/gloss/sentence sizes) alongside the 12–40px slider; fixed uneven annotated line spacing with an explicit pixel line-box strut (Compact 36/42/48px, Comfortable +6px, Airy +12px) and uniform 1.18 line-height on both .w and .nw spans; consolidated conflicting !important reader CSS rules and removed silent gloss truncation; upgraded Dark/Light/Paper Read-along dimming palettes to WCAG >= 4.5:1 with optional paint-only 1px adaptive dimmed underlines (reader_dimmed_underlines, default on) and independent selection/vocab color layers; added O(1) advancing timestamp cursor, explicit transport states (paused/starting/playing/buffering) with deterministic command sequencing, O(1) incremental paragraph data-read tracking, and pause-cancels-auto-follow; refined 3-state scroll machine (following/browsing/returning) with 80% annotated-line trigger -> 18% landing, 250–350ms follow / 200–450ms return ease-out curve with distant staging and live target tracking, plus unified resize/sidebar/reflow scroll anchoring. Verified npm run build, 64/64 Node Reader tests (including WCAG contrast, preset/line-grid, advancing-cursor, and scroll checks), offscreen macOS WKWebView probe (42px uniform annotated rhythm, 13px glosses, adaptive dimmed underlines, zero selection geometry shift, highlight lamp & read-along detach/return), strict deep ad hoc signature, and 6/6 embedded production assets. Reopened in background on default profile (PID 288)."
+  },
+  {
+    "revision": "1899e44536c299829a5c0968cc865c36d83b4891",
+    "sha256": "2760138a5fd34de8914add19c8a513698dcdf2221bbefb485ad9d9ba24cbf267",
+    "executableModifiedAt": "2026-12-18T05:44:31.271Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-CQva5D6J.js",
+      "Reader-ATqN5dJ5.js",
+      "Settings-Cy3HvleI.js",
+      "index-9UZlfoAg.js",
+      "index-B7bbylm7.css",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Inter prose and Lantern fades, theme-aware Reader preferences. 64/64 Reader tests, synthetic offscreen WKWebView playback, four palettes and CSS transition samples passed. Strict deep ad hoc signature and all listed embedded asset names verified."
   }
 ]
