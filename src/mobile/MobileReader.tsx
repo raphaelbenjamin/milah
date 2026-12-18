@@ -1,18 +1,33 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   ChevronLeft,
   ChevronRight,
   List,
+  Pause,
   Pin,
   PinOff,
+  Play,
   Sparkles,
   Type,
+  Volume2,
   X,
 } from "lucide-react";
+import { annotatedLineHeightPx, readerGlossSize } from "../lib/reading";
+import { loadVoices, sayWord, speak, ttsAvailable, type SpeakHandle } from "../lib/tts";
 import { resolveClickKnownCycle } from "../views/reader/clickKnownCycle";
+import {
+  continuousTarget,
+  ReaderScrollDriver,
+  shouldAutoReattach,
+  tokenVisibility,
+  type ScrollFollowState,
+} from "../views/reader/readerScroll";
 import { compactWordGloss } from "../views/reader/wordGloss";
 import { MOBILE_FONT_STACKS, MobileAppearanceControls } from "./MobileAppearanceControls";
+import { MobileFloatingCard, MobileSheet, useEdgeSwipeBack } from "./components/MobileGlass";
 import { pinKey, termKey } from "./db";
 import {
   decodeLessonTokens,
@@ -33,11 +48,13 @@ import type {
   SyncStatusState,
 } from "./types";
 
-const LINE_HEIGHTS: Record<LineSpacingPreset, { normal: number; inline: number }> = {
-  compact: { normal: 1.54, inline: 2.18 },
-  comfortable: { normal: 1.68, inline: 2.34 },
-  relaxed: { normal: 1.88, inline: 2.55 },
+const LINE_SPACING_PREFERRED: Record<LineSpacingPreset, number> = {
+  compact: 1.52,
+  comfortable: 1.85,
+  airy: 2.2,
 };
+
+const PLAYBACK_RATES = [0.8, 1, 1.25, 1.5] as const;
 
 interface ParagraphProps {
   block: ParagraphBlock;
@@ -50,6 +67,7 @@ interface ParagraphProps {
   showPinyin: boolean;
   isChinese: boolean;
   selectedIndexInBlock: number | null;
+  resumeAnchorInBlock: number | null;
   onWordTap: (e: React.MouseEvent, tokenIndex: number) => void;
 }
 
@@ -64,13 +82,18 @@ const ReaderParagraph = memo(function ReaderParagraph({
   showPinyin,
   isChinese,
   selectedIndexInBlock,
+  resumeAnchorInBlock,
   onWordTap,
 }: ParagraphProps) {
   return (
     <p className="m-para" data-para={block.index}>
       {block.tokens.map(({ token, index }) => {
         if (!token.w) {
-          return <span key={index}>{displayText(token.t, lang)}</span>;
+          return (
+            <span key={index} className="m-nw">
+              {displayText(token.t, lang)}
+            </span>
+          );
         }
         const saved = termsByKey.get(termKey(lang, token.k));
         const status = saved && !saved.deleted ? saved.status : 0;
@@ -85,12 +108,13 @@ const ReaderParagraph = memo(function ReaderParagraph({
         const glossInfo = glosses?.[token.s];
         const showReading = isChinese && showPinyin && glossInfo?.r;
         const isSelected = selectedIndexInBlock === index;
+        const isResume = resumeAnchorInBlock === index;
         const surface = displayText(token.t, lang);
 
         return (
           <span
             key={index}
-            className="m-word"
+            className={isResume ? "m-word is-resume-anchor" : "m-word"}
             data-tok={index}
             data-status={status}
             data-selected={isSelected || undefined}
@@ -133,6 +157,48 @@ interface Props {
   onProgressChange: (lessonUid: string, anchor: number, page: number, completed: boolean) => void;
 }
 
+interface SpeechWordMap {
+  charStart: number;
+  charEnd: number;
+  tokenIndex: number;
+}
+
+function buildParagraphSpeech(
+  block: ParagraphBlock,
+  lang: string,
+  fromTokenIndex: number,
+): { text: string; words: SpeechWordMap[] } {
+  let text = "";
+  const words: SpeechWordMap[] = [];
+  for (const { token, index } of block.tokens) {
+    if (index < fromTokenIndex) continue;
+    const part = displayText(token.t, lang);
+    const start = text.length;
+    text += part;
+    if (token.w) {
+      words.push({ charStart: start, charEnd: text.length, tokenIndex: index });
+    }
+  }
+  return { text: text.trimEnd(), words };
+}
+
+function findSpokenToken(words: SpeechWordMap[], charIndex: number): number | null {
+  if (!words.length) return null;
+  let lo = 0;
+  let hi = words.length - 1;
+  let best = words[0].tokenIndex;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (words[mid].charStart <= charIndex) {
+      best = words[mid].tokenIndex;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return best;
+}
+
 export function MobileReader({
   lesson,
   chapters,
@@ -151,14 +217,28 @@ export function MobileReader({
 }: Props) {
   const [chromeHidden, setChromeHidden] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [resumeHighlightTok, setResumeHighlightTok] = useState<number | null>(null);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const [pageIdx, setPageIdx] = useState(0);
   const [finishedBanner, setFinishedBanner] = useState(false);
 
+  // Offline Lantern read-aloud state
+  const [playbackState, setPlaybackState] = useState<"idle" | "playing" | "paused">("idle");
+  const [spokenTokenIndex, setSpokenTokenIndex] = useState<number | null>(null);
+  const [followState, setFollowState] = useState<ScrollFollowState>("following");
+  const [returnDir, setReturnDir] = useState<-1 | 0 | 1>(0);
+
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const articleRef = useRef<HTMLElement | null>(null);
   const hairlineRef = useRef<HTMLDivElement | null>(null);
+  const lanternRef = useRef<HTMLDivElement | null>(null);
+  const outgoingLampRef = useRef<HTMLDivElement | null>(null);
+  const lampFadesRef = useRef<Animation[]>([]);
+  const lastLampPosRef = useRef<{ x: number; y: number; width: number; height: number; tok: number } | null>(null);
+
+  const scrollDriverRef = useRef<ReaderScrollDriver>(new ReaderScrollDriver());
   const scrollRafRef = useRef<number | null>(null);
   const lastScrollY = useRef(0);
   const restoredKeyRef = useRef<string>("");
@@ -167,9 +247,22 @@ export function MobileReader({
   const progressTimer = useRef<number | null>(null);
   const latestAnchorRef = useRef<number>(lesson.anchor || 0);
 
+  const speakHandleRef = useRef<SpeakHandle | null>(null);
+  const playbackGenRef = useRef(0);
+  const activeParaDomRef = useRef<number | null>(null);
+  const activeSpokenDomRef = useRef<HTMLElement | null>(null);
+  const pageSwipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
+
+  const canSpeak = useMemo(() => ttsAvailable(), []);
   const rtl = isRtlLang(lesson.lang);
   const isChinese = lesson.lang === "zh";
   const isPaged = prefs.layout === "pages";
+  const reducedMotion = useMemo(
+    () =>
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+    [],
+  );
 
   const tokens = useMemo(
     () => decodeLessonTokens(lesson.text || "", lesson.lang, lesson.tokens_json),
@@ -189,7 +282,6 @@ export function MobileReader({
     if (!isPaged) return groupTokensIntoParagraphs(tokens);
     const slice = tokens.slice(visibleTokenRange.start, visibleTokenRange.end);
     const blocks = groupTokensIntoParagraphs(slice);
-    // Offset token indexes back to lesson-global indexes so glosses, anchors, and taps match Mac
     return blocks.map((b) => ({
       ...b,
       startToken: b.startToken + visibleTokenRange.start,
@@ -207,18 +299,67 @@ export function MobileReader({
     [chapters, lesson.uid],
   );
   const prevChapter = chapterIndex > 0 ? chapters[chapterIndex - 1] : null;
-  const nextChapter = chapterIndex >= 0 && chapterIndex < chapters.length - 1 ? chapters[chapterIndex + 1] : null;
+  const nextChapter =
+    chapterIndex >= 0 && chapterIndex < chapters.length - 1 ? chapters[chapterIndex + 1] : null;
 
+  // Typography & uniform annotated grid metrics (shared with macOS src/lib/reading.ts)
+  const preferredLh = LINE_SPACING_PREFERRED[prefs.lineSpacing] ?? 1.85;
+  const hasAnnotationLane = prefs.showInlineTranslations || (isChinese && prefs.showPinyin);
+  const glossSize = useMemo(() => readerGlossSize(prefs.fontSize), [prefs.fontSize]);
+  const readLinePx = useMemo(() => {
+    if (!hasAnnotationLane) return Math.round(prefs.fontSize * preferredLh);
+    const base = annotatedLineHeightPx(preferredLh, {
+      lang: lesson.lang,
+      size: prefs.fontSize,
+      pinyinOnly: isChinese && prefs.showPinyin && !prefs.showInlineTranslations,
+    });
+    // Mandarin with BOTH top pinyin AND under-word glosses needs extra room so glosses never touch next line's pinyin
+    const dualZhExtra = isChinese && prefs.showPinyin && prefs.showInlineTranslations ? 14 : 0;
+    return base + dualZhExtra;
+  }, [hasAnnotationLane, preferredLh, lesson.lang, prefs.fontSize, isChinese, prefs.showPinyin, prefs.showInlineTranslations]);
+  const annotationLanePx = hasAnnotationLane ? Math.round(glossSize * 1.16 + 4) : 0;
+
+  // Preload system voices once for snappy offline read-aloud
   useEffect(() => {
+    if (canSpeak) void loadVoices();
+  }, [canSpeak]);
+
+  const stopPlayback = useCallback((clearSpoken = true) => {
+    playbackGenRef.current += 1;
+    speakHandleRef.current?.stop();
+    speakHandleRef.current = null;
+    scrollDriverRef.current.cancel();
+    setPlaybackState(clearSpoken ? "idle" : "paused");
+    if (clearSpoken) {
+      setSpokenTokenIndex(null);
+      setFollowState("following");
+      setReturnDir(0);
+    }
+  }, []);
+
+  // Reset state cleanly when switching chapters
+  useEffect(() => {
+    stopPlayback(true);
     promotedInLesson.current.clear();
     setSelectedIndex(null);
+    setResumeHighlightTok(null);
     setChromeHidden(false);
     setFinishedBanner(false);
     restoredKeyRef.current = "";
     localEditedAtRef.current = 0;
     latestAnchorRef.current = lesson.anchor || 0;
     setPageIdx(pageOfToken(pages, lesson.anchor || 0));
-  }, [lesson.uid, pages]);
+  }, [lesson.uid, pages, stopPlayback]);
+
+  // Stop speech cleanly on unmount or page hide
+  useEffect(() => {
+    return () => {
+      playbackGenRef.current += 1;
+      speakHandleRef.current?.stop();
+      speakHandleRef.current = null;
+      scrollDriverRef.current.cancel();
+    };
+  }, []);
 
   // Exact word-token scroll restoration (also handles newer remote Mac anchor arriving via sync)
   useEffect(() => {
@@ -226,7 +367,6 @@ export function MobileReader({
     if (!container || !tokens.length) return;
 
     const remoteTs = lesson.progress_updated_at || 0;
-    // Skip re-scrolling if we already restored this exact (uid, anchor, layout) or if user just scrolled locally
     const restoreSig = `${lesson.uid}:${lesson.anchor}:${prefs.layout}`;
     if (restoredKeyRef.current === restoreSig) return;
     if (restoredKeyRef.current.startsWith(`${lesson.uid}:`) && remoteTs <= localEditedAtRef.current) {
@@ -256,13 +396,16 @@ export function MobileReader({
         return;
       }
 
-      // Find exact word span or nearest subsequent word token
+      let targetTok = targetAnchor;
       let targetEl = el.querySelector<HTMLElement>(`[data-tok="${targetAnchor}"]`);
       if (!targetEl) {
         for (let i = targetAnchor; i < Math.min(tokens.length, targetAnchor + 40); i++) {
           if (tokens[i]?.w) {
             targetEl = el.querySelector<HTMLElement>(`[data-tok="${i}"]`);
-            if (targetEl) break;
+            if (targetEl) {
+              targetTok = i;
+              break;
+            }
           }
         }
       }
@@ -270,7 +413,10 @@ export function MobileReader({
         for (let i = targetAnchor; i >= Math.max(0, targetAnchor - 40); i--) {
           if (tokens[i]?.w) {
             targetEl = el.querySelector<HTMLElement>(`[data-tok="${i}"]`);
-            if (targetEl) break;
+            if (targetEl) {
+              targetTok = i;
+              break;
+            }
           }
         }
       }
@@ -278,8 +424,11 @@ export function MobileReader({
       if (targetEl) {
         const containerRect = el.getBoundingClientRect();
         const targetRect = targetEl.getBoundingClientRect();
-        const desiredTop = el.scrollTop + (targetRect.top - containerRect.top) - 78;
+        const desiredTop = el.scrollTop + (targetRect.top - containerRect.top) - 96;
         el.scrollTop = Math.max(0, desiredTop);
+        if (restoredKeyRef.current !== restoreSig) {
+          setResumeHighlightTok(targetTok);
+        }
       }
 
       const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
@@ -287,7 +436,6 @@ export function MobileReader({
       restoredKeyRef.current = restoreSig;
     };
 
-    // Wait one frame + fonts.ready so word vertical positions are 100% settled
     const raf = window.requestAnimationFrame(() => {
       scrollToExactToken();
       if (document.fonts?.ready) {
@@ -347,6 +495,373 @@ export function MobileReader({
     };
   }, [flushProgressNow]);
 
+  const getUsableViewport = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const topInset = 68;
+    const bottomInset = 92;
+    const top = rect.top + topInset;
+    const bottom = Math.max(top + 120, rect.bottom - bottomInset);
+    return { top, bottom, height: bottom - top };
+  }, []);
+
+  const findFirstVisibleToken = useCallback((): number => {
+    const el = scrollRef.current;
+    if (!el) return paragraphs[0]?.firstWordIndex ?? 0;
+    const topLine = el.getBoundingClientRect().top + 84;
+    const paraEls = el.querySelectorAll<HTMLElement>("[data-para]");
+    for (let i = 0; i < paraEls.length; i++) {
+      const rect = paraEls[i].getBoundingClientRect();
+      if (rect.bottom >= topLine) {
+        const wordEls = paraEls[i].querySelectorAll<HTMLElement>("[data-tok]");
+        for (let j = 0; j < wordEls.length; j++) {
+          const wRect = wordEls[j].getBoundingClientRect();
+          if (wRect.bottom >= topLine) {
+            const tok = Number(wordEls[j].dataset.tok);
+            if (Number.isFinite(tok)) return tok;
+          }
+        }
+        const block = paragraphs[Number(paraEls[i].dataset.para)];
+        if (block) return block.firstWordIndex;
+      }
+    }
+    return paragraphs[0]?.firstWordIndex ?? 0;
+  }, [paragraphs]);
+
+  const goToPage = useCallback(
+    (nextPage: number, preservePlayback = false) => {
+      if (!pages.length) return;
+      const clamped = Math.min(Math.max(0, nextPage), pages.length - 1);
+      if (!preservePlayback && playbackState === "playing") {
+        stopPlayback(true);
+      }
+      setPageIdx(clamped);
+      setSelectedIndex(null);
+      const startTok = pages[clamped].start;
+      const firstWord = tokens.slice(startTok, pages[clamped].end).findIndex((t) => t.w);
+      const anchor = firstWord >= 0 ? startTok + firstWord : startTok;
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      setScrollPct(pages.length > 1 ? Math.round((clamped / (pages.length - 1)) * 100) : 100);
+      commitProgress(anchor, clamped >= pages.length - 1);
+    },
+    [pages, tokens, commitProgress, playbackState, stopPlayback],
+  );
+
+  // Chain offline Web Speech paragraph-by-paragraph for rock-solid iOS WebKit reliability
+  const startSpeakingFrom = useCallback(
+    (startToken: number, rateOverride?: number) => {
+      if (!canSpeak || !paragraphs.length) return;
+      playbackGenRef.current += 1;
+      const gen = playbackGenRef.current;
+      speakHandleRef.current?.stop();
+      speakHandleRef.current = null;
+
+      let pIdx = paragraphs.findIndex((p) => startToken >= p.startToken && startToken < p.endToken);
+      if (pIdx < 0) {
+        pIdx = paragraphs.findIndex((p) => p.endToken > startToken);
+      }
+      if (pIdx < 0) pIdx = 0;
+
+      const rate = rateOverride ?? prefs.playbackRate;
+      setPlaybackState("playing");
+      setFollowState("following");
+      setReturnDir(0);
+      setChromeHidden(false);
+
+      const speakParagraphAt = (idx: number, fromTok: number) => {
+        if (gen !== playbackGenRef.current) return;
+        if (idx >= paragraphs.length) {
+          if (isPaged && pageIdx < pages.length - 1) {
+            goToPage(pageIdx + 1, true);
+            setPlaybackState("idle");
+            setSpokenTokenIndex(null);
+            return;
+          }
+          speakHandleRef.current = null;
+          setPlaybackState("idle");
+          setSpokenTokenIndex(null);
+          return;
+        }
+        const block = paragraphs[idx];
+        const { text, words } = buildParagraphSpeech(block, lesson.lang, fromTok);
+        if (!text || !words.length) {
+          speakParagraphAt(idx + 1, paragraphs[idx + 1]?.startToken ?? 0);
+          return;
+        }
+        setSpokenTokenIndex(words[0].tokenIndex);
+        speakHandleRef.current = speak(text, {
+          lang: lesson.lang,
+          rate,
+          onWord(charIndex) {
+            if (gen !== playbackGenRef.current) return;
+            const tok = findSpokenToken(words, charIndex);
+            if (tok !== null) {
+              setSpokenTokenIndex(tok);
+              latestAnchorRef.current = tok;
+            }
+          },
+          onEnd(completed) {
+            if (gen !== playbackGenRef.current) return;
+            if (!completed) return;
+            const nextIdx = idx + 1;
+            if (nextIdx < paragraphs.length) {
+              speakParagraphAt(nextIdx, paragraphs[nextIdx].startToken);
+            } else {
+              speakHandleRef.current = null;
+              setPlaybackState("idle");
+              setSpokenTokenIndex(null);
+              commitProgress(words[words.length - 1].tokenIndex, !isPaged || pageIdx >= pages.length - 1);
+            }
+          },
+        });
+      };
+
+      speakParagraphAt(pIdx, Math.max(startToken, paragraphs[pIdx].startToken));
+    },
+    [canSpeak, paragraphs, prefs.playbackRate, lesson.lang, isPaged, pageIdx, pages.length, goToPage, commitProgress],
+  );
+
+  const handleTogglePlayback = useCallback(() => {
+    if (!canSpeak) return;
+    if (playbackState === "playing") {
+      stopPlayback(false);
+      if (spokenTokenIndex !== null) {
+        commitProgress(spokenTokenIndex, false);
+      }
+      return;
+    }
+    const startTok =
+      selectedIndex !== null
+        ? selectedIndex
+        : spokenTokenIndex !== null
+          ? spokenTokenIndex
+          : findFirstVisibleToken();
+    startSpeakingFrom(startTok);
+  }, [canSpeak, playbackState, stopPlayback, spokenTokenIndex, selectedIndex, findFirstVisibleToken, startSpeakingFrom, commitProgress]);
+
+  const handleCyclePlaybackRate = useCallback(() => {
+    const idx = PLAYBACK_RATES.findIndex((r) => Math.abs(r - prefs.playbackRate) < 0.05);
+    const nextRate = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
+    onUpdatePrefs({ playbackRate: nextRate });
+    if (playbackState === "playing" && spokenTokenIndex !== null) {
+      startSpeakingFrom(spokenTokenIndex, nextRate);
+    }
+  }, [prefs.playbackRate, onUpdatePrefs, playbackState, spokenTokenIndex, startSpeakingFrom]);
+
+  // O(1) Incremental DOM updates for Read-Along dimming, spoken word, active paragraph, and Lantern lamp
+  const isReadAlongActive = spokenTokenIndex !== null && prefs.lanternStyle === "read-along";
+
+  useLayoutEffect(() => {
+    const article = articleRef.current;
+    const lantern = lanternRef.current;
+    const outgoing = outgoingLampRef.current;
+    if (!article) return;
+
+    // Clear previous spoken word attribute
+    if (activeSpokenDomRef.current) {
+      delete activeSpokenDomRef.current.dataset.spoken;
+      activeSpokenDomRef.current = null;
+    }
+
+    const paraEls = article.querySelectorAll<HTMLElement>(".m-para[data-para]");
+
+    if (spokenTokenIndex === null) {
+      // Clean up read-along & active paragraph attributes
+      paraEls.forEach((p) => {
+        delete p.dataset.read;
+        p.classList.remove("is-spoken-para");
+      });
+      activeParaDomRef.current = null;
+      if (lantern) lantern.style.opacity = "0";
+      if (outgoing) outgoing.style.opacity = "0";
+      lastLampPosRef.current = null;
+      return;
+    }
+
+    const wordEl = article.querySelector<HTMLElement>(`[data-tok="${spokenTokenIndex}"]`);
+    const parentPara = wordEl?.closest<HTMLElement>(".m-para[data-para]") ?? null;
+    const nextParaIdx = parentPara ? Number(parentPara.dataset.para) : null;
+
+    if (wordEl) {
+      wordEl.dataset.spoken = "true";
+      activeSpokenDomRef.current = wordEl;
+    }
+
+    // Update paragraph past/active/future & spoken paragraph highlight incrementally
+    if (nextParaIdx !== null) {
+      const prevParaIdx = activeParaDomRef.current;
+      if (prevParaIdx === null) {
+        paraEls.forEach((p) => {
+          const idx = Number(p.dataset.para);
+          p.dataset.read = idx < nextParaIdx ? "past" : idx === nextParaIdx ? "active" : "future";
+          p.classList.toggle("is-spoken-para", prefs.highlightParagraph && idx === nextParaIdx);
+        });
+      } else if (prevParaIdx !== nextParaIdx) {
+        const lo = Math.min(prevParaIdx, nextParaIdx);
+        const hi = Math.max(prevParaIdx, nextParaIdx);
+        paraEls.forEach((p) => {
+          const idx = Number(p.dataset.para);
+          if (idx >= lo && idx <= hi) {
+            p.dataset.read = idx < nextParaIdx ? "past" : idx === nextParaIdx ? "active" : "future";
+          }
+          if (idx === prevParaIdx || idx === nextParaIdx) {
+            p.classList.toggle("is-spoken-para", prefs.highlightParagraph && idx === nextParaIdx);
+          }
+        });
+      } else {
+        parentPara?.classList.toggle("is-spoken-para", prefs.highlightParagraph);
+      }
+      activeParaDomRef.current = nextParaIdx;
+    }
+
+    // Position GPU-composited Lantern lamp for Highlight & Underline modes (zero text reflow)
+    if (!lantern) return;
+    if (prefs.lanternStyle === "read-along" || !wordEl) {
+      lantern.style.opacity = "0";
+      lastLampPosRef.current = null;
+      return;
+    }
+
+    const articleRect = article.getBoundingClientRect();
+    const wordRect = wordEl.getBoundingClientRect();
+    const isUnderline = prefs.lanternStyle === "underline";
+    const target = {
+      x: wordRect.left - articleRect.left - (isUnderline ? 0 : 3),
+      y: isUnderline
+        ? wordRect.bottom - articleRect.top + 1
+        : wordRect.top - articleRect.top - 1.5,
+      width: wordRect.width + (isUnderline ? 0 : 6),
+      height: isUnderline ? 2.5 : wordRect.height + 3,
+      tok: spokenTokenIndex,
+    };
+
+    const prev = lastLampPosRef.current;
+    const sameLine =
+      !reducedMotion &&
+      Boolean(prev) &&
+      Math.abs(target.y - prev!.y) <= Math.max(12, target.height * 0.55) &&
+      Math.abs(target.x - prev!.x) <= Math.max(target.width, prev!.width) + 120;
+
+    // Crossfade on line wraps & jumps (matches macOS c311c19)
+    if (!sameLine && prev && prev.tok !== spokenTokenIndex && outgoing && !document.hidden) {
+      lampFadesRef.current.forEach((a) => a.cancel());
+      outgoing.style.width = `${prev.width}px`;
+      outgoing.style.height = `${prev.height}px`;
+      outgoing.style.transform = `translate3d(${prev.x}px, ${prev.y}px, 0)`;
+      const timing = { duration: 100, easing: "ease-out" };
+      lampFadesRef.current = [
+        outgoing.animate({ opacity: [1, 0] }, timing),
+        lantern.animate({ opacity: [0, 1] }, timing),
+      ];
+    }
+
+    lantern.style.transition = sameLine
+      ? "transform 130ms cubic-bezier(0.22, 1, 0.36, 1), width 130ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out"
+      : "opacity 140ms ease-out";
+    lantern.style.width = `${target.width}px`;
+    lantern.style.height = `${target.height}px`;
+    lantern.style.transform = `translate3d(${target.x}px, ${target.y}px, 0)`;
+    lantern.style.opacity = "1";
+    lastLampPosRef.current = target;
+  }, [
+    spokenTokenIndex,
+    prefs.lanternStyle,
+    prefs.highlightParagraph,
+    prefs.fontSize,
+    prefs.lineSpacing,
+    prefs.font,
+    prefs.showInlineTranslations,
+    reducedMotion,
+    paragraphs,
+  ]);
+
+  // Auto-follow during continuous playback using macOS ReaderScrollDriver (80% trigger → 18% landing)
+  useEffect(() => {
+    if (isPaged || playbackState !== "playing" || spokenTokenIndex === null || !prefs.autoFollow) {
+      return;
+    }
+    const scroller = scrollRef.current;
+    const article = articleRef.current;
+    const view = getUsableViewport();
+    if (!scroller || !article || !view) return;
+    const wordEl = article.querySelector<HTMLElement>(`[data-tok="${spokenTokenIndex}"]`);
+    if (!wordEl) return;
+
+    const wordRect = wordEl.getBoundingClientRect();
+    if (followState === "browsing") {
+      const vis = tokenVisibility(wordRect, view);
+      setReturnDir(vis);
+      return;
+    }
+
+    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const targetTop = continuousTarget(
+      wordRect,
+      view,
+      scroller.scrollTop,
+      maxScroll,
+      false,
+      annotationLanePx,
+    );
+    if (targetTop !== undefined) {
+      scrollDriverRef.current.follow(scroller, targetTop, reducedMotion, () => {}, {
+        kind: "follow",
+      });
+    }
+  }, [
+    isPaged,
+    playbackState,
+    spokenTokenIndex,
+    prefs.autoFollow,
+    followState,
+    annotationLanePx,
+    reducedMotion,
+    getUsableViewport,
+  ]);
+
+  const handleBackToCurrent = useCallback(() => {
+    const scroller = scrollRef.current;
+    const article = articleRef.current;
+    const view = getUsableViewport();
+    if (!scroller || !article || !view || spokenTokenIndex === null) return;
+    const wordEl = article.querySelector<HTMLElement>(`[data-tok="${spokenTokenIndex}"]`);
+    if (!wordEl) return;
+    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const targetTop = continuousTarget(
+      wordEl.getBoundingClientRect(),
+      view,
+      scroller.scrollTop,
+      maxScroll,
+      true,
+      annotationLanePx,
+    );
+    setFollowState("returning");
+    setReturnDir(0);
+    if (targetTop !== undefined) {
+      scrollDriverRef.current.follow(
+        scroller,
+        targetTop,
+        reducedMotion,
+        () => {
+          setFollowState("following");
+        },
+        { kind: "return" },
+      );
+    } else {
+      setFollowState("following");
+    }
+  }, [spokenTokenIndex, annotationLanePx, reducedMotion, getUsableViewport]);
+
+  const handleUserScrollIntent = useCallback(() => {
+    if (scrollDriverRef.current.moving) {
+      scrollDriverRef.current.cancel();
+    }
+    if (playbackState === "playing" && followState !== "browsing") {
+      setFollowState("browsing");
+    }
+  }, [playbackState, followState]);
+
   const handleScroll = useCallback(() => {
     if (isPaged || scrollRafRef.current !== null) return;
     scrollRafRef.current = window.requestAnimationFrame(() => {
@@ -357,17 +872,34 @@ export function MobileReader({
       const delta = y - lastScrollY.current;
       lastScrollY.current = y;
 
-      if (y < 36) {
-        setChromeHidden(false);
-      } else if (delta > 16) {
-        setChromeHidden(true);
-      } else if (delta < -22) {
-        setChromeHidden(false);
+      // Auto-hide chrome smoothly on downward scroll when not actively following playback
+      if (!scrollDriverRef.current.moving) {
+        if (y < 36) {
+          setChromeHidden(false);
+        } else if (delta > 16 && playbackState !== "playing") {
+          setChromeHidden(true);
+        } else if (delta < -22) {
+          setChromeHidden(false);
+        }
+      }
+
+      // Check auto-reattach or Back-to-current direction when user is browsing during playback
+      if (playbackState === "playing" && spokenTokenIndex !== null && followState === "browsing") {
+        const view = getUsableViewport();
+        const wordEl = articleRef.current?.querySelector<HTMLElement>(`[data-tok="${spokenTokenIndex}"]`);
+        if (view && wordEl) {
+          const rect = wordEl.getBoundingClientRect();
+          if (shouldAutoReattach(rect, view)) {
+            setFollowState("following");
+            setReturnDir(0);
+          } else {
+            setReturnDir(tokenVisibility(rect, view));
+          }
+        }
       }
 
       const maxScroll = Math.max(1, container.scrollHeight - container.clientHeight);
       const pct = Math.min(100, Math.max(0, Math.round((y / maxScroll) * 100)));
-      // Direct DOM update for hairline progress bar (zero React re-renders during 120Hz scroll)
       if (hairlineRef.current) {
         hairlineRef.current.style.width = `${pct}%`;
       }
@@ -376,54 +908,21 @@ export function MobileReader({
       if (progressTimer.current !== null) window.clearTimeout(progressTimer.current);
       progressTimer.current = window.setTimeout(() => {
         progressTimer.current = null;
-        const el = scrollRef.current;
-        if (!el) return;
-        const topLine = el.getBoundingClientRect().top + 76;
-        const paraEls = el.querySelectorAll<HTMLElement>("[data-para]");
-        let foundAnchor: number | null = null;
-        for (let i = 0; i < paraEls.length; i++) {
-          const rect = paraEls[i].getBoundingClientRect();
-          if (rect.bottom >= topLine) {
-            const wordEls = paraEls[i].querySelectorAll<HTMLElement>("[data-tok]");
-            for (let j = 0; j < wordEls.length; j++) {
-              const wRect = wordEls[j].getBoundingClientRect();
-              if (wRect.bottom >= topLine) {
-                const tok = Number(wordEls[j].dataset.tok);
-                if (Number.isFinite(tok)) foundAnchor = tok;
-                break;
-              }
-            }
-            if (foundAnchor === null) {
-              const block = paragraphs[Number(paraEls[i].dataset.para)];
-              if (block) foundAnchor = block.firstWordIndex;
-            }
-            break;
-          }
-        }
-        if (foundAnchor !== null) {
-          latestAnchorRef.current = foundAnchor;
-          localEditedAtRef.current = Math.floor(Date.now() / 1000);
-        }
-        commitProgress(latestAnchorRef.current, pct >= 99);
+        const anchor = findFirstVisibleToken();
+        latestAnchorRef.current = anchor;
+        localEditedAtRef.current = Math.floor(Date.now() / 1000);
+        commitProgress(anchor, pct >= 99);
       }, 650);
     });
-  }, [isPaged, paragraphs, commitProgress]);
-
-  const goToPage = useCallback(
-    (nextPage: number) => {
-      if (!pages.length) return;
-      const clamped = Math.min(Math.max(0, nextPage), pages.length - 1);
-      setPageIdx(clamped);
-      setSelectedIndex(null);
-      const startTok = pages[clamped].start;
-      const firstWord = tokens.slice(startTok, pages[clamped].end).findIndex((t) => t.w);
-      const anchor = firstWord >= 0 ? startTok + firstWord : startTok;
-      if (scrollRef.current) scrollRef.current.scrollTop = 0;
-      setScrollPct(pages.length > 1 ? Math.round((clamped / (pages.length - 1)) * 100) : 100);
-      commitProgress(anchor, clamped >= pages.length - 1);
-    },
-    [pages, tokens, commitProgress],
-  );
+  }, [
+    isPaged,
+    playbackState,
+    spokenTokenIndex,
+    followState,
+    getUsableViewport,
+    findFirstVisibleToken,
+    commitProgress,
+  ]);
 
   const lookupGlossForToken = useCallback(
     (tokenS: number, normalizedKey: string): { gloss: string; reading?: string; sourceLabel: string } => {
@@ -462,7 +961,6 @@ export function MobileReader({
 
   const handleWordTap = useCallback(
     (e: React.MouseEvent, tokenIndex: number) => {
-      // Do not intercept if the user is selecting text for native iOS Translate/Copy
       const sel = window.getSelection();
       if (sel && sel.toString().trim().length > 0) return;
       e.stopPropagation();
@@ -545,8 +1043,43 @@ export function MobileReader({
   }, [tokens, termsByKey, lesson.lang]);
 
   const handleFinish = () => {
+    stopPlayback(true);
     onFinishChapter(lesson.uid, lesson.lang, remainingNewWordKeys);
     setFinishedBanner(true);
+  };
+
+  // Edge swipe back to Library (active in Scroll mode, or on page 0 in Paged mode)
+  const edgeSwipe = useEdgeSwipeBack(!isPaged || pageIdx === 0, () => {
+    stopPlayback(true);
+    flushProgressNow();
+    onBack();
+  });
+
+  // Horizontal swipe gesture for Paged mode (RTL-aware)
+  const handleTouchStart = (e: React.TouchEvent) => {
+    handleUserScrollIntent();
+    edgeSwipe.onTouchStart(e);
+    if (!isPaged || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    if (touch.clientX <= 26) return; // yield to edge-back
+    pageSwipeRef.current = { x: touch.clientX, y: touch.clientY, time: performance.now() };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    edgeSwipe.onTouchEnd(e);
+    const start = pageSwipeRef.current;
+    pageSwipeRef.current = null;
+    if (!isPaged || !start || !e.changedTouches.length) return;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = Math.abs(touch.clientY - start.y);
+    const dt = Math.max(1, performance.now() - start.time);
+    const vx = Math.abs(dx / dt) * 1000;
+    if ((Math.abs(dx) > 54 || (Math.abs(dx) > 28 && vx > 340)) && Math.abs(dx) > dy * 1.5) {
+      const goForward = rtl ? dx > 0 : dx < 0;
+      if (goForward && pageIdx < pages.length - 1) goToPage(pageIdx + 1);
+      else if (!goForward && pageIdx > 0) goToPage(pageIdx - 1);
+    }
   };
 
   const selectedToken = selectedIndex !== null ? tokens[selectedIndex] : null;
@@ -562,37 +1095,49 @@ export function MobileReader({
     : undefined;
   const selectedHasPin = Boolean(selectedPin && !selectedPin.deleted && selectedPin.translation);
 
-  const lh = LINE_HEIGHTS[prefs.lineSpacing];
   const articleStyle = {
     fontFamily: isChinese ? "var(--m-font-chinese)" : MOBILE_FONT_STACKS[prefs.font],
     fontSize: `${prefs.fontSize}px`,
-    lineHeight: lh.normal,
-    "--m-lh": lh.normal,
-    "--m-lh-inline": lh.inline,
+    lineHeight: hasAnnotationLane ? `${readLinePx}px` : preferredLh,
+    "--m-lh": preferredLh,
+    "--m-read-line-px": `${readLinePx}px`,
+    "--m-gloss-size": `${glossSize}px`,
   } as React.CSSProperties;
 
   const isLastPage = !isPaged || pageIdx >= pages.length - 1;
+  const showBackToCurrent =
+    !isPaged &&
+    playbackState === "playing" &&
+    spokenTokenIndex !== null &&
+    followState === "browsing" &&
+    returnDir !== 0;
 
   return (
     <div className="m-reader-shell">
       <div className="m-safe-top-mask" aria-hidden="true" />
+      <div className="m-safe-bottom-mask" aria-hidden="true" />
 
       {chromeHidden && scrollPct > 0 && (
         <div className="m-hairline-progress" aria-hidden="true">
-          <div ref={hairlineRef} className="m-hairline-progress-fill" style={{ width: `${scrollPct}%` }} />
+          <div
+            ref={hairlineRef}
+            className="m-hairline-progress-fill"
+            style={{ width: `${scrollPct}%` }}
+          />
         </div>
       )}
 
       <header className="m-reader-topbar" data-hidden={chromeHidden}>
         <button
           type="button"
-          className="m-pill-btn"
+          className="m-pill-btn m-pill-btn--glass"
           onClick={() => {
+            stopPlayback(true);
             flushProgressNow();
             onBack();
           }}
         >
-          <ChevronLeft size={18} strokeWidth={1.9} />
+          <ChevronLeft size={17} strokeWidth={1.9} />
           <span>Library</span>
         </button>
 
@@ -605,20 +1150,20 @@ export function MobileReader({
           {chapters.length > 1 && (
             <button
               type="button"
-              className="m-icon-btn"
+              className="m-icon-btn m-icon-btn--glass"
               aria-label="Chapters"
               onClick={() => setChaptersOpen(true)}
             >
-              <List size={18} strokeWidth={1.7} />
+              <List size={17} strokeWidth={1.7} />
             </button>
           )}
           <button
             type="button"
-            className="m-icon-btn"
+            className="m-icon-btn m-icon-btn--glass"
             aria-label="Appearance and reading settings"
             onClick={() => setAppearanceOpen(true)}
           >
-            <Type size={18} strokeWidth={1.7} />
+            <Type size={17} strokeWidth={1.7} />
           </button>
         </div>
       </header>
@@ -627,6 +1172,13 @@ export function MobileReader({
         ref={scrollRef}
         className="m-reader-scroll"
         onScroll={handleScroll}
+        onWheel={handleUserScrollIntent}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => {
+          edgeSwipe.onTouchCancel();
+          pageSwipeRef.current = null;
+        }}
         onClick={(e) => {
           const sel = window.getSelection();
           if (sel && sel.toString().trim().length > 0) return;
@@ -637,26 +1189,45 @@ export function MobileReader({
           if (isPaged) {
             const x = e.clientX;
             const w = window.innerWidth;
-            if (x < w * 0.22 && pageIdx > 0) {
-              goToPage(pageIdx - 1);
-              return;
+            if (x < w * 0.22) {
+              const prev = rtl ? pageIdx + 1 : pageIdx - 1;
+              if (prev >= 0 && prev < pages.length) {
+                goToPage(prev);
+                return;
+              }
             }
-            if (x > w * 0.78 && pageIdx < pages.length - 1) {
-              goToPage(pageIdx + 1);
-              return;
+            if (x > w * 0.78) {
+              const next = rtl ? pageIdx - 1 : pageIdx + 1;
+              if (next >= 0 && next < pages.length) {
+                goToPage(next);
+                return;
+              }
             }
           }
           setChromeHidden((prev) => !prev);
         }}
       >
         <article
+          ref={articleRef}
           className="m-reader-article"
           style={articleStyle}
           dir={rtl ? "rtl" : "ltr"}
           lang={lesson.lang}
-          data-hl={prefs.highlightWords}
-          data-inline={prefs.showInlineTranslations}
+          data-font={prefs.font}
+          data-word-style={prefs.wordStyle}
+          data-annotated={hasAnnotationLane}
+          data-pinyin={isChinese && prefs.showPinyin ? "true" : undefined}
+          data-lantern-style={prefs.lanternStyle}
+          data-read-along={isReadAlongActive ? "1" : "0"}
+          data-dimmed-underlines={prefs.dimmedUnderlines ? "1" : "0"}
+          data-text-align={rtl ? "left" : prefs.textAlign}
         >
+          {/* Floating GPU-composited Lantern lamp (Highlight / Underline modes) */}
+          <div className="m-lantern-track" aria-hidden="true">
+            <div ref={lanternRef} className="m-lantern" />
+            <div ref={outgoingLampRef} className="m-lantern m-lantern-outgoing" />
+          </div>
+
           {(!isPaged || pageIdx === 0) && (
             <div className="m-reader-chapter-heading">
               {lesson.collection && (
@@ -685,13 +1256,20 @@ export function MobileReader({
                   ? selectedIndex
                   : null
               }
+              resumeAnchorInBlock={
+                resumeHighlightTok !== null &&
+                resumeHighlightTok >= block.startToken &&
+                resumeHighlightTok < block.endToken
+                  ? resumeHighlightTok
+                  : null
+              }
               onWordTap={handleWordTap}
             />
           ))}
 
           {/* End-of-chapter Finish + Next/Previous Chapter footer */}
           {isLastPage && (
-            <footer className="m-chapter-footer" onClick={(e) => e.stopPropagation()}>
+            <footer className="m-chapter-footer" dir="ltr" onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
                 className="m-primary-btn"
@@ -702,10 +1280,10 @@ export function MobileReader({
                 <Check size={17} strokeWidth={2.2} />
                 <span>
                   {remainingNewWordKeys.length > 0
-                    ? `Finish Chapter · Mark ${remainingNewWordKeys.length} New Known`
+                    ? `Finish chapter · Mark ${remainingNewWordKeys.length} new known`
                     : lesson.completed || finishedBanner
-                      ? "Chapter Completed"
-                      : "Finish Chapter"}
+                      ? "Chapter completed"
+                      : "Finish chapter"}
                 </span>
               </button>
 
@@ -716,6 +1294,7 @@ export function MobileReader({
                       type="button"
                       className="m-chapter-nav-btn"
                       onClick={() => {
+                        stopPlayback(true);
                         flushProgressNow();
                         onOpenLesson(prevChapter.uid);
                       }}
@@ -731,6 +1310,7 @@ export function MobileReader({
                       type="button"
                       className="m-chapter-nav-btn m-chapter-nav-next"
                       onClick={() => {
+                        stopPlayback(true);
                         flushProgressNow();
                         onOpenLesson(nextChapter.uid);
                       }}
@@ -746,67 +1326,115 @@ export function MobileReader({
         </article>
       </div>
 
-      {/* Bottom progress / page-turn bar */}
-      <div
-        className="m-reader-bottombar"
-        data-hidden={chromeHidden || (prefs.showWordSheet && selectedIndex !== null)}
-      >
-        {isPaged ? (
-          <>
-            <button
-              type="button"
-              className="m-page-nav-btn"
-              disabled={pageIdx <= 0}
-              onClick={() => goToPage(pageIdx - 1)}
-            >
-              <ChevronLeft size={16} />
-              <span>Prev</span>
-            </button>
-            <span className="m-bottom-progress">
-              Page {Math.min(pageIdx + 1, Math.max(1, pages.length))} / {Math.max(1, pages.length)}
-            </span>
-            <button
-              type="button"
-              className="m-page-nav-btn"
-              disabled={pageIdx >= pages.length - 1}
-              onClick={() => goToPage(pageIdx + 1)}
-            >
-              <span>Next</span>
-              <ChevronRight size={16} />
-            </button>
-          </>
-        ) : (
-          <>
-            <div className="m-bottom-progress">
-              <span>{scrollPct}% read</span>
-              <span>·</span>
-              <span>{lesson.word_count.toLocaleString()} words</span>
-            </div>
-            <div className="m-bottom-progress">
-              <span
-                className="m-sync-dot"
-                data-state={!isOnline ? "offline" : syncStatus.phase}
-              />
-              <span>
-                {!isOnline
-                  ? syncStatus.pendingCount > 0
-                    ? `Offline (${syncStatus.pendingCount})`
-                    : "Offline ready"
-                  : syncStatus.pendingCount > 0
-                    ? `Syncing ${syncStatus.pendingCount}…`
-                    : "Synced"}
-              </span>
-            </div>
-          </>
+      {/* ElevenReader-inspired Floating Bottom Dock: Back-to-Current Pill + Compact Liquid Glass Player/Progress Capsule */}
+      <div className="m-reader-bottom-dock">
+        {showBackToCurrent && (
+          <button
+            type="button"
+            className="m-back-to-current"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleBackToCurrent();
+            }}
+          >
+            {returnDir < 0 ? <ArrowUp size={14} strokeWidth={2} /> : <ArrowDown size={14} strokeWidth={2} />}
+            <span>Back to current</span>
+          </button>
         )}
+
+        <div
+          className="m-reader-bottombar"
+          data-hidden={
+            (chromeHidden && playbackState !== "playing") ||
+            (prefs.showWordSheet && selectedIndex !== null)
+          }
+          onClick={(e) => e.stopPropagation()}
+        >
+          {canSpeak && (
+            <button
+              type="button"
+              className="m-play-btn"
+              aria-label={playbackState === "playing" ? "Pause read aloud" : "Read aloud"}
+              onClick={handleTogglePlayback}
+            >
+              {playbackState === "playing" ? (
+                <Pause size={16} strokeWidth={2.2} fill="currentColor" />
+              ) : (
+                <Play size={16} strokeWidth={2.2} fill="currentColor" style={{ marginLeft: 2 }} />
+              )}
+            </button>
+          )}
+
+          <div className="m-bottom-center">
+            {isPaged ? (
+              <>
+                <button
+                  type="button"
+                  className="m-page-nav-btn"
+                  disabled={pageIdx <= 0}
+                  onClick={() => goToPage(pageIdx - 1)}
+                >
+                  <ChevronLeft size={15} />
+                  <span>Prev</span>
+                </button>
+                <span className="m-bottom-progress">
+                  {Math.min(pageIdx + 1, Math.max(1, pages.length))} / {Math.max(1, pages.length)}
+                </span>
+                <button
+                  type="button"
+                  className="m-page-nav-btn"
+                  disabled={pageIdx >= pages.length - 1}
+                  onClick={() => goToPage(pageIdx + 1)}
+                >
+                  <span>Next</span>
+                  <ChevronRight size={15} />
+                </button>
+              </>
+            ) : (
+              <div className="m-bottom-progress">
+                <span>{scrollPct}%</span>
+                <span>·</span>
+                <span>{lesson.word_count.toLocaleString()} words</span>
+              </div>
+            )}
+          </div>
+
+          <div className="m-bottom-right">
+            {canSpeak && playbackState !== "idle" ? (
+              <button
+                type="button"
+                className="m-speed-chip"
+                aria-label={`Playback speed ${prefs.playbackRate}x`}
+                onClick={handleCyclePlaybackRate}
+              >
+                {prefs.playbackRate}×
+              </button>
+            ) : (
+              <div className="m-bottom-progress" title={isOnline ? "Synced" : "Offline ready"}>
+                <span
+                  className="m-sync-dot"
+                  data-state={!isOnline ? "offline" : syncStatus.phase}
+                />
+                <span>
+                  {!isOnline
+                    ? syncStatus.pendingCount > 0
+                      ? `Offline (${syncStatus.pendingCount})`
+                      : "Offline"
+                    : syncStatus.pendingCount > 0
+                      ? `Syncing ${syncStatus.pendingCount}`
+                      : "Synced"}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Non-blocking compact Word Lookup Sheet (toggleable via Settings -> Word card on tap) */}
+      {/* Non-blocking compact Liquid Glass Word Card with 1:1 swipe-to-dismiss */}
       {prefs.showWordSheet && selectedToken && selectedLookup && (
-        <section
-          className="m-word-sheet"
-          aria-label="Word translation"
-          onClick={(e) => e.stopPropagation()}
+        <MobileFloatingCard
+          ariaLabel="Word translation"
+          onDismiss={() => setSelectedIndex(null)}
         >
           <div className="m-word-sheet-top">
             <div className="m-word-heading-col">
@@ -834,14 +1462,26 @@ export function MobileReader({
               )}
             </div>
 
-            <button
-              type="button"
-              className="m-icon-btn m-word-close"
-              aria-label="Close word card"
-              onClick={() => setSelectedIndex(null)}
-            >
-              <X size={15} strokeWidth={1.9} />
-            </button>
+            <div className="m-word-top-btns">
+              {canSpeak && (
+                <button
+                  type="button"
+                  className="m-icon-btn m-icon-btn--quiet m-word-close"
+                  aria-label="Pronounce word"
+                  onClick={() => sayWord(displayText(selectedToken.t, lesson.lang), lesson.lang)}
+                >
+                  <Volume2 size={15} strokeWidth={1.85} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="m-icon-btn m-icon-btn--quiet m-word-close"
+                aria-label="Close word card"
+                onClick={() => setSelectedIndex(null)}
+              >
+                <X size={15} strokeWidth={1.9} />
+              </button>
+            </div>
           </div>
 
           <div className="m-word-controls">
@@ -912,94 +1552,71 @@ export function MobileReader({
               </button>
             )}
           </div>
-        </section>
+        </MobileFloatingCard>
       )}
 
-      {/* In-Reader Chapter Switcher Sheet */}
-      {chaptersOpen && (
-        <div className="m-backdrop" onClick={() => setChaptersOpen(false)}>
-          <div className="m-modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="m-sheet-handle" />
-            <div className="m-sheet-header">
-              <h2 className="m-sheet-title">{lesson.collection || "Chapters"}</h2>
-              <button
-                type="button"
-                className="m-icon-btn"
-                aria-label="Close chapters"
-                onClick={() => setChaptersOpen(false)}
-              >
-                <X size={18} strokeWidth={1.7} />
-              </button>
-            </div>
-            <div className="m-chapter-list">
-              {chapters.map((ch, idx) => (
-                <button
-                  key={ch.uid}
-                  type="button"
-                  className="m-chapter-row"
-                  data-active={ch.uid === lesson.uid || undefined}
-                  onClick={() => {
-                    setChaptersOpen(false);
-                    if (ch.uid !== lesson.uid) {
-                      flushProgressNow();
-                      onOpenLesson(ch.uid);
-                    }
-                  }}
-                >
-                  <span className="m-chapter-num">{idx + 1}</span>
-                  <div className="m-chapter-info">
-                    <div className="m-chapter-title">{ch.title}</div>
-                    <div className="m-chapter-sub">
-                      <span>{ch.word_count.toLocaleString()} words</span>
-                      {(ch.preloaded_count || 0) >= 5 && (
-                        <span className="m-preloaded-chip">
-                          <Sparkles size={10} />
-                          Preloaded
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="m-chapter-right">
-                    {ch.completed && (
-                      <span className="m-done-badge">
-                        <Check size={13} strokeWidth={2.4} />
-                      </span>
-                    )}
-                    {ch.downloaded && <span className="m-offline-dot" />}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
+      {/* In-Reader Chapter Switcher Sheet (1:1 swipe-to-dismiss) */}
+      <MobileSheet
+        open={chaptersOpen}
+        title={lesson.collection || "Chapters"}
+        onClose={() => setChaptersOpen(false)}
+      >
+        <div className="m-chapter-list">
+          {chapters.map((ch, idx) => (
+            <button
+              key={ch.uid}
+              type="button"
+              className="m-chapter-row"
+              data-active={ch.uid === lesson.uid || undefined}
+              onClick={() => {
+                setChaptersOpen(false);
+                if (ch.uid !== lesson.uid) {
+                  stopPlayback(true);
+                  flushProgressNow();
+                  onOpenLesson(ch.uid);
+                }
+              }}
+            >
+              <span className="m-chapter-num">{idx + 1}</span>
+              <div className="m-chapter-info">
+                <div className="m-chapter-title">{ch.title}</div>
+                <div className="m-chapter-sub">
+                  <span>{ch.word_count.toLocaleString()} words</span>
+                  {(ch.preloaded_count || 0) >= 5 && (
+                    <span className="m-preloaded-chip">
+                      <Sparkles size={10} />
+                      Preloaded
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="m-chapter-right">
+                {ch.completed && (
+                  <span className="m-done-badge">
+                    <Check size={13} strokeWidth={2.4} />
+                  </span>
+                )}
+                {ch.downloaded && <span className="m-offline-dot" />}
+              </div>
+            </button>
+          ))}
         </div>
-      )}
+      </MobileSheet>
 
-      {/* Simplified Appearance & Study Sheet */}
-      {appearanceOpen && (
-        <div className="m-backdrop" onClick={() => setAppearanceOpen(false)}>
-          <div className="m-modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="m-sheet-handle" />
-            <div className="m-sheet-header">
-              <h2 className="m-sheet-title">Appearance</h2>
-              <button
-                type="button"
-                className="m-icon-btn"
-                aria-label="Close appearance settings"
-                onClick={() => setAppearanceOpen(false)}
-              >
-                <X size={18} strokeWidth={1.7} />
-              </button>
-            </div>
-
-            <MobileAppearanceControls
-              prefs={prefs}
-              onUpdatePrefs={onUpdatePrefs}
-              showChineseOption={isChinese}
-              hideTypeface={isChinese}
-            />
-          </div>
-        </div>
-      )}
+      {/* Appearance & Study Sheet (1:1 swipe-to-dismiss) */}
+      <MobileSheet
+        open={appearanceOpen}
+        title="Appearance"
+        onClose={() => setAppearanceOpen(false)}
+      >
+        <MobileAppearanceControls
+          prefs={prefs}
+          onUpdatePrefs={onUpdatePrefs}
+          showChineseOption={isChinese}
+          hideTypeface={isChinese}
+          isRtl={rtl}
+        />
+      </MobileSheet>
     </div>
   );
 }

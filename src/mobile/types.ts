@@ -106,11 +106,14 @@ export type OutboxItem =
       };
     };
 
-export type PaperTheme = "auto" | "light" | "sepia" | "dark";
-export type ResolvedPaperTheme = "light" | "sepia" | "dark";
-export type ReaderFontId = "literata" | "newsreader" | "inter" | "system";
-export type LineSpacingPreset = "compact" | "comfortable" | "relaxed";
+export type PaperTheme = "auto" | "light" | "paper" | "dark";
+export type ResolvedPaperTheme = "light" | "paper" | "dark";
+export type ReaderFontId = "inter" | "literata" | "newsreader" | "system";
+export type LineSpacingPreset = "compact" | "comfortable" | "airy";
 export type ReaderLayoutMode = "scroll" | "pages";
+export type MobileWordStyle = "text" | "line" | "tint" | "off";
+export type MobileLanternStyle = "read-along" | "highlight" | "underline";
+export type MobileTextAlign = "left" | "justify";
 
 export interface ReaderPrefs {
   theme: PaperTheme;
@@ -118,9 +121,17 @@ export interface ReaderPrefs {
   font: ReaderFontId;
   fontSize: number;
   lineSpacing: LineSpacingPreset;
+  textAlign: MobileTextAlign;
+  wordStyle: MobileWordStyle;
+  lanternStyle: MobileLanternStyle;
+  dimmedUnderlines: boolean;
+  highlightParagraph: boolean;
+  playbackRate: number;
+  autoFollow: boolean;
   showInlineTranslations: boolean;
   showWordSheet: boolean;
   clickKnownCycle: boolean;
+  /** Legacy boolean kept synced with wordStyle !== "off" for backwards compatibility */
   highlightWords: boolean;
   showPinyin: boolean;
 }

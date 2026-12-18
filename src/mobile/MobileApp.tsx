@@ -35,9 +35,9 @@ import type {
 } from "./types";
 
 const THEME_COLORS: Record<ResolvedPaperTheme, string> = {
-  light: "#faf9f5",
-  sepia: "#f4ece0",
-  dark: "#111214",
+  light: "#ffffff",
+  paper: "#f6f1e6",
+  dark: "#000000",
 };
 
 function resolveTheme(theme: PaperTheme): ResolvedPaperTheme {
@@ -51,6 +51,7 @@ function resolveTheme(theme: PaperTheme): ResolvedPaperTheme {
 function applyPaperTheme(theme: PaperTheme) {
   const resolved = resolveTheme(theme);
   document.documentElement.dataset.paper = resolved;
+  document.documentElement.dataset.theme = resolved === "dark" ? "dark" : "light";
   document.documentElement.style.colorScheme = resolved === "dark" ? "dark" : "light";
   const color = THEME_COLORS[resolved];
   document
@@ -65,6 +66,10 @@ function applyPaperTheme(theme: PaperTheme) {
     document.head.appendChild(meta);
   }
   meta.content = color;
+  const statusBar = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (statusBar) {
+    statusBar.content = resolved === "dark" ? "black-translucent" : "default";
+  }
 }
 
 export function MobileApp() {
@@ -231,7 +236,19 @@ export function MobileApp() {
 
   const handleUpdatePrefs = useCallback((patch: Partial<ReaderPrefs>) => {
     setPrefs((prev) => {
-      const next = { ...prev, ...patch };
+      const next: ReaderPrefs = {
+        ...prev,
+        ...patch,
+      };
+      if (patch.wordStyle !== undefined) {
+        next.highlightWords = patch.wordStyle !== "off";
+      } else if (patch.highlightWords !== undefined) {
+        next.wordStyle = patch.highlightWords
+          ? prev.wordStyle === "off"
+            ? "line"
+            : prev.wordStyle
+          : "off";
+      }
       applyPaperTheme(next.theme);
       void saveReaderPrefs(next);
       return next;

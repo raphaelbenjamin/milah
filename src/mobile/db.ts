@@ -14,9 +14,16 @@ const DB_VERSION = 2;
 export const DEFAULT_READER_PREFS: ReaderPrefs = {
   theme: "auto",
   layout: "scroll",
-  font: "literata",
-  fontSize: 19,
+  font: "inter",
+  fontSize: 17,
   lineSpacing: "comfortable",
+  textAlign: "left",
+  wordStyle: "line",
+  lanternStyle: "read-along",
+  dimmedUnderlines: true,
+  highlightParagraph: false,
+  playbackRate: 1,
+  autoFollow: true,
   showInlineTranslations: true,
   showWordSheet: true,
   clickKnownCycle: true,
@@ -117,9 +124,62 @@ export async function saveSyncConfig(config: SyncConfig): Promise<void> {
   await setMeta("syncConfig", config);
 }
 
+export function normalizeReaderPrefs(raw?: Partial<ReaderPrefs> & Record<string, unknown>): ReaderPrefs {
+  const saved = raw ?? {};
+  const rawTheme = saved.theme as string | undefined;
+  const theme: ReaderPrefs["theme"] =
+    rawTheme === "sepia"
+      ? "paper"
+      : rawTheme === "auto" || rawTheme === "light" || rawTheme === "paper" || rawTheme === "dark"
+        ? rawTheme
+        : DEFAULT_READER_PREFS.theme;
+  const rawSpacing = saved.lineSpacing as string | undefined;
+  const lineSpacing: ReaderPrefs["lineSpacing"] =
+    rawSpacing === "relaxed"
+      ? "airy"
+      : rawSpacing === "compact" || rawSpacing === "comfortable" || rawSpacing === "airy"
+        ? rawSpacing
+        : DEFAULT_READER_PREFS.lineSpacing;
+  const rawWordStyle = saved.wordStyle as string | undefined;
+  const legacyHighlight = typeof saved.highlightWords === "boolean" ? saved.highlightWords : true;
+  const wordStyle: ReaderPrefs["wordStyle"] =
+    rawWordStyle === "text" || rawWordStyle === "line" || rawWordStyle === "tint" || rawWordStyle === "off"
+      ? rawWordStyle
+      : legacyHighlight
+        ? DEFAULT_READER_PREFS.wordStyle
+        : "off";
+  const rawLantern = saved.lanternStyle as string | undefined;
+  const lanternStyle: ReaderPrefs["lanternStyle"] =
+    rawLantern === "read-along" || rawLantern === "highlight" || rawLantern === "underline"
+      ? rawLantern
+      : DEFAULT_READER_PREFS.lanternStyle;
+  const rawFont = saved.font as string | undefined;
+  const font: ReaderPrefs["font"] =
+    rawFont === "inter" || rawFont === "literata" || rawFont === "newsreader" || rawFont === "system"
+      ? rawFont
+      : DEFAULT_READER_PREFS.font;
+  const fontSize = Math.min(28, Math.max(13, Number(saved.fontSize) || DEFAULT_READER_PREFS.fontSize));
+  const playbackRate = Math.min(2, Math.max(0.6, Number(saved.playbackRate) || DEFAULT_READER_PREFS.playbackRate));
+  const textAlign: ReaderPrefs["textAlign"] = saved.textAlign === "justify" ? "justify" : "left";
+
+  return {
+    ...DEFAULT_READER_PREFS,
+    ...saved,
+    theme,
+    lineSpacing,
+    font,
+    fontSize,
+    textAlign,
+    wordStyle,
+    lanternStyle,
+    playbackRate,
+    highlightWords: wordStyle !== "off",
+  };
+}
+
 export async function loadReaderPrefs(): Promise<ReaderPrefs> {
-  const saved = await getMeta<Partial<ReaderPrefs>>("readerPrefs", {});
-  return { ...DEFAULT_READER_PREFS, ...saved };
+  const saved = await getMeta<Partial<ReaderPrefs> & Record<string, unknown>>("readerPrefs", {});
+  return normalizeReaderPrefs(saved);
 }
 
 export async function saveReaderPrefs(prefs: ReaderPrefs): Promise<void> {

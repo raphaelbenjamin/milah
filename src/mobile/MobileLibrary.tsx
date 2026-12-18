@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { MobileAppearanceControls } from "./MobileAppearanceControls";
+import { MobileSheet, useEdgeSwipeBack } from "./components/MobileGlass";
 import { downloadLessonsOffline, testSyncConnection } from "./syncClient";
 import type { MobileLessonRecord, ReaderPrefs, SyncConfig, SyncStatusState } from "./types";
 
@@ -206,6 +207,7 @@ export function MobileLibrary({
   }, [lessons, selectedLang, query]);
 
   const openBook = openBookKey ? booksByKey.get(openBookKey) ?? null : null;
+  const bookEdgeSwipe = useEdgeSwipeBack(Boolean(openBook), () => setOpenBookKey(null));
 
   const syncLabel = (() => {
     if (!syncConfig) return "Connect";
@@ -287,10 +289,10 @@ export function MobileLibrary({
   if (openBook) {
     const remainingToDownload = openBook.chapters.length - openBook.downloadedCount;
     return (
-      <div className="m-shell">
+      <div className="m-shell" {...bookEdgeSwipe}>
         <header className="m-lib-header">
           <div className="m-lib-header-row">
-            <button type="button" className="m-pill-btn" onClick={() => setOpenBookKey(null)}>
+            <button type="button" className="m-pill-btn m-pill-btn--glass" onClick={() => setOpenBookKey(null)}>
               <ChevronLeft size={17} strokeWidth={1.9} />
               <span>Library</span>
             </button>
@@ -432,7 +434,7 @@ export function MobileLibrary({
             )}
             <button
               type="button"
-              className="m-pill-btn"
+              className="m-pill-btn m-pill-btn--glass"
               onClick={() => (syncConfig ? onSyncNow() : openSettings(true))}
               disabled={syncStatus.phase === "syncing"}
             >
@@ -448,7 +450,7 @@ export function MobileLibrary({
             </button>
             <button
               type="button"
-              className="m-icon-btn"
+              className="m-icon-btn m-icon-btn--glass"
               aria-label="Settings"
               onClick={() => openSettings(false)}
             >
@@ -503,15 +505,15 @@ export function MobileLibrary({
                   alt=""
                 />
               ) : (
-                <div className="m-cover-fallback">
-                  <span className="m-cover-lang">
-                    {LANG_NAMES[continueLesson.lang] || continueLesson.lang}
-                  </span>
-                </div>
+              <div className="m-cover-fallback">
+                <span className="m-cover-lang">
+                  {continueLesson.lang.toUpperCase()}
+                </span>
+              </div>
               )}
             </div>
             <div className="m-continue-body">
-              <div className="m-continue-kicker">Continue Reading</div>
+              <div className="m-continue-kicker">Continue reading</div>
               <div className="m-continue-title">{continueLesson.title}</div>
               <div className="m-continue-sub">
                 {continueLesson.collection || LANG_NAMES[continueLesson.lang] || continueLesson.lang}
@@ -632,96 +634,83 @@ export function MobileLibrary({
         )}
       </main>
 
-      {settingsOpen && (
-        <div className="m-backdrop" onClick={() => setSettingsOpen(false)}>
-          <div className="m-modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="m-sheet-handle" />
-            <div className="m-sheet-header">
-              <h2 className="m-sheet-title">Settings</h2>
-              <button
-                type="button"
-                className="m-icon-btn"
-                aria-label="Close settings"
-                onClick={() => setSettingsOpen(false)}
-              >
-                <X size={18} strokeWidth={1.7} />
-              </button>
-            </div>
+      <MobileSheet
+        open={settingsOpen}
+        title="Settings"
+        onClose={() => setSettingsOpen(false)}
+      >
+        <MobileAppearanceControls prefs={prefs} onUpdatePrefs={onUpdatePrefs} />
 
-            <MobileAppearanceControls prefs={prefs} onUpdatePrefs={onUpdatePrefs} />
-
-            <div className="m-pref-section" style={{ marginBottom: 4 }}>
-              <button
-                type="button"
-                className="m-disclosure-btn"
-                aria-expanded={syncExpanded}
-                onClick={() => setSyncExpanded((prev) => !prev)}
-              >
-                <div className="m-disclosure-left">
-                  <span className="m-sync-dot" data-state={dotState} />
-                  <div>
-                    <div className="m-toggle-title">Private Sync</div>
-                    <div className="m-toggle-desc">
-                      {syncConfig
-                        ? `${syncLabel} · ${syncStatus.persistedStorage ? "Persistent storage" : "Local storage"}`
-                        : "Connect your Cloudflare sync URL & token"}
-                    </div>
-                  </div>
+        <div className="m-pref-section" style={{ marginBottom: 4 }}>
+          <button
+            type="button"
+            className="m-disclosure-btn"
+            aria-expanded={syncExpanded}
+            onClick={() => setSyncExpanded((prev) => !prev)}
+          >
+            <div className="m-disclosure-left">
+              <span className="m-sync-dot" data-state={dotState} />
+              <div>
+                <div className="m-toggle-title">Private sync</div>
+                <div className="m-toggle-desc">
+                  {syncConfig
+                    ? `${syncLabel} · ${syncStatus.persistedStorage ? "Persistent storage" : "Local storage"}`
+                    : "Connect your Cloudflare sync URL & token"}
                 </div>
-                {syncExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-              </button>
-
-              {syncExpanded && (
-                <form className="m-subpanel" onSubmit={handleConnect}>
-                  <div className="m-field">
-                    <label htmlFor="milah-sync-url">Sync URL</label>
-                    <input
-                      id="milah-sync-url"
-                      className="m-input"
-                      type="url"
-                      value={urlInput}
-                      onChange={(e) => setUrlInput(e.target.value)}
-                      placeholder="https://milah-mobile.yourname.workers.dev"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                    />
-                  </div>
-                  <div className="m-field">
-                    <label htmlFor="milah-sync-token">Private Sync Token</label>
-                    <input
-                      id="milah-sync-token"
-                      className="m-input"
-                      type="password"
-                      value={tokenInput}
-                      onChange={(e) => setTokenInput(e.target.value)}
-                      placeholder="Paste your MILAH_SYNC_TOKEN"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                    />
-                  </div>
-
-                  {testMessage && (
-                    <div className="m-status-note" data-tone={testMessage.tone}>
-                      {testMessage.text}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="m-primary-btn"
-                    style={{ width: "100%" }}
-                    disabled={testing}
-                  >
-                    {testing ? "Connecting…" : "Save & Sync"}
-                  </button>
-                </form>
-              )}
+              </div>
             </div>
-          </div>
+            {syncExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+          </button>
+
+          {syncExpanded && (
+            <form className="m-subpanel" onSubmit={handleConnect}>
+              <div className="m-field">
+                <label htmlFor="milah-sync-url">Sync URL</label>
+                <input
+                  id="milah-sync-url"
+                  className="m-input"
+                  type="url"
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  placeholder="https://milah-mobile.yourname.workers.dev"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="m-field">
+                <label htmlFor="milah-sync-token">Private sync token</label>
+                <input
+                  id="milah-sync-token"
+                  className="m-input"
+                  type="password"
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  placeholder="Paste your MILAH_SYNC_TOKEN"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </div>
+
+              {testMessage && (
+                <div className="m-status-note" data-tone={testMessage.tone}>
+                  {testMessage.text}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="m-primary-btn"
+                style={{ width: "100%" }}
+                disabled={testing}
+              >
+                {testing ? "Connecting…" : "Save & sync"}
+              </button>
+            </form>
+          )}
         </div>
-      )}
+      </MobileSheet>
     </div>
   );
 }
