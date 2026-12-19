@@ -368,7 +368,10 @@ export function ImportSheet() {
     const youtubeCaptions = choice === "captions" || choice === "videoCaptions";
     queueImports(indices.map((index, i) => {
       const source = info.media[index];
-      const media = choice === "captions" ? { ...source, video: false } : source;
+      const media = { ...source, video: choice === "captions" ? false : source.video };
+      const list = (info.list ? info.url : url).match(/[?&]list=(PL[\w-]{10,62})(?:&|$)/)?.[1];
+      const videoId = youtubeId(source.url);
+      if (videoId && list && !isMobile) media.page = `https://www.youtube.com/watch?v=${videoId}&list=${list}`;
       return {
         key: JSON.stringify(["link", lang, source.url, choice, found.videoHeight]),
         lang,

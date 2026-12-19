@@ -56,6 +56,7 @@ export interface LessonSummary {
 
 /** Ce qui reconnaît une leçon dans Découvrir et la recherche (miroir de `db::LessonLink`). */
 export interface LessonLink {
+  opened_at?: number | null;
   id: number;
   source: string;
   title: string;

@@ -388,7 +388,7 @@ function LinkResult({ lang }: { lang: LangCode }) {
 }
 
 /** Le champ de recherche de Découvrir, ses catégories (choisies avant ou après la recherche), et ses idées quand il est vide. */
-export function SearchBar({ lang, controls }: { lang: LangCode; controls: React.ReactNode }) {
+export function SearchBar({ lang, controls, feedFilters = true }: { lang: LangCode; controls: React.ReactNode; feedFilters?: boolean }) {
   const query = useSearch((s) => s.query);
   const run = useSearch((s) => s.run);
   const tab = useSearch((s) => s.tab);
@@ -516,9 +516,9 @@ export function SearchBar({ lang, controls }: { lang: LangCode; controls: React.
                 </button>
               ))}
             </div> : controls}
-            <FilterTools scope={query ? tab : "feed"} open={panel} onToggle={() => setPanel((v) => !v)} />
+            {(query || feedFilters) && <FilterTools scope={query ? tab : "feed"} open={panel} onToggle={() => setPanel((v) => !v)} />}
           </div>
-          <FilterPanel scope={query ? tab : "feed"} lang={lang} open={panel} />
+          <FilterPanel scope={query ? tab : "feed"} lang={lang} open={panel && (!!query || feedFilters)} />
         </>
       )}
     </div>

@@ -772,6 +772,7 @@ pub fn lesson_sources(c: &Connection, lang: &str) -> Result<Vec<(i64, String)>> 
 /// même vidéo), et pour une chanson son titre et son artiste (collection).
 #[derive(Serialize, Debug)]
 pub struct LessonLink {
+    pub opened_at: Option<i64>,
     pub id: i64,
     pub source: String,
     pub title: String,
@@ -780,8 +781,8 @@ pub struct LessonLink {
 }
 
 pub fn lesson_links(c: &Connection, lang: &str) -> Result<Vec<LessonLink>> {
-    let mut st = c.prepare("SELECT id, source, title, collection, kind FROM lessons WHERE lang=?1")?;
-    let rows = st.query_map([lang], |r| Ok(LessonLink { id: r.get(0)?, source: r.get(1)?, title: r.get(2)?, collection: r.get(3)?, kind: r.get(4)? }))?;
+    let mut st = c.prepare("SELECT id, source, title, collection, kind, opened_at FROM lessons WHERE lang=?1")?;
+    let rows = st.query_map([lang], |r| Ok(LessonLink { opened_at: r.get(5)?, id: r.get(0)?, source: r.get(1)?, title: r.get(2)?, collection: r.get(3)?, kind: r.get(4)? }))?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 

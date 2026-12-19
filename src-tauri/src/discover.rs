@@ -1236,6 +1236,7 @@ pub struct Store {
 
 const SCHEMA: &str = r#"
     PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS shows(lang TEXT, id TEXT, payload TEXT NOT NULL, PRIMARY KEY(lang,id));
     CREATE TABLE IF NOT EXISTS items(
         id TEXT PRIMARY KEY,
         lang TEXT NOT NULL,
@@ -2137,3 +2138,6 @@ mod tests {
         println!("\nsans réponse : {broken:?}");
     }
 }
+
+mod shows;
+pub use shows::*;

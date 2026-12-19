@@ -1,3 +1,5 @@
+import { youtubeId } from "./covers";
+import { isMobile } from "./platform";
 // Leçons en préparation. Ce que l'apprenant a regardé, écouté ou lu dans
 // Découvrir (ou trouvé par la recherche) devient une leçon en arrière-plan,
 // l'une après l'autre : la transcription occupe la puce. On continue
@@ -14,6 +16,7 @@ export type JobStatus = "waiting" | "model" | "running" | "done" | "error";
 
 /** Ce qu'il faut pour préparer une leçon. */
 export interface JobSpec {
+  show?: { id: string; name: string };
   /** identifiant : l'adresse de ce qu'on importe (deux demandes ne font qu'une leçon) */
   key: string;
   lang: LangCode;
@@ -118,9 +121,16 @@ export const useImports = create<ImportStore>((set, get) => ({
   enqueueMany(specs) {
     const jobs = get().jobs;
     const occupied = new Set(jobs.filter((job) => job.status !== "error").map((job) => job.spec.key));
+    const videoKey = (spec: JobSpec) => {
+      const id = spec.media && youtubeId(spec.media.url);
+      return id ? spec.lang + ":" + id : null;
+    };
+    const videos = new Set(jobs.filter(j => j.status !== "error" && j.status !== "done").map(j => videoKey(j.spec)));
     const added: Job[] = [];
     for (const spec of specs) {
-      if (occupied.has(spec.key)) continue;
+      const video = videoKey(spec);
+      if (occupied.has(spec.key) || (video && videos.has(video))) continue;
+      if (video) videos.add(video);
       occupied.add(spec.key);
       added.push({ spec, status: "waiting", stage: "", progress: null });
     }
@@ -247,6 +257,11 @@ async function pump() {
       try {
         const ids = await run(job);
         imported = true;
+        const { media, lang, show } = job.spec;
+        if (media && ids.length && !isMobile && youtubeId(media.url)) {
+          // A metadata failure must never mark a completed Library import as failed.
+          void import("../views/discover/shows").then(({ followImport }) => followImport(lang, media, show)).catch(() => {});
+        }
         if (job.spec.removeOnSuccess) {
           useImports.setState((s) => ({ jobs: s.jobs.filter((j) => j.spec.key !== job.spec.key) }));
         } else {

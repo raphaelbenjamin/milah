@@ -1260,13 +1260,21 @@ pub async fn yt_stream(data_dir: &Path, ytdlp: &Path, url: &str, audio_only: boo
 pub async fn yt_captions(
     data_dir: &Path, ytdlp: &Path, url: &str, stem: &str, lang: &str, browser: Option<&str>,
 ) -> Result<(String, String)> {
+    caption_track(data_dir,ytdlp,url,stem,lang,browser).await.map(|(lesson,_)| lesson)
+}
+
+pub async fn caption_track(
+    data_dir: &Path, ytdlp: &Path, url: &str, stem: &str, lang: &str, browser: Option<&str>,
+) -> Result<((String,String), &'static str)> {
     let dir = data_dir.join(format!("{stem}.captions"));
     tokio::fs::create_dir(&dir).await?;
     let template = dir.join("captions.%(ext)s");
-    let mut codes = vec![format!("{lang}-orig"), lang.to_owned()];
+    let mut codes = vec![lang.to_owned(), format!("{lang}-orig")];
     if lang == "he" { codes.extend(["iw-orig".into(), "iw".into()]); }
     let languages = codes.join(",");
+    let tracks = dir.join("tracks.json");
     let args = [
+        "--no-simulate", "--print-to-file", "%(requested_subtitles)j", &tracks.to_string_lossy(),
         "--skip-download", "--write-subs", "--write-auto-subs",
         "--sleep-subtitles", "1", "--sub-langs", &languages, "--sub-format", "json3", "-o",
         &template.to_string_lossy(), url,
@@ -1275,12 +1283,22 @@ pub async fn yt_captions(
     let mut lesson = None;
     let mut invalid = None;
     // yt-dlp can exit with an error on an alternate track after saving a usable one.
+    let requested = tokio::fs::read(&tracks).await.ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    let provenance = |code: &str| {
+        let url = requested.as_ref().and_then(|m| m[code]["url"].as_str()).and_then(|s| reqwest::Url::parse(s).ok());
+        match url {
+            Some(u) if u.query_pairs().any(|(k,v)| k == "kind" && v == "asr") => "automatic",
+            Some(u) if u.path().ends_with("/timedtext") => "creator",
+            _ => "unknown",
+        }
+    };
+    codes.sort_by_key(|code| provenance(code) != "creator");
     for code in codes {
         let path = dir.join(format!("captions.{code}.json3"));
         match tokio::fs::read_to_string(path).await {
             Ok(raw) => match crate::captions::lesson(&raw, lang) {
                 Ok(parsed) => {
-                    lesson = Some(parsed);
+                    lesson = Some((parsed, provenance(&code)));
                     break;
                 }
                 Err(e) => invalid = Some(e),

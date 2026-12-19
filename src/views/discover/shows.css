@@ -1,0 +1,210 @@
+.shows {
+  container-type: inline-size;
+  margin: 24px auto 110px;
+  color: var(--room-ink);
+  font-family: var(--room-font);
+}
+.shows section {
+  margin-block: 28px 34px;
+}
+.shows h2 {
+  font: 650 clamp(20px, 1.7vw, 25px)/1.3 var(--room-font);
+  letter-spacing: -0.025em;
+  margin: 0 0 14px;
+}
+.show-shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 112px) / 8);
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 4px 2px 10px;
+  scrollbar-width: thin;
+}
+.show-shelf button {
+  scroll-snap-align: start;
+  text-align: start;
+  font-size: 14px;
+  font-weight: 550;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 1.35;
+}
+.show-art {
+  aspect-ratio: 1;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--room-elev);
+  box-shadow: var(--shadow-s);
+}
+.show-art img,
+.episode img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.episode-pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 34px;
+}
+.episode {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 13px 0;
+  gap: 4px 10px;
+  border-bottom: 1px solid var(--room-rule);
+}
+.ep-main {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  text-align: start;
+}
+.episode img {
+  height: 61px;
+  border-radius: 8px;
+}
+.episode strong,
+.show-shelf bdi,
+.show-detail p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.episode strong {
+  font: 590 15px/1.35 var(--room-font);
+}
+.episode small,
+.shows p,
+.shows details {
+  color: var(--room-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.episode small {
+  display: block;
+  margin-top: 3px;
+}
+.ep-analysis {
+  grid-row: 2;
+  justify-self: start;
+  margin-inline-start: 106px;
+  text-align: start;
+  color: var(--accent);
+  font-size: 12px;
+}
+.ep-add {
+  grid-column: 2;
+  grid-row: 1/3;
+  min-width: 34px;
+  min-height: 34px;
+}
+.ep-main:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.ep-main:enabled:hover strong,
+.show-shelf button:hover,
+.ep-analysis:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.show-detail {
+  display: grid;
+  align-items: center;
+  grid-template-columns: clamp(128px, 20%, 214px) 1fr;
+  gap: 28px;
+  margin-block: 24px;
+}
+.show-detail h2 {
+  font-size: 30px;
+}
+.show-detail p {
+  font-size: 15px;
+  max-width: 65ch;
+  -webkit-line-clamp: 4;
+  margin-block: 10px 18px;
+}
+.show-detail button {
+  margin-inline-end: 10px;
+}
+.shows[dir="rtl"] :is(strong, bdi, p, h2) {
+  line-height: 1.8;
+}
+.shows[dir="rtl"] > button svg {
+  transform: scaleX(-1);
+}
+@container (max-width:1050px) {
+  .show-shelf {
+    grid-auto-columns: calc((100% - 80px) / 6);
+  }
+}
+@container (max-width:840px) {
+  .episode-pairs {
+    grid-template-columns: 1fr;
+  }
+  .show-shelf {
+    grid-auto-columns: calc((100% - 64px) / 5);
+  }
+}
+@container (max-width:600px) {
+  .show-shelf {
+    grid-auto-columns: 29%;
+  }
+  .show-detail {
+    grid-template-columns: 100px 1fr;
+    gap: 16px;
+  }
+  .show-detail h2 {
+    font-size: 22px;
+  }
+}
+.shows :is(.ep-main, .ep-analysis, .show-shelf button) {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+}
+.shows :is(.ep-main, .show-shelf button) {
+  color: inherit;
+}
+.shows :is(.ep-main, .ep-analysis, .show-shelf button):enabled {
+  cursor: pointer;
+}
+.shows .show-shelf button:hover {
+  color: var(--accent);
+}
+.shows .ep-main {
+  min-width: 0;
+}
+.shows .ep-main span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shows section:first-child {
+  margin-block-start: 0;
+}
+.shows .ep-analysis {
+  min-height: 22px;
+}
+.shows .ep-analysis small {
+  display: inline;
+  margin-inline-start: 6px;
+}
+.shows .ep-main img {
+  background: var(--room-elev);
+}
+.shows .show-shelf button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

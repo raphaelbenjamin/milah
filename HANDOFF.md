@@ -1,5 +1,16 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · Discover
+
+Desktop shows, source recovery, recommendations and cache are described in docs/milah/discover-podcasts.md. `npx tsc -b` → exit 0. `git diff --check` → exit 0.
+
+Rollback branch codex/pre-discover-545fc55. Public YouTube listings via yt-dlp --ignore-config -J --flat-playlist -I 1:24 --extractor-args youtubetab:approximate_date. 41 usable sources, five unavailable. Stories MFTgf2zlHrE returned it and it-orig JSON3. No personal Library data inspected.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- discover captions link::tests` → test result: ok. 24 passed; 0 failed; 6 ignored; 0 measured; 199 filtered out; finished in 0.36s
+- `node --test scripts/discover-{shows,feed}.test.mjs` → ℹ tests 6, ℹ pass 6, ℹ fail 0
+- `node /tmp/mvis.mjs --out /tmp/mvis` (temporary variant of capture-visuals, disposable headless Chromium) → PASS queue, deduplication, retry, follow and explicit unfollow. Mocked import command. Light, Paper RTL, Dark, System. No native interaction.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline stories_live -- --ignored --nocapture` → test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 228 filtered out; finished in 22.17s. Real audio + automatic track (877 words), isolated DB insertion, second listing.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline discover` → test result: ok. 11 passed; 0 failed; 3 ignored; 0 measured; 214 filtered out; finished in 0.02s
+
 ## Codex · 19 December · Lantern lookahead
 
 Automatic alignment now overlays the current playback session only. Old builds may have overwritten saved timings. Use manual Whole lesson realignment for those lessons. No user data accessed.

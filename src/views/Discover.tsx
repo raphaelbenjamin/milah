@@ -1,3 +1,6 @@
+import catalog from "./discover/catalog.json";
+import { Shows } from "./discover/PodcastBrowser";
+import { isMobile } from "../lib/platform";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { EditorialPlaceholder } from "../components/Cover";
 import { Icon, type IconName } from "../components/Icon";
@@ -319,6 +322,7 @@ export function Discover({ lang }: { lang: LangCode }) {
   const refresh = useDiscover((s) => s.refresh);
   const ensure = useDiscover((s) => s.ensure);
   const { level, auto, estimated, estimate, setLevel } = useLevel(lang);
+  const [more, setMore] = useState(isMobile || !catalog.some(s => s.lang === lang));
   const [kind, setKind] = useState<Kind>("all");
   // dernière visite : les « Nouveau » restent visibles pendant toute celle-ci
   const [seen] = useState(() => seenAt(lang));
@@ -426,7 +430,7 @@ export function Discover({ lang }: { lang: LangCode }) {
     <div className="discover">
       <header className="page-head">
         <h1>{t("Découvrir", "Discover")}</h1>
-          <div className="disc-band">
+          {more && <div className="disc-band">
             <span className="disc-band-when num">
               <Icon name="clock" size={14} />
               {working
@@ -448,19 +452,22 @@ export function Discover({ lang }: { lang: LangCode }) {
                 <i style={{ width: `${Math.max(8, busy?.progress ?? 35)}%` }} />
               </div>
             )}
-          </div>
+          </div>}
 
       </header>
-      <SearchBar lang={lang} controls={
-        <div className="disc-controls" data-tour="discover" style={{ flexWrap: "nowrap" }}>
-          <Segmented id="disc-kind" label={t("Type de contenu", "Content type")} value={kind}
+      <SearchBar lang={lang} feedFilters={more} controls={
+        <div className="disc-controls" data-tour="discover" style={{ flexWrap: "wrap" }}>
+          {!isMobile && <Segmented id="disc-view" label={t("Découvrir", "Discover")} value={more ? "more" : "shows"}
+            onChange={(v) => setMore(v === "more")}
+            options={[{ value: "shows", label: "Podcasts" }, { value: "more", label: t("Plus", "More") }]} />}
+          {more && <Segmented id="disc-kind" label={t("Type de contenu", "Content type")} value={kind}
             onChange={(v) => setKind(v as Kind)}
             options={[
               { value: "all", label: t("Tout", "All") },
               { value: "video", label: t("Vidéos", "Videos") },
               { value: "audio", label: "Audio" },
               { value: "text", label: t("Articles", "Articles") },
-            ]} />
+            ]} />}
           <select className="select disc-level" aria-label={t("Niveau", "Level")} title={unitsLabel(estimate)}
             style={{ width: "auto", flex: "0 0 auto", minWidth: 108 }}
             value={auto ? "auto" : String(level)} onChange={(e) => setLevel(e.target.value === "auto" ? null : Number(e.target.value))}>
@@ -471,7 +478,7 @@ export function Discover({ lang }: { lang: LangCode }) {
       } />
       {query ? (
         <SearchResults lang={lang} local={local} onBack={clearSearch} renderLocal={renderLocal} />
-      ) : (
+      ) : !more ? <Shows lang={lang} level={level}/> : (
         <>
           {first ? (
             working ? (
