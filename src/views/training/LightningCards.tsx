@@ -85,7 +85,7 @@ export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): voi
             </div>
           </header>
           <div className="training-toolbar">
-            <button type="button" className="btn primary" disabled={!queue.length || !!sortProgress} onClick={() => setDrill(queue)}>
+            <button type="button" className="btn primary num" disabled={!queue.length || !!sortProgress} onClick={() => setDrill(queue)}>
               {t("Réviser", "Start review")} · {queue.length}
             </button>
             <button type="button" className="btn soft" disabled={!queue.length || !!sortProgress} onClick={() => void sortByFrequency()}>
@@ -98,7 +98,7 @@ export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): voi
               <p>{t("Ajoutez des cartes depuis la révision d’une leçon.", "Add cards from a lesson review.")}</p>
             </div>
           )}
-          {sortProgress && <p role="status" className="muted">{t("Tri en cours", "Sorting")} · {sortProgress.done} / {sortProgress.total}</p>}
+          {sortProgress && <p role="status" className="muted num">{t("Tri en cours", "Sorting")} · {sortProgress.done} / {sortProgress.total}</p>}
           {error && <p role="alert">{error}</p>}
         </div>
       </div>

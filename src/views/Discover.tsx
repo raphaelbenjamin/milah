@@ -140,7 +140,7 @@ const FindCard = memo(function FindCard({ item, lang, seen }: { item: DiscoverIt
         )}
         <div className="find-body">
           <div className="find-top">
-            <span className="find-source">{song ? item.artist : item.source_name}</span>
+            <span className="find-source" dir="auto">{song ? item.artist : item.source_name}</span>
             <LevelChip item={item} />
           </div>
           <h3 className="find-title" dir="auto">
@@ -500,7 +500,7 @@ export function Discover({ lang }: { lang: LangCode }) {
                 <div className="disc-results disc-browse">
                   <header className="shelf-head">
                     <div>
-                      <h3>{t("Résultats", "Results")} · {levelName(level)} · {browsed.length}</h3>
+                      <h3 className="num">{t("Résultats", "Results")} · {levelName(level)} · {browsed.length}</h3>
                     </div>
                     <button className="btn ghost sm" onClick={() => { setFilters(NO_FILTERS); setKind("all"); }}>
                       {t("Effacer les filtres", "Clear filters")}
@@ -568,7 +568,7 @@ export function Discover({ lang }: { lang: LangCode }) {
 
           {sourceNames.length > 0 && (
             <details className="disc-credits">
-              <summary>{t("Sources", "Sources")} · {sourceNames.length}</summary>
+              <summary className="num">{t("Sources", "Sources")} · {sourceNames.length}</summary>
               <p>{sourceNames.join(" · ")}</p>
             </details>
           )}

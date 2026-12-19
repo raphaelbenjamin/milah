@@ -448,9 +448,6 @@ span.player-voice .icon-btn {
   background: linear-gradient(180deg, transparent, var(--light-veil) 40%, var(--light-soft) 50%, var(--light-veil) 60%, transparent);
   mix-blend-mode: normal;
 }
-.known-glow {
-  animation: known-glow 1s ease;
-}
 /* reprise de la lecture : le mot où l'on s'était arrêté s'allume puis s'éteint */
 .page .w.resume {
   animation: resume-halo 2.6s var(--ease-out);
@@ -467,16 +464,6 @@ span.player-voice .icon-btn {
   100% {
     background: transparent;
     box-shadow: 0 0 0 0 transparent;
-  }
-}
-@keyframes known-glow {
-  0% {
-    background: var(--light-soft);
-    box-shadow: 0 0 20px var(--light-soft);
-  }
-  100% {
-    background: transparent;
-    box-shadow: none;
   }
 }
 
@@ -550,21 +537,8 @@ span.player-voice .icon-btn {
   position: relative;
   transition: transform 0.35s var(--ease-spring);
 }
-.leaf-arrow-glow {
-  position: absolute;
-  inset: 18px -6px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--light-soft), transparent);
-  opacity: 0;
-  transform: scale(0.6);
-  transition: opacity 0.3s ease, transform 0.45s var(--ease-out);
-}
 .leaf-arrow:hover:not(:disabled) {
   color: var(--text);
-}
-.leaf-arrow:hover:not(:disabled) .leaf-arrow-glow {
-  opacity: 1;
-  transform: scale(1);
 }
 .leaf-arrow.left:hover:not(:disabled) .icon {
   transform: translateX(-3px);

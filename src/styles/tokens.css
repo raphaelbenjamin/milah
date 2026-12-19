@@ -1,60 +1,82 @@
 /* ==========================================================================
    Milah Design System — Centralized Immersive Liquid Glass Tokens
+   Single source of truth for Light, Paper, Dark (+ Auto) palettes,
+   WCAG >= 4.5:1 semantic ink/vocabulary colors, glass layer tokens,
+   and unified accessibility fallbacks.
    ========================================================================== */
 
 :root {
-  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist Variable", "Inter Variable", system-ui, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif;
   --font-chinese: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", var(--font-ui);
   --font-read: "Literata Variable", "Newsreader Variable", Georgia, serif;
   --font-display: "Newsreader Variable", "Literata Variable", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
 
+  --radius-xs: 6px;
   --radius-s: 8px;
   --radius-m: 12px;
   --radius-l: 16px;
   --radius-xl: 20px;
+  --radius-pill: 999px;
 
-  /* Exponential ease-out (zero bounce overshoot) */
+  /* Unified motion tokens (exponential ease-out, zero bounce overshoot) */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-ink: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --dur-instant: 0ms;
+  --dur-fast: 120ms;
+  --dur-ui: 160ms;
+  --dur-panel: 200ms;
 
-  --sidebar-w: 0px;
+  /* Strictly 3 Liquid Glass blur tiers (1 blur layer per pixel max) */
+  --glass-blur-sm: blur(20px) saturate(160%);
+  --glass-blur-md: blur(24px) saturate(165%);
+  --glass-blur-lg: blur(28px) saturate(175%);
+
   --panel-w: 360px;
   --titlebar-h: 52px;
   --dock-h: 52px;
-  --dock-clearance: 84px;
+  --dock-clearance: 88px;
 }
 
+/* ---------- Light Theme (default; also Auto when OS is light) ---------- */
 :root,
+:root[data-theme="light"],
 .paper-light {
-  --bg: #f7f7f9;
+  --bg: #f7f7f5;
   --bg-elev: #ffffff;
-  --bg-sunk: #efeff3;
-  --side: #f2f2f5;
-  --side-vibrant: rgba(247, 247, 249, 0.78);
+  --bg-sunk: #efefec;
+  --side: #f2f2ef;
+  --side-vibrant: rgba(247, 247, 245, 0.8);
   --panel: #ffffff;
-  --border: rgba(15, 23, 42, 0.085);
-  --border-strong: rgba(15, 23, 42, 0.14);
-  --text: #141518;
-  --muted: #5e636e;
-  --faint: #8b919d;
+  --border: rgba(28, 30, 26, 0.09);
+  --border-strong: rgba(28, 30, 26, 0.16);
+  --text: #1b1d1a;
+  --muted: #575b55;
+  --faint: #666a63; /* >= 5.14:1 on #f7f7f5, 5.52:1 on #fff, 4.79:1 on #efefec */
   --accent: #1d4ed8;
   --accent-hover: #1e40af;
   --accent-soft: rgba(29, 78, 216, 0.1);
   --on-accent: #ffffff;
-  --chip: rgba(15, 23, 42, 0.05);
-  --chip-hover: rgba(15, 23, 42, 0.09);
+  --chip: rgba(28, 30, 26, 0.045);
+  --chip-hover: rgba(28, 30, 26, 0.08);
   --raised: #ffffff;
-  --milah-word-new: #536ac8;
-  --milah-word-learning: #a66d10;
-  --milah-word-translation: #7457bf;
-  --milah-word-known: #287d48;
-  --ok: var(--milah-word-known);
-  --danger: #dc2626;
 
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-bg-strong: rgba(255, 255, 255, 0.88);
-  --glass-border: rgba(15, 23, 42, 0.1);
-  --glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --milah-word-new: #3654a8;
+  --milah-word-learning: #8a550c; /* 6.20:1 on #fff */
+  --milah-word-translation: #6b4fa8;
+  --milah-word-known: #246f40;
+  --ok: var(--milah-word-known);
+  --danger: #b91c1c;
+
+  --glass-bg: rgba(252, 252, 250, 0.82);
+  --glass-bg-strong: rgba(254, 254, 252, 0.92);
+  --glass-border: rgba(28, 30, 26, 0.1);
+  --glass-shadow:
+    0 12px 32px rgba(20, 22, 18, 0.1),
+    0 2px 6px rgba(20, 22, 18, 0.05),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.8);
 
   --w-new: color-mix(in srgb, var(--milah-word-new) 13%, transparent);
   --w-new-line: var(--milah-word-new);
@@ -67,44 +89,89 @@
   --w-phrase: color-mix(in srgb, var(--milah-word-new) 65%, transparent);
   --w-sel: color-mix(in srgb, var(--milah-word-translation) 20%, var(--bg));
 
-  --shadow-s: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-m: 0 8px 24px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
-  --shadow-l: 0 18px 44px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-s: 0 1px 2px rgba(20, 22, 18, 0.05);
+  --shadow-m: 0 8px 24px rgba(20, 22, 18, 0.08), 0 1px 3px rgba(20, 22, 18, 0.04);
+  --shadow-l: 0 18px 44px rgba(20, 22, 18, 0.14), 0 2px 6px rgba(20, 22, 18, 0.06);
 
   color-scheme: light;
 }
 
+/* ---------- Paper Theme (Warm reading palette, WCAG >= 5.28:1) ---------- */
+:root[data-theme="paper"],
+.paper-paper {
+  --bg: #f6f1e6;
+  --bg-elev: #fbf8f0;
+  --bg-sunk: #ede6d7;
+  --side: #f1ebdd;
+  --side-vibrant: rgba(246, 241, 230, 0.84);
+  --panel: #fbf8f0;
+  --border: rgba(60, 44, 24, 0.11);
+  --border-strong: rgba(60, 44, 24, 0.2);
+  --text: #191612;
+  --muted: #5a5248;
+  --faint: #655c51; /* 5.82:1 on #f6f1e6, 5.28:1 on #ede6d7 */
+  --accent: #1b47c2;
+  --accent-hover: #163ba3;
+  --accent-soft: rgba(27, 71, 194, 0.11);
+  --on-accent: #ffffff;
+  --chip: rgba(60, 44, 24, 0.055);
+  --chip-hover: rgba(60, 44, 24, 0.095);
+  --raised: #fbf8f0;
+
+  --milah-word-new: #33509e;
+  --milah-word-learning: #86520c; /* 5.78:1 on #f6f1e6 */
+  --milah-word-translation: #664b9e;
+  --milah-word-known: #22693c;
+  --ok: var(--milah-word-known);
+  --danger: #a61c1c;
+
+  --glass-bg: rgba(246, 241, 230, 0.86);
+  --glass-bg-strong: rgba(251, 248, 240, 0.94);
+  --glass-border: rgba(60, 44, 24, 0.13);
+  --glass-shadow:
+    0 12px 32px rgba(56, 36, 14, 0.12),
+    0 2px 6px rgba(56, 36, 14, 0.06),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.72);
+
+  color-scheme: light;
+}
+
+/* ---------- Dark Theme (also Auto when OS is dark) ---------- */
 :root[data-theme="dark"],
 .paper-dark {
-  --bg: #0d0e11;
-  --bg-elev: #181a20;
-  --bg-sunk: #121318;
-  --side: #14151a;
-  --side-vibrant: rgba(22, 24, 30, 0.78);
-  --panel: #181a20;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text: #f3f4f6;
-  --muted: #a1a7b3;
-  --faint: #6e7480;
-  --accent: #60a5fa;
-  --accent-hover: #93c5fd;
-  --accent-soft: rgba(96, 165, 250, 0.16);
-  --on-accent: #0b1120;
-  --chip: rgba(255, 255, 255, 0.06);
-  --chip-hover: rgba(255, 255, 255, 0.1);
-  --raised: #1f222a;
-  --milah-word-new: #8fa8ff;
-  --milah-word-learning: #e2a23a;
+  --bg: #181918;
+  --bg-elev: #222321;
+  --bg-sunk: #111211;
+  --side: #141514;
+  --side-vibrant: rgba(24, 25, 24, 0.8);
+  --panel: #222321;
+  --border: rgba(244, 244, 238, 0.1);
+  --border-strong: rgba(244, 244, 238, 0.18);
+  --text: #f2f2ec;
+  --muted: #b1b3ab;
+  --faint: #8f928a; /* 5.58:1 on #181918, 5.00:1 on #222321 */
+  --accent: #78b4ff;
+  --accent-hover: #9bc8ff;
+  --accent-soft: rgba(120, 180, 255, 0.16);
+  --on-accent: #0a0f1a;
+  --chip: rgba(244, 244, 238, 0.06);
+  --chip-hover: rgba(244, 244, 238, 0.105);
+  --raised: #272825;
+
+  --milah-word-new: #a5b9e0;
+  --milah-word-learning: #dfc099;
   --milah-word-translation: #b9a7ff;
-  --milah-word-known: #63b67a;
+  --milah-word-known: #6bc484;
   --ok: var(--milah-word-known);
   --danger: #f87171;
 
-  --glass-bg: rgba(28, 30, 36, 0.78);
-  --glass-bg-strong: rgba(28, 30, 36, 0.9);
+  --glass-bg: rgba(34, 35, 33, 0.82);
+  --glass-bg-strong: rgba(38, 39, 36, 0.92);
   --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.25);
+  --glass-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
 
   --w-new: color-mix(in srgb, var(--milah-word-new) 15%, transparent);
   --w-new-line: var(--milah-word-new);
@@ -124,14 +191,114 @@
   color-scheme: dark;
 }
 
-/* macOS Reduce Transparency accessibility fallback (driven via Rust NSWorkspace bridge) */
-[data-reduce-transparency="1"] .ogui-glass,
-[data-reduce-transparency="1"] .milah-glass,
-[data-reduce-transparency="1"] .immersive-dock,
-[data-reduce-transparency="1"] .immersive-capsule,
-[data-reduce-transparency="1"] .wp-float,
-[data-reduce-transparency="1"] .chat-float {
+/* ---------- Shared Liquid Glass Layer Utilities (1 blur layer max) ---------- */
+.glass-bar {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur-sm);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
+}
+
+.glass-popover {
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
+}
+
+.glass-sheet {
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+}
+
+/* ---------- Centralized Reduce Transparency (macOS Rust bridge + CSS media) ---------- */
+[data-reduce-transparency="1"] {
+  --glass-bg: var(--bg-elev);
+  --glass-bg-strong: var(--bg-elev);
+  --glass-blur-sm: none;
+  --glass-blur-md: none;
+  --glass-blur-lg: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: var(--bg-elev);
+    --glass-bg-strong: var(--bg-elev);
+    --glass-blur-sm: none;
+    --glass-blur-md: none;
+    --glass-blur-lg: none;
+  }
+}
+
+[data-reduce-transparency="1"] :is(
+  .ogui-glass,
+  .milah-glass,
+  .milah-glass-pill,
+  .glass-bar,
+  .glass-popover,
+  .glass-sheet,
+  .immersive-dock,
+  .immersive-capsule,
+  .wp-float,
+  .wp-float-tip,
+  .chat-float,
+  .chat-composer,
+  .reader-chat .composer,
+  .look-pop,
+  .folio-tools,
+  .pl-strip,
+  .milah-top-page-pill,
+  .follow-pill,
+  .player,
+  .up-next,
+  .menu,
+  .sheet,
+  .toast,
+  .tour-card,
+  .search,
+  .scroll-top,
+  .lib-selbar,
+  .import-queue-toggle,
+  .import-queue-panel,
+  .pv-bigplay,
+  .pv-controls,
+  .video-play,
+  .video-tools .icon-btn,
+  .complete,
+  .m-tabs,
+  .m-now
+) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: var(--bg-elev) !important;
+}
+
+[data-reduce-transparency="1"] :is(.scrim, .dropzone-overlay, .pv-scrim, .tour-dim) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ---------- High Contrast Accessibility (desktop parity with iOS) ---------- */
+@media (prefers-contrast: more) {
+  :root {
+    --border: var(--border-strong);
+  }
+  :is(.glass-bar, .glass-popover, .glass-sheet, .immersive-dock, .menu, .sheet, .wp-float, .chat-float, .toast) {
+    border-color: var(--border-strong);
+  }
+}
+
+/* ---------- Global Reduced Motion (preserves 120ms stationary Reader ink fades) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .er-reader .page :is(.w, .nw, .reader-inline-translation),
+  .er-reader .lantern {
+    transition-duration: 120ms !important;
+  }
 }

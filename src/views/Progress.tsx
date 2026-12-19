@@ -244,7 +244,7 @@ function PeriodCards({ st, period }: { st: Stats | null; period: Period }) {
             <strong className="period-value num">
               {c.value}
             </strong>
-            <span className="period-sub">{sub(c.m)}</span>
+            <span className="period-sub num">{sub(c.m)}</span>
           </div>
         ))}
       </div>
@@ -421,7 +421,7 @@ function LightCalendar({ st }: { st: Stats | null }) {
     <motion.section className="calendar-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16, duration: 0.5, ease: EASE }}>
       <div className="calendar-head">
         <span className="eyebrow">{t("Calendrier", "Calendar")}</span>
-        <span className="muted">{t("26 dernières semaines", "Last 26 weeks")}</span>
+        <span className="muted num">{t("26 dernières semaines", "Last 26 weeks")}</span>
       </div>
       <div className="cal" style={{ ["--weeks" as string]: Math.max(1, weeks.length) }}>
         <span />
@@ -478,7 +478,7 @@ function LightCalendar({ st }: { st: Stats | null }) {
           <strong className="num">
             <Duration secs={rec?.learn_secs ?? 0} />
           </strong>
-          <span>{rec?.learn_day ? t(`meilleure journée, le ${DAY.format(dayDate(rec.learn_day))}`, `best day, ${DAY.format(dayDate(rec.learn_day))}`) : t("meilleure journée", "best day")}</span>
+          <span className="num">{rec?.learn_day ? t(`meilleure journée, le ${DAY.format(dayDate(rec.learn_day))}`, `best day, ${DAY.format(dayDate(rec.learn_day))}`) : t("meilleure journée", "best day")}</span>
         </div>
       </div>
     </motion.section>

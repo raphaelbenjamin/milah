@@ -96,8 +96,8 @@ export function Chat() {
                     <button className={`chat-item ${on ? "on" : ""}`} aria-current={on || undefined} onClick={() => (on ? setListOpen(false) : openThread(c.id))}>
                       <span className="chat-item-icon">{pending?.chatId === c.id ? <span className="ember" /> : <Icon name={c.lesson_id ? "book" : "chat"} size={14} />}</span>
                       <span className="chat-item-text">
-                        <strong>{frenchSpaces(c.title || t("Nouvelle conversation", "New conversation"))}</strong>
-                        <small>{c.lesson_title ?? (c.preview || t("Aucun message", "No messages"))}</small>
+                        <strong dir="auto">{frenchSpaces(c.title || t("Nouvelle conversation", "New conversation"))}</strong>
+                        <small dir="auto">{c.lesson_title ?? (c.preview || t("Aucun message", "No messages"))}</small>
                       </span>
                       <span className="chat-item-when num">{when(c.updated_at)}</span>
                     </button>
@@ -137,7 +137,7 @@ export function Chat() {
                 }}
               />
             ) : (
-              <h2 onDoubleClick={() => thread && setEditing(true)} title={thread ? t("Double-cliquez pour renommer", "Double-click to rename") : undefined}>
+              <h2 dir="auto" onDoubleClick={() => thread && setEditing(true)} title={thread ? t("Double-cliquez pour renommer", "Double-click to rename") : undefined}>
                 {title}
               </h2>
             )}

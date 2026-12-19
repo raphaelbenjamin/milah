@@ -3,7 +3,7 @@
    ========================================================================== */
 
 :root {
-  --font-ui: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif;
   --font-chinese: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", var(--font-ui);
   --font-read: "Literata Variable", "Newsreader Variable", Georgia, serif;
   --font-display: "Newsreader Variable", "Literata Variable", Georgia, serif;
@@ -16,7 +16,6 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --sidebar-w: 244px;
   --panel-w: 360px;
   --titlebar-h: 52px;
 }
@@ -32,12 +31,12 @@
   --panel: #fbfbf9;
   --border: rgba(23, 24, 28, 0.09);
   --border-strong: rgba(23, 24, 28, 0.16);
-  --text: #17181c;
-  --muted: #5b5d65;
-  --faint: #8a8c94;
-  --accent: #3159ad;
-  --accent-hover: #264a97;
-  --accent-soft: rgba(49, 89, 173, 0.12);
+  --text: #1b1d1a;
+  --muted: #575b55;
+  --faint: #666a63;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: rgba(29, 78, 216, 0.1);
   --on-accent: #ffffff;
   --chip: rgba(23, 24, 28, 0.055);
   --chip-hover: rgba(23, 24, 28, 0.09);
@@ -92,13 +91,13 @@
   --panel: #182130;
   --border: rgba(255, 255, 255, 0.075);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --text: #ecebe7;
-  --muted: #a3a5ad;
-  --faint: #73757d;
-  --accent: #a9c8ff;
-  --accent-hover: #c1d7ff;
-  --accent-soft: rgba(169, 200, 255, 0.14);
-  --on-accent: #111621;
+  --text: #f2f2ec;
+  --muted: #b1b3ab;
+  --faint: #8f928a;
+  --accent: #78b4ff;
+  --accent-hover: #9bc8ff;
+  --accent-soft: rgba(120, 180, 255, 0.16);
+  --on-accent: #0a0f1a;
   --chip: rgba(255, 255, 255, 0.065);
   --chip-hover: rgba(255, 255, 255, 0.1);
   --raised: #2a2b31;
@@ -288,28 +287,23 @@ p {
 
 /* enveloppe : sa largeur se replie à 0 dans une leçon, la barre glisse et s'efface */
 .sidebar-shell {
-  width: var(--sidebar-w);
+  width: 0;
   flex-shrink: 0;
   display: flex;
-  transition: width 0.45s var(--ease-out);
 }
 .sidebar-shell.clip {
   overflow: hidden;
-}
-.app.side-hidden .sidebar-shell {
-  width: 0;
 }
 .app.side-hidden .main {
   border-left-color: transparent;
 }
 
 .sidebar {
-  width: var(--sidebar-w);
+  width: 0;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   background: var(--side);
-  transition: background-color 0.4s ease, opacity 0.35s ease, transform 0.45s var(--ease-out);
   position: relative;
 }
 .app.side-hidden .sidebar {
@@ -802,25 +796,6 @@ p {
   border-color: color-mix(in srgb, var(--danger) 35%, transparent);
 }
 
-/* bouton lumineux : un reflet traverse le bouton au survol */
-.btn.glow {
-  position: relative;
-  overflow: hidden;
-}
-.btn.glow::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  background: linear-gradient(105deg, transparent 35%, rgba(255, 220, 170, 0.55) 50%, transparent 65%);
-  transform: translateX(-120%);
-  transition: transform 0s;
-  pointer-events: none;
-}
-.btn.glow:hover::after {
-  transform: translateX(120%);
-  transition: transform 0.9s var(--ease-out);
-}
-
 .icon-btn {
   width: 34px;
   height: 34px;
@@ -1109,30 +1084,6 @@ button.chip.on {
   box-shadow: var(--shadow-s);
 }
 
-/* lumière qui suit le pointeur */
-.glow-surface {
-  position: relative;
-  isolation: isolate;
-}
-.glow-surface::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(420px circle at var(--mx, -500px) var(--my, -500px), var(--light-veil), transparent 45%);
-  opacity: 0;
-  transition: opacity 0.35s ease;
-  pointer-events: none;
-  z-index: 0;
-}
-.glow-surface:hover::before {
-  opacity: 1;
-}
-.glow-surface > * {
-  position: relative;
-  z-index: 1;
-}
-
 /* « Revenir en haut » : petite lanterne ronde au coin de la vue
    (animée par motion : le survol ne touche pas à transform) */
 .scroll-top {
@@ -1272,13 +1223,6 @@ button.chip.on {
 .toast-action:hover {
   filter: brightness(1.06);
 }
-.toast .toast-glow {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--light);
-  box-shadow: 0 0 12px 3px var(--light);
-}
 
 /* ---------- feuilles et dialogues ---------- */
 
@@ -1391,16 +1335,6 @@ button.chip.on {
 .empty p {
   color: var(--muted);
   max-width: 440px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
 }
 
 /* barre sans avancement connu : la lumière va et vient */

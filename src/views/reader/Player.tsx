@@ -1049,6 +1049,65 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
     }
   };
 
+  const onTimelineKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 15 : 5;
+    if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      e.preventDefault();
+      if (hasMedia && duration) {
+        onSeek?.();
+        seekTo(Math.max(0, time - step));
+      } else if (!hasMedia) {
+        const range = pages[pageRef.current];
+        if (!range) return;
+        const f = Math.max(0, ttsPos - step / 100);
+        let target = Math.min(range.end - 1, Math.floor(range.start + f * (range.end - range.start)));
+        while (target > range.start && !tokens[target]?.w) target--;
+        onSeek?.();
+        speakFrom(target);
+      }
+    } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (hasMedia && duration) {
+        onSeek?.();
+        seekTo(Math.min(duration, time + step));
+      } else if (!hasMedia) {
+        const range = pages[pageRef.current];
+        if (!range) return;
+        const f = Math.min(1, ttsPos + step / 100);
+        let target = Math.min(range.end - 1, Math.floor(range.start + f * (range.end - range.start)));
+        while (target > range.start && !tokens[target]?.w) target--;
+        onSeek?.();
+        speakFrom(target);
+      }
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      if (hasMedia && duration) {
+        onSeek?.();
+        seekTo(0);
+      } else if (!hasMedia) {
+        const range = pages[pageRef.current];
+        if (!range) return;
+        let target = range.start;
+        while (target < range.end - 1 && !tokens[target]?.w) target++;
+        onSeek?.();
+        speakFrom(target);
+      }
+    } else if (e.key === "End") {
+      e.preventDefault();
+      if (hasMedia && duration) {
+        onSeek?.();
+        seekTo(duration);
+      } else if (!hasMedia) {
+        const range = pages[pageRef.current];
+        if (!range) return;
+        let target = range.end - 1;
+        while (target > range.start && !tokens[target]?.w) target--;
+        onSeek?.();
+        speakFrom(target);
+      }
+    }
+  };
+
   const progress = hasMedia ? (duration ? time / duration : 0) : ttsPos;
 
   const masterEvents = {
@@ -1243,6 +1302,8 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
               <div
                 className="timeline"
                 onClick={onTimeline}
+                onKeyDown={onTimelineKeyDown}
+                tabIndex={0}
                 role="slider"
                 aria-label={t("Position", "Position")}
                 aria-valuemin={0}

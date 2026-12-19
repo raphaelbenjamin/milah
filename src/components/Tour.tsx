@@ -51,7 +51,7 @@ const STEPS: Step[] = [
   { id: "player", chapter: 2, target: '[data-tour="player"]', side: ["top"], pad: 8, radius: 18, pass: true },
   { id: "discover", chapter: 3, view: "discover", target: '[data-tour="discover"]', side: ["bottom", "top"], pad: 10, radius: 18 },
   { id: "search", chapter: 3, view: "discover", target: '[data-tour="search"]', side: ["bottom", "top"], pad: 10, radius: 22 },
-  { id: "import", chapter: 3, view: "discover", target: '[data-tour="import"]', side: ["right"], pad: 6, radius: 14 },
+  { id: "import", chapter: 3, view: "discover", target: '[data-tour="import"]', side: ["top"], pad: 6, radius: 14 },
   { id: "progress", chapter: 3, view: "progress", target: '[data-tour="streak"]', side: ["bottom", "right", "left"], pad: 8, radius: 24 },
   { id: "end", chapter: 3, scene: "end" },
 ];

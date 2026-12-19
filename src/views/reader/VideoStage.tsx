@@ -62,10 +62,8 @@ export function VideoStage({ lesson, tokens, terms, cursor, playing, onHost, onW
   const [lamp, setLamp] = useState<{ x: number; y: number; width: number; height: number; jump: boolean } | null>(null);
   const [ratio, setRatio] = useState(16 / 9);
   const host = useRef<HTMLDivElement | null>(null);
-  // la scène se replie et se déplie en douceur ; coupée seulement pendant le mouvement
-  // (et une fois fermée), pour ne pas rogner l'ombre de l'image
+  // garde le média monté ; transition d'opacité uniquement (sans animer height)
   const calm = useReducedMotion();
-  const [clip, setClip] = useState(hidden);
 
   // image présente mais illisible ici (venue d'un autre ordinateur par la sauvegarde, dans
   // un format que ce moteur ne lit pas) : on propose de la télécharger à nouveau
@@ -273,20 +271,31 @@ export function VideoStage({ lesson, tokens, terms, cursor, playing, onHost, onW
     <motion.div
       className="video-shell"
       initial={false}
-      animate={hidden ? { height: 0, opacity: 0 } : { height: "auto", opacity: 1 }}
-      transition={
-        calm
-          ? { duration: 0 }
-          : { height: { duration: 0.42, ease: [0.2, 0.8, 0.2, 1] }, opacity: hidden ? { duration: 0.2 } : { duration: 0.34, delay: 0.1 } }
-      }
-      onAnimationStart={() => setClip(true)}
-      onAnimationComplete={() => setClip(hidden)}
-      style={{ overflow: clip || hidden ? "hidden" : undefined }}
+      animate={{ opacity: hidden ? 0 : 1 }}
+      transition={calm ? { duration: 0 } : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+      style={{ display: hidden ? "none" : undefined }}
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
     >
       <div className={`video-stage ${size} ${cinema ? "cinema" : ""}`} style={{ ["--ar" as string]: ratio }}>
-        <div className="video-frame" onClick={hasVideo ? onToggle : undefined}>
+        <div
+          className="video-frame"
+          role={hasVideo ? "button" : undefined}
+          tabIndex={hasVideo ? 0 : undefined}
+          aria-label={hasVideo ? (playing ? t("Mettre en pause", "Pause") : t("Lire", "Play")) : undefined}
+          onClick={hasVideo ? onToggle : undefined}
+          onKeyDown={
+            hasVideo
+              ? (e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onToggle();
+                  }
+                }
+              : undefined
+          }
+        >
           <div className="video-host" ref={setHost} />
           {!hasVideo && (
             <div className="video-missing">
@@ -373,7 +382,20 @@ export function VideoStage({ lesson, tokens, terms, cursor, playing, onHost, onW
                       return {
                         known: blurKnown && (st === 4 || blurLiteral(text)),
                         node: (
-                          <span key={i} data-i={i} className={`sw s${st}`} onClick={() => onWord(i)}>
+                          <span
+                            key={i}
+                            data-i={i}
+                            className={`sw s${st}`}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => onWord(i)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                onWord(i);
+                              }
+                            }}
+                          >
                             {text}
                           </span>
                         ),

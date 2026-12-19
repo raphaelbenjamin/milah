@@ -639,11 +639,6 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             <WordStatus status={term?.status ?? 0} onChange={(status) => onStatus(sel.key, status, meaning, sentence)} />
           )}
 
-          {showTutor && sentenceTutorOpen && sentence.trim() && (
-            <SentenceTutorCard key={sentenceScope} lang={lang} sentence={sentence}
-              onSelectChunk={onSelectChunkText} onClose={() => onToggleSentenceTutor?.(false)} />
-          )}
-
           {sel.phrase && (
             <button type="button" className="wp-expr" onClick={() => onSelectPhrase(sel.phrase!.a, sel.phrase!.b)} title={t("Ouvrir l’expression", "Open the phrase")}>
               <span>{t("Fait partie de l’expression", "Part of the phrase")}</span>
@@ -671,10 +666,14 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             <div className="wp-chunk" aria-label={t("Traduction du groupe de mots", "Chunk translation")}>
               <strong lang={lang} dir="auto">{displayText(passageChunk.text, lang)}</strong>
               {!!passageChunk.parts?.length && <ExplanationParts parts={passageChunk.parts} lang={lang} />}
-              <span className="wp-chunk-translation" lang="en">→ {passageChunk.translation}</span>
+              <span className="wp-chunk-translation" dir="auto">→ {passageChunk.translation}</span>
             </div>
           )}
           <details className="lookup-details"><summary>{t("Dictionnaire et outils", "Dictionary and tools")}</summary><div>
+          {showTutor && sentenceTutorOpen && sentence.trim() && (
+            <SentenceTutorCard key={sentenceScope} lang={lang} sentence={sentence}
+              onSelectChunk={onSelectChunkText} onClose={() => onToggleSentenceTutor?.(false)} />
+          )}
           {onExplore && !compact && (
             <button type="button" className="word-tutor-action" onClick={() => onExplore(surface, sentence)}>
               <Icon name="chat" size={14} /> {t("Demander dans le chat", "Ask in Chat")}

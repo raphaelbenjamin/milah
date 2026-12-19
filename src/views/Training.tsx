@@ -570,7 +570,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
               title={t("Entraînement", "Training")}
               meta={
                 words
-                  ? `${activeWords.length} ${t("mots en cours", "learning words")} · ${uncheckedCount} ${t("à revoir", "to review")}`
+                  ? <span className="num">{activeWords.length} {t("mots en cours", "learning words")} · {uncheckedCount} {t("à revoir", "to review")}</span>
                   : undefined
               }
             >
@@ -869,7 +869,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
                       <div className="training-row-copy">
                         <div className="training-row-head">
                           <strong lang={lang} dir="auto">{term}</strong>
-                          {(entry?.definition || translation) && <span className="training-row-def">{entry?.definition || translation}</span>}
+                          {(entry?.definition || translation) && <span className="training-row-def" dir="auto">{entry?.definition || translation}</span>}
                         </div>
                         {(clips[0]?.text || entry?.example) && <small lang={lang} dir="auto">{clips[0]?.text || entry?.example}</small>}
                         {clips.length > 1 && <details>

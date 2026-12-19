@@ -25,8 +25,8 @@
   --m-border: rgba(20, 21, 24, 0.10);
   --m-border-strong: rgba(20, 21, 24, 0.18);
   --m-text: #1c1d20;
-  --m-muted: #595b60;
-  --m-faint: #7c7f87;
+  --m-muted: #575b55;
+  --m-faint: #666a63;
   --m-accent: #1d4ed8;
   --m-accent-soft: rgba(29, 78, 216, 0.12);
   --m-pill-bg: #111111;
@@ -39,9 +39,9 @@
 
   /* Calibrated Milah Semantic Vocabulary & Read-Along Palette (WCAG >= 4.5:1) */
   --milah-word-new: #3654a8;
-  --milah-word-learning: #9a6010;
+  --milah-word-learning: #8a550c;
   --milah-word-translation: #6b4fa8;
-  --milah-word-known: #287d48;
+  --milah-word-known: #246f40;
   --m-gloss-color: #6b4fa8;
   --m-gloss-dim: #736e82;
   --m-read-along-bright: #1c1d20;
@@ -73,9 +73,9 @@
   --m-border: rgba(60, 44, 24, 0.11);
   --m-border-strong: rgba(60, 44, 24, 0.20);
   --m-text: #191612;
-  --m-muted: #645b51;
-  --m-faint: #877c6f;
-  --m-accent: #1d4ed8;
+  --m-muted: #5a5248;
+  --m-faint: #655c51;
+  --m-accent: #1b47c2;
   --m-accent-soft: rgba(29, 78, 216, 0.12);
   --m-pill-bg: #171411;
   --m-pill-fg: #ffffff;
@@ -86,9 +86,9 @@
   --m-shadow-soft: 0 4px 16px rgba(56, 36, 14, 0.07);
 
   --milah-word-new: #33509e;
-  --milah-word-learning: #92590e;
+  --milah-word-learning: #86520c;
   --milah-word-translation: #664b9e;
-  --milah-word-known: #257242;
+  --milah-word-known: #22693c;
   --m-gloss-color: #664b9e;
   --m-gloss-dim: #6e687b;
   --m-read-along-bright: #191612;
@@ -115,8 +115,8 @@
   --m-border: rgba(255, 255, 255, 0.11);
   --m-border-strong: rgba(255, 255, 255, 0.20);
   --m-text: #f3f3f3;
-  --m-muted: #b7b9bf;
-  --m-faint: #848891;
+  --m-muted: #b1b3ab;
+  --m-faint: #8f928a;
   --m-accent: #78b4ff;
   --m-accent-soft: rgba(120, 180, 255, 0.18);
   --m-pill-bg: #ffffff;
@@ -631,8 +631,10 @@ input:focus-visible {
 
 .m-hairline-progress-fill {
   height: 100%;
+  width: 100%;
+  transform-origin: left center;
   background: color-mix(in srgb, var(--m-text) 28%, transparent);
-  transition: width 160ms linear;
+  transition: transform 160ms linear;
 }
 
 /* Floating translucent Reader Top Bar with scroll-edge effect */
@@ -790,7 +792,7 @@ input:focus-visible {
   line-height: 1.18;
 }
 
-.m-reader-article[dir="rtl"]:not([data-annotated="true"]) .m-para {
+.m-reader-article[dir="rtl"] .m-para {
   line-height: max(1.9, var(--m-lh, 1.9));
 }
 
@@ -2316,6 +2318,8 @@ input:focus-visible {
   .m-lib-header,
   .m-reader-topbar,
   .m-reader-bottombar,
+  .m-modal-sheet,
+  .m-word-sheet,
   .m-pill-btn--glass,
   .m-icon-btn--glass {
     backdrop-filter: none !important;

@@ -97,9 +97,9 @@ export function ReaderChat({
   }, [lesson.id]);
 
   return (
-    <div className="reader-chat">
+    <div className="reader-chat chat-composer-host">
       <div className="milah-inspector-head reader-chat-head">
-        <span className="milah-inspector-head__title reader-chat-title" title={thread?.chat.title || undefined}>
+        <span className="milah-inspector-head__title reader-chat-title" dir="auto" title={thread?.chat.title || undefined}>
           {thread?.chat.title || t("Nouvelle conversation", "New conversation")}
         </span>
         <div className="milah-inspector-head__actions">

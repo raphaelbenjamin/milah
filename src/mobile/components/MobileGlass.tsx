@@ -47,14 +47,47 @@ export function MobileSheet({
 
   useEffect(() => {
     if (!open) return;
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const sheet = sheetRef.current;
+    const focusables = () =>
+      sheet
+        ? [...sheet.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+          )].filter((el) => el.offsetParent !== null)
+        : [];
+    const first = focusables()[0];
+    if (first && sheet && !sheet.contains(document.activeElement)) {
+      first.focus({ preventScroll: true });
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
         onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !sheet) return;
+      const list = focusables();
+      if (!list.length) {
+        e.preventDefault();
+        return;
+      }
+      const start = list[0];
+      const end = list[list.length - 1];
+      if (e.shiftKey && (document.activeElement === start || !sheet.contains(document.activeElement))) {
+        e.preventDefault();
+        end.focus();
+      } else if (!e.shiftKey && (document.activeElement === end || !sheet.contains(document.activeElement))) {
+        e.preventDefault();
+        start.focus();
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (prevFocus && prevFocus.isConnected) {
+        prevFocus.focus({ preventScroll: true });
+      }
+    };
   }, [open, onClose]);
 
   if (!open) return null;

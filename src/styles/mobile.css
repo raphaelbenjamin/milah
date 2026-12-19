@@ -213,18 +213,7 @@
   transform: scale(0.92);
 }
 .m-import-glow {
-  position: absolute;
-  inset: -10px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--light-soft), transparent);
-  z-index: -1;
-  animation: m-breathe 4.5s ease-in-out infinite;
-}
-@keyframes m-breathe {
-  50% {
-    opacity: 0.45;
-    transform: scale(0.88);
-  }
+  display: none;
 }
 
 /* la leçon en cours, comme le mini-lecteur de Musique */
@@ -355,40 +344,18 @@
   gap: 3px;
   flex-wrap: wrap;
 }
-.m-langs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: 0 -18px;
-  padding: 2px 18px;
+.m-lang-picker {
+  display: grid;
+  gap: 6px;
 }
-.m-langs::-webkit-scrollbar {
-  display: none;
+.m-lang-picker__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
 }
-.m-lang {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 14px 0 6px;
-  border-radius: 20px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
-  font-size: 14px;
-}
-.m-lang .lang-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: 14px;
-  font-size: 10px;
-}
-.m-lang.on {
-  border-color: color-mix(in srgb, var(--light-strong) 60%, transparent);
-  background: var(--light-veil);
-  box-shadow: 0 0 0 3px var(--light-veil);
+.m-lang-select {
+  width: 100%;
+  min-height: 40px;
 }
 .m-grid {
   display: grid;

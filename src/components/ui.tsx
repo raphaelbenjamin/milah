@@ -28,7 +28,7 @@ export function Orb({ size = 22 }: { size?: number }) {
       className="milah-spinner"
       style={{ width: ring, height: ring }}
       role="status"
-      aria-label="Loading"
+      aria-label={t("Chargement", "Loading")}
     >
       <svg viewBox="0 0 24 24" width={ring} height={ring} fill="none" aria-hidden="true">
         <circle
@@ -241,19 +241,6 @@ export function Sheet({
   );
 }
 
-/** Lumière qui suit le pointeur sur une surface (.glow-surface). */
-export function useGlow<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const onMouseMove = useCallback((e: React.MouseEvent) => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
-  }, []);
-  return { ref, onMouseMove };
-}
-
 /** Place d'un menu ouvert, en coordonnées de la fenêtre. */
 interface MenuSpot {
   top: number;
@@ -430,9 +417,15 @@ export function Menu({
 
 /** Nombre qui monte doucement vers sa valeur. */
 export function CountUp({ value, duration = 900 }: { value: number; duration?: number }) {
+  const reduceMotion = useReducedMotion();
   const [shown, setShown] = useState(value);
   const from = useRef(value);
   useEffect(() => {
+    if (reduceMotion) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
     const start = performance.now();
     const a = from.current;
     let raf = 0;
@@ -445,7 +438,7 @@ export function CountUp({ value, duration = 900 }: { value: number; duration?: n
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [value, duration]);
+  }, [value, duration, reduceMotion]);
   return <>{formatNumber(shown)}</>;
 }
 
@@ -481,7 +474,7 @@ export function ScrollTop({ target, after = 480 }: { target: RefObject<HTMLEleme
       {shown && (
         <motion.button
           className="scroll-top"
-          onClick={() => target.current?.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" })}
+          onClick={() => target.current?.scrollTo({ top: 0, behavior: still ? "instant" : "smooth" })}
           aria-label={t("Revenir en haut", "Back to top")}
           title={t("Revenir en haut", "Back to top")}
           initial={{ opacity: 0, y: 14, scale: 0.86 }}

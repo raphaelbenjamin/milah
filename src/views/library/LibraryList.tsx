@@ -190,9 +190,9 @@ function Row({
         )}
       </span>
       <span className="c-name" role="cell">
-        <span className="lib-thumb">{e.b ? <BookCover lesson={e.b.ls[0]} title={e.b.p.name} bare /> : <Cover lesson={e.l} bare />}</span>
+        <span className="lib-thumb">{e.b ? <BookCover lesson={e.b.ls[0]} title={e.b.p.name} bare editorial /> : <Cover lesson={e.l} bare editorial />}</span>
         <span className="lib-name">
-          <strong>{title}</strong>
+          <strong dir="auto">{title}</strong>
           {e.b ? (
             <span>
               {count(e.b.ls.length, "chapitre", "chapitres", "chapter", "chapters")}
@@ -257,7 +257,7 @@ function Chapter({ b, l, index, odd, hit }: { b: BookView; l: LessonSummary; ind
       <span className="c-name" role="cell">
         <span className="lib-index num">{here ? <Orb size={9} /> : index + 1}</span>
         <span className="lib-name">
-          <strong>{l.title}</strong>
+          <strong dir="auto">{l.title}</strong>
           <ChapterListSub here={here} lessonId={l.id} />
         </span>
       </span>

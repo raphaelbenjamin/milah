@@ -365,8 +365,9 @@
   margin-top: 0;
 }
 .md blockquote {
-  padding: 2px 0 2px 14px;
-  border-left: 3px solid var(--light);
+  padding: 6px 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg-sunk);
   color: var(--muted);
 }
 .md-table {
@@ -505,8 +506,9 @@ button.thought-head:hover {
   margin-top: 6px;
   max-height: 340px;
   overflow: auto;
-  padding: 4px 0 4px 14px;
-  border-left: 2px solid var(--light-soft);
+  padding: 8px 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg-sunk);
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--muted);

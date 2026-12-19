@@ -451,36 +451,38 @@ function MobileCloudSyncCard() {
         />
       </div>
 
-      <div className="set-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 12, opacity: 0.7 }}>{t("Adresse Worker", "Worker URL")}</span>
+      <div className="set-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+          <div className="field">
+            <label htmlFor="cloud-sync-url">{t("Adresse Worker", "Worker URL")}</label>
             <input
+              id="cloud-sync-url"
               type="url"
-              className="inp"
+              className="input"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://milah-mobile.yourname.workers.dev"
             />
-          </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 12, opacity: 0.7 }}>
+          </div>
+          <div className="field">
+            <label htmlFor="cloud-sync-token">
               {st?.has_token
                 ? t("Jeton privé (enregistré — laisser vide pour garder)", "Private token (saved — leave blank to keep)")
                 : t("Jeton privé (MILAH_SYNC_TOKEN)", "Private token (MILAH_SYNC_TOKEN)")}
-            </span>
+            </label>
             <input
+              id="cloud-sync-token"
               type="password"
-              className="inp"
+              className="input"
               value={token}
               onChange={(e) => setToken(e.target.value)}
               placeholder={st?.has_token ? "••••••••••••••••" : "Paste MILAH_SYNC_TOKEN"}
             />
-          </label>
+          </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12.5, opacity: 0.75 }}>
+          <span className={`muted ${st?.enabled && !st?.last_error ? "num" : ""}`}>
             {st?.last_error
               ? st.last_error
               : st?.enabled

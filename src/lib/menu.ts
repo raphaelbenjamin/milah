@@ -386,9 +386,9 @@ function viewMenu(s: Snap): SubmenuOptions {
     ),
     sep,
     act(
-      sidebar === "0" ? t("Afficher la barre latérale", "Show Sidebar") : t("Masquer la barre latérale", "Hide Sidebar"),
+      sidebar === "0" ? t("Afficher le panneau d'inspection", "Show Inspector panel") : t("Masquer le panneau d'inspection", "Hide Inspector panel"),
       toggleSidebar,
-      // hors leçon, la barre latérale est toujours là
+      // hors leçon, le panneau d'inspection n'est pas affiché
       { key: "Ctrl+CmdOrCtrl+S", on: on && s.view === "reader" },
     ),
     // à droite du texte, ou flottant au-dessus du mot touché (lecture en grand sur un petit écran)

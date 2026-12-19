@@ -1,9 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowDownToLine, Clock, Languages, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button, Popover } from "open-glass-ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useBackup } from "../lib/backup";
 import { formatNumber, t } from "../lib/i18n";
 import { stageText, useImports } from "../lib/imports";
+import { stageText as lingqStageText, useLingq } from "../lib/lingq";
+import { useApp } from "../lib/store";
 import {
   chapterPreloadKindLabel,
   chapterPreloadVisible,
@@ -16,10 +19,12 @@ import { Icon } from "./Icon";
 export interface UnifiedQueueItem {
   id: string;
   title: string;
-  category: "import" | "translations" | "timeline";
+  category: "import" | "translations" | "timeline" | "lingq" | "backup";
   status: "running" | "waiting" | "error";
   subtitle: string;
   progress: number | null;
+  actionLabel?: string;
+  onOpen?: () => void;
   onRetry?: () => void;
   onDismiss?: () => void;
 }
@@ -29,6 +34,15 @@ export function useUnifiedQueue() {
   const retryImport = useImports((s) => s.retry);
   const dismissImport = useImports((s) => s.dismiss);
   const preloadMap = useChapterPreparation((s) => s.jobs);
+  const lingqPhase = useLingq((s) => s.phase);
+  const lingqStage = useLingq((s) => s.stage);
+  const lingqDone = useLingq((s) => s.done);
+  const lingqTotal = useLingq((s) => s.total);
+  const backupStatus = useBackup((s) => s.status);
+  const backupSaving = useBackup((s) => s.saving);
+  const openSettings = useApp((s) => s.openSettings);
+  const inLingqSettings = useApp((s) => s.view === "settings" && s.settingsTab === "lingq");
+  const inBackupSettings = useApp((s) => s.view === "settings" && s.settingsTab === "backup");
 
   const items = useMemo<UnifiedQueueItem[]>(() => {
     const list: UnifiedQueueItem[] = [];
@@ -83,8 +97,50 @@ export function useUnifiedQueue() {
       });
     }
 
+    if (lingqPhase === "importing" && !inLingqSettings) {
+      const pct = lingqTotal > 0 ? Math.min(100, Math.round((lingqDone / lingqTotal) * 100)) : null;
+      const countText = lingqTotal > 0 ? ` · ${formatNumber(lingqDone)} / ${formatNumber(lingqTotal)}` : "";
+      list.push({
+        id: "lingq:sync",
+        title: t("Import LingQ", "LingQ import"),
+        category: "lingq",
+        status: "running",
+        subtitle: `${lingqStageText(lingqStage)}${countText}`,
+        progress: pct,
+        actionLabel: t("Ouvrir LingQ", "Open LingQ"),
+        onOpen: () => openSettings("lingq"),
+      });
+    }
+
+    if (backupStatus?.enabled && backupStatus.error && !backupSaving && !backupStatus.running && !inBackupSettings) {
+      list.push({
+        id: "backup:error",
+        title: t("Sauvegarde interrompue", "Backup interrupted"),
+        category: "backup",
+        status: "error",
+        subtitle: backupStatus.error,
+        progress: null,
+        actionLabel: t("Ouvrir la sauvegarde", "Open backup"),
+        onOpen: () => openSettings("backup"),
+      });
+    }
+
     return list;
-  }, [importJobs, preloadMap, retryImport, dismissImport]);
+  }, [
+    importJobs,
+    preloadMap,
+    retryImport,
+    dismissImport,
+    lingqPhase,
+    lingqStage,
+    lingqDone,
+    lingqTotal,
+    inLingqSettings,
+    backupStatus,
+    backupSaving,
+    inBackupSettings,
+    openSettings,
+  ]);
 
   const hasErrors = items.some((item) => item.status === "error");
   const hasRunning = items.some((item) => item.status === "running");
@@ -93,12 +149,14 @@ export function useUnifiedQueue() {
 }
 
 function CategoryGlyph({ category }: { category: UnifiedQueueItem["category"] }) {
-  if (category === "translations") return <Languages size={13} strokeWidth={1.65} aria-hidden="true" />;
-  if (category === "timeline") return <Clock size={13} strokeWidth={1.65} aria-hidden="true" />;
-  return <ArrowDownToLine size={13} strokeWidth={1.65} aria-hidden="true" />;
+  if (category === "translations") return <Icon name="languages" size={13} stroke={1.5} />;
+  if (category === "timeline") return <Icon name="clock" size={13} stroke={1.5} />;
+  if (category === "lingq") return <Icon name="refresh" size={13} stroke={1.5} />;
+  if (category === "backup") return <Icon name="cloud" size={13} stroke={1.5} />;
+  return <Icon name="download" size={13} stroke={1.5} />;
 }
 
-function QueueList({ items }: { items: UnifiedQueueItem[] }) {
+function QueueList({ items, onClose }: { items: UnifiedQueueItem[]; onClose?: () => void }) {
   return (
     <ul className="dock-queue-list">
       {items.map((item) => (
@@ -117,14 +175,26 @@ function QueueList({ items }: { items: UnifiedQueueItem[] }) {
               <i style={{ width: `${item.progress ?? 30}%` }} />
             </div>
           )}
-          {item.status === "error" && (item.onRetry || item.onDismiss) && (
+          {(item.onOpen || (item.status === "error" && (item.onRetry || item.onDismiss))) && (
             <div className="import-queue-actions">
-              {item.onRetry && (
+              {item.onOpen && item.actionLabel && (
+                <button
+                  type="button"
+                  className="btn sm soft"
+                  onClick={() => {
+                    onClose?.();
+                    item.onOpen?.();
+                  }}
+                >
+                  {item.actionLabel}
+                </button>
+              )}
+              {item.status === "error" && item.onRetry && (
                 <button type="button" className="btn sm soft" onClick={item.onRetry}>
                   {t("Réessayer", "Retry")}
                 </button>
               )}
-              {item.onDismiss && (
+              {item.status === "error" && item.onDismiss && (
                 <button type="button" className="btn sm ghost" onClick={item.onDismiss}>
                   {t("Retirer", "Dismiss")}
                 </button>
@@ -175,9 +245,11 @@ export function DockQueueControl() {
                 title={label}
                 leadingIcon={
                   hasRunning ? (
-                    <Loader2 size={13} strokeWidth={1.8} className="immersive-dock-queue-spin" />
+                    <Loader2 size={13} strokeWidth={1.5} className="immersive-dock-queue-spin" aria-hidden="true" />
+                  ) : hasErrors ? (
+                    <Icon name="cloud" size={13} stroke={1.5} />
                   ) : (
-                    <ArrowDownToLine size={13} strokeWidth={1.75} />
+                    <Icon name="download" size={13} stroke={1.5} />
                   )
                 }
               >
@@ -190,7 +262,7 @@ export function DockQueueControl() {
                 <strong>{label}</strong>
                 <span className="dock-queue-panel__count num">{formatNumber(items.length)}</span>
               </header>
-              <QueueList items={items} />
+              <QueueList items={items} onClose={() => setOpen(false)} />
             </section>
           </Popover>
         </motion.div>
@@ -250,7 +322,7 @@ export function ImportQueueCard() {
       {open && (
         <section id={panelId} className="import-queue-panel" aria-label={label}>
           <header><strong>{label}</strong></header>
-          <QueueList items={items} />
+          <QueueList items={items} onClose={() => setOpen(false)} />
         </section>
       )}
     </div>

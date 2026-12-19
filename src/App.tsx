@@ -1,9 +1,9 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { GlassSystemProvider } from "open-glass-ui";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Icon } from "./components/Icon";
 import { ImmersiveDock } from "./components/ImmersiveDock";
-import { News, useNewsOnUpdate } from "./components/News";
+import { useNewsOnUpdate } from "./components/News";
 import { MobileNav, useCompact } from "./components/MobileNav";
 import { WindowControls } from "./components/WindowControls";
 import { Orb, Toasts } from "./components/ui";
@@ -20,6 +20,7 @@ import { Library } from "./views/Library";
 
 // Keep the initial Library independent of lesson tools and secondary routes.
 const Guide = lazy(() => import("./components/Guide").then((m) => ({ default: m.Guide })));
+const News = lazy(() => import("./components/News").then((m) => ({ default: m.News })));
 const Preview = lazy(() => import("./components/Preview").then((m) => ({ default: m.Preview })));
 const Reader = lazy(() => import("./views/reader/Reader").then((m) => ({ default: m.Reader })));
 const ImportSheet = lazy(() => import("./views/ImportSheet").then((m) => ({ default: m.ImportSheet })));
@@ -47,12 +48,14 @@ function Overlays() {
   const guide = useApp((s) => s.guide !== null);
   const tour = useApp((s) => s.tour !== null);
   const shortcuts = useMenu((s) => s.shortcuts);
+  const news = useApp((s) => !!s.news);
   return <>
     <Deferred active={importing}><ImportSheet /></Deferred>
     <Deferred active={preview}><Preview /></Deferred>
     <Deferred active={guide}><Guide /></Deferred>
     <Deferred active={tour}><Tour /></Deferred>
     <Deferred active={shortcuts}><Shortcuts /></Deferred>
+    <Deferred active={news}><News /></Deferred>
   </>;
 }
 
@@ -237,7 +240,6 @@ export function App() {
         {compact && <MobileNav />}
         {compact && <ImportQueueCard />}
         <Overlays />
-        <News />
         <Toasts />
         <WindowControls />
         <AnimatePresence>
@@ -256,16 +258,18 @@ export function App() {
   }
 
   return (
-    <GlassSystemProvider
-      renderer="css"
-      motion={reduceTransparency ? "off" : "system"}
-      toasts={false}
-      theme={{
-        appearance,
-        theme: { preset: "cobalt", contrast: "standard", glass: "clear" },
-      }}
-    >
-      {body}
-    </GlassSystemProvider>
+    <MotionConfig reducedMotion="user">
+      <GlassSystemProvider
+        renderer="css"
+        motion={reduceTransparency ? "off" : "system"}
+        toasts={false}
+        theme={{
+          appearance,
+          theme: { preset: "cobalt", contrast: "standard", glass: "clear" },
+        }}
+      >
+        {body}
+      </GlassSystemProvider>
+    </MotionConfig>
   );
 }

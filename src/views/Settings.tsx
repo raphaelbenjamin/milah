@@ -58,7 +58,7 @@ const settingsTabs = (): Tab[] => [
     id: "general",
     icon: "settings",
     label: "General",
-    keys: "theme appearance light dark system library view cards large small list sort",
+    keys: "theme appearance auto light paper dark system clair papier sombre library view cards large small list sort",
   },
   {
     id: "langs",
@@ -71,7 +71,7 @@ const settingsTabs = (): Tab[] => [
     icon: "book",
     label: t("Apprentissage", "Learning"),
     keys:
-      "lecture page pages defilement mise en page police taille texte couleur papier sepia crepuscule nuit encre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color paper sepia dusk night ink line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa apprentissage learning sauvegarder clips training progress pronunciation chinese mandarin pinyin hanzi",
+      "lecture page pages defilement mise en page police taille texte couleur auto clair papier sombre interligne largeur lignes marquage teinte soulignement terminer connus traduire phrase prononcer automatique panneau mot flottant droite immersion petit ecran tourner pages audio voix suivre lanterne reading layout scroll font size color auto light paper dark line spacing width highlighting tint underline finish known translate sentence pronounce panel word floating docked immersion small screen turn pages playback audio voice follow lantern aa apprentissage learning sauvegarder clips training progress pronunciation chinese mandarin pinyin hanzi",
   },
   {
     id: "voice",
@@ -579,7 +579,7 @@ function VoicePane() {
           <div className="set-row">
             <div className="grow">
               <strong>{t(`Voix du système pour ${theLang(lang)}`, `System voice for ${theLang(lang)}`)}</strong>
-              <span>
+              <span className="num">
                 {voices.length
                   ? t(`${voices.length} voix disponible${voices.length > 1 ? "s" : ""}`, `${voices.length} voice${voices.length > 1 ? "s" : ""} available`)
                   : t("Aucune voix installée pour cette langue", "No voice installed for this language")}

@@ -102,7 +102,7 @@ function Welcome({ lang, lesson, compact }: { lang: LangCode; lesson: LessonRef 
           ? t("À propos de cette leçon", "Ask about this lesson")
           : t("Suggestions", "Suggested prompts")}
       </h2>
-      {lesson && <p className="chat-welcome-sub">{lesson.title}</p>}
+      {lesson && <p className="chat-welcome-sub" dir="auto">{lesson.title}</p>}
       <div className="chat-suggest">
         {items.map((q) => (
           <button key={q.text} className={q.draft ? "draft" : undefined} disabled={busy} onClick={() => use(q)}>
@@ -493,12 +493,12 @@ function Composer({ compact, lang, lesson, lessonNow }: { compact: boolean; lang
           </motion.div>
         )}
       </AnimatePresence>
-      <div className={`composer ${busy ? "busy" : ""}`}>
+      <div className={`composer chat-composer ${busy ? "busy" : ""}`}>
         <div className="composer-context">
           {lesson ? (
             <span className="lesson-chip" title={lesson.title}>
               <Icon name="book" size={13} />
-              <span>{lesson.title}</span>
+              <span dir="auto">{lesson.title}</span>
               <button onClick={() => void attach(null)} aria-label={t("Retirer la leçon", "Remove the lesson")} title={t("Retirer la leçon", "Remove the lesson")}>
                 <Icon name="close" size={11} stroke={2} />
               </button>
@@ -721,8 +721,8 @@ function LessonPicker({ lang, now, onPick }: { lang: LangCode; now: LessonRef | 
           <button key={l.id} role="menuitem" onClick={() => onPick({ id: l.id, title: l.title })}>
             <Icon name={l.id === now?.id ? "book" : "text"} size={14} />
             <span>
-              <strong>{l.title}</strong>
-              <small>{l.id === now?.id ? t("Lecture en cours", "Now reading") : l.collection || count(l.word_count, "mot", "mots", "word", "words")}</small>
+              <strong dir="auto">{l.title}</strong>
+              <small className="num">{l.id === now?.id ? t("Lecture en cours", "Now reading") : l.collection || count(l.word_count, "mot", "mots", "word", "words")}</small>
             </span>
           </button>
         ))

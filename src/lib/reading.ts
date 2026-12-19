@@ -169,12 +169,14 @@ export function readerSentenceSize(size: number): number {
  */
 export function annotatedLineHeightPx(
   preferred: number,
-  { lang, size, pinyinOnly }: { lang: string; size: number; pinyinOnly: boolean },
+  { lang, size, pinyinOnly, dualPinyinGloss = false }: { lang: string; size: number; pinyinOnly: boolean; dualPinyinGloss?: boolean },
 ): number {
   const gloss = readerGlossSize(size);
-  const toneExtra = pinyinOnly ? 3 : lang === "he" ? 2 : 0;
+  const toneExtra = pinyinOnly ? 3 : lang === "he" ? 4 : 0;
+  // Mandarin with BOTH top pinyin AND under-word glosses needs extra room so glosses never touch next line's pinyin
+  const dualZhExtra = lang === "zh" && dualPinyinGloss ? 14 : 0;
   // Primary word box (1.18 * size) + word-to-gloss gap (2.5px) + gloss box (1.16 * gloss) + inter-line air (4.5px)
-  const compactPx = Math.round(size * 1.18 + 2.5 + gloss * 1.16 + 4.5 + toneExtra);
+  const compactPx = Math.round(size * 1.18 + 2.5 + gloss * 1.16 + 4.5 + toneExtra + dualZhExtra);
   if (preferred <= 1.65) return compactPx;
   if (preferred <= 2.0) return compactPx + 6;
   return compactPx + 12;

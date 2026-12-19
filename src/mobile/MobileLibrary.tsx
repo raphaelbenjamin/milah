@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -7,6 +8,7 @@ import {
   Cloud,
   CloudOff,
   Download,
+  Play,
   RefreshCw,
   Search,
   Settings2,
@@ -49,6 +51,64 @@ export interface BookGroup {
 type ShelfEntry =
   | { kind: "book"; key: string; book: BookGroup; sortAt: number }
   | { kind: "lesson"; key: string; lesson: MobileLessonRecord; cover: string | null; sortAt: number };
+
+function MobileCoverPlaceholder({ kind }: { kind: string }) {
+  const k = (kind || "text").toLowerCase();
+  const boxStyle: React.CSSProperties = {
+    width: "100%",
+    height: "100%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "var(--m-muted)",
+  };
+  if (k === "audio" || k === "podcast" || k === "song") {
+    const bars = [14, 24, 38, 28, 48, 34, 54, 40, 26, 36, 18];
+    return (
+      <div className="m-cover-placeholder m-cover-placeholder--audio" style={boxStyle} aria-hidden="true">
+        <svg viewBox="0 0 110 64" width="64%" fill="none">
+          {bars.map((h, i) => (
+            <rect
+              key={i}
+              x={4 + i * 10}
+              y={(64 - h) / 2}
+              width="4.5"
+              height={h}
+              rx="2.25"
+              fill="currentColor"
+              opacity={i % 2 === 0 ? 0.45 : 0.72}
+            />
+          ))}
+        </svg>
+      </div>
+    );
+  }
+  if (k === "video") {
+    return (
+      <div className="m-cover-placeholder m-cover-placeholder--video" style={boxStyle} aria-hidden="true">
+        <Play size={22} strokeWidth={1.5} />
+      </div>
+    );
+  }
+  if (k === "book" || k === "epub" || k === "pdf") {
+    return (
+      <div className="m-cover-placeholder m-cover-placeholder--book" style={boxStyle} aria-hidden="true">
+        <BookOpen size={24} strokeWidth={1.5} />
+      </div>
+    );
+  }
+  return (
+    <div className="m-cover-placeholder m-cover-placeholder--text" style={boxStyle} aria-hidden="true">
+      <svg viewBox="0 0 84 64" width="54%" fill="none">
+        <rect x="0" y="6" width="52" height="4" rx="2" fill="currentColor" opacity="0.58" />
+        <rect x="0" y="18" width="84" height="3" rx="1.5" fill="currentColor" opacity="0.28" />
+        <rect x="0" y="28" width="76" height="3" rx="1.5" fill="currentColor" opacity="0.28" />
+        <rect x="0" y="38" width="80" height="3" rx="1.5" fill="currentColor" opacity="0.28" />
+        <rect x="0" y="48" width="46" height="3" rx="1.5" fill="currentColor" opacity="0.2" />
+      </svg>
+    </div>
+  );
+}
 
 const naturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
@@ -312,14 +372,12 @@ export function MobileLibrary({
               {openBook.cover ? (
                 <img className="m-cover-img" src={openBook.cover} alt="" />
               ) : (
-                <div className="m-cover-fallback">
-                  <span className="m-cover-lang">{LANG_NAMES[openBook.lang] || openBook.lang}</span>
-                </div>
+                <MobileCoverPlaceholder kind="book" />
               )}
             </div>
             <div className="m-book-hero-meta">
               <div className="m-book-hero-lang">{LANG_NAMES[openBook.lang] || openBook.lang}</div>
-              <h1 className="m-book-hero-title">{openBook.title}</h1>
+              <h1 className="m-book-hero-title" dir="auto">{openBook.title}</h1>
               <div className="m-book-hero-stats">
                 <span>{openBook.chapters.length} chapters</span>
                 <span>·</span>
@@ -375,7 +433,7 @@ export function MobileLibrary({
                 >
                   <span className="m-chapter-num">{idx + 1}</span>
                   <div className="m-chapter-info">
-                    <div className="m-chapter-title">{ch.title}</div>
+                    <div className="m-chapter-title" dir="auto">{ch.title}</div>
                     <div className="m-chapter-sub">
                       <span>{ch.word_count.toLocaleString()} words</span>
                       {isResume && (
@@ -505,16 +563,12 @@ export function MobileLibrary({
                   alt=""
                 />
               ) : (
-              <div className="m-cover-fallback">
-                <span className="m-cover-lang">
-                  {continueLesson.lang.toUpperCase()}
-                </span>
-              </div>
+                <MobileCoverPlaceholder kind={continueLesson.kind} />
               )}
             </div>
             <div className="m-continue-body">
               <div className="m-continue-kicker">Continue reading</div>
-              <div className="m-continue-title">{continueLesson.title}</div>
+              <div className="m-continue-title" dir="auto">{continueLesson.title}</div>
               <div className="m-continue-sub">
                 {continueLesson.collection || LANG_NAMES[continueLesson.lang] || continueLesson.lang}
                 {(continueLesson.preloaded_count || 0) >= 5 ? " · Preloaded" : ""}
@@ -569,17 +623,21 @@ export function MobileLibrary({
                       {book.cover ? (
                         <img className="m-cover-img" src={book.cover} alt="" loading="lazy" decoding="async" />
                       ) : (
-                        <div className="m-cover-fallback">
-                          <span className="m-cover-lang">{LANG_NAMES[book.lang] || book.lang}</span>
-                          <span className="m-cover-fallback-title">{book.title}</span>
-                        </div>
+                        <MobileCoverPlaceholder kind="book" />
                       )}
                     </div>
                     <div className="m-book-meta">
-                      <div className="m-book-title">{book.title}</div>
+                      <div className="m-book-title" dir="auto">{book.title}</div>
                       <div className="m-book-sub">
                         {book.chapters.length} chapters
-                        {book.preloadedCount > 0 ? ` · ✦ ${book.preloadedCount}` : ""}
+                        {book.preloadedCount > 0 ? (
+                          <>
+                            {" · "}
+                            <Sparkles size={11} strokeWidth={1.5} aria-hidden="true" />
+                            {" "}
+                            {book.preloadedCount}
+                          </>
+                        ) : null}
                       </div>
                       <div className="m-book-foot">
                         <div className="m-progress-track">
@@ -606,17 +664,20 @@ export function MobileLibrary({
                     {cover ? (
                       <img className="m-cover-img" src={cover} alt="" loading="lazy" decoding="async" />
                     ) : (
-                      <div className="m-cover-fallback">
-                        <span className="m-cover-lang">{LANG_NAMES[lesson.lang] || lesson.lang}</span>
-                        <span className="m-cover-fallback-title">{lesson.collection || lesson.title}</span>
-                      </div>
+                      <MobileCoverPlaceholder kind={lesson.kind} />
                     )}
                   </div>
                   <div className="m-book-meta">
-                    <div className="m-book-title">{lesson.title}</div>
+                    <div className="m-book-title" dir="auto">{lesson.title}</div>
                     <div className="m-book-sub">
                       {lesson.collection || LANG_NAMES[lesson.lang] || lesson.lang}
-                      {isPreloaded ? " · ✦ Preloaded" : ""}
+                      {isPreloaded ? (
+                        <>
+                          {" · "}
+                          <Sparkles size={11} strokeWidth={1.5} aria-hidden="true" />
+                          {" Preloaded"}
+                        </>
+                      ) : null}
                     </div>
                     <div className="m-book-foot">
                       <div className="m-progress-track">

@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { t } from "../../lib/i18n";
 
 const CARD_W = 316;
@@ -33,6 +33,22 @@ interface Props {
 export function WordFloat({ col, page, scroller, a, b, layout, passive, children }: Props) {
   const [place, setPlace] = useState<Place | null>(null);
   const [seen, setSeen] = useState(false);
+  const prevFocus = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (passive) return;
+    prevFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const node = dialogRef.current;
+    return () => {
+      const target = prevFocus.current;
+      prevFocus.current = null;
+      const active = document.activeElement;
+      if (target && target.isConnected && (!active || active === document.body || !node || node.contains(active))) {
+        target.focus({ preventScroll: true });
+      }
+    };
+  }, [passive]);
 
   useLayoutEffect(() => {
     const box = col.current;
@@ -147,6 +163,7 @@ export function WordFloat({ col, page, scroller, a, b, layout, passive, children
       style={place ? { left: place.left, top: place.top, width: place.width } : undefined}
     >
       <motion.div
+        ref={dialogRef}
         className={`wp-float milah-margin-card side-${place?.side ?? "right"}`}
         data-tour="panel"
         role={passive ? undefined : "dialog"}

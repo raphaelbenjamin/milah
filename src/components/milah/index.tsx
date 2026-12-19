@@ -1,12 +1,9 @@
-import { Check, ChevronDown, Settings, TrendingUp, X } from "lucide-react";
 import {
-  useState,
   type ButtonHTMLAttributes,
   type ComponentPropsWithRef,
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "../Icon";
-import { Menu } from "../ui";
 import { t } from "../../lib/i18n";
 import { formatNumber, useApp } from "../../lib/store";
 
@@ -65,7 +62,7 @@ export function MilahDragBar({
               title={t("Progrès", "Progress")}
               onClick={() => go("progress")}
             >
-              <TrendingUp size={15} strokeWidth={1.6} />
+              <Icon name="chart" size={15} stroke={1.5} />
               {streak && streak.current > 0 ? (
                 <span className="milah-top-util-badge num">{formatNumber(streak.current)}</span>
               ) : null}
@@ -78,7 +75,7 @@ export function MilahDragBar({
               title={t("Réglages", "Settings")}
               onClick={() => go("settings")}
             >
-              <Settings size={15} strokeWidth={1.6} />
+              <Icon name="settings" size={15} stroke={1.5} />
             </button>
           </div>
         ) : null}
@@ -212,82 +209,10 @@ export function MilahSearchField({
           aria-label={t("Effacer la recherche", "Clear search")}
           onClick={() => onChange("")}
         >
-          <X size={11} strokeWidth={2} />
+          <Icon name="close" size={11} stroke={1.5} />
         </button>
       ) : null}
     </label>
-  );
-}
-
-/* ---------- Custom macOS Frosted Dropdown Select ---------- */
-
-export interface MilahSelectOption<T extends string> {
-  value: T;
-  label: string;
-  icon?: IconName;
-}
-
-export function MilahSelect<T extends string>({
-  value,
-  options,
-  onChange,
-  label,
-  variant = "quiet",
-  align = "left",
-}: {
-  value: T;
-  options: MilahSelectOption<T>[];
-  onChange(value: T): void;
-  label: string;
-  variant?: "quiet" | "bordered";
-  align?: "left" | "right";
-}) {
-  const [open, setOpen] = useState(false);
-  const current = options.find((o) => o.value === value) ?? options[0];
-
-  return (
-    <Menu
-      open={open}
-      onClose={() => setOpen(false)}
-      align={align}
-      anchor={
-        <button
-          type="button"
-          className={`milah-select-trigger milah-select-trigger--${variant}`}
-          aria-label={label}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-        >
-          {current?.icon ? <Icon name={current.icon} size={14} /> : null}
-          <span>{current?.label}</span>
-          <ChevronDown size={13} strokeWidth={1.75} className="milah-select-chevron" />
-        </button>
-      }
-    >
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="menuitemradio"
-            aria-checked={selected}
-            className="milah-menu-item"
-            onClick={() => {
-              onChange(option.value);
-              setOpen(false);
-            }}
-          >
-            <span className="milah-menu-item__label">
-              {option.icon ? <Icon name={option.icon} size={14} /> : null}
-              <span>{option.label}</span>
-            </span>
-            {selected ? <Check size={13} strokeWidth={2} className="milah-menu-item__check" /> : null}
-          </button>
-        );
-      })}
-    </Menu>
   );
 }
 
@@ -431,6 +356,87 @@ export function MilahEmptyState({
       <h2 className="milah-empty__title">{title}</h2>
       {description ? <p className="milah-empty__desc">{description}</p> : null}
       {actions ? <div className="milah-empty__actions">{actions}</div> : null}
+    </div>
+  );
+}
+
+/* ---------- Opaque Grouped Settings Primitives ---------- */
+
+export function GroupedSection({
+  title,
+  description,
+  className = "",
+  children,
+}: {
+  title?: ReactNode;
+  description?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`milah-grouped-section ${className}`.trim()}>
+      {title || description ? (
+        <header className="milah-grouped-section__head">
+          {title ? <h3 className="milah-grouped-section__title">{title}</h3> : null}
+          {description ? <p className="milah-grouped-section__desc">{description}</p> : null}
+        </header>
+      ) : null}
+      <div className="milah-grouped-section__body">{children}</div>
+    </section>
+  );
+}
+
+export function SettingRow({
+  label,
+  description,
+  className = "",
+  children,
+}: {
+  label: ReactNode;
+  description?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`milah-setting-row ${className}`.trim()}>
+      <div className="milah-setting-row__meta">
+        <div className="milah-setting-row__label">{label}</div>
+        {description ? <div className="milah-setting-row__desc">{description}</div> : null}
+      </div>
+      <div className="milah-setting-row__control">{children}</div>
+    </div>
+  );
+}
+
+/* ---------- Status Notice (Info / Warn / Error) ---------- */
+
+export function StatusNotice({
+  variant = "info",
+  icon,
+  title,
+  children,
+  action,
+  className = "",
+}: {
+  variant?: "info" | "warn" | "error";
+  icon?: IconName;
+  title?: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
+  const defaultIcon: IconName = variant === "error" ? "ban" : "info";
+  return (
+    <div
+      className={`milah-status-notice milah-status-notice--${variant} ${className}`.trim()}
+      role={variant === "error" ? "alert" : "status"}
+    >
+      <Icon name={icon ?? defaultIcon} size={15} stroke={1.5} />
+      <div className="milah-status-notice__body">
+        {title ? <strong className="milah-status-notice__title">{title}</strong> : null}
+        {children ? <div className="milah-status-notice__text">{children}</div> : null}
+      </div>
+      {action ? <div className="milah-status-notice__action">{action}</div> : null}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { ChapterPreloadActions } from "../components/ChapterPreloadActions";
 import { usePreloadedLessons } from "./reader/chapterPreparation";
 import { Icon } from "../components/Icon";
 import { Menu, Orb, Segmented, Sheet } from "../components/ui";
-import { ToolButton, WindowBar } from "../presentation/WindowControls";
+import { SearchField, ToolButton, WindowBar } from "../presentation/WindowControls";
 import { api, errorText } from "../lib/api";
 import { confirmAsk } from "../lib/dialogs";
 import { count, t } from "../lib/i18n";
@@ -216,7 +216,7 @@ function PlaylistsHome({ lists, all, onCreate, onDelete }: { lists: Playlist[] |
           <header className="page-head">
             <div>
               <h1>Playlists</h1>
-              {lists && <p>{plural(lists.length, "playlist", "playlist")} {inLang(lang)}</p>}
+              {lists && <p className="num">{plural(lists.length, "playlist", "playlist")} {inLang(lang)}</p>}
             </div>
           </header>
 
@@ -516,7 +516,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
                   aria-label={t("Nom de la playlist", "Playlist name")}
                 />
               ) : (
-                <h1 className="pl-title" onDoubleClick={() => (setTitle(p.name), setEditing(true))} title={t("Double-cliquez pour renommer", "Double-click to rename")}>
+                <h1 className="pl-title" dir="auto" onDoubleClick={() => (setTitle(p.name), setEditing(true))} title={t("Double-cliquez pour renommer", "Double-click to rename")}>
                   {p.name}
                 </h1>
               )}
@@ -592,7 +592,7 @@ function PlaylistPage({ p, all, onUpdate, onDelete, onAdd }: { p: Playlist; all:
                   </button>
                 </Menu>
               </div>
-              {resume && <p className="pl-resume muted">{t(`Reprise à « ${resume.title} »`, `Resumes at “${resume.title}”`)}</p>}
+              {resume && <p className="pl-resume muted" dir="auto">{t(`Reprise à « ${resume.title} »`, `Resumes at “${resume.title}”`)}</p>}
             </div>
           </header>
 
@@ -808,7 +808,7 @@ function Row({
         )}
       </div>
       <div className="pl-row-body">
-        <strong>{l.title}</strong>
+        <strong dir="auto">{l.title}</strong>
         <span>{current ? (book ? t(`Reprise ici · ${subtitleOf(l, true)}`, `Resumes here · ${subtitleOf(l, true)}`) : t(`En cours · ${subtitleOf(l)}`, `Now playing · ${subtitleOf(l)}`)) : subtitleOf(l, book)}</span>
       </div>
       <div className="pl-row-end">
@@ -912,10 +912,13 @@ function LessonPicker({ p, all, onClose, onChange }: { p: Playlist | null; all: 
       }
     >
       <div className="pick-tools">
-        <label className="search">
-          <Icon name="search" size={16} />
-          <input autoFocus placeholder={t("Rechercher une leçon", "Search lessons")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("Rechercher une leçon", "Search lessons")} />
-        </label>
+        <SearchField
+          autoFocus
+          value={q}
+          onChange={setQ}
+          placeholder={t("Rechercher une leçon", "Search lessons")}
+          label={t("Rechercher une leçon", "Search lessons")}
+        />
         <Segmented
           id="pick-filter"
           label={t("Filtrer", "Filter")}
@@ -937,7 +940,7 @@ function LessonPicker({ p, all, onClose, onChange }: { p: Playlist | null; all: 
                 <Cover lesson={l} bare />
               </span>
               <span className="pick-body">
-                <strong>{l.title}</strong>
+                <strong dir="auto">{l.title}</strong>
                 <span>{subtitleOf(l)}</span>
               </span>
               <span className="pick-check" aria-hidden="true">

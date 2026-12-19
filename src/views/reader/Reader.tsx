@@ -208,6 +208,17 @@ export function Reader() {
   // panneau de droite : le mot touché, ou le chat sur la leçon
   const [aside, setAside] = useState<AsideTab>("word");
   const [timelineScroll, setTimelineScroll] = useState<{ lesson: number; token: number }>();
+  const floatReturnRef = useRef<HTMLElement | null>(null);
+  const toggleFloatAside = (next: "chat" | "timeline") => {
+    if (aside === next) {
+      setAside("word");
+      return;
+    }
+    if (aside === "word" && document.activeElement instanceof HTMLElement) {
+      floatReturnRef.current = document.activeElement;
+    }
+    setAside(next);
+  };
   const [visitedTabs, setVisitedTabs] = useState<{ timeline: boolean; chat: boolean }>({ timeline: false, chat: false });
   useEffect(() => {
     if (aside === "timeline" && !visitedTabs.timeline) setVisitedTabs((v) => ({ ...v, timeline: true }));
@@ -2025,6 +2036,13 @@ export function Reader() {
   useEffect(() => {
     dockFade.current = floating;
   }, [floating]);
+  useEffect(() => {
+    if (!floating || aside !== "word") return;
+    const target = floatReturnRef.current;
+    if (!target) return;
+    floatReturnRef.current = null;
+    if (target.isConnected) target.focus({ preventScroll: true });
+  }, [floating, aside]);
   /** ⌃⌘I (Ctrl+I) : à droite ou flottant ; deux fois de suite, on revient au choix automatique. */
   const togglePanel = () => {
     if (cinema) return;
@@ -3564,7 +3582,7 @@ ${question}` : question);
             <>
               <button
                 className={`icon-btn no-drag chat-float-btn ${aside === "chat" ? "on" : ""}`}
-                onClick={() => setAside(aside === "chat" ? "word" : "chat")}
+                onClick={() => toggleFloatAside("chat")}
                 aria-expanded={aside === "chat"}
                 aria-label={t("Discuter de la leçon", "Chat about the lesson")}
                 title={t("Discuter de la leçon (C)", "Chat about the lesson (C)")}
@@ -3578,7 +3596,7 @@ ${question}` : question);
                 aria-label={t("Chronologie", "Timeline")}
                 title={t("Chronologie", "Timeline")}
                 aria-expanded={aside === "timeline"}
-                onClick={() => setAside(aside === "timeline" ? "word" : "timeline")}
+                onClick={() => toggleFloatAside("timeline")}
               >
                 <Icon name="clock" size={16} />
               </button>

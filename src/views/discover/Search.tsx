@@ -193,7 +193,7 @@ function HitCard({ hit, lesson }: { hit: SearchHit; lesson: number | null }) {
         )}
         <div className="find-body">
           <div className="find-top">
-            <span className="find-source">{hit.author}</span>
+            <span className="find-source" dir="auto">{hit.author}</span>
             {hit.lo > 0 && <span className={`lv-chip lv-${hit.hi}`}>{levelRange(hit)}</span>}
           </div>
           <h3 className="find-title" dir="auto">
@@ -351,8 +351,8 @@ function LinkResult({ lang }: { lang: LangCode }) {
         <button className="hit-link found" onClick={() => openImportLink(info.url)}>
           <Icon name="podcast" size={20} />
           <span>
-            <strong>{info.title || info.site}</strong>
-            <em>{t(`${info.media.length} éléments à choisir`, `${info.media.length} items to choose from`)}</em>
+            <strong dir="auto">{info.title || info.site}</strong>
+            <em className="num">{t(`${info.media.length} éléments à choisir`, `${info.media.length} items to choose from`)}</em>
           </span>
           <Icon name="right" size={16} />
         </button>
@@ -361,8 +361,8 @@ function LinkResult({ lang }: { lang: LangCode }) {
           <button key={m.url} className="hit-link found" onClick={() => open(fromLink(info, m))}>
             <Icon name={m.video ? "video" : "wave"} size={20} />
             <span>
-              <strong>{m.title || info.title}</strong>
-              <em>{[info.site, m.duration ? formatDuration(m.duration) : ""].filter(Boolean).join(" · ")}</em>
+              <strong dir="auto">{m.title || info.title}</strong>
+              <em className="num">{[info.site, m.duration ? formatDuration(m.duration) : ""].filter(Boolean).join(" · ")}</em>
             </span>
             <span className="hit-link-go">
               {t("Aperçu", "Preview")} <Icon name="play" size={12} />
@@ -374,8 +374,8 @@ function LinkResult({ lang }: { lang: LangCode }) {
         <button className="hit-link found" onClick={() => open(fromArticle(info, article!.title))}>
           <Icon name="text" size={20} />
           <span>
-            <strong>{article.title}</strong>
-            <em>{count(article.words, "mot", "mots", "word", "words")}</em>
+            <strong dir="auto">{article.title}</strong>
+            <em className="num">{count(article.words, "mot", "mots", "word", "words")}</em>
           </span>
           <span className="hit-link-go">
             {t("Lire", "Read")} <Icon name="right" size={12} />

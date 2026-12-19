@@ -237,6 +237,7 @@ export function MobileReader({
   const outgoingLampRef = useRef<HTMLDivElement | null>(null);
   const lampFadesRef = useRef<Animation[]>([]);
   const lastLampPosRef = useRef<{ x: number; y: number; width: number; height: number; tok: number } | null>(null);
+  const lampBaseRef = useRef<{ width: number; height: number } | null>(null);
 
   const scrollDriverRef = useRef<ReaderScrollDriver>(new ReaderScrollDriver());
   const scrollRafRef = useRef<number | null>(null);
@@ -308,14 +309,12 @@ export function MobileReader({
   const glossSize = useMemo(() => readerGlossSize(prefs.fontSize), [prefs.fontSize]);
   const readLinePx = useMemo(() => {
     if (!hasAnnotationLane) return Math.round(prefs.fontSize * preferredLh);
-    const base = annotatedLineHeightPx(preferredLh, {
+    return annotatedLineHeightPx(preferredLh, {
       lang: lesson.lang,
       size: prefs.fontSize,
       pinyinOnly: isChinese && prefs.showPinyin && !prefs.showInlineTranslations,
+      dualPinyinGloss: isChinese && prefs.showPinyin && prefs.showInlineTranslations,
     });
-    // Mandarin with BOTH top pinyin AND under-word glosses needs extra room so glosses never touch next line's pinyin
-    const dualZhExtra = isChinese && prefs.showPinyin && prefs.showInlineTranslations ? 14 : 0;
-    return base + dualZhExtra;
   }, [hasAnnotationLane, preferredLh, lesson.lang, prefs.fontSize, isChinese, prefs.showPinyin, prefs.showInlineTranslations]);
   const annotationLanePx = hasAnnotationLane ? Math.round(glossSize * 1.16 + 4) : 0;
 
@@ -748,6 +747,7 @@ export function MobileReader({
       lampFadesRef.current.forEach((a) => a.cancel());
       outgoing.style.width = `${prev.width}px`;
       outgoing.style.height = `${prev.height}px`;
+      outgoing.style.transformOrigin = "0 0";
       outgoing.style.transform = `translate3d(${prev.x}px, ${prev.y}px, 0)`;
       const timing = { duration: 100, easing: "ease-out" };
       lampFadesRef.current = [
@@ -756,12 +756,22 @@ export function MobileReader({
       ];
     }
 
-    lantern.style.transition = sameLine
-      ? "transform 130ms cubic-bezier(0.22, 1, 0.36, 1), width 130ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out"
-      : "opacity 140ms ease-out";
-    lantern.style.width = `${target.width}px`;
-    lantern.style.height = `${target.height}px`;
-    lantern.style.transform = `translate3d(${target.x}px, ${target.y}px, 0)`;
+    // Compositor-only transform scaling on same-line glides (matches desktop Reader.tsx)
+    lantern.style.transformOrigin = "0 0";
+    if (!sameLine || !lampBaseRef.current || lampBaseRef.current.width <= 0 || lampBaseRef.current.height <= 0) {
+      lampBaseRef.current = { width: Math.max(1, target.width), height: Math.max(1, target.height) };
+      lantern.style.width = `${target.width}px`;
+      lantern.style.height = `${target.height}px`;
+      lantern.style.transition = "opacity 140ms ease-out";
+      lantern.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) scale(1, 1)`;
+    } else {
+      const base = lampBaseRef.current;
+      const sx = target.width / base.width;
+      const sy = target.height / base.height;
+      lantern.style.transition =
+        "transform 130ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out";
+      lantern.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) scale(${sx}, ${sy})`;
+    }
     lantern.style.opacity = "1";
     lastLampPosRef.current = target;
   }, [
@@ -1142,8 +1152,8 @@ export function MobileReader({
         </button>
 
         <div className="m-reader-title-group">
-          {lesson.collection && <div className="m-reader-collection">{lesson.collection}</div>}
-          <div className="m-reader-chapter">{lesson.title}</div>
+          {lesson.collection && <div className="m-reader-collection" dir="auto">{lesson.collection}</div>}
+          <div className="m-reader-chapter" dir="auto">{lesson.title}</div>
         </div>
 
         <div className="m-reader-top-actions">
@@ -1231,9 +1241,9 @@ export function MobileReader({
           {(!isPaged || pageIdx === 0) && (
             <div className="m-reader-chapter-heading">
               {lesson.collection && (
-                <div className="m-reader-chapter-kicker">{lesson.collection}</div>
+                <div className="m-reader-chapter-kicker" dir="auto">{lesson.collection}</div>
               )}
-              <h1 className="m-reader-chapter-h1">{lesson.title}</h1>
+              <h1 className="m-reader-chapter-h1" dir="auto">{lesson.title}</h1>
             </div>
           )}
 
@@ -1360,7 +1370,7 @@ export function MobileReader({
               {playbackState === "playing" ? (
                 <Pause size={16} strokeWidth={2.2} fill="currentColor" />
               ) : (
-                <Play size={16} strokeWidth={2.2} fill="currentColor" style={{ marginLeft: 2 }} />
+                <Play size={16} strokeWidth={2.2} fill="currentColor" style={{ marginInlineStart: 2 }} />
               )}
             </button>
           )}
@@ -1439,7 +1449,7 @@ export function MobileReader({
           <div className="m-word-sheet-top">
             <div className="m-word-heading-col">
               <div className="m-word-heading">
-                <span className="m-word-surface">{displayText(selectedToken.t, lesson.lang)}</span>
+                <span className="m-word-surface" dir="auto">{displayText(selectedToken.t, lesson.lang)}</span>
                 {selectedLookup.reading && (
                   <span className="m-word-reading">{selectedLookup.reading}</span>
                 )}
@@ -1457,7 +1467,7 @@ export function MobileReader({
                 </div>
               ) : (
                 <div className="m-word-gloss-empty">
-                  No gloss cached yet (preload on Mac or install offline dictionary).
+                  No cached translation yet.
                 </div>
               )}
             </div>

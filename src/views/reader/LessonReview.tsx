@@ -188,7 +188,7 @@ export function ReviewDrill({ lang, cards, title, onGrade, onSave, onExit, exitL
           <p className="lesson-review-example" lang={lang} dir="auto">
             {highlightAt < 0 ? card.example : <>{card.example.slice(0, highlightAt)}<strong>{card.highlight}</strong>{card.example.slice(highlightAt + card.highlight.length)}</>}
           </p>
-          <div className="lesson-review-meaning" aria-live="polite" lang="en">
+          <div className="lesson-review-meaning" aria-live="polite" dir="auto">
             {revealed && <p key={card.id}>{card.meaning}</p>}
           </div>
         </div>

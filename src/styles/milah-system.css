@@ -15,8 +15,8 @@
   --milah-surface-active: rgba(28, 30, 26, 0.11);
 
   --milah-ink: #1b1d1a;
-  --milah-ink-secondary: #5c605a;
-  --milah-ink-tertiary: #8c9089;
+  --milah-ink-secondary: #575b55;
+  --milah-ink-tertiary: #666a63;
 
   --milah-hairline: rgba(28, 30, 26, 0.09);
   --milah-hairline-strong: rgba(28, 30, 26, 0.16);
@@ -29,8 +29,8 @@
   --milah-selected-pill: rgba(28, 30, 26, 0.085);
 
   /* Liquid Glass — strictly for floating chrome, popovers, sheets, bars */
-  --milah-glass: rgba(252, 252, 250, 0.8);
-  --milah-glass-strong: rgba(254, 254, 252, 0.92);
+  --milah-glass: var(--glass-bg);
+  --milah-glass-strong: var(--glass-bg-strong);
   --milah-glass-border: rgba(255, 255, 255, 0.65);
   --milah-glass-ring: rgba(28, 30, 26, 0.1);
   --milah-glass-shadow:
@@ -58,6 +58,36 @@
   --milah-dock-clearance: 88px;
 }
 
+:root[data-theme="paper"] {
+  --milah-canvas: #f6f1e6;
+  --milah-surface: #fbf8f0;
+  --milah-surface-subtle: rgba(60, 44, 24, 0.055);
+  --milah-surface-hover: rgba(60, 44, 24, 0.095);
+  --milah-surface-active: rgba(60, 44, 24, 0.14);
+
+  --milah-ink: #191612;
+  --milah-ink-secondary: #5a5248;
+  --milah-ink-tertiary: #655c51;
+
+  --milah-hairline: rgba(60, 44, 24, 0.11);
+  --milah-hairline-strong: rgba(60, 44, 24, 0.2);
+
+  --milah-accent: #1b47c2;
+  --milah-accent-hover: #163ba3;
+  --milah-accent-soft: rgba(27, 71, 194, 0.11);
+  --milah-accent-ink: #ffffff;
+  --milah-selected-pill: rgba(60, 44, 24, 0.1);
+
+  --milah-glass: var(--glass-bg);
+  --milah-glass-strong: var(--glass-bg-strong);
+  --milah-glass-border: rgba(255, 255, 255, 0.72);
+  --milah-glass-ring: rgba(60, 44, 24, 0.12);
+  --milah-glass-shadow:
+    0 12px 32px rgba(56, 36, 14, 0.12),
+    0 2px 6px rgba(56, 36, 14, 0.06),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.72);
+}
+
 :root[data-theme="dark"] {
   --milah-canvas: #181918;
   --milah-surface: #222321;
@@ -66,20 +96,20 @@
   --milah-surface-active: rgba(244, 244, 238, 0.15);
 
   --milah-ink: #f2f2ec;
-  --milah-ink-secondary: #a7a9a2;
-  --milah-ink-tertiary: #767871;
+  --milah-ink-secondary: #b1b3ab;
+  --milah-ink-tertiary: #8f928a;
 
   --milah-hairline: rgba(244, 244, 238, 0.1);
   --milah-hairline-strong: rgba(244, 244, 238, 0.18);
 
-  --milah-accent: #60a5fa;
-  --milah-accent-hover: #93c5fd;
-  --milah-accent-soft: rgba(96, 165, 250, 0.16);
-  --milah-accent-ink: #0c1220;
+  --milah-accent: #78b4ff;
+  --milah-accent-hover: #9bc8ff;
+  --milah-accent-soft: rgba(120, 180, 255, 0.16);
+  --milah-accent-ink: #0a0f1a;
   --milah-selected-pill: rgba(244, 244, 238, 0.12);
 
-  --milah-glass: rgba(34, 35, 33, 0.8);
-  --milah-glass-strong: rgba(38, 39, 36, 0.92);
+  --milah-glass: var(--glass-bg);
+  --milah-glass-strong: var(--glass-bg-strong);
   --milah-glass-border: rgba(255, 255, 255, 0.12);
   --milah-glass-ring: rgba(0, 0, 0, 0.36);
   --milah-glass-shadow:
@@ -149,7 +179,7 @@
    ========================================================================== */
 
 .milah-drag-bar {
-  height: 44px;
+  height: var(--titlebar-h, 52px);
   flex: none;
   display: flex;
   align-items: center;
@@ -687,9 +717,9 @@
 
 .app.immersive .menu,
 .menu {
-  background: var(--milah-glass-strong);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
   border: 1px solid var(--milah-hairline);
   border-radius: 12px;
   padding: 5px;
@@ -702,9 +732,9 @@
   gap: 2px;
   padding: 3px 5px;
   border-radius: var(--milah-radius-pill);
-  background: var(--milah-glass);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur-sm);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
   border: 1px solid var(--milah-hairline);
   box-shadow:
     0 4px 16px rgba(20, 22, 18, 0.07),
@@ -732,7 +762,7 @@
 .milah-library-wrap {
   width: min(100%, 1120px);
   margin: 0 auto;
-  padding: 8px clamp(24px, 4.5vw, 56px) 116px;
+  padding: 8px clamp(24px, 4.5vw, 56px) 32px;
 }
 
 .milah-resume-pill {
@@ -1014,7 +1044,7 @@
 .app.immersive .milah-resume-pill__thumb .cover.milah-cover-editorial .cover-img {
   border-radius: 5px;
   filter: none;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 /* Restrained Editorial Coverless Placeholders (Zero Garish Gradients) */
@@ -1279,10 +1309,10 @@
 /* Centralized Semantic Learning Palette (cool blue New · warm gold Learning · violet AI · green Known) */
 .app.immersive .reader,
 .app.immersive .reader.paper-light {
-  --milah-word-new: #536ac8;
-  --milah-word-learning: #a66d10;
-  --milah-word-translation: #7457bf;
-  --milah-word-known: #287d48;
+  --milah-word-new: #3654a8;
+  --milah-word-learning: #8a550c;
+  --milah-word-translation: #6b4fa8;
+  --milah-word-known: #246f40;
   --ok: var(--milah-word-known);
   --milah-tr-color: var(--milah-word-translation);
   --w-new: color-mix(in srgb, var(--milah-word-new) 13%, transparent);
@@ -1297,10 +1327,10 @@
 
 :root[data-theme="dark"] .app.immersive .reader:not(.paper-light),
 .app.immersive .reader.paper-dark {
-  --milah-word-new: #8fa8ff;
-  --milah-word-learning: #e2a23a;
+  --milah-word-new: #a5b9e0;
+  --milah-word-learning: #dfc099;
   --milah-word-translation: #b9a7ff;
-  --milah-word-known: #63b67a;
+  --milah-word-known: #6bc484;
   --ok: var(--milah-word-known);
   --milah-tr-color: var(--milah-word-translation);
   --w-new: color-mix(in srgb, var(--milah-word-new) 15%, transparent);
@@ -1671,15 +1701,23 @@
   flex: none;
 }
 
-/* Floating Word & Chat/Timeline Popovers (Liquid Glass on floating overlays) */
+/* Floating Word & Chat/Timeline Popovers (Liquid Glass on floating overlays — 1 blur max) */
 .app.immersive .wp-float,
 .app.immersive .chat-float {
   border-radius: 18px;
-  background: rgba(252, 252, 250, 0.92);
-  backdrop-filter: blur(28px) saturate(175%);
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
   border: 1px solid var(--milah-hairline-strong);
   box-shadow: var(--milah-glass-shadow);
+}
+
+/* Prevent nested triple-blur when ReaderChat renders inside floating .chat-float */
+.app.immersive .chat-float .milah-aside-glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--milah-surface-subtle);
+  box-shadow: none;
 }
 
 .app.immersive .wp-float.milah-margin-card {
@@ -1701,7 +1739,7 @@
 
 :root[data-theme="dark"] .app.immersive .wp-float,
 :root[data-theme="dark"] .app.immersive .chat-float {
-  background: rgba(28, 29, 28, 0.92);
+  background: var(--glass-bg-strong);
 }
 
 .app.immersive .wp-pane {
@@ -1745,6 +1783,11 @@
   font: 645 23px/1.16 var(--milah-font);
   letter-spacing: -0.024em;
   color: var(--milah-ink);
+}
+
+.app.immersive .word-heading .wp-word h2:lang(he),
+.app.immersive .word-heading .wp-word h2[dir="rtl"] {
+  line-height: 1.8;
 }
 
 .app.immersive .word-heading .wp-word h2.long {
@@ -2778,26 +2821,36 @@
   background: var(--milah-word-new);
 }
 
-/* Liquid Glass Chat Composer (Cohesive Floating Control Surface) */
+/* Shared Liquid Glass Chat Composer (Reader Chat + standalone Chat; flat inside .chat-float) */
 .app.immersive .reader-chat .composer-wrap {
   padding: 6px 12px 12px;
 }
 
-.app.immersive .reader-chat .composer {
+.app.immersive .reader-chat .composer,
+.app.immersive .chat-composer {
   gap: 6px;
   padding: 9px 10px 8px 12px;
   border-radius: 16px;
   border: 1px solid var(--milah-hairline-strong);
-  background: var(--milah-glass-strong);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
   box-shadow:
     0 6px 20px rgba(0, 0, 0, 0.12),
     inset 0 0.5px 0 var(--milah-glass-border);
   transition: border-color 140ms var(--milah-ease), box-shadow 140ms var(--milah-ease);
 }
 
-.app.immersive .reader-chat .composer:focus-within {
+.app.immersive .chat-float .reader-chat .composer,
+.app.immersive .chat-float .chat-composer {
+  background: var(--milah-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--milah-card-shadow);
+}
+
+.app.immersive .reader-chat .composer:focus-within,
+.app.immersive .chat-composer:focus-within {
   border-color: color-mix(in srgb, var(--milah-accent) 60%, var(--milah-hairline-strong));
   box-shadow:
     0 0 0 3px var(--milah-accent-soft),
@@ -2984,8 +3037,8 @@
   background: var(--milah-glass-strong);
   border: 1px solid var(--milah-hairline);
   box-shadow: var(--milah-glass-shadow);
-  backdrop-filter: blur(28px) saturate(175%);
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
 }
 
 .sheet:focus {
@@ -3262,15 +3315,112 @@
   background: var(--milah-glass-strong);
   border: 1px solid var(--milah-hairline);
   box-shadow: var(--milah-glass-shadow);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
   color: var(--milah-ink);
 }
 
 /* Unified Focus Rings */
-:is(.app.immersive, .ob, .sheet) :is(.btn, .icon-btn, .switch, .segmented button, select.select, select.input):focus-visible {
-  outline: 2px solid var(--milah-accent);
+:is(.app.immersive, .ob, .sheet) :is(.btn, .icon-btn, .switch, .segmented button, select.select, select.input, input.input, textarea.input):focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Prevent nested blur for search bars inside glass Sheets */
+.sheet .search {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--milah-surface-subtle);
+}
+
+/* Shared Opaque GroupedSection, SettingRow & StatusNotice Utilities */
+.milah-grouped-section {
+  display: grid;
+  gap: 0;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+.milah-grouped-section__title {
+  margin: 0 0 6px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.milah-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.milah-setting-row:last-child {
+  border-bottom: 0;
+}
+
+.milah-setting-row__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.milah-setting-row__label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.milah-setting-row__hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.milah-status-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.milah-status-notice--info {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.milah-status-notice--warn {
+  background: color-mix(in srgb, var(--milah-word-learning) 11%, var(--bg-elev));
+  border-color: color-mix(in srgb, var(--milah-word-learning) 34%, transparent);
+  color: var(--text);
+}
+
+.milah-status-notice--error {
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg-elev));
+  border-color: color-mix(in srgb, var(--danger) 34%, transparent);
+  color: var(--text);
+}
+
+.milah-status-notice__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.milah-status-notice__action {
+  flex: none;
+  align-self: center;
 }
 
 /* Strict Reduce Transparency Fallbacks */
@@ -3603,8 +3753,8 @@
   background: var(--milah-glass-strong);
   border: 1px solid var(--milah-hairline);
   box-shadow: var(--milah-glass-shadow);
-  backdrop-filter: blur(26px) saturate(170%);
-  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
   font-family: var(--milah-font);
 }
 

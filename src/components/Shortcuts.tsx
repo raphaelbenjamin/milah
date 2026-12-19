@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Fragment } from "react";
 import { t } from "../lib/i18n";
 import { closeShortcuts, useMenu } from "../lib/menu";
@@ -58,7 +58,7 @@ function groups(arrowSeek: boolean): { title: string; rows: Row[] }[] {
       rows: [
         { keys: [[M, "="], [M, "-"]], label: t("Agrandir ou réduire le texte", "Bigger or smaller text") },
         { keys: [[M, "0"]], label: t("Taille d'origine", "Default size") },
-        { keys: [isWindows ? [M, "B"] : ["⌃", "⌘", "S"]], label: t("Barre latérale, dans une leçon", "Sidebar, in a lesson") },
+        { keys: [isWindows ? [M, "B"] : ["⌃", "⌘", "S"]], label: t("Panneau d'inspection, dans une leçon", "Inspector panel, in a lesson") },
         { keys: [isWindows ? [M, "I"] : ["⌃", "⌘", "I"]], label: t("Panneau du mot à droite ou flottant", "Word panel docked or floating") },
         { keys: [isWindows ? ["F11"] : ["⌃", "⌘", "F"]], label: t("Plein écran", "Full screen") },
       ],
@@ -90,6 +90,7 @@ function groups(arrowSeek: boolean): { title: string; rows: Row[] }[] {
 export function Shortcuts() {
   const open = useMenu((s) => s.shortcuts);
   const arrowSeek = useApp((s) => s.settings.arrow_seek === "1");
+  const reduceMotion = useReducedMotion();
   return (
     <Sheet open={open} onClose={closeShortcuts} title={t("Raccourcis clavier", "Keyboard shortcuts")} width={780}>
       <div className="keys-grid">
@@ -97,9 +98,9 @@ export function Shortcuts() {
           <motion.section
             key={g.title}
             className="keys-group"
-            initial={{ opacity: 0, y: 8 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.06 + gi * 0.05, duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={reduceMotion ? { duration: 0 } : { delay: gi * 0.02, duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
           >
             <span className="eyebrow">{g.title}</span>
             <ul>

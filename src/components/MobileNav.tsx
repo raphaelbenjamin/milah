@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useChat } from "../lib/chat";
 import { useDiscoverNews } from "../lib/discover";
@@ -196,11 +196,46 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose(): void }) {
   const name = useUserName();
   const li = langInfo(lang);
 
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (open) return;
+    const remember = () => {
+      if (document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
+    };
+    remember();
+    document.addEventListener("focusin", remember);
+    return () => document.removeEventListener("focusin", remember);
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !sheetRef.current) return;
+    const sheet = sheetRef.current;
+    const trigger = returnFocus.current ?? document.activeElement;
+    if (!sheet.contains(document.activeElement)) sheet.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && !sheet.contains(trigger) && trigger.isConnected) trigger.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   const entries: { view: View; label: string; icon: IconName; run(): void }[] = [
     { view: "playlists", label: "Playlists", icon: "playlist", run: () => openPlaylist(null) },
     { view: "chat", label: "Chat", icon: "chat", run: () => go("chat") },
-    { view: "vocab", label: t("Vocabulaire", "Vocabulary"), icon: "cards", run: () => go("vocab") },
-    { view: "training", label: t("Entraînement", "Training"), icon: "cards", run: () => go("training") },
+    { view: "vocab", label: t("Vocabulaire", "Vocabulary"), icon: "vocab", run: () => go("vocab") },
+    { view: "training", label: t("Entraînement", "Training"), icon: "training", run: () => go("training") },
     { view: "settings", label: t("Réglages", "Settings"), icon: "settings", run: () => openSettings() },
   ];
 
@@ -219,9 +254,25 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose(): void }) {
           <motion.div key="scrim" className="m-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div
             key="sheet"
+            ref={sheetRef}
             className="m-more"
             role="dialog"
+            aria-modal="true"
             aria-label={t("Plus", "More")}
+            tabIndex={-1}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab" || !event.currentTarget.contains(event.target as Node)) return;
+              const focusable = Array.from(
+                event.currentTarget.querySelectorAll<HTMLElement>(
+                  'button, input, select, textarea, a[href], [tabindex]',
+                ),
+              ).filter((item) => item.tabIndex >= 0 && !item.matches(":disabled") && item.getClientRects().length);
+              const index = focusable.indexOf(document.activeElement as HTMLElement);
+              const end = event.shiftKey ? 0 : focusable.length - 1;
+              if (index >= 0 && index !== end) return;
+              event.preventDefault();
+              focusable[event.shiftKey ? focusable.length - 1 : 0]?.focus();
+            }}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
@@ -255,27 +306,33 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose(): void }) {
               <Icon name="right" size={16} />
             </button>
 
-            <div className="m-langs" role="radiogroup" aria-label={t("Langue étudiée", "Language you're learning")}>
-              {LANGS.filter((l) => langs.includes(l.code) || l.code === lang).map((l) => (
-                <button key={l.code} role="radio" aria-checked={l.code === lang} className={`m-lang ${l.code === lang ? "on" : ""}`} onClick={() => void switchLang(l.code)}>
-                  <span className="lang-badge" style={{ background: l.color }}>
-                    {l.badge}
-                  </span>
-                  {l.name}
-                </button>
-              ))}
-              <button
-                className="m-lang add"
-                onClick={() => {
-                  onClose();
-                  openSettings("langs");
+            <div className="m-lang-picker">
+              <label className="m-lang-picker__label" htmlFor="m-lang-select">
+                <Icon name="languages" size={15} stroke={1.5} />
+                <span>{t("Langue étudiée", "Study language")}</span>
+              </label>
+              <select
+                id="m-lang-select"
+                className="input m-lang-select"
+                value={lang}
+                aria-label={t("Langue étudiée", "Study language")}
+                onChange={(e) => {
+                  const val = e.currentTarget.value;
+                  if (val === "__add__") {
+                    onClose();
+                    openSettings("langs");
+                  } else {
+                    void switchLang(val as LangCode);
+                  }
                 }}
               >
-                <span className="lang-badge add">
-                  <Icon name="plus" size={13} stroke={2.2} />
-                </span>
-                {t("Ajouter", "Add")}
-              </button>
+                {LANGS.filter((l) => langs.includes(l.code) || l.code === lang).map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.name} — {l.native}
+                  </option>
+                ))}
+                <option value="__add__">{t("Ajouter une langue…", "Add a language…")}</option>
+              </select>
             </div>
 
             <div className="m-grid">
