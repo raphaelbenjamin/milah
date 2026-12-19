@@ -452,7 +452,7 @@ export function Discover({ lang }: { lang: LangCode }) {
 
       </header>
       <SearchBar lang={lang} controls={
-        <div className="disc-controls" data-tour="discover">
+        <div className="disc-controls" data-tour="discover" style={{ flexWrap: "nowrap" }}>
           <Segmented id="disc-kind" label={t("Type de contenu", "Content type")} value={kind}
             onChange={(v) => setKind(v as Kind)}
             options={[
@@ -461,7 +461,8 @@ export function Discover({ lang }: { lang: LangCode }) {
               { value: "audio", label: "Audio" },
               { value: "text", label: t("Articles", "Articles") },
             ]} />
-          <select className="select" aria-label={t("Niveau", "Level")} title={unitsLabel(estimate)}
+          <select className="select disc-level" aria-label={t("Niveau", "Level")} title={unitsLabel(estimate)}
+            style={{ width: "auto", flex: "0 0 auto", minWidth: 108 }}
             value={auto ? "auto" : String(level)} onChange={(e) => setLevel(e.target.value === "auto" ? null : Number(e.target.value))}>
             <option value="auto">Auto · {levelName(estimated)}</option>
             {LEVELS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}

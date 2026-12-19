@@ -20,33 +20,33 @@
 }
 
 :root[data-theme="paper"] {
-  --room-paper: #f6f1e6;
-  --room-elev: #fbf8f0;
-  --room-ink: #191612;
-  --room-muted: #5a5248;
-  --room-rule: rgba(60, 44, 24, 0.11);
-  --room-rule-strong: rgba(60, 44, 24, 0.2);
-  --room-fill: rgba(60, 44, 24, 0.055);
-  --room-fill-hover: rgba(60, 44, 24, 0.095);
-  --room-glass: rgba(246, 241, 230, 0.86);
-  --room-glass-strong: rgba(251, 248, 240, 0.94);
+  --room-paper: #f3ede0;
+  --room-elev: #fcf9f2;
+  --room-ink: #1e1a15;
+  --room-muted: #5a5146;
+  --room-rule: rgba(30, 26, 21, 0.08);
+  --room-rule-strong: rgba(30, 26, 21, 0.16);
+  --room-fill: rgba(30, 26, 21, 0.055);
+  --room-fill-hover: rgba(30, 26, 21, 0.095);
+  --room-glass: rgba(246, 241, 230, 0.78);
+  --room-glass-strong: rgba(252, 249, 242, 0.88);
   --room-selected: #e6dfd0;
-  --room-shadow: 0 12px 32px rgba(56, 36, 14, 0.12), 0 1px 3px rgba(56, 36, 14, 0.06);
+  --room-shadow: var(--glass-shadow);
 }
 
 :root[data-theme="dark"] {
-  --room-paper: #20211f;
-  --room-elev: #272825;
-  --room-ink: #f2f1e9;
-  --room-muted: #b1b2a9;
-  --room-rule: rgba(240, 239, 230, 0.15);
-  --room-rule-strong: rgba(240, 239, 230, 0.24);
-  --room-fill: rgba(240, 239, 230, 0.075);
-  --room-fill-hover: rgba(240, 239, 230, 0.125);
-  --room-glass: rgba(42, 43, 39, 0.86);
-  --room-glass-strong: rgba(45, 46, 42, 0.93);
-  --room-selected: #405245;
-  --room-shadow: 0 16px 40px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.24);
+  --room-paper: #151615;
+  --room-elev: #1e201e;
+  --room-ink: #f2f2ec;
+  --room-muted: #b1b3ab;
+  --room-rule: rgba(244, 244, 238, 0.085);
+  --room-rule-strong: rgba(244, 244, 238, 0.16);
+  --room-fill: rgba(244, 244, 238, 0.06);
+  --room-fill-hover: rgba(244, 244, 238, 0.11);
+  --room-glass: rgba(34, 35, 34, 0.72);
+  --room-glass-strong: rgba(38, 40, 38, 0.84);
+  --room-selected: #334237;
+  --room-shadow: var(--glass-shadow);
 }
 
 /* ---------- Unify All Views onto the Reading Room Palette ---------- */

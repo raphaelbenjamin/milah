@@ -87,7 +87,7 @@ export function Segmented<T extends string>({
       onChange(options[target].value);
     }}>
       {options.map((o, index) => (
-        <button
+        <motion.button
           type="button"
           key={o.value}
           role="radio"
@@ -96,13 +96,19 @@ export function Segmented<T extends string>({
           aria-label={o.title}
           title={o.title}
           className={`${o.value === value ? "on" : ""} ${o.title ? "seg-icon" : ""}`}
+          whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => onChange(o.value)}
         >
           {o.value === value && (
-            <motion.span layoutId={reduceMotion ? undefined : `seg-${id}`} className="seg-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+            <motion.span
+              layoutId={reduceMotion ? undefined : `seg-${id}`}
+              className="seg-pill"
+              transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 38 }}
+            />
           )}
           {o.label}
-        </button>
+        </motion.button>
       ))}
     </div>
   );

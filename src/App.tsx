@@ -3,7 +3,7 @@ import { GlassSystemProvider } from "open-glass-ui";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Icon } from "./components/Icon";
 import { ImmersiveDock } from "./components/ImmersiveDock";
-import { useNewsOnUpdate } from "./components/News";
+import { News, useNewsOnUpdate } from "./components/News";
 import { MobileNav, useCompact } from "./components/MobileNav";
 import { WindowControls } from "./components/WindowControls";
 import { Orb, Toasts } from "./components/ui";
@@ -20,7 +20,6 @@ import { Library } from "./views/Library";
 
 // Keep the initial Library independent of lesson tools and secondary routes.
 const Guide = lazy(() => import("./components/Guide").then((m) => ({ default: m.Guide })));
-const News = lazy(() => import("./components/News").then((m) => ({ default: m.News })));
 const Preview = lazy(() => import("./components/Preview").then((m) => ({ default: m.Preview })));
 const Reader = lazy(() => import("./views/reader/Reader").then((m) => ({ default: m.Reader })));
 const ImportSheet = lazy(() => import("./views/ImportSheet").then((m) => ({ default: m.ImportSheet })));
@@ -48,43 +47,51 @@ function Overlays() {
   const guide = useApp((s) => s.guide !== null);
   const tour = useApp((s) => s.tour !== null);
   const shortcuts = useMenu((s) => s.shortcuts);
-  const news = useApp((s) => !!s.news);
   return <>
     <Deferred active={importing}><ImportSheet /></Deferred>
     <Deferred active={preview}><Preview /></Deferred>
     <Deferred active={guide}><Guide /></Deferred>
     <Deferred active={tour}><Tour /></Deferred>
     <Deferred active={shortcuts}><Shortcuts /></Deferred>
-    <Deferred active={news}><News /></Deferred>
+    <News />
   </>;
 }
 
-function useTheme(): "light" | "dark" {
+type ResolvedTheme = "light" | "paper" | "dark";
+
+function resolveTheme(theme: string | undefined, prefersDark: boolean): ResolvedTheme {
+  if (theme === "paper") return "paper";
+  if (theme === "dark") return "dark";
+  if (theme === "light") return "light";
+  return prefersDark ? "dark" : "light";
+}
+
+function useTheme(): { resolved: ResolvedTheme; appearance: "light" | "dark" } {
   const theme = useApp((s) => s.settings.theme);
-  const [resolved, setResolved] = useState<"light" | "dark">(() => {
+  const [resolved, setResolved] = useState<ResolvedTheme>(() => {
     const prefersDark = typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    return theme === "dark" || (theme !== "light" && prefersDark) ? "dark" : "light";
+    return resolveTheme(theme, prefersDark);
   });
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
-      const dark = theme === "dark" || (theme !== "light" && mq.matches);
-      const next = dark ? "dark" : "light";
+      const next = resolveTheme(theme, mq.matches);
       document.documentElement.dataset.theme = next;
       setResolved(next);
     };
     apply();
     mq.addEventListener("change", apply);
     if (isTauri && !isMobile) {
+      const winTheme = theme === "system" ? null : resolveTheme(theme, mq.matches) === "dark" ? "dark" : "light";
       import("@tauri-apps/api/window")
-        .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(theme === "system" ? null : (theme as "light" | "dark")))
+        .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(winTheme))
         .catch(() => {});
     }
     return () => mq.removeEventListener("change", apply);
   }, [theme]);
 
-  return resolved;
+  return { resolved, appearance: resolved === "dark" ? "dark" : "light" };
 }
 
 function useReduceTransparency(initial: boolean | undefined): boolean {
@@ -155,7 +162,7 @@ export function App() {
     document.documentElement.classList.toggle("compact", compact);
   }, [compact]);
 
-  const appearance = useTheme();
+  const { resolved: resolvedTheme, appearance } = useTheme();
   const reduceTransparency = useReduceTransparency(info?.reduce_transparency);
   useAppMenu();
   useWindowsKeys();
@@ -236,7 +243,7 @@ export function App() {
             </Suspense>
           </div>
         </main>
-        {!compact && <ImmersiveDock appearance={appearance} />}
+        {!compact && <ImmersiveDock appearance={appearance} resolvedTheme={resolvedTheme} />}
         {compact && <MobileNav />}
         {compact && <ImportQueueCard />}
         <Overlays />

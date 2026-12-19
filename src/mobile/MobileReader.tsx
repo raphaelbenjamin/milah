@@ -749,7 +749,7 @@ export function MobileReader({
       outgoing.style.height = `${prev.height}px`;
       outgoing.style.transformOrigin = "0 0";
       outgoing.style.transform = `translate3d(${prev.x}px, ${prev.y}px, 0)`;
-      const timing = { duration: 100, easing: "ease-out" };
+      const timing = { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
       lampFadesRef.current = [
         outgoing.animate({ opacity: [1, 0] }, timing),
         lantern.animate({ opacity: [0, 1] }, timing),
@@ -762,14 +762,14 @@ export function MobileReader({
       lampBaseRef.current = { width: Math.max(1, target.width), height: Math.max(1, target.height) };
       lantern.style.width = `${target.width}px`;
       lantern.style.height = `${target.height}px`;
-      lantern.style.transition = "opacity 140ms ease-out";
+      lantern.style.transition = "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)";
       lantern.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) scale(1, 1)`;
     } else {
       const base = lampBaseRef.current;
       const sx = target.width / base.width;
       const sy = target.height / base.height;
       lantern.style.transition =
-        "transform 130ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out";
+        "transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)";
       lantern.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) scale(${sx}, ${sy})`;
     }
     lantern.style.opacity = "1";

@@ -88,6 +88,7 @@ export function PaperPicker({ value, onChange, font }: { value: string; onChange
       {PAPERS.map((p) => (
         <button
           key={p.id}
+          type="button"
           role="radio"
           aria-checked={value === p.id}
           className={`look-paper ${value === p.id ? "on" : ""}`}

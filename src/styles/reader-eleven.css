@@ -75,7 +75,7 @@
 
 .app.immersive .reader.er-reader.paper-paper {
   --er-controls: #f6f1e6;
-  --er-secondary: #5a5248;
+  --er-secondary: #5a5146;
   --er-accent: #1b47c2;
   --er-shadow: rgb(56 36 14 / 16%);
   --er-scheme: light;
@@ -132,6 +132,7 @@
   --accent-soft: var(--milah-accent-soft);
 }
 
+:root[data-theme] .app.immersive .reader.er-reader .folio-tools .look-pop,
 .app.immersive .reader.er-reader .folio-tools .look-pop {
   color: var(--text);
   background: color-mix(in srgb, var(--er-controls) 97%, transparent);
@@ -358,7 +359,7 @@
 
 .er-reader .lantern {
   transform-origin: 0 0;
-  transition: opacity 140ms ease-out;
+  transition: opacity 160ms var(--ease-ink), background-color 160ms var(--ease-ink);
 }
 
 /* Keep short, stationary ink fades when macOS reduces motion. No

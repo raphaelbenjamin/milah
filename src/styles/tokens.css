@@ -1,8 +1,8 @@
 /* ==========================================================================
    Milah Design System — Centralized Immersive Liquid Glass Tokens
    Single source of truth for Light, Paper, Dark (+ Auto) palettes,
-   WCAG >= 4.5:1 semantic ink/vocabulary colors, glass layer tokens,
-   and unified accessibility fallbacks.
+   macOS Tahoe optical Liquid Glass (zero conic glare hotspot, 1 blur max),
+   WCAG >= 4.5:1 semantic ink/vocabulary colors, and 300ms theme transitions.
    ========================================================================== */
 
 :root {
@@ -28,11 +28,19 @@
   --dur-fast: 120ms;
   --dur-ui: 160ms;
   --dur-panel: 200ms;
+  --dur-theme: 300ms;
 
   /* Strictly 3 Liquid Glass blur tiers (1 blur layer per pixel max) */
-  --glass-blur-sm: blur(20px) saturate(160%);
-  --glass-blur-md: blur(24px) saturate(165%);
-  --glass-blur-lg: blur(28px) saturate(175%);
+  --glass-blur-sm: saturate(180%) blur(22px);
+  --glass-blur-md: saturate(185%) blur(26px);
+  --glass-blur-lg: saturate(190%) blur(30px);
+
+  /* Kill open-glass-ui conic glare hotspot; Milah supplies uniform specular rims */
+  --ogui-lg-spec: transparent;
+  --ogui-lg-spec-counter: transparent;
+  --ogui-lg-edge: transparent;
+  --ogui-lg-bloom: none;
+  --ogui-lg-glint: 0;
 
   --panel-w: 360px;
   --titlebar-h: 52px;
@@ -44,14 +52,14 @@
 :root,
 :root[data-theme="light"],
 .paper-light {
-  --bg: #f7f7f5;
+  --bg: #f6f6f3;
   --bg-elev: #ffffff;
-  --bg-sunk: #efefec;
-  --side: #f2f2ef;
-  --side-vibrant: rgba(247, 247, 245, 0.8);
+  --bg-sunk: #ecece8;
+  --side: #f0f0ec;
+  --side-vibrant: rgba(246, 246, 243, 0.8);
   --panel: #ffffff;
-  --border: rgba(28, 30, 26, 0.09);
-  --border-strong: rgba(28, 30, 26, 0.16);
+  --border: rgba(24, 26, 22, 0.075);
+  --border-strong: rgba(24, 26, 22, 0.14);
   --text: #1b1d1a;
   --muted: #575b55;
   --faint: #666a63; /* >= 5.14:1 on #f7f7f5, 5.52:1 on #fff, 4.79:1 on #efefec */
@@ -59,8 +67,8 @@
   --accent-hover: #1e40af;
   --accent-soft: rgba(29, 78, 216, 0.1);
   --on-accent: #ffffff;
-  --chip: rgba(28, 30, 26, 0.045);
-  --chip-hover: rgba(28, 30, 26, 0.08);
+  --chip: rgba(24, 26, 22, 0.045);
+  --chip-hover: rgba(24, 26, 22, 0.085);
   --raised: #ffffff;
 
   --milah-word-new: #3654a8;
@@ -70,13 +78,18 @@
   --ok: var(--milah-word-known);
   --danger: #b91c1c;
 
-  --glass-bg: rgba(252, 252, 250, 0.82);
-  --glass-bg-strong: rgba(254, 254, 252, 0.92);
-  --glass-border: rgba(28, 30, 26, 0.1);
+  /* Tahoe Liquid Glass — crisp translucent tint + full-width specular rim */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(24, 26, 22, 0.1);
+  --glass-rim:
+    0 0 0 0.5px rgba(24, 26, 22, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.06);
   --glass-shadow:
-    0 12px 32px rgba(20, 22, 18, 0.1),
-    0 2px 6px rgba(20, 22, 18, 0.05),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.8);
+    var(--glass-rim),
+    0 14px 34px -10px rgba(20, 22, 18, 0.16),
+    0 2px 6px -1px rgba(20, 22, 18, 0.08);
 
   --w-new: color-mix(in srgb, var(--milah-word-new) 13%, transparent);
   --w-new-line: var(--milah-word-new);
@@ -89,34 +102,34 @@
   --w-phrase: color-mix(in srgb, var(--milah-word-new) 65%, transparent);
   --w-sel: color-mix(in srgb, var(--milah-word-translation) 20%, var(--bg));
 
-  --shadow-s: 0 1px 2px rgba(20, 22, 18, 0.05);
-  --shadow-m: 0 8px 24px rgba(20, 22, 18, 0.08), 0 1px 3px rgba(20, 22, 18, 0.04);
-  --shadow-l: 0 18px 44px rgba(20, 22, 18, 0.14), 0 2px 6px rgba(20, 22, 18, 0.06);
+  --shadow-s: 0 1px 2px rgba(20, 22, 18, 0.045), 0 0 0 0.5px rgba(24, 26, 22, 0.05);
+  --shadow-m: 0 8px 24px -6px rgba(20, 22, 18, 0.09), 0 2px 5px -1px rgba(20, 22, 18, 0.04);
+  --shadow-l: 0 18px 44px -10px rgba(20, 22, 18, 0.15), 0 3px 8px -2px rgba(20, 22, 18, 0.06);
 
   color-scheme: light;
 }
 
-/* ---------- Paper Theme (Warm reading palette, WCAG >= 5.28:1) ---------- */
+/* ---------- Paper Theme (Warm linen global palette, WCAG >= 4.8:1) ---------- */
 :root[data-theme="paper"],
 .paper-paper {
-  --bg: #f6f1e6;
-  --bg-elev: #fbf8f0;
-  --bg-sunk: #ede6d7;
-  --side: #f1ebdd;
-  --side-vibrant: rgba(246, 241, 230, 0.84);
-  --panel: #fbf8f0;
-  --border: rgba(60, 44, 24, 0.11);
-  --border-strong: rgba(60, 44, 24, 0.2);
-  --text: #191612;
-  --muted: #5a5248;
-  --faint: #655c51; /* 5.82:1 on #f6f1e6, 5.28:1 on #ede6d7 */
+  --bg: #f3ede0;
+  --bg-elev: #fcf9f2;
+  --bg-sunk: #ebe4d4;
+  --side: #ece5d6;
+  --side-vibrant: rgba(243, 237, 224, 0.84);
+  --panel: #fcf9f2;
+  --border: rgba(30, 26, 21, 0.08);
+  --border-strong: rgba(30, 26, 21, 0.16);
+  --text: #1e1a15;
+  --muted: #5a5146;
+  --faint: #685e52; /* 5.31:1 on #f3ede0, 5.95:1 on #fcf9f2, 4.91:1 on #ebe4d4 */
   --accent: #1b47c2;
   --accent-hover: #163ba3;
   --accent-soft: rgba(27, 71, 194, 0.11);
   --on-accent: #ffffff;
-  --chip: rgba(60, 44, 24, 0.055);
-  --chip-hover: rgba(60, 44, 24, 0.095);
-  --raised: #fbf8f0;
+  --chip: rgba(30, 26, 21, 0.055);
+  --chip-hover: rgba(30, 26, 21, 0.095);
+  --raised: #fcf9f2;
 
   --milah-word-new: #33509e;
   --milah-word-learning: #86520c; /* 5.78:1 on #f6f1e6 */
@@ -125,13 +138,32 @@
   --ok: var(--milah-word-known);
   --danger: #a61c1c;
 
-  --glass-bg: rgba(246, 241, 230, 0.86);
-  --glass-bg-strong: rgba(251, 248, 240, 0.94);
+  --glass-bg: rgba(246, 241, 230, 0.78);
+  --glass-bg-strong: rgba(252, 249, 242, 0.88);
   --glass-border: rgba(60, 44, 24, 0.13);
+  --glass-rim:
+    0 0 0 0.5px rgba(60, 44, 24, 0.14),
+    inset 0 1px 0 rgba(255, 252, 244, 0.86),
+    inset 0 -0.5px 0 rgba(60, 44, 24, 0.07);
   --glass-shadow:
-    0 12px 32px rgba(56, 36, 14, 0.12),
-    0 2px 6px rgba(56, 36, 14, 0.06),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.72);
+    var(--glass-rim),
+    0 14px 34px -10px rgba(56, 36, 14, 0.16),
+    0 2px 6px -1px rgba(56, 36, 14, 0.07);
+
+  --w-new: color-mix(in srgb, var(--milah-word-new) 13%, transparent);
+  --w-new-line: var(--milah-word-new);
+  --w-l1: color-mix(in srgb, var(--milah-word-learning) 18%, transparent);
+  --w-l2: color-mix(in srgb, var(--milah-word-learning) 14%, transparent);
+  --w-l3: color-mix(in srgb, var(--milah-word-learning) 11%, transparent);
+  --w-ln1: var(--milah-word-learning);
+  --w-ln2: color-mix(in srgb, var(--milah-word-learning) 88%, transparent);
+  --w-ln3: color-mix(in srgb, var(--milah-word-learning) 78%, transparent);
+  --w-phrase: color-mix(in srgb, var(--milah-word-new) 65%, transparent);
+  --w-sel: color-mix(in srgb, var(--milah-word-translation) 19%, var(--bg));
+
+  --shadow-s: 0 1px 2px rgba(56, 36, 14, 0.05), 0 0 0 0.5px rgba(60, 44, 24, 0.06);
+  --shadow-m: 0 8px 24px -6px rgba(56, 36, 14, 0.1), 0 2px 5px -1px rgba(56, 36, 14, 0.05);
+  --shadow-l: 0 18px 44px -10px rgba(56, 36, 14, 0.16), 0 3px 8px -2px rgba(56, 36, 14, 0.07);
 
   color-scheme: light;
 }
@@ -139,14 +171,14 @@
 /* ---------- Dark Theme (also Auto when OS is dark) ---------- */
 :root[data-theme="dark"],
 .paper-dark {
-  --bg: #181918;
-  --bg-elev: #222321;
-  --bg-sunk: #111211;
-  --side: #141514;
-  --side-vibrant: rgba(24, 25, 24, 0.8);
-  --panel: #222321;
-  --border: rgba(244, 244, 238, 0.1);
-  --border-strong: rgba(244, 244, 238, 0.18);
+  --bg: #151615;
+  --bg-elev: #1e201e;
+  --bg-sunk: #0f100f;
+  --side: #111211;
+  --side-vibrant: rgba(21, 22, 21, 0.78);
+  --panel: #1e201e;
+  --border: rgba(244, 244, 238, 0.085);
+  --border-strong: rgba(244, 244, 238, 0.16);
   --text: #f2f2ec;
   --muted: #b1b3ab;
   --faint: #8f928a; /* 5.58:1 on #181918, 5.00:1 on #222321 */
@@ -155,8 +187,8 @@
   --accent-soft: rgba(120, 180, 255, 0.16);
   --on-accent: #0a0f1a;
   --chip: rgba(244, 244, 238, 0.06);
-  --chip-hover: rgba(244, 244, 238, 0.105);
-  --raised: #272825;
+  --chip-hover: rgba(244, 244, 238, 0.11);
+  --raised: #242623;
 
   --milah-word-new: #a5b9e0;
   --milah-word-learning: #dfc099;
@@ -165,13 +197,17 @@
   --ok: var(--milah-word-known);
   --danger: #f87171;
 
-  --glass-bg: rgba(34, 35, 33, 0.82);
-  --glass-bg-strong: rgba(38, 39, 36, 0.92);
-  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-bg: rgba(34, 35, 34, 0.72);
+  --glass-bg-strong: rgba(38, 40, 38, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-rim:
+    0 0 0 0.5px rgba(255, 255, 255, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.17),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.05);
   --glass-shadow:
-    0 16px 40px rgba(0, 0, 0, 0.45),
-    0 2px 8px rgba(0, 0, 0, 0.28),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+    var(--glass-rim),
+    0 16px 38px -10px rgba(0, 0, 0, 0.58),
+    0 2px 8px -1px rgba(0, 0, 0, 0.34);
 
   --w-new: color-mix(in srgb, var(--milah-word-new) 15%, transparent);
   --w-new-line: var(--milah-word-new);
@@ -184,30 +220,86 @@
   --w-phrase: color-mix(in srgb, var(--milah-word-new) 70%, transparent);
   --w-sel: color-mix(in srgb, var(--milah-word-translation) 24%, var(--bg));
 
-  --shadow-s: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-m: 0 10px 28px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.25);
-  --shadow-l: 0 24px 56px rgba(0, 0, 0, 0.52), 0 3px 10px rgba(0, 0, 0, 0.32);
+  --shadow-s: 0 1px 2px rgba(0, 0, 0, 0.28), 0 0 0 0.5px rgba(255, 255, 255, 0.05);
+  --shadow-m: 0 10px 28px -6px rgba(0, 0, 0, 0.42), 0 2px 6px -1px rgba(0, 0, 0, 0.26);
+  --shadow-l: 0 24px 56px -10px rgba(0, 0, 0, 0.56), 0 3px 10px -2px rgba(0, 0, 0, 0.34);
 
   color-scheme: dark;
 }
 
+/* ---------- Eliminate smudged open-glass-ui conic glare hotspot ---------- */
+[data-ogui-glass][data-ogui-design="liquid"]::after,
+[data-ogui-design="liquid"] .ogui-dock::after,
+.immersive-dock::after,
+.milah-lib-dock::after,
+.milah-resume-glass::after {
+  content: none !important;
+  background: none !important;
+}
+
+[data-ogui-design="liquid"] .ogui-button,
+[data-ogui-design="liquid"] .ogui-toggle-button,
+[data-ogui-design="liquid"] .ogui-overlay-trigger > button {
+  --ogui-lg-glint: 0;
+  --ogui-lg-bloom: none;
+}
+
 /* ---------- Shared Liquid Glass Layer Utilities (1 blur layer max) ---------- */
-.glass-bar {
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur-sm);
-  -webkit-backdrop-filter: var(--glass-blur-sm);
+.glass-bar,
+.immersive-dock,
+.milah-lib-dock,
+.milah-resume-glass,
+.milah-utility-capsule {
+  background: var(--glass-bg) !important;
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
+  border: 0 !important;
+  box-shadow: var(--glass-shadow) !important;
 }
 
 .glass-popover {
   background: var(--glass-bg-strong);
   backdrop-filter: var(--glass-blur-md);
   -webkit-backdrop-filter: var(--glass-blur-md);
+  border: 0;
+  box-shadow: var(--glass-shadow);
 }
 
 .glass-sheet {
   background: var(--glass-bg-strong);
   backdrop-filter: var(--glass-blur-lg);
   -webkit-backdrop-filter: var(--glass-blur-lg);
+  border: 0;
+  box-shadow: var(--glass-shadow);
+}
+
+/* ---------- Seamless 300ms Theme Transitions ---------- */
+html,
+body,
+.app,
+.app.immersive,
+.app.immersive .milah-route,
+.app.immersive .reader,
+.app.immersive .immersive-dock,
+.app.immersive .milah-lib-dock,
+.app.immersive .milah-resume-glass,
+.app.immersive .milah-utility-capsule,
+.app.immersive .settings-shell .set-nav,
+.app.immersive .daily-activity,
+.app.immersive .period-card,
+.app.immersive .chart-card,
+.app.immersive .vocab-card,
+.app.immersive .calendar-card,
+.app.immersive .vocab-list,
+.app.immersive .vocab-table,
+.app.immersive .training-list section,
+.app.immersive .pl-detail-head,
+.app.immersive .pl-rows {
+  transition:
+    background-color var(--dur-theme) var(--ease-out),
+    color var(--dur-theme) var(--ease-out),
+    border-color var(--dur-theme) var(--ease-out),
+    box-shadow var(--dur-theme) var(--ease-out);
 }
 
 /* ---------- Centralized Reduce Transparency (macOS Rust bridge + CSS media) ---------- */
@@ -233,6 +325,9 @@
   .ogui-glass,
   .milah-glass,
   .milah-glass-pill,
+  .milah-lib-dock,
+  .milah-resume-glass,
+  .milah-utility-capsule,
   .glass-bar,
   .glass-popover,
   .glass-sheet,

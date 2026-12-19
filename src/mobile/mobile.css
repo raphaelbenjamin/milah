@@ -18,12 +18,12 @@
   --m-surface: #ffffff;
   --m-surface-subtle: rgba(20, 21, 24, 0.055);
   --m-surface-hover: rgba(20, 21, 24, 0.09);
-  --m-glass: rgba(255, 255, 255, 0.82);
-  --m-glass-strong: rgba(255, 255, 255, 0.93);
-  --m-glass-sheet: rgba(255, 255, 255, 0.96);
-  --m-glass-specular: rgba(255, 255, 255, 0.85);
-  --m-border: rgba(20, 21, 24, 0.10);
-  --m-border-strong: rgba(20, 21, 24, 0.18);
+  --m-glass: rgba(255, 255, 255, 0.72);
+  --m-glass-strong: rgba(255, 255, 255, 0.84);
+  --m-glass-sheet: rgba(255, 255, 255, 0.92);
+  --m-glass-specular: rgba(255, 255, 255, 0.88);
+  --m-border: rgba(20, 21, 24, 0.085);
+  --m-border-strong: rgba(20, 21, 24, 0.16);
   --m-text: #1c1d20;
   --m-muted: #575b55;
   --m-faint: #666a63;
@@ -32,9 +32,11 @@
   --m-pill-bg: #111111;
   --m-pill-fg: #ffffff;
   --m-shadow:
-    0 12px 34px rgba(20, 21, 24, 0.12),
-    0 2px 6px rgba(20, 21, 24, 0.05),
-    inset 0 0.5px 0 var(--m-glass-specular);
+    0 0 0 0.5px rgba(20, 21, 24, 0.11),
+    inset 0 1px 0 var(--m-glass-specular),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.06),
+    0 14px 34px -10px rgba(20, 21, 24, 0.16),
+    0 2px 6px -1px rgba(20, 21, 24, 0.08);
   --m-shadow-soft: 0 4px 16px rgba(20, 21, 24, 0.06);
 
   /* Calibrated Milah Semantic Vocabulary & Read-Along Palette (WCAG >= 4.5:1) */
@@ -62,27 +64,29 @@
 
 :root[data-paper="paper"] {
   --m-bg: #f6f1e6;
-  --m-bg-sunk: #ede6d7;
-  --m-surface: #fbf8f0;
-  --m-surface-subtle: rgba(60, 44, 24, 0.06);
-  --m-surface-hover: rgba(60, 44, 24, 0.10);
-  --m-glass: rgba(246, 241, 230, 0.85);
-  --m-glass-strong: rgba(251, 248, 240, 0.94);
-  --m-glass-sheet: rgba(251, 248, 240, 0.97);
-  --m-glass-specular: rgba(255, 255, 255, 0.72);
-  --m-border: rgba(60, 44, 24, 0.11);
-  --m-border-strong: rgba(60, 44, 24, 0.20);
-  --m-text: #191612;
-  --m-muted: #5a5248;
-  --m-faint: #655c51;
+  --m-bg-sunk: #ebe4d4;
+  --m-surface: #fcf9f2;
+  --m-surface-subtle: rgba(30, 26, 21, 0.055);
+  --m-surface-hover: rgba(30, 26, 21, 0.095);
+  --m-glass: rgba(246, 241, 230, 0.78);
+  --m-glass-strong: rgba(252, 249, 242, 0.88);
+  --m-glass-sheet: rgba(252, 249, 242, 0.94);
+  --m-glass-specular: rgba(255, 252, 244, 0.84);
+  --m-border: rgba(30, 26, 21, 0.085);
+  --m-border-strong: rgba(30, 26, 21, 0.16);
+  --m-text: #1e1a15;
+  --m-muted: #5a5146;
+  --m-faint: #685e52;
   --m-accent: #1b47c2;
-  --m-accent-soft: rgba(29, 78, 216, 0.12);
+  --m-accent-soft: rgba(27, 71, 194, 0.11);
   --m-pill-bg: #171411;
   --m-pill-fg: #ffffff;
   --m-shadow:
-    0 12px 34px rgba(56, 36, 14, 0.14),
-    0 2px 6px rgba(56, 36, 14, 0.06),
-    inset 0 0.5px 0 var(--m-glass-specular);
+    0 0 0 0.5px rgba(60, 44, 24, 0.14),
+    inset 0 1px 0 var(--m-glass-specular),
+    inset 0 -0.5px 0 rgba(60, 44, 24, 0.07),
+    0 14px 34px -10px rgba(56, 36, 14, 0.16),
+    0 2px 6px -1px rgba(56, 36, 14, 0.07);
   --m-shadow-soft: 0 4px 16px rgba(56, 36, 14, 0.07);
 
   --milah-word-new: #33509e;
@@ -108,10 +112,10 @@
   --m-surface: #151619;
   --m-surface-subtle: rgba(255, 255, 255, 0.08);
   --m-surface-hover: rgba(255, 255, 255, 0.13);
-  --m-glass: rgba(24, 25, 28, 0.82);
-  --m-glass-strong: rgba(28, 29, 34, 0.93);
-  --m-glass-sheet: rgba(24, 25, 29, 0.96);
-  --m-glass-specular: rgba(255, 255, 255, 0.14);
+  --m-glass: rgba(30, 32, 30, 0.72);
+  --m-glass-strong: rgba(34, 36, 34, 0.84);
+  --m-glass-sheet: rgba(26, 28, 26, 0.92);
+  --m-glass-specular: rgba(255, 255, 255, 0.18);
   --m-border: rgba(255, 255, 255, 0.11);
   --m-border-strong: rgba(255, 255, 255, 0.20);
   --m-text: #f3f3f3;
@@ -122,9 +126,11 @@
   --m-pill-bg: #ffffff;
   --m-pill-fg: #0a0a0a;
   --m-shadow:
-    0 16px 42px rgba(0, 0, 0, 0.56),
-    0 2px 8px rgba(0, 0, 0, 0.36),
-    inset 0 0.5px 0 var(--m-glass-specular);
+    0 0 0 0.5px rgba(255, 255, 255, 0.13),
+    inset 0 1px 0 var(--m-glass-specular),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.05),
+    0 16px 38px -10px rgba(0, 0, 0, 0.58),
+    0 2px 8px -1px rgba(0, 0, 0, 0.34);
   --m-shadow-soft: 0 6px 20px rgba(0, 0, 0, 0.42);
 
   --milah-word-new: #a5b9e0;

@@ -441,22 +441,26 @@ export function SearchBar({ lang, controls }: { lang: LangCode; controls: React.
       >
         {!query && !link && (
           <select className="select disc-scope" aria-label={t("Où chercher", "Search in")}
+            style={{ width: "auto", flex: "0 0 auto", minWidth: 112, maxWidth: 150 }}
             value={tab} onChange={(e) => setTab(e.target.value as SearchTab)}>
             {(["all", ...PLATFORMS] as SearchTab[]).map((p) => <option key={p} value={p}>{platformName(p)}</option>)}
           </select>
         )}
-        <SearchField
-          icon={link ? "link" : "search"}
-          ref={input}
-          value={text}
-          onChange={setText}
-          onFocus={() => setFocus(true)}
-          onBlur={() => window.setTimeout(() => setFocus(false), 160)}
-          placeholder={placeholderOf(tab, lang)}
-          label={t("Chercher en ligne", "Search online")}
-          dir="auto"
-          enterKeyHint="search"
-        />
+        <div style={{ flex: "1 1 240px", minWidth: 0, display: "grid" }}>
+          <SearchField
+            className="disc-search-input"
+            icon={link ? "link" : "search"}
+            ref={input}
+            value={text}
+            onChange={setText}
+            onFocus={() => setFocus(true)}
+            onBlur={() => window.setTimeout(() => setFocus(false), 160)}
+            placeholder={placeholderOf(tab, lang)}
+            label={t("Chercher en ligne", "Search online")}
+            dir="auto"
+            enterKeyHint="search"
+          />
+        </div>
         {text && (
           <ToolButton onClick={() => go("")} aria-label={t("Effacer la recherche", "Clear search")} title={t("Effacer la recherche", "Clear search")}>
             <Icon name="close" size={15} />

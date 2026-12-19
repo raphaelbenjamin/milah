@@ -15,7 +15,43 @@ const PRIMARY_ITEMS: { view: View; label: () => string; icon: IconName }[] = [
   { view: "training", label: () => t("Entraînement", "Training"), icon: "training" },
 ];
 
-export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) {
+type ResolvedTheme = "light" | "paper" | "dark";
+
+const THEME_CYCLE: Record<ResolvedTheme, { next: ResolvedTheme; icon: IconName; label: () => string }> = {
+  light: {
+    next: "paper",
+    icon: "moon",
+    label: () => t("Thème : Clair → Papier", "Theme: Light → Paper"),
+  },
+  paper: {
+    next: "dark",
+    icon: "book",
+    label: () => t("Thème : Papier → Sombre", "Theme: Paper → Dark"),
+  },
+  dark: {
+    next: "light",
+    icon: "sun",
+    label: () => t("Thème : Sombre → Clair", "Theme: Dark → Light"),
+  },
+};
+
+function readDomTheme(fallback: "light" | "dark"): ResolvedTheme {
+  if (typeof document !== "undefined") {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === "light" || attr === "paper" || attr === "dark") return attr;
+  }
+  return fallback;
+}
+
+export function ImmersiveDock({
+  appearance,
+  resolvedTheme,
+  theme,
+}: {
+  appearance: "light" | "dark";
+  resolvedTheme?: ResolvedTheme;
+  theme?: ResolvedTheme;
+}) {
   const view = useApp((s) => s.view);
   const go = useApp((s) => s.go);
   const lessonId = useApp((s) => s.lessonId);
@@ -42,8 +78,10 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
     await refreshKnown();
   };
 
+  const activeTheme: ResolvedTheme = resolvedTheme ?? theme ?? readDomTheme(appearance);
+  const cycle = THEME_CYCLE[activeTheme];
   const toggleAppearance = () => {
-    void setSetting("theme", appearance === "dark" ? "light" : "dark");
+    void setSetting("theme", cycle.next);
   };
 
   if (view === "reader") return null;
@@ -156,11 +194,12 @@ export function ImmersiveDock({ appearance }: { appearance: "light" | "dark" }) 
         <IconButton
           variant="quiet"
           size="small"
-          aria-label={appearance === "dark" ? t("Passer au thème clair", "Switch to light appearance") : t("Passer au thème sombre", "Switch to dark appearance")}
-          title={appearance === "dark" ? t("Thème clair", "Light appearance") : t("Thème sombre", "Dark appearance")}
+          className="immersive-theme-btn"
+          aria-label={cycle.label()}
+          title={cycle.label()}
           onClick={toggleAppearance}
         >
-          <Icon name={appearance === "dark" ? "sun" : "moon"} size={14} stroke={1.5} />
+          <Icon name={cycle.icon} size={14} stroke={1.5} />
         </IconButton>
 
         <Button

@@ -149,6 +149,8 @@ export function Vocabulary() {
                         <button
                           key={s}
                           type="button"
+                          data-status={s}
+                          data-active={tm.status === s ? "true" : undefined}
                           aria-pressed={tm.status === s}
                           aria-label={s === 4 ? t("Connu", "Known") : t(`Niveau ${s}`, `Level ${s}`)}
                           title={s === 4 ? t("Connu", "Known") : t(`Niveau ${s}`, `Level ${s}`)}

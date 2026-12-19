@@ -8,45 +8,44 @@
   --milah-font-read: "Literata Variable", "Newsreader Variable", Georgia, serif;
 
   /* Calm, paper-warm light palette (Things / Apple Books inspired) */
-  --milah-canvas: #f7f7f5;
+  --milah-canvas: #f6f6f3;
   --milah-surface: #ffffff;
-  --milah-surface-subtle: rgba(28, 30, 26, 0.04);
-  --milah-surface-hover: rgba(28, 30, 26, 0.075);
-  --milah-surface-active: rgba(28, 30, 26, 0.11);
+  --milah-surface-subtle: rgba(24, 26, 22, 0.042);
+  --milah-surface-hover: rgba(24, 26, 22, 0.075);
+  --milah-surface-active: rgba(24, 26, 22, 0.11);
 
   --milah-ink: #1b1d1a;
   --milah-ink-secondary: #575b55;
   --milah-ink-tertiary: #666a63;
 
-  --milah-hairline: rgba(28, 30, 26, 0.09);
-  --milah-hairline-strong: rgba(28, 30, 26, 0.16);
+  --milah-hairline: rgba(24, 26, 22, 0.075);
+  --milah-hairline-strong: rgba(24, 26, 22, 0.14);
 
   /* Accent & selection aligned with ImmersiveDock's serene tone */
   --milah-accent: #1d4ed8;
   --milah-accent-hover: #1e40af;
   --milah-accent-soft: rgba(29, 78, 216, 0.1);
   --milah-accent-ink: #ffffff;
-  --milah-selected-pill: rgba(28, 30, 26, 0.085);
+  --milah-selected-pill: rgba(24, 26, 22, 0.08);
 
   /* Liquid Glass — strictly for floating chrome, popovers, sheets, bars */
   --milah-glass: var(--glass-bg);
   --milah-glass-strong: var(--glass-bg-strong);
-  --milah-glass-border: rgba(255, 255, 255, 0.65);
-  --milah-glass-ring: rgba(28, 30, 26, 0.1);
-  --milah-glass-shadow:
-    0 12px 32px rgba(20, 22, 18, 0.1),
-    0 2px 6px rgba(20, 22, 18, 0.05),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.8);
+  --milah-glass-border: rgba(255, 255, 255, 0.72);
+  --milah-glass-ring: rgba(24, 26, 22, 0.1);
+  --milah-glass-shadow: var(--glass-shadow);
 
   --milah-card-shadow:
     0 1px 2px rgba(20, 22, 18, 0.04),
-    0 0 0 1px var(--milah-hairline);
+    0 0 0 0.5px var(--milah-hairline);
   --milah-cover-shadow:
-    0 4px 14px rgba(20, 22, 18, 0.08),
-    0 1px 3px rgba(20, 22, 18, 0.06);
+    0 6px 18px -4px rgba(20, 22, 18, 0.1),
+    0 1px 3px rgba(20, 22, 18, 0.06),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.7);
   --milah-cover-shadow-hover:
-    0 12px 28px rgba(20, 22, 18, 0.13),
-    0 2px 6px rgba(20, 22, 18, 0.07);
+    0 16px 32px -8px rgba(20, 22, 18, 0.15),
+    0 3px 8px -1px rgba(20, 22, 18, 0.08),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.85);
 
   --milah-radius-xs: 6px;
   --milah-radius-sm: 8px;
@@ -59,38 +58,47 @@
 }
 
 :root[data-theme="paper"] {
-  --milah-canvas: #f6f1e6;
-  --milah-surface: #fbf8f0;
-  --milah-surface-subtle: rgba(60, 44, 24, 0.055);
-  --milah-surface-hover: rgba(60, 44, 24, 0.095);
-  --milah-surface-active: rgba(60, 44, 24, 0.14);
+  --milah-canvas: #f3ede0;
+  --milah-surface: #fcf9f2;
+  --milah-surface-subtle: rgba(30, 26, 21, 0.055);
+  --milah-surface-hover: rgba(30, 26, 21, 0.095);
+  --milah-surface-active: rgba(30, 26, 21, 0.14);
 
-  --milah-ink: #191612;
-  --milah-ink-secondary: #5a5248;
-  --milah-ink-tertiary: #655c51;
+  --milah-ink: #1e1a15;
+  --milah-ink-secondary: #5a5146;
+  --milah-ink-tertiary: #685e52;
 
-  --milah-hairline: rgba(60, 44, 24, 0.11);
-  --milah-hairline-strong: rgba(60, 44, 24, 0.2);
+  --milah-hairline: rgba(30, 26, 21, 0.08);
+  --milah-hairline-strong: rgba(30, 26, 21, 0.16);
 
   --milah-accent: #1b47c2;
   --milah-accent-hover: #163ba3;
   --milah-accent-soft: rgba(27, 71, 194, 0.11);
   --milah-accent-ink: #ffffff;
-  --milah-selected-pill: rgba(60, 44, 24, 0.1);
+  --milah-selected-pill: rgba(30, 26, 21, 0.095);
 
   --milah-glass: var(--glass-bg);
   --milah-glass-strong: var(--glass-bg-strong);
-  --milah-glass-border: rgba(255, 255, 255, 0.72);
-  --milah-glass-ring: rgba(60, 44, 24, 0.12);
-  --milah-glass-shadow:
-    0 12px 32px rgba(56, 36, 14, 0.12),
-    0 2px 6px rgba(56, 36, 14, 0.06),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.72);
+  --milah-glass-border: rgba(255, 252, 244, 0.82);
+  --milah-glass-ring: rgba(60, 44, 24, 0.13);
+  --milah-glass-shadow: var(--glass-shadow);
+
+  --milah-card-shadow:
+    0 1px 2px rgba(56, 36, 14, 0.05),
+    0 0 0 0.5px var(--milah-hairline);
+  --milah-cover-shadow:
+    0 6px 18px -4px rgba(56, 36, 14, 0.11),
+    0 1px 3px rgba(56, 36, 14, 0.06),
+    inset 0 0.5px 0 rgba(255, 252, 244, 0.72);
+  --milah-cover-shadow-hover:
+    0 16px 32px -8px rgba(56, 36, 14, 0.17),
+    0 3px 8px -1px rgba(56, 36, 14, 0.09),
+    inset 0 0.5px 0 rgba(255, 252, 244, 0.85);
 }
 
 :root[data-theme="dark"] {
-  --milah-canvas: #181918;
-  --milah-surface: #222321;
+  --milah-canvas: #151615;
+  --milah-surface: #1e201e;
   --milah-surface-subtle: rgba(244, 244, 238, 0.06);
   --milah-surface-hover: rgba(244, 244, 238, 0.105);
   --milah-surface-active: rgba(244, 244, 238, 0.15);
@@ -99,8 +107,8 @@
   --milah-ink-secondary: #b1b3ab;
   --milah-ink-tertiary: #8f928a;
 
-  --milah-hairline: rgba(244, 244, 238, 0.1);
-  --milah-hairline-strong: rgba(244, 244, 238, 0.18);
+  --milah-hairline: rgba(244, 244, 238, 0.085);
+  --milah-hairline-strong: rgba(244, 244, 238, 0.16);
 
   --milah-accent: #78b4ff;
   --milah-accent-hover: #9bc8ff;
@@ -110,22 +118,21 @@
 
   --milah-glass: var(--glass-bg);
   --milah-glass-strong: var(--glass-bg-strong);
-  --milah-glass-border: rgba(255, 255, 255, 0.12);
+  --milah-glass-border: rgba(255, 255, 255, 0.14);
   --milah-glass-ring: rgba(0, 0, 0, 0.36);
-  --milah-glass-shadow:
-    0 16px 40px rgba(0, 0, 0, 0.45),
-    0 2px 8px rgba(0, 0, 0, 0.28),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  --milah-glass-shadow: var(--glass-shadow);
 
   --milah-card-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.25),
-    0 0 0 1px var(--milah-hairline);
+    0 1px 2px rgba(0, 0, 0, 0.28),
+    0 0 0 0.5px var(--milah-hairline);
   --milah-cover-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.34),
-    0 1px 3px rgba(0, 0, 0, 0.22);
+    0 8px 22px -4px rgba(0, 0, 0, 0.38),
+    0 1px 3px rgba(0, 0, 0, 0.24),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.1);
   --milah-cover-shadow-hover:
-    0 14px 32px rgba(0, 0, 0, 0.48),
-    0 3px 8px rgba(0, 0, 0, 0.28);
+    0 18px 36px -8px rgba(0, 0, 0, 0.52),
+    0 4px 10px -2px rgba(0, 0, 0, 0.32),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
 }
 
 /* Bridge into legacy custom properties so every untouched subsystem harmonizes */
@@ -226,7 +233,44 @@
   flex: none;
 }
 
-/* Persistent Top-Right Utilities (Progress & Settings) */
+/* Persistent Top-Right Utilities — Harmonized Tahoe Liquid Glass Capsules */
+.milah-utility-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--milah-radius-pill);
+}
+
+.milah-top-context {
+  padding: 2px 3px;
+}
+
+.milah-top-context .milah-search {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  height: 28px;
+}
+
+.milah-top-context .milah-search:focus-within {
+  box-shadow: none;
+  border: 0;
+}
+
+.milah-top-context .btn {
+  border: 0;
+  background: transparent;
+  height: 28px;
+  border-radius: var(--milah-radius-pill);
+}
+
+.milah-top-context .btn:hover {
+  background: var(--milah-surface-subtle);
+}
+
 .milah-top-utils {
   display: inline-flex;
   align-items: center;
@@ -1001,8 +1045,12 @@
   transition: box-shadow 180ms var(--milah-ease), border-color 160ms var(--milah-ease);
 }
 
+:root[data-theme="paper"] .app.immersive .cover.milah-cover-editorial {
+  background: #e9e1d0;
+}
+
 :root[data-theme="dark"] .app.immersive .cover.milah-cover-editorial {
-  background: #222422;
+  background: #202220;
 }
 
 .milah-card:hover .cover.milah-cover-editorial {
@@ -1016,8 +1064,12 @@
   background: #eaeae4;
 }
 
+:root[data-theme="paper"] .app.immersive .cover.milah-cover-editorial.has-artwork {
+  background: #e6decc;
+}
+
 :root[data-theme="dark"] .app.immersive .cover.milah-cover-editorial.has-artwork {
-  background: #1f211f;
+  background: #1d1f1d;
 }
 
 .app.immersive .cover.milah-cover-editorial .cover-img {
@@ -3546,15 +3598,19 @@
 
 /* macOS System Settings grouped cards & sidebar cohesion */
 .app.immersive .settings-shell .set-nav {
-  background: var(--milah-canvas);
-  border-right: 1px solid var(--milah-hairline);
+  background: color-mix(in srgb, var(--bg-sunk) 65%, var(--bg));
+  border-right: 0.5px solid var(--milah-hairline);
+  padding-inline: 14px;
 }
 
 .app.immersive .set-nav-item {
-  border-radius: 9px;
+  border-radius: 10px;
   color: var(--milah-ink);
   font-weight: 500;
-  transition: background-color 140ms var(--milah-ease), color 140ms var(--milah-ease);
+  transition:
+    background-color 140ms var(--milah-ease),
+    color 140ms var(--milah-ease),
+    box-shadow 140ms var(--milah-ease);
 }
 
 .app.immersive .set-nav-item > svg {
@@ -3562,9 +3618,10 @@
 }
 
 .app.immersive .set-nav-item.on {
-  background: var(--milah-selected-pill);
+  background: var(--milah-surface);
   color: var(--milah-ink);
   font-weight: 600;
+  box-shadow: var(--shadow-s);
 }
 
 .app.immersive .set-nav-item.on > svg {

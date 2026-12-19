@@ -53,7 +53,7 @@ export function MilahDragBar({
       </div>
       <div className="milah-drag-bar__actions no-drag">
         {!hideUtils ? (
-          <div className="milah-top-utils" role="group" aria-label={t("Utilitaires", "Utilities")}>
+          <div className="milah-utility-capsule milah-top-utils" role="group" aria-label={t("Utilitaires", "Utilities")}>
             <button
               type="button"
               className={`milah-icon-btn milah-top-util-btn ${streak && streak.current > 0 ? "has-badge" : ""}`}
@@ -79,7 +79,11 @@ export function MilahDragBar({
             </button>
           </div>
         ) : null}
-        {children}
+        {children ? (
+          <div className="milah-utility-capsule milah-top-context">
+            {children}
+          </div>
+        ) : null}
       </div>
     </header>
   );

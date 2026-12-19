@@ -184,7 +184,7 @@ function WeekStrip({ days }: { days: DayStat[] }) {
         return (
           <div key={i} className={`wd ${cls} ${isToday ? "today" : ""}`} role="listitem" title={tip}>
             <span className="wd-dot">
-              {d?.goal_met && <Icon name="check" size={12} />}
+              {d?.goal_met && <Icon name="check" size={12} stroke={2.2} />}
             </span>
             <span className="wd-name">{n}</span>
           </div>
@@ -323,17 +323,22 @@ function ActivityChart({ st, period, metric, setMetric }: { st: Stats | null; pe
             <span>{t(`objectif ${Math.round(goalLine / 60)} min`, `goal ${Math.round(goalLine / 60)} min`)}</span>
           </div>
         )}
-        {bars.map((b, i, arr) => (
-          <div key={b.key} className={`col ${i === arr.length - 1 ? "now" : ""}`} data-tip={`${b.tip} · ${formatValue(b.value, metric)}`}>
-            <motion.i
-              className={`b ${b.value > 0 ? "has" : ""} ${goalLine && b.value >= goalLine ? "met" : ""}`}
-              style={{ height: `${Math.max(2, (Math.max(0, b.value) / max) * 100)}%` }}
-              initial={{ scaleY: 0 }}
-              animate={{ scaleY: 1 }}
-              transition={{ delay: Math.min(0.5, i * (0.45 / Math.max(1, arr.length))), type: "spring", stiffness: 200, damping: 24 }}
-            />
-          </div>
-        ))}
+        {bars.map((b, i, arr) => {
+          const isToday = i === arr.length - 1;
+          const met = !!goalLine && b.value >= goalLine;
+          return (
+            <div key={b.key} className="col" data-today={isToday ? "true" : undefined} data-tip={`${b.tip} · ${formatValue(b.value, metric)}`}>
+              <motion.i
+                className={`b ${b.value > 0 ? "has" : ""}`}
+                data-goal-met={met ? "true" : undefined}
+                style={{ height: `${Math.max(2, (Math.max(0, b.value) / max) * 100)}%` }}
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{ delay: Math.min(0.5, i * (0.45 / Math.max(1, arr.length))), type: "spring", stiffness: 200, damping: 24 }}
+              />
+            </div>
+          );
+        })}
       </div>
       {bars.length > 0 && (
         <div className="bars-axis">

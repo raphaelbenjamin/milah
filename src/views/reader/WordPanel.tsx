@@ -60,7 +60,8 @@ function WordStatus({ status, onChange }: { status: number; onChange(status: num
     <div className="word-status" data-tour="status" role="radiogroup" aria-label={t("Statut du mot", "Word status")}>
       {options.map((option, index) => (
         <button key={option.value} type="button" role="radio" aria-checked={current === option.value}
-          data-status={option.name} tabIndex={current === option.value || (current === 5 && index === 0) ? 0 : -1}
+          data-status={option.name} data-active={current === option.value || undefined}
+          tabIndex={current === option.value || (current === 5 && index === 0) ? 0 : -1}
           onClick={() => onChange(option.value)}
           onKeyDown={(event) => {
             const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
@@ -694,7 +695,7 @@ export function WordPanel({ lang, sel, term, terms, compact, onDock, onExplore, 
             !term &&
             (sel.words <= EXPR_MAX_WORDS ? (
               <div className="wp-block">
-                <button className="btn primary" style={{ alignSelf: "flex-start" }} onClick={() => onTranslation(sel.key, meaning, aiNote, sel.sentence)}>
+                <button type="button" className="btn primary" style={{ alignSelf: "flex-start" }} onClick={() => onTranslation(sel.key, meaning, aiNote, sel.sentence)}>
                   <Icon name="layers" size={15} /> {t("Créer l'expression", "Create the phrase")}
                 </button>
                 <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>

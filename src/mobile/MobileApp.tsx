@@ -51,7 +51,7 @@ function resolveTheme(theme: PaperTheme): ResolvedPaperTheme {
 function applyPaperTheme(theme: PaperTheme) {
   const resolved = resolveTheme(theme);
   document.documentElement.dataset.paper = resolved;
-  document.documentElement.dataset.theme = resolved === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = resolved;
   document.documentElement.style.colorScheme = resolved === "dark" ? "dark" : "light";
   const color = THEME_COLORS[resolved];
   document

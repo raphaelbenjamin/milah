@@ -411,6 +411,8 @@ export function Library() {
                 <button
                   type="button"
                   className="milah-resume-pill"
+                  title={resumeBook?.p.name || resume.title}
+                  aria-label={`${t("Reprendre", "Continue reading")}: ${resumeBook?.p.name || resume.title}`}
                   onClick={() => openLesson(resume.id, resumeBook ? { playlist: resumeBook.p.id } : undefined)}
                 >
                   <span className="milah-resume-pill__thumb">
@@ -421,13 +423,13 @@ export function Library() {
                     )}
                   </span>
                   <span className="milah-resume-pill__copy">
-                    <span className="milah-resume-pill__eyebrow">
+                    <span className="milah-resume-pill__eyebrow num">
                       {t("Reprendre", "Continue reading")} ·{" "}
                       {resume.position > 1 && resume.has_media
                         ? formatDuration(resume.position)
                         : t(`Page ${resumePage}`, `Page ${resumePage}`)}
                     </span>
-                    <span className="milah-resume-pill__title" dir="auto">
+                    <span className="milah-resume-pill__title" dir="auto" title={resumeBook?.p.name || resume.title}>
                       {resumeBook?.p.name || resume.title}
                     </span>
                   </span>

@@ -359,8 +359,9 @@ function GeneralPane() {
               value={settings.theme || "system"}
               onChange={(v) => void setSetting("theme", v)}
               options={[
-                { value: "system", label: "System" },
+                { value: "system", label: "Auto" },
                 { value: "light", label: "Light" },
+                { value: "paper", label: "Paper" },
                 { value: "dark", label: "Dark" },
               ]}
             />

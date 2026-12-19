@@ -252,6 +252,8 @@ export function Reader() {
   const annotationSpacing = pinyinOnly || readerAnnotationSpacing(settings, activeLang);
   const inline = useInlineTranslations(inlineEnabled, lessonId);
   const look = readerLook(settings, activeLang);
+  const effectivePaperClass =
+    look.paper.id === "auto" && settings.theme === "paper" ? "paper-light paper-paper" : look.className;
   const reducedMotion = useReducedMotion();
   const smoothPlayback = settings.reader_smooth_follow === undefined
     ? !reducedMotion : settings.reader_smooth_follow === "1";
@@ -2848,7 +2850,7 @@ export function Reader() {
 
   if (!data || !lesson || waitingInitialPinyin) {
     return (
-      <div className={`reader ${look.className}`} style={look.style}>
+      <div className={`reader er-reader ${effectivePaperClass}`} style={look.style}>
         <div className="reader-col">
           <div className="reader-top drag" data-tauri-drag-region>
             <button
@@ -3460,7 +3462,7 @@ ${question}` : question);
       data-dimmed-underlines={dimmedUnderlines ? "1" : "0"}
       data-text-align={textAlign}
       data-browsing={isBrowsing ? "1" : "0"}
-      className={`reader er-reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${look.className}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
+      className={`reader er-reader ${cinema ? "cinema" : ""} ${floating ? "wp-floating" : ""} ${effectivePaperClass}${chunkMode && settings.chunk_boundaries === "plain" ? " chunk-plain" : ""}`}
       style={{ ...look.style, "--chunk-size": `${chunkSize}px` } as React.CSSProperties}
     >
       <div className="reader-progress-hairline" aria-hidden="true">

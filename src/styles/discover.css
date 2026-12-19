@@ -124,6 +124,21 @@
   bottom: 0;
   height: 2px;
 }
+.disc-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.disc-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.disc-search-input .milah-search,
+.disc-search-input input {
+  width: 100%;
+  min-width: 0;
+}
 .disc-controls {
   display: flex;
   align-items: center;
@@ -132,12 +147,16 @@
 }
 .discover :is(.disc-scope, .disc-controls .select) {
   font: 500 13px var(--room-font);
-  background-color: var(--room-fill);
-  color: var(--room-ink);
-  border: 1px solid var(--room-rule);
+  background-color: var(--bg-elev);
+  color: var(--text);
+  border: 0;
+  box-shadow: var(--shadow-s);
   border-radius: 9px;
   min-height: 34px;
-  max-width: 35vw;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 112px;
+  max-width: 150px;
 }
 .disc-credits summary { cursor: pointer; color: var(--room-muted); }
 .disc-kicker {
