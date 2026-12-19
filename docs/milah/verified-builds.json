@@ -909,5 +909,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Completed task-372 bundle. Fresh Vite output identical to dist, 84/84 asset names embedded. Strict deep ad hoc signature valid. WebKit four themes and options contrast PASS. Reader 64/64, mobile-sync 1/1, dictionary 4/4, chunks 5/5. Running executable inode matched on default profile. No mobile-sync deployment."
+  },
+  {
+    "revision": "3a42e7201f243453679296c054a1e28c417aa129",
+    "sha256": "6f3e090354f97b9b3ef1d4e3d70411b574a5b8cd7cf32be03d69760ee8a95568",
+    "executableModifiedAt": "2026-12-19T10:19:06.326Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-9ewIjDOH.js",
+      "Reader-BLVn-2N0.js",
+      "Settings-ed6mPzoh.js",
+      "index-BhxD5sC7.css",
+      "index-_u8ttGHf.js",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Strict deep signature valid. 85/85 production asset names embedded. Reader 63/63, timing_range 6/6. No native playback test."
   }
 ]
