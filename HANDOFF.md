@@ -1,5 +1,15 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · 19 December · Visual elevation packaging
+
+Approved source and canonical Milah.app match `029233e`. Rollback `pre-visual-elevation-2026-12-19` at `58e2e71`. Task-372 finished before takeover. No duplicate packaging, visual edits or mobile-sync deployment. This checkpoint changes documentation only.
+
+- `npm run session` and `shasum -a 256 "$bin"` agreed on `172de98cd993eecc8717657db5147faab70d3d5c6f35fdb58164f70d43e170b2` (modified 2026-12-19T09:58:03.838Z). `codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Milah.app` reported “valid on disk” and “satisfies its Designated Requirement” (ad hoc).
+- `node_modules/.bin/vite build --outDir "$d"` → ✓ built in 841ms. `diff -qr dist "$d"` silent. Python byte search found 84/84 dist asset names in the executable.
+- `npm run test:reader:webkit` → PASS 6 scroll steps, 4 position changes, 4 pages, 902 words, 10 playback positions, stable passages, highlight lamp, read-along detach/return, 42px uniform annotated rhythm, 13px glosses, adaptive dimmed underlines, four themes, options contrast and Lantern fades. Dark/Paper regression cleared.
+- `npm run test:reader` → ℹ pass 64, ℹ fail 0. `npm run test:mobile-sync` → ℹ pass 1, ℹ fail 0. `npm run test:reader-dictionary` → ℹ pass 4, ℹ fail 0. `node --test scripts/reader-chunks.test.mjs` → ℹ pass 5, ℹ fail 0.
+- `open -g "$app"` reopened canonical bundle on existing default profile. `pgrep -fx "$bin"` → 77761. `lsof` and `ls -i "$bin"` matched inode 82434670.
+
 ## Antigravity · 19 December · Unified Minimalist Liquid Glass Design System (Phases 1–4)
 
 Rollback checkpoint `d25283c` (tag `pre-liquid-glass-unify-2026-12-19`). Implementation `488f8e2` (`47 files changed, 1209 insertions(+), 1062 deletions(-)`, `src/components/Sidebar.tsx` deleted) packaged into canonical `Milah.app` (`112.30 MiB`, SHA-256 `8f89ae6fa83a660386b5e19ef25052f72d1a6ef86d527c87a893cd954d3b6ee8`, left closed since it was not running). Production `mobile-sync` was **NOT** deployed.
