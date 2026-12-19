@@ -1,5 +1,11 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · 19 December · Lantern lookahead
+
+Automatic alignment now overlays the current playback session only. Old builds may have overwritten saved timings. Use manual Whole lesson realignment for those lessons. No user data accessed.
+- `PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline timing_range` → test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 220 filtered out; finished in 0.00s
+- `npm run test:reader` → ℹ tests 63, ℹ pass 63, ℹ fail 0. Removed obsolete persistent ledger test. Synthetic timings only.
+
 ## Codex · 19 December · Visual elevation packaging
 
 Approved source and canonical Milah.app match `029233e`. Rollback `pre-visual-elevation-2026-12-19` at `58e2e71`. Task-372 finished before takeover. No duplicate packaging, visual edits or mobile-sync deployment. This checkpoint changes documentation only.

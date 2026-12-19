@@ -14,8 +14,8 @@ const CLIP_PADDING_SECS: f64 = 8.0;
 /// Maximum seam adjustment allowed when realigned timestamps correct drift
 /// that crossed the previous or next untouched page's old boundary.
 const MAX_SEAM_DRIFT_SECS: f64 = 20.0;
-/// Larger drift budget for incremental lookahead chunks that follow a drifted audiobook.
-pub const MAX_CHUNK_DRIFT_SECS: f64 = 90.0;
+// Automatic corrections may refine word timing, but larger shifts need a manual resync.
+const MAX_AUTO_SHIFT: f64 = 1.0;
 
 pub struct MergeOutcome {
     pub changed: usize,
@@ -58,6 +58,46 @@ impl<'a> TimingRange<'a> {
             ((first[2] + offset - CLIP_PADDING_SECS).max(0.0), last[3] + offset + CLIP_PADDING_SECS)
         };
         (clip.1 > clip.0).then_some(Self { start, end, text, clip })
+    }
+
+    /// Overlay one recognition result without retiming either neighbor.
+    /// Keep unmatched leading/trailing words and reject ambiguous seams atomically.
+    pub fn overlay_chunk(&self, rows: &mut Vec<TimingRow>, batch: &[TimingRow]) -> Option<MergeOutcome> {
+        let offset = self.start as f64;
+        let start = batch.first()?[0] + offset;
+        let end = batch.last()?[1] + offset;
+        let left = rows.partition_point(|r| r[1] <= start);
+        let right = rows.partition_point(|r| r[0] < end);
+        let old = rows.get(left..right)?;
+        if old.first()?[0] != start || old.last()?[1] != end || start < offset || end > self.end as f64 {
+            return None;
+        }
+        let mut previous = rows[..left].last().copied();
+        let mut replacement = Vec::with_capacity(batch.len());
+        for &[s, e, t0, t1] in batch {
+            let row = [s + offset, e + offset, t0, t1];
+            if !row.iter().all(|n| n.is_finite()) || e <= s || t0 < 0.0 || t1 <= t0 ||
+                previous.is_some_and(|p| p[1] > row[0] || p[2] >= t0) {
+                return None;
+            }
+            let first = old.get(old.partition_point(|r| r[1] <= row[0]))?;
+            let last = old[..old.partition_point(|r| r[0] < row[1])].last()?;
+            if (first[2] - t0).abs() > MAX_AUTO_SHIFT || (last[3] - t1).abs() > MAX_AUTO_SHIFT {
+                return None;
+            }
+            previous = Some(row);
+            replacement.push(row);
+        }
+        let last = previous?;
+        if rows.get(right).is_some_and(|next| next[2] <= last[2]) {
+            return None;
+        }
+        // Never drop timed words in a hole between recognition anchors.
+        if old.iter().any(|r| !replacement.iter().any(|n| n[0] < r[1] && n[1] > r[0])) {
+            return None;
+        }
+        rows.splice(left..right, replacement);
+        Some(MergeOutcome { changed: batch.len(), aligned_start: batch[0][2], aligned_end: last[3] })
     }
 
     /// Replace timings covering [start, end) with freshly aligned rows.
@@ -209,14 +249,31 @@ mod tests {
     }
 
     #[test]
-    fn chunk_hint_tracks_large_audiobook_drift_and_reports_aligned_span() {
+    fn chunk_hint_does_not_authorize_large_audiobook_drift() {
         let mut rows = vec![[0.,2.,100.,102.], [2.,4.,102.,104.], [4.,6.,104.,106.]];
         let range = TimingRange::new_with_hint("今天天气很好", &rows, 2, 4, 0.0, Some((132.0, 145.0))).unwrap();
         assert_eq!(range.clip, (132.0, 145.0));
-        let out = range.merge_with_drift(&mut rows, &[[0.,2.,136.5,138.2]], MAX_CHUNK_DRIFT_SECS).unwrap();
-        assert_eq!(out.changed, 1);
-        assert_eq!(out.aligned_start, 136.5);
-        assert_eq!(out.aligned_end, 138.2);
-        assert!(rows.windows(2).all(|w| w[0][2] <= w[1][2]));
+        let original = rows.clone();
+        assert!(range.overlay_chunk(&mut rows, &[[0.,2.,136.5,138.2]]).is_none());
+        assert_eq!(rows, original);
+    }
+
+    #[test]
+    fn automatic_overlay_preserves_edges_and_rejects_stalls() {
+        for text in ["אב גד הו זח", "ab cd ef gh", "今天 天气 很好 真好"] {
+            let original = vec![[0.,2.,0.,1.], [3.,5.,1.,2.], [6.,8.,2.,3.], [9.,11.,3.,4.]];
+            let range = TimingRange::new(text, &original, 3, 11, 0.).unwrap();
+            let mut rows = original.clone();
+            for bad in [vec![[0.,2.,6.,7.]], vec![[0.,2.,1.,2.],[3.,5.,1.,2.]],
+                        vec![[0.,2.,1.,2.],[6.,8.,3.,4.]], vec![[0.,2.,2.,2.2]]] {
+                assert!(range.overlay_chunk(&mut rows, &bad).is_none());
+                assert_eq!(rows, original);
+            }
+            let out = range.overlay_chunk(&mut rows, &[[3.,5.,2.1,2.9]]).unwrap();
+            assert_eq!((out.aligned_start, out.aligned_end), (2.1,2.9));
+            assert_eq!(rows[2], [6.,8.,2.1,2.9]);
+            assert_eq!(rows[..2], original[..2]);
+            assert_eq!(rows[3], original[3]);
+        }
     }
 }

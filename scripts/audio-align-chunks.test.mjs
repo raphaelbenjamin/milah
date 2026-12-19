@@ -118,18 +118,3 @@ test("computeChunkClipHint chains measured drift from previous aligned chunk and
     await close();
   }
 });
-
-test("aligned chunk ledger round-trips compact ranges and invalidates on fingerprint change", async () => {
-  const { mod, close } = await loadChunksModule();
-  try {
-    const fp = mod.alignLessonFingerprint(12345, 42);
-    const encoded = mod.encodeAlignedChunks(fp, new Set([0, 1, 2, 3, 7, 10, 11]));
-    assert.equal(encoded, "v1:12345:42|0-3,7,10-11");
-    const decoded = mod.decodeAlignedChunks(encoded, fp);
-    assert.deepEqual([...decoded].sort((a, b) => a - b), [0, 1, 2, 3, 7, 10, 11]);
-    // Different lesson length invalidates cache cleanly.
-    assert.equal(mod.decodeAlignedChunks(encoded, mod.alignLessonFingerprint(99999, 42)).size, 0);
-  } finally {
-    await close();
-  }
-});

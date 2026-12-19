@@ -1242,7 +1242,7 @@ export function createMockApi(): Api {
       await sleep(400);
       return { timings: lesson.timings, timing_v: lesson.timing_v, text: null };
     },
-    async lessonAlignChunk(id, _start, _end, clipStart, clipEnd, onEvent) {
+    async lessonAlignChunk(id, _start, _end, overlay, clipStart, clipEnd, onEvent) {
       const lesson = db.lessons.find((x) => x.id === id);
       if (!lesson?.timings) throw new Error("This section doesn’t have existing audio timings.");
       onEvent({ type: "stage", stage: "decode" });
@@ -1250,7 +1250,7 @@ export function createMockApi(): Api {
       onEvent({ type: "stage", stage: "transcribe" });
       await sleep(120);
       return {
-        timings: lesson.timings,
+        timings: overlay ?? lesson.timings,
         timing_v: lesson.timing_v,
         aligned_start: clipStart ?? 0,
         aligned_end: clipEnd ?? 22,

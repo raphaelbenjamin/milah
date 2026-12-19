@@ -205,6 +205,7 @@ export interface Api {
     id: number,
     start: number,
     end: number,
+    overlay: string | null,
     clipStart: number | null,
     clipEnd: number | null,
     onEvent: (e: ImportEvent) => void,
@@ -400,8 +401,8 @@ async function createTauriApi(): Promise<Api> {
     mediaLightenCancel: () => invoke("model_cancel", { id: "lighten" }),
     lessonResync: (id, onEvent) => invoke("lesson_resync", { id, onEvent: ch<ImportEvent>(onEvent) }),
     lessonResyncPages: (id, start, end, onEvent) => invoke("lesson_resync_pages", { id, start, end, onEvent: ch<ImportEvent>(onEvent) }),
-    lessonAlignChunk: (id, start, end, clipStart, clipEnd, onEvent) =>
-      invoke("lesson_align_chunk", { id, start, end, clipStart, clipEnd, onEvent: ch<ImportEvent>(onEvent) }),
+    lessonAlignChunk: (id, start, end, overlay, clipStart, clipEnd, onEvent) =>
+      invoke("lesson_align_chunk", { id, start, end, overlay, clipStart, clipEnd, onEvent: ch<ImportEvent>(onEvent) }),
     lessonAlignRelease: () => invoke("lesson_align_release"),
     lingqScan: (key) => invoke("lingq_scan", { key }),
     lingqImport: (key, plan, onEvent) => invoke("lingq_import", { key, plan, onEvent: ch<LingqEvent>(onEvent) }),

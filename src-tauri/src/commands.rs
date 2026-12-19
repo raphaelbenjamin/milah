@@ -3989,18 +3989,19 @@ pub async fn lesson_align_chunk(
     id: i64,
     start: usize,
     end: usize,
+    overlay: Option<String>,
     clip_start: Option<f64>,
     clip_end: Option<f64>,
     on_event: Channel<ImportEvent>,
 ) -> R<Option<ChunkAligned>> {
     #[cfg(target_os = "ios")]
     {
-        let _ = (state, id, start, end, clip_start, clip_end, on_event);
+        let _ = (state, id, start, end, overlay, clip_start, clip_end, on_event);
         return Err("Chunk realignment is available on desktop.".into());
     }
     #[cfg(not(target_os = "ios"))]
     {
-        use crate::timing_range::{TimingRange, TimingRow, MAX_CHUNK_DRIFT_SECS};
+        use crate::timing_range::{TimingRange, TimingRow};
         let (lesson, offset) = {
             let c = state.db.lock();
             let lesson = db::lesson_get(&c, id).map_err(err)?;
@@ -4076,14 +4077,12 @@ pub async fn lesson_align_chunk(
             if cancel.load(Ordering::Relaxed) {
                 return Ok(None);
             }
-            // Re-read the latest timings inside the DB lock before merging so sequential chunks never collide.
-            let c = state.db.lock();
-            let fresh = db::lesson_get(&c, id).map_err(err)?;
-            if fresh.text != lesson.text || fresh.media_path.as_deref() != Some(media) {
-                return Ok(None);
-            }
-            let mut latest_rows: Vec<TimingRow> = serde_json::from_str(fresh.timings.as_deref().unwrap_or("[]")).map_err(err)?;
-            let Some(outcome) = range.merge_with_drift(&mut latest_rows, &batch, MAX_CHUNK_DRIFT_SECS) else {
+            // Lookahead is a playback-only overlay. Only explicit resync writes lesson timings.
+            let mut latest_rows = match overlay {
+                Some(json) => serde_json::from_str(&json).map_err(err)?,
+                None => rows,
+            };
+            let Some(outcome) = range.overlay_chunk(&mut latest_rows, &batch) else {
                 return Err(t(
                     "L’audio de ce passage est trop décalé.",
                     "This chunk’s audio drifted too far to merge safely.",
@@ -4091,14 +4090,9 @@ pub async fn lesson_align_chunk(
                 .into());
             };
             let timings = serde_json::to_string(&latest_rows).map_err(err)?;
-            c.execute(
-                "UPDATE lessons SET timings=?1 WHERE id=?2 AND text=?3 AND media_path=?4",
-                rusqlite::params![timings, id, fresh.text, media],
-            )
-            .map_err(err)?;
             Ok(Some(ChunkAligned {
                 timings,
-                timing_v: fresh.timing_v,
+                timing_v: lesson.timing_v,
                 aligned_start: outcome.aligned_start,
                 aligned_end: outcome.aligned_end,
                 matched: found,

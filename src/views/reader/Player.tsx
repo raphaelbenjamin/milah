@@ -6,14 +6,10 @@ import { phraseTiming } from "./phrase";
 import { lastLE, playbackTiming } from "./playbackTiming";
 export { lastLE } from "./playbackTiming";
 import {
-  alignLessonFingerprint,
   buildAlignChunks,
   computeChunkClipHint,
-  decodeAlignedChunks,
-  encodeAlignedChunks,
   findActiveChunk,
   pickNextAlignChunk,
-  type AlignChunk,
   type ChunkAnchor,
 } from "./audioAlignChunks";
 import { Icon } from "../../components/Icon";
@@ -285,7 +281,6 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const chunkSyncKey = `lantern-chunk:${lesson.id}`;
   const fullResyncActive = useRef(false);
   const autoAlignKey = `align_auto_${lesson.id}`;
-  const chunkLedgerKey = `align_chunks_${lesson.id}`;
   const autoAlign = !isIOS && hasMedia && settings[autoAlignKey] === "1";
   const [autoChunkSync, setAutoChunkSync] = useState<{ index: number; total: number; stage: string; progress?: number } | null>(null);
   const [alignedCount, setAlignedCount] = useState(0);
@@ -305,7 +300,6 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   const alignedChunksRef = useRef<Set<number>>(new Set());
   const failedChunksRef = useRef<Set<number>>(new Set());
   const chunkAnchorsRef = useRef<Map<number, ChunkAnchor>>(new Map());
-  const chunkLayoutRef = useRef<{ key: string; chunks: AlignChunk[] }>({ key: "", chunks: [] });
   useEffect(() => () => {
     alignmentSession.current++;
     if (pageSyncActive.current) void api().modelCancel(pageSyncKey).catch(() => {});
@@ -389,7 +383,6 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
       onResynced?.(r);
       if (lanternOffset) changeOffset(0);
       if (autoAlign) void setSetting(autoAlignKey, "0").catch(() => {});
-      void setSetting(chunkLedgerKey, "").catch(() => {});
       alignedChunksRef.current.clear();
       failedChunksRef.current.clear();
       chunkAnchorsRef.current.clear();
@@ -435,34 +428,24 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
   }, [playing, duration, onState, position]);
 
   // ---------- horodatages ----------
-  const timing = useMemo(() => playbackTiming(lesson.timings, lesson.lang, tokens),
+  const baseline = useMemo(() => playbackTiming(lesson.timings, lesson.lang, tokens),
     [lesson.timings, lesson.lang, tokens]);
-
-  // ---------- automatic chunk lookahead ("Minecraft chunks", opt-in per lesson) ----------
-  const alignChunks = useMemo(() => {
-    if (isIOS || !hasMedia || !timing?.raw.length) return [];
-    const layoutKey = `${lesson.id}:${lesson.text.length}:${tokens.length}`;
-    if (chunkLayoutRef.current.key === layoutKey && chunkLayoutRef.current.chunks.length > 0) {
-      return chunkLayoutRef.current.chunks;
-    }
-    const built = buildAlignChunks(tokens, timing.raw, 22);
-    chunkLayoutRef.current = { key: layoutKey, chunks: built };
-    return built;
-  }, [hasMedia, lesson.id, lesson.text.length, tokens, timing]);
-
-  const chunkFingerprint = useMemo(
-    () => alignLessonFingerprint(lesson.text.length, alignChunks.length),
-    [lesson.text.length, alignChunks.length],
-  );
+  // Keep the chunk boundaries stable while temporary corrections arrive.
+  const alignChunks = useMemo(() => isIOS || !hasMedia || !baseline ? [] : buildAlignChunks(tokens, baseline.raw),
+    [hasMedia, baseline]);
+  const [correction, setCorrection] = useState<{ chunks: typeof alignChunks; offset: number; timings: string } | null>(null);
+  const overlay = correction?.chunks === alignChunks && correction.offset === lanternOffset ? correction.timings : null;
+  const timing = useMemo(() => autoAlign && overlay ? playbackTiming(overlay, lesson.lang, tokens) ?? baseline : baseline,
+    [autoAlign, overlay, lesson.lang, tokens, baseline]);
 
   useEffect(() => {
-    const saved = useApp.getState().settings[chunkLedgerKey];
-    const hydrated = decodeAlignedChunks(saved, chunkFingerprint);
-    alignedChunksRef.current = hydrated;
-    failedChunksRef.current = new Set();
-    chunkAnchorsRef.current = new Map();
-    setAlignedCount(hydrated.size);
-  }, [chunkLedgerKey, chunkFingerprint]);
+    void cancelChunk();
+    setCorrection(null);
+    alignedChunksRef.current.clear();
+    failedChunksRef.current.clear();
+    chunkAnchorsRef.current.clear();
+    setAlignedCount(0);
+  }, [alignChunks, cancelChunk, lanternOffset]);
 
   const activeChunkIdx = useMemo(
     () => (alignChunks.length ? findActiveChunk(alignChunks, time, cursorRef.current) : -1),
@@ -513,6 +496,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
           activeLessonId,
           next.startChar,
           next.endChar,
+          overlay,
           clipHint ? clipHint[0] : null,
           clipHint ? clipHint[1] : null,
           (event) => {
@@ -525,7 +509,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
             });
           },
         );
-        if (result && session === alignmentSession.current && useApp.getState().lessonId === activeLessonId) {
+        if (result && !job.cancelling && session === alignmentSession.current && useApp.getState().lessonId === activeLessonId) {
           alignedChunksRef.current.add(next.index);
           chunkAnchorsRef.current.set(next.index, {
             alignedStart: result.aligned_start,
@@ -533,8 +517,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
             driftSec: result.aligned_end - next.approxEndSec,
           });
           setAlignedCount(alignedChunksRef.current.size);
-          void setSetting(chunkLedgerKey, encodeAlignedChunks(chunkFingerprint, alignedChunksRef.current)).catch(() => {});
-          onResynced?.({ timings: result.timings, timing_v: result.timing_v, text: null });
+          setCorrection({ chunks: alignChunks, offset: lanternOffset, timings: result.timings });
         }
       } catch (e) {
         if (session !== alignmentSession.current || job.cancelling) return;
@@ -554,7 +537,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ lesson, 
         setAutoPumpTick((n) => n + 1);
       }
     })();
-  }, [autoAlign, alignChunks, activeChunkIdx, autoPumpTick, pageSync, resync, cancelChunk, chunkLedgerKey, chunkFingerprint, autoAlignKey, duration, lesson.id, onResynced, setSetting]);
+  }, [autoAlign, alignChunks, activeChunkIdx, autoPumpTick, pageSync, resync, cancelChunk, overlay, lanternOffset, autoAlignKey, duration, lesson.id, setSetting]);
 
   const pageOf = useCallback((i: number) => {
     const p = pagesRef.current.findIndex((r) => i >= r.start && i < r.end);
