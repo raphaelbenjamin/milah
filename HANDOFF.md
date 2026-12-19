@@ -2,6 +2,10 @@
 
 ## Codex · Discover
 
+Packaged source `3fca352`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → exit 0, Finished 1 bundle. `codesign --verify --deep --strict --verbose=2 "$app"` → valid on disk, satisfies its Designated Requirement. 87/87 assets plus index.html embedded. SHA-256 and executable timestamp in docs/milah/verified-builds.json. Canonical app gracefully quit and reopened via `open -g "$app"` on default profile. Native visual review pending. No mobile deployment.
+- `npm run test:reader-dictionary` → ℹ tests 4, ℹ pass 4, ℹ fail 0
+- `node --test scripts/reader-chunks.test.mjs` → ℹ tests 5, ℹ pass 5, ℹ fail 0
+
 Desktop shows, source recovery, recommendations and cache are described in docs/milah/discover-podcasts.md. `npx tsc -b` → exit 0. `git diff --check` → exit 0.
 
 Rollback branch codex/pre-discover-545fc55. Public YouTube listings via yt-dlp --ignore-config -J --flat-playlist -I 1:24 --extractor-args youtubetab:approximate_date. 41 usable sources, five unavailable. Stories MFTgf2zlHrE returned it and it-orig JSON3. No personal Library data inspected.

@@ -924,5 +924,21 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Strict deep signature valid. 85/85 production asset names embedded. Reader 63/63, timing_range 6/6. No native playback test."
+  },
+  {
+    "revision": "3fca3525294b80b2b379e4b67cee00ffab41a302",
+    "sha256": "2b77d4948c39f87dc3aab42cdf4c469926fccf673e42aecb32d18181f973a1a5",
+    "executableModifiedAt": "2026-12-19T14:08:04.246Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-Cx1VTmXx.js",
+      "Discover-K8Vx9w6V.css",
+      "Reader-B1QtqiX9.js",
+      "Settings-B8b8dRlW.js",
+      "index-BhxD5sC7.css",
+      "index-DILPnTqk.js",
+      "shows-DTXe5eah.js"
+    ],
+    "evidence": "Strict deep signature valid. 87/87 production asset names embedded plus index.html. Discover JS 6/6, Rust 24 passed (6 ignored), live Stories 1/1, dictionary 4/4, chunks 5/5. Four browser themes with synthetic data. Native visual review pending."
   }
 ]
