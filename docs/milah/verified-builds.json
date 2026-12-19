@@ -879,5 +879,20 @@
       "pinyin.worker-BMbCkem4.js"
     ],
     "evidence": "Inter prose and Lantern fades, theme-aware Reader preferences. 64/64 Reader tests, synthetic offscreen WKWebView playback, four palettes and CSS transition samples passed. Strict deep ad hoc signature and all listed embedded asset names verified."
+  },
+  {
+    "revision": "488f8e298df23ee9674f74438b13878c004e662d",
+    "sha256": "8f89ae6fa83a660386b5e19ef25052f72d1a6ef86d527c87a893cd954d3b6ee8",
+    "executableModifiedAt": "2026-12-19T09:17:32.421Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "ChineseStudy-gPkZL0ed.js",
+      "Reader-Dii1V8WL.js",
+      "Settings-CO9pGFOw.js",
+      "index-B_l2HO_I.css",
+      "index-DkskMKie.js",
+      "pinyin.worker-BMbCkem4.js"
+    ],
+    "evidence": "Canonical Milah.app (112.30 MiB) implementing unified minimalist Liquid Glass design system (Phases 1-4, Options C/(a)/B; rollback tag pre-liquid-glass-unify-2026-12-19 at d25283c). 19/19 WCAG 2.1 token pairs >= 4.76:1, strict 1-blur rule (0 nested/artwork blurs), centralized Reduce Transparency + prefers-contrast + global MotionConfig reducedMotion=\"user\", Hebrew 1.8/1.9 niqqud guards, Paper --er-controls chrome, ambient DockQueueControl (LingQ sync + Backup warning + Import queue, hidden when idle), GroupedSection/SettingRow/StatusNotice primitives, distinct bigcards/smallcards icons, dead Sidebar/useGlow/MilahSelect/glow CSS removed, BackupSection .input fixed, shared .chat-composer, Player slider & VideoStage keyboard a11y, iOS Option B (zero overlaid cover titles, dropdown picker, GPU transform Lantern, MobileSheet focus trap). Verified npm run build (1.12s), npm run mobile:build (268ms), 64/64 test:reader, test:reader:webkit PASS, 1/1 test:mobile-sync, 4/4 test:reader-dictionary, 5/5 reader-chunks, 16/16 headless Chromium visuals, strict deep ad hoc signature, and 6/6 embedded production assets. Milah.app was not running prior to build and was left closed. Production mobile-sync was NOT deployed."
   }
 ]
