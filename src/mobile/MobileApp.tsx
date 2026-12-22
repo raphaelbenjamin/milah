@@ -534,6 +534,7 @@ export function MobileApp() {
   if (activeLesson && activeLesson.downloaded) {
     return (
       <MobileReader
+        syncConfig={syncConfig}
         lesson={activeLesson}
         chapters={activeBookChapters}
         termsByKey={termsByKey}

@@ -46,6 +46,7 @@ import type {
   MobileTermRecord,
   ReaderPrefs,
   SyncStatusState,
+  SyncConfig,
 } from "./types";
 
 const LINE_SPACING_PREFERRED: Record<LineSpacingPreset, number> = {
@@ -131,6 +132,7 @@ const ReaderParagraph = memo(function ReaderParagraph({
 });
 
 interface Props {
+  syncConfig: SyncConfig | null;
   lesson: MobileLessonRecord;
   chapters: MobileLessonRecord[];
   termsByKey: Map<string, MobileTermRecord>;
@@ -200,6 +202,7 @@ function findSpokenToken(words: SpeechWordMap[], charIndex: number): number | nu
 }
 
 export function MobileReader({
+  syncConfig,
   lesson,
   chapters,
   termsByKey,
@@ -322,6 +325,65 @@ export function MobileReader({
   useEffect(() => {
     if (canSpeak) void loadVoices();
   }, [canSpeak]);
+
+  const recording = useRef<HTMLAudioElement>(null);
+  const [recordingState, setRecordingState] = useState<"hidden" | "available" | "loading" | "retry" | "ready">("hidden");
+  const [requestAudio, setRequestAudio] = useState(0);
+  const audioUrl = syncConfig
+    ? syncConfig.url.replace(/\/+$/, "") + "/api/sync/audio/" + encodeURIComponent(lesson.uid)
+    : null;
+  const token = syncConfig?.token;
+  useEffect(() => {
+    setRequestAudio(0);
+    setRecordingState("hidden");
+  }, [audioUrl, token]);
+
+  // A recording may arrive after its text, while this chapter is already open.
+  useEffect(() => {
+    if (!isOnline || !audioUrl || !token || recordingState !== "hidden") return;
+    const controller = new AbortController();
+    void fetch(audioUrl, {
+      method: "HEAD",
+      signal: controller.signal,
+      headers: { authorization: "Bearer " + token },
+    }).then(response => {
+      if (!controller.signal.aborted && response.ok && response.headers.get("content-type")?.startsWith("audio/")) {
+        setRecordingState("available");
+      }
+    }).catch(() => { /* Retry on the next sync. */ });
+    return () => controller.abort();
+  }, [audioUrl, token, recordingState, isOnline, syncStatus.lastSyncedAt]);
+
+  useEffect(() => {
+    const player = recording.current;
+    if (!requestAudio || !audioUrl || !token || !player) return;
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    setRecordingState("loading");
+    void fetch(audioUrl, {
+      signal: controller.signal,
+      headers: { authorization: "Bearer " + token },
+    }).then(async response => {
+      if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/")) {
+        throw new Error("Recording unavailable");
+      }
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      player.src = objectUrl;
+      setRecordingState("ready");
+    }).catch(() => {
+      if (!controller.signal.aborted) setRecordingState("retry");
+    });
+    return () => {
+      controller.abort();
+      if (objectUrl) {
+        player.pause();
+        player.removeAttribute("src");
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [audioUrl, token, requestAudio]);
 
   const stopPlayback = useCallback((clearSpoken = true) => {
     playbackGenRef.current += 1;
@@ -551,6 +613,7 @@ export function MobileReader({
   const startSpeakingFrom = useCallback(
     (startToken: number, rateOverride?: number) => {
       if (!canSpeak || !paragraphs.length) return;
+      recording.current?.pause();
       playbackGenRef.current += 1;
       const gen = playbackGenRef.current;
       speakHandleRef.current?.stop();
@@ -1338,6 +1401,24 @@ export function MobileReader({
 
       {/* ElevenReader-inspired Floating Bottom Dock: Back-to-Current Pill + Compact Liquid Glass Player/Progress Capsule */}
       <div className="m-reader-bottom-dock">
+        <audio
+          ref={recording}
+          controls
+          aria-label="Lesson recording"
+          style={{ display: recordingState === "ready" && !chromeHidden ? "block" : "none", pointerEvents: "auto", width: "100%" }}
+          onPlay={() => stopPlayback(true)}
+          onError={() => { if (recording.current?.hasAttribute("src")) setRecordingState("retry"); }}
+        />
+        {!chromeHidden && recordingState !== "hidden" && recordingState !== "ready" && (
+          <button
+            type="button"
+            className="m-back-to-current"
+            disabled={!isOnline || recordingState === "loading"}
+            onClick={() => setRequestAudio(n => n + 1)}
+          >
+            {recordingState === "loading" ? "Loading recording…" : recordingState === "retry" ? "Retry recording" : "Load recording"}
+          </button>
+        )}
         {showBackToCurrent && (
           <button
             type="button"

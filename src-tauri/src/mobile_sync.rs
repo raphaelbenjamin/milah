@@ -65,6 +65,8 @@ struct StoredConfig {
     /// Deduplicated cover keys already uploaded to Cloudflare D1 `covers` table.
     #[serde(default)]
     pushed_covers: HashSet<String>,
+    #[serde(default)]
+    pushed_audio: HashMap<String, (String, u64)>,
     /// Last pushed progress tuple per lesson `uid`: (page, anchor, completed, opened_at).
     #[serde(default)]
     pushed_progress: HashMap<String, (i64, i64, bool, i64)>,
@@ -100,6 +102,8 @@ pub struct MobileSyncRunReport {
 
 #[derive(Deserialize, Debug, Default)]
 struct PullResponse {
+    #[serde(default)]
+    audio_enabled: bool,
     #[serde(default)]
     rev: i64,
     #[serde(default)]
@@ -1145,6 +1149,9 @@ pub async fn configure(
     let state = app.state::<AppState>();
     let clean_url = normalize_url(&url)?;
     let mut cfg = load_config(&state.data_dir);
+    if cfg.url != clean_url {
+        cfg.pushed_audio.clear();
+    }
     cfg.url = clean_url;
     if let Some(tok) = token {
         let t = tok.trim();
@@ -1424,7 +1431,63 @@ async fn sync_inner(
     }
 
     cfg.last_term_push_at = cfg.last_term_push_at.max(snap.max_term_ts);
+    if pulled.audio_enabled {
+        let candidates = {
+            let conn = state.db.lock();
+            let mut stmt = conn.prepare(
+                "SELECT uid, media_path FROM lessons WHERE media_path IS NOT NULL AND uid IS NOT NULL
+                 ORDER BY COALESCE(opened_at, 0) DESC, created_at DESC",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        push_recording(&client, cfg, &crate::media::media_dir(&state.data_dir), candidates).await?;
+    }
     Ok(run)
+}
+
+fn recording_type(path: &Path) -> Option<&'static str> {
+    match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        "m4a" => Some("audio/mp4"),
+        "mp3" => Some("audio/mpeg"),
+        "wav" => Some("audio/wav"),
+        "aac" => Some("audio/aac"),
+        "flac" => Some("audio/flac"),
+        _ => None,
+    }
+}
+
+// One recording per poll, after text. Keep a conservative local budget for R2 Standard.
+async fn push_recording(
+    client: &reqwest::Client, cfg: &mut StoredConfig, media: &Path, candidates: Vec<(String, String)>,
+) -> Result<()> {
+    let Ok(root) = media.canonicalize() else { return Ok(()) };
+    let used: u64 = cfg.pushed_audio.values().map(|(_, size)| size).sum();
+    for (uid, raw) in candidates {
+        if !cfg.pushed_lessons.contains_key(&uid) { continue; }
+        let Ok(path) = Path::new(&raw).canonicalize() else { continue };
+        if !path.starts_with(&root) { continue; }
+        let Some(mime) = recording_type(&path) else { continue };
+        let Ok(meta) = path.metadata() else { continue };
+        let size = meta.len();
+        if !meta.is_file() || size == 0 || size > 100_000_000 { continue; }
+        let stamp = cache_hash(&[&raw, &format!("{:?}", meta.modified()?), &size.to_string()]);
+        let old = cfg.pushed_audio.get(&uid);
+        if old.is_some_and(|(prev, _)| prev == &stamp)
+            || used - old.map_or(0, |(_, n)| *n) + size > 9_000_000_000 { continue; }
+        let mut url = reqwest::Url::parse(&format!("{}/api/sync/audio", cfg.url))?;
+        url.path_segments_mut().map_err(|_| anyhow!("Invalid audio URL"))?.push(&uid);
+        let file = tokio::fs::File::open(path).await?;
+        let resp = client.put(url).bearer_auth(&cfg.token)
+            .header("content-type", mime).header("content-length", size)
+            .timeout(Duration::from_secs(180)).body(file).send().await?;
+        if resp.status() != reqwest::StatusCode::NO_CONTENT {
+            return Err(response_error("Push recording failed", resp).await);
+        }
+        cfg.pushed_audio.insert(uid, (stamp, size));
+        break;
+    }
+    Ok(())
 }
 
 /// Background synchronization loop spawned at app startup.
@@ -1448,6 +1511,51 @@ pub async fn auto_loop(app: tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn recording_upload_is_scoped_and_deduplicated() {
+        use std::io::{Read, Write};
+        let root = std::env::temp_dir().join(format!("milah-audio-{}", std::process::id()));
+        let media = root.join("media");
+        fs::create_dir_all(&media).unwrap();
+        let path = media.join("sample.m4a");
+        let outside = root.join("private.mp3");
+        fs::write(&outside, b"private").unwrap();
+        fs::write(&path, b"sample").unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut cfg = StoredConfig {
+            url: format!("http://{}", listener.local_addr().unwrap()),
+            token: "synthetic-token".into(),
+            ..Default::default()
+        };
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut req = Vec::new();
+            let mut buf = [0; 1024];
+            while !req.ends_with(b"sample") {
+                let n = stream.read(&mut buf).unwrap();
+                assert_ne!(n, 0);
+                req.extend_from_slice(&buf[..n]);
+                if req.ends_with(b"private") { panic!("outside media directory"); }
+            }
+            let text = String::from_utf8(req).unwrap();
+            assert!(text.starts_with("PUT /api/sync/audio/lesson "));
+            assert!(text.contains("authorization: Bearer synthetic-token"));
+            stream.write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n").unwrap();
+        });
+        let client = http_client().unwrap();
+        let rows = vec![
+            ("outside".into(), outside.display().to_string()),
+            ("lesson".into(), path.display().to_string()),
+        ];
+        cfg.pushed_lessons.insert("lesson".into(), 0);
+        cfg.pushed_lessons.insert("outside".into(), 0);
+        push_recording(&client, &mut cfg, &media, rows.clone()).await.unwrap();
+        server.join().unwrap();
+        assert_eq!(cfg.pushed_audio.len(), 1);
+        push_recording(&client, &mut cfg, &media, rows).await.unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
 
     fn test_conn() -> Connection {
         let c = Connection::open_in_memory().unwrap();
@@ -1507,6 +1615,7 @@ mod tests {
         .unwrap();
 
         let pull = PullResponse {
+            audio_enabled: false,
             rev: 5,
             lessons: vec![RemoteLessonProgress {
                 uid: "uid-it-1".into(),

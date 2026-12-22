@@ -439,8 +439,8 @@ function MobileCloudSyncCard() {
           <strong>{t("Synchronisation automatique Cloudflare", "Automatic Cloudflare Sync")}</strong>
           <span>
             {t(
-              "Synchronise automatiquement vos livres, traductions préchargées, mots et avancement avec la PWA iPhone toutes les 15 secondes et au retour dans Milah.",
-              "Automatically syncs your books, preloaded translations, vocabulary statuses, and reading position with the iPhone PWA every 15 seconds and on window focus.",
+              "Synchronise automatiquement vos livres, traductions préchargées, mots et avancement avec la PWA iPhone toutes les 15 secondes et au retour dans Milah. Si le Worker utilise R2, les enregistrements compatibles sont aussi envoyés.",
+              "Automatically syncs your books, preloaded translations, vocabulary statuses, and reading position with the iPhone PWA every 15 seconds and on window focus. If the Worker has R2 enabled, compatible lesson recordings upload too.",
             )}
           </span>
         </div>

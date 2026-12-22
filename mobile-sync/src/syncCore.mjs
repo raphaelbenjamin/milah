@@ -278,7 +278,7 @@ async function execBatched(db, statements) {
 /**
  * Main API router for /api/* routes.
  */
-export async function handleApiRequest(request, db, expectedToken) {
+export async function handleApiRequest(request, db, expectedToken, audio) {
   const url = new URL(request.url);
   const path = url.pathname;
 
@@ -298,6 +298,35 @@ export async function handleApiRequest(request, db, expectedToken) {
   }
 
   try {
+    const recording = path.match(/^\/api\/sync\/audio\/([^/]+)$/);
+    if (recording) {
+      if (!audio) return new Response(null, { status: 404 });
+      const uid = decodeURIComponent(recording[1]);
+      if (!uid || uid.length > 128) return new Response(null, { status: 400 });
+      const key = "lessons/" + encodeURIComponent(uid);
+      if (request.method === "PUT") {
+        const contentType = request.headers.get("content-type");
+        const size = Number(request.headers.get("content-length"));
+        if (!["audio/mp4", "audio/mpeg", "audio/wav", "audio/aac", "audio/flac"].includes(contentType))
+          return new Response(null, { status: 415 });
+        if (!request.body || !Number.isSafeInteger(size) || size <= 0 || size > 100_000_000)
+          return new Response(null, { status: 413 });
+        if (!await db.first("SELECT uid FROM lessons WHERE uid = ?", [uid]))
+          return new Response(null, { status: 404 });
+        await audio.put(key, request.body, { httpMetadata: { contentType } });
+        return new Response(null, { status: 204 });
+      }
+      const head = request.method === "HEAD";
+      if (!head && request.method !== "GET") return new Response(null, { status: 405 });
+      const obj = head ? await audio.head(key) : await audio.get(key);
+      if (!obj) return new Response(null, { status: 404 });
+      return new Response(head ? null : obj.body, { headers: {
+        "content-type": obj.httpMetadata.contentType,
+        "content-length": String(obj.size),
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+      } });
+    }
     await ensureSchemaV2(db);
 
     if (request.method === "GET" && path === "/api/health") {
@@ -375,7 +404,7 @@ export async function handleApiRequest(request, db, expectedToken) {
          ORDER BY rev ASC`,
         [sinceRev],
       );
-      return jsonResponse({ rev, since_rev: sinceRev, lessons, covers, terms, inline_pins: inlinePins });
+      return jsonResponse({ audio_enabled: !!audio, rev, since_rev: sinceRev, lessons, covers, terms, inline_pins: inlinePins });
     }
 
     if (request.method === "POST" && path === "/api/sync/push") {

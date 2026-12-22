@@ -1,4 +1,4 @@
-# Cloudflare Workers + D1 configuration (Free Tier, no R2 or payment card needed)
+# Private audio requires R2 Standard. Text-only deployments can omit the R2 binding.
 name = "milah-mobile"
 main = "src/worker.mjs"
 compatibility_date = "2026-06-01"
@@ -15,3 +15,7 @@ database_name = "milah-mobile-sync"
 # Replace with the database_id printed by:
 #   npx wrangler d1 create milah-mobile-sync
 database_id = "ba1dff61-c917-4272-85f8-831a2f993073"
+
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "milah-audio"

@@ -1,5 +1,12 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · iPhone lesson recordings
+
+`cargo test --manifest-path src-tauri/Cargo.toml --lib --offline mobile_sync` → test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 228 filtered out; finished in 0.05s
+`npx tsc -b` → exit 0. `npm run mobile:build` → ✓ built in 123ms. `wrangler deploy --dry-run --config mobile-sync/wrangler.toml` → env.AUDIO (milah-audio) R2 Bucket, --dry-run: exiting now.
+
+Private R2 route behind sync bearer auth. `npm run test:mobile-sync` → ℹ tests 2, ℹ pass 2, ℹ fail 0 (synthetic bucket). Wrangler reported “Please enable R2 through the Cloudflare Dashboard. [code: 10042]”. No deployment or personal media access.
+
 ## Codex · Personal podcast catalog
 
 Packaged e709d14. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → Finished 1 bundle. `codesign --verify --deep --strict --verbose=2 "$app"` → valid on disk, satisfies its Designated Requirement. 85/85 asset names, 41/41 covers and index embedded. Timestamp and SHA-256 recorded in verified-builds.json. Graceful exit confirmed, reopened canonical app in background with default profile. Native UI review pending.

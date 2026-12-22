@@ -29,7 +29,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
       const db = createD1Adapter(env.DB);
-      return handleApiRequest(request, db, env.MILAH_SYNC_TOKEN);
+      return handleApiRequest(request, db, env.MILAH_SYNC_TOKEN, env.AUDIO);
     }
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);

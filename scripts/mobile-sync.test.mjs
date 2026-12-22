@@ -280,3 +280,37 @@ test("mobile sync: auth, Mac preloaded export, Mandarin pinyin, conflict resolut
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("private recording upload, availability and byte-for-byte download", async () => {
+  const token = "synthetic-test-token";
+  const db = { first: async (_, [uid]) => uid === "one" ? { uid } : null };
+  const objects = new Map();
+  const bucket = {
+    async put(key, stream, { httpMetadata }) {
+      const body = await new Response(stream).arrayBuffer();
+      objects.set(key, { body, size: body.byteLength, httpMetadata });
+    },
+    head: key => objects.get(key),
+    get: key => objects.get(key),
+  };
+  const bytes = new Uint8Array([0, 255, 12, 4]);
+  function request(method, uid = "one", auth = token, type = "audio/mp4", size = bytes.length) {
+    return new Request("https://example.test/api/sync/audio/" + uid, {
+      method, headers: { authorization: "Bearer " + auth, "content-type": type, "content-length": String(size) },
+      body: method === "PUT" ? bytes : null,
+    });
+  }
+  const run = (...args) => handleApiRequest(request(...args), db, token, bucket);
+  assert.equal((await handleApiRequest(request("PUT"), db, token)).status, 404);
+  assert.equal((await run("HEAD")).status, 404);
+  assert.equal((await run("PUT", "missing")).status, 404);
+  assert.equal((await run("PUT", "one", "bad")).status, 401);
+  assert.equal((await run("PUT", "one", token, "text/html")).status, 415);
+  assert.equal((await run("PUT", "one", token, "audio/mp4", 100000001)).status, 413);
+  assert.equal((await run("PUT")).status, 204);
+  assert.equal((await run("GET", "one", "bad")).status, 401);
+  assert.equal((await run("HEAD")).body, null);
+  const response = await run("GET");
+  assert.equal(response.headers.get("content-type"), "audio/mp4");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
+});
