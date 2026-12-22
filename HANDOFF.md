@@ -2,6 +2,8 @@
 
 ## Codex · Personal podcast catalog
 
+Packaged e709d14. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → Finished 1 bundle. `codesign --verify --deep --strict --verbose=2 "$app"` → valid on disk, satisfies its Designated Requirement. 85/85 asset names, 41/41 covers and index embedded. Timestamp and SHA-256 recorded in verified-builds.json. Graceful exit confirmed, reopened canonical app in background with default profile. Native UI review pending.
+
 Latest direction supersedes default follows. 244 supplied entries + 26 prior suggestions + 8 targeted additions. Manual favorites, five topics per language, saved PL links and Most viewed for loaded YouTube metadata. See docs/milah/discover-podcasts.md. 18 personal entries flagged for verification. No live media imports.
 - `node --test scripts/discover-{shows,feed}.test.mjs` → ℹ tests 8, ℹ pass 8, ℹ fail 0
 - `npx tsc -b` → exit 0

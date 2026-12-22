@@ -940,5 +940,20 @@
       "shows-DTXe5eah.js"
     ],
     "evidence": "Strict deep signature valid. 87/87 production asset names embedded plus index.html. Discover JS 6/6, Rust 24 passed (6 ignored), live Stories 1/1, dictionary 4/4, chunks 5/5. Four browser themes with synthetic data. Native visual review pending."
+  },
+  {
+    "revision": "e709d14b883b97cb50c3d000ec0912d57b1f22c9",
+    "sha256": "ca6e0ef4e8e2d3f934487bb7c4b6ed01b67df54e237086b2480761e4c98d9ebd",
+    "executableModifiedAt": "2026-12-22T13:54:25.447Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-D-IT3V0V.js",
+      "Reader-DJUMm7Ku.js",
+      "Settings-CLThk3_Q.js",
+      "index-BhxD5sC7.css",
+      "index-DhD_hA4Y.js"
+    ],
+    "evidence": "Strict deep signature valid. 85/85 production asset names, 41/41 cover paths and index.html embedded. Discover JS 8/8, Rust 25 passed (6 ignored). Native usability and live import untested."
   }
 ]
