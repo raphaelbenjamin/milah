@@ -4,12 +4,12 @@
 
 Packaged eb772b1. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → Finished 1 bundle at: canonical Milah.app (115.69 MiB). `codesign --verify --deep --strict --verbose=2 "$app"` → valid on disk, satisfies its Designated Requirement. 85/85 asset names, 41/41 covers and index.html embedded. Timestamp and hash in verified-builds.json. Confirmed graceful exit and background reopen with default profile.
 
-Wrangler local D1 + R2 with isolated synthetic lesson, `node /tmp/milah-r2-check.cjs` → PASS D1 + R2 pull/PUT/HEAD/GET, 8044 bytes. No live deployment. After user activates R2 and approves deployment, verify account, create private Standard bucket milah-audio if absent, then `npm run mobile:build` and `wrangler deploy --config mobile-sync/wrangler.toml`. Keep the existing Worker token. Mac sends one compatible recording per poll, newest opened first (100 MB/file, 9 GB local ledger, no remote pruning). iPhone Load recording downloads to memory for the current lesson. Native playback untested.
+Wrangler local D1 + R2 with isolated synthetic lesson, `node /tmp/milah-r2-check.cjs` → PASS D1 + R2 pull/PUT/HEAD/GET, 8044 bytes. Live deployment completed after R2 activation. `npm run mobile:build` → ✓ built in 155ms. `wrangler deploy --config mobile-sync/wrangler.toml` → Deployed milah-mobile triggers (0.62 sec), version a3a2f652-0fa4-4dac-898d-d9e2ecc7eeea. R2 Standard milah-audio, public dev URL disabled. Verified live index-3aWYI_99.js, shell-v7, audio_enabled=true, unauthenticated GET 401, synthetic WAV HEAD PASS / GET PASS (byte equality), test object removed. Mac confirmed successful upload. Mac sends one compatible recording per poll, newest opened first (100 MB/file, 9 GB local ledger, no remote pruning). iPhone Load recording downloads to memory for the current lesson. Native playback untested.
 
 `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline mobile_sync` → test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 228 filtered out; finished in 0.05s
 `npx tsc -b` → exit 0. `npm run mobile:build` → ✓ built in 123ms. `wrangler deploy --dry-run --config mobile-sync/wrangler.toml` → env.AUDIO (milah-audio) R2 Bucket, --dry-run: exiting now.
 
-Private R2 route behind sync bearer auth. `npm run test:mobile-sync` → ℹ tests 2, ℹ pass 2, ℹ fail 0 (synthetic bucket). Wrangler reported “Please enable R2 through the Cloudflare Dashboard. [code: 10042]”. No deployment or personal media access.
+Private R2 route behind sync bearer auth. `npm run test:mobile-sync` → ℹ tests 2, ℹ pass 2, ℹ fail 0 (synthetic bucket).
 
 ## Codex · Personal podcast catalog
 
