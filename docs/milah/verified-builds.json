@@ -955,5 +955,20 @@
       "index-DhD_hA4Y.js"
     ],
     "evidence": "Strict deep signature valid. 85/85 production asset names, 41/41 cover paths and index.html embedded. Discover JS 8/8, Rust 25 passed (6 ignored). Native usability and live import untested."
+  },
+  {
+    "revision": "eb772b153b6a6b508f9359bf01467b99d782c7fb",
+    "sha256": "e61d706bc20638e336581a5636a3142fddabe31773d0982d6f0b352cb43b15ed",
+    "executableModifiedAt": "2026-12-22T14:01:48.866Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-YUhha9cm.js",
+      "Reader-CvPaHPLN.js",
+      "Settings-DEO8PY1Z.js",
+      "index-BhxD5sC7.css",
+      "index-Bnhvpfy9.js"
+    ],
+    "evidence": "Strict deep signature valid. 85 asset names, 41 covers and index.html embedded. Mobile sync JS 2 passed, Rust 3 passed. Local D1 and R2 synthetic WAV round trip. Live R2 and iPhone playback pending."
   }
 ]
