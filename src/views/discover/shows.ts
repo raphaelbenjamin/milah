@@ -1,29 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { isTauri } from "../../lib/api";
-import { youtubeId } from "../../lib/covers";
 import { useKnown } from "../../lib/known";
 import { useApp } from "../../lib/store";
-import type { LangCode, LessonLink } from "../../lib/types";
-import catalog from "./catalog.json";
+import type { LangCode } from "../../lib/types";
+import {
+  catalog,
+  playlistId,
+  feedKey,
+  type Follows,
+  type Episode,
+  type Show,
+} from "../../catalog/podcasts";
 
-export interface Episode {
-  id: string;
-  title: string;
-  duration: number;
-  at: number;
-}
-export interface Show {
-  id: string;
-  name: string;
-  channel?: string;
-  art?: string;
-  description?: string;
-  learner?: boolean;
-  minimum?: number;
-  episodes: Episode[];
-  updated?: number;
-}
 export interface Analysis {
   track: string;
   total: number;
@@ -33,8 +22,8 @@ export interface Analysis {
 }
 type Origin = Pick<Show, "id" | "name">;
 type Cache = Record<string, Show>;
-type Follows = Record<string, string | false>;
-const key = (lang: string) => "discover_follows_" + lang;
+
+const key = (lang: string) => "discover_favorites_" + lang;
 function read(raw?: string): Follows {
   try {
     return JSON.parse(raw || "{}") ?? {};
@@ -42,15 +31,10 @@ function read(raw?: string): Follows {
     return {};
   }
 }
-export function follow(
-  lang: LangCode,
-  source: Origin,
-  on: boolean,
-  automatic = false,
-) {
+export function follow(lang: LangCode, source: Origin, on: boolean) {
   const app = useApp.getState(),
     map = read(app.settings[key(lang)]);
-  if (!source.id || (automatic && source.id in map)) return;
+  if (!source.id) return;
   void app.setSetting(
     key(lang),
     JSON.stringify({ ...map, [source.id]: on ? source.name : false }),
@@ -60,138 +44,92 @@ export const urlOf = (id: string) => "https://www.youtube.com/watch?v=" + id;
 export const thumb = (id: string) =>
   "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
 export function episodeJob(lang: LangCode, show: Show, e: Episode) {
-  const url = urlOf(e.id);
+  const url = e.audio || urlOf(e.id);
+  const image = e.audio ? e.image || show.art || "" : thumb(e.id);
   return {
     key: lang + ":" + url,
     lang,
     title: e.title,
-    image: thumb(e.id),
-    youtubeCaptions: true,
-    show: { id: show.id, name: show.name },
+    image,
+    youtubeCaptions: !e.audio,
+
     media: {
       url,
-      page: show.id.startsWith("PL") ? url + "&list=" + show.id : url,
+      page:
+        !e.audio && show.id.startsWith("PL") ? url + "&list=" + show.id : url,
       title: e.title,
       collection: show.name,
       video: false,
-      direct: false,
+      direct: !!e.audio,
       duration: e.duration,
-      image: thumb(e.id),
+      image,
       date: "",
     },
   };
 }
-function playlist(url: string) {
-  try {
-    const id = new URL(url).searchParams.get("list");
-    return id && /^PL[\w-]{10,62}$/.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
-function origin(
-  link: Pick<LessonLink, "source" | "title" | "collection">,
-  shows: Show[],
-  id: string,
-) {
-  const list = playlist(link.source);
-  if (list)
-    return (
-      shows.find((s) => s.id === list) ?? {
-        id: list,
-        name: link.collection || link.title,
-      }
-    );
-  return (
-    shows.find((s) => s.episodes.some((e) => e.id === id)) ??
-    shows.find((s) => s.name === link.collection)
-  );
-}
 const pending = new Map<string, Promise<Show>>();
-function request(lang: LangCode, id: string) {
-  const k = lang + id;
+function request(lang: LangCode, id: string, history = false) {
+  const k = lang + id + history;
   if (!pending.has(k))
     pending.set(
       k,
-      invoke<Show>("show_feed", { lang, id }).finally(() => pending.delete(k)),
+      invoke<Show>("show_feed", { lang, id, history }).finally(() =>
+        pending.delete(k),
+      ),
     );
   return pending.get(k)!;
 }
-const resolving = new Map<string, Promise<Origin>>();
-async function resolveSource(lang: LangCode, id: string) {
-  const k = lang + id;
-  if (!resolving.has(k))
-    resolving.set(
-      k,
-      (async () => {
-        const channel = await invoke<Origin>("show_origin", { lang, id });
-        // A publisher may carry several shows. Only use a playlist with evidence of membership.
-        for (const seed of catalog.filter(
-          (s) =>
-            s.lang === lang &&
-            s.channel === channel.id &&
-            s.id?.startsWith("PL"),
-        )) {
-          const show = await request(lang, seed.id!);
-          if (show.episodes.some((e) => e.id === id))
-            return { id: seed.id!, name: seed.name };
-        }
-        return channel;
-      })().finally(() => resolving.delete(k)),
-    );
-  return resolving.get(k)!;
-}
-
-export async function followImport(
-  lang: LangCode,
-  media: { url: string; page: string; collection: string; title: string },
-  show?: Origin,
-) {
-  const id = youtubeId(media.url);
-  if (!id) return;
-  const seeds = catalog.filter((s) => s.id && s.lang === lang) as Show[];
-  const known =
-    show ?? origin({ ...media, source: media.page || media.url }, seeds, id);
-  if (known) follow(lang, known, true, true);
-  else if (isTauri) follow(lang, await resolveSource(lang, id), true, true);
-}
-
 export function useShows(lang: LangCode) {
   const raw = useApp((s) => s.settings[key(lang)]);
   const auto = useApp((s) => s.settings.discover_auto !== "0");
   const links = useKnown((s) => s.links[lang]);
   const follows = useMemo(() => read(raw), [raw]);
+  const playlistKey = "discover_playlists_" + lang;
+  const saved = useApp((s) => s.settings[playlistKey]);
+  const legacy = useApp((s) => s.settings["discover_follows_" + lang]);
+  const playlists = useMemo(
+    () => ({ ...read(legacy), ...read(saved) }),
+    [legacy, saved],
+  );
   const [cache, setCache] = useState<Cache>({});
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({});
   const [ready, setReady] = useState(!isTauri);
   const attempted = useRef(new Set<string>());
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
-  const [selected, select] = useState("");
+  const [selected, setSelected] = useState("");
+  const [audio, setAudio] = useState(false);
+  function select(id: string) {
+    setSelected(id);
+    setAudio(false);
+  }
   const seeds = useMemo(() => catalog.filter((s) => s.lang === lang), [lang]);
   const shows = useMemo(() => {
-    const all: Show[] = seeds
-      .filter((s) => s.id)
-      .map((s) => ({ ...s, id: s.id!, episodes: s.episodes! }));
-    for (const [id, name] of Object.entries(follows))
+    const all: Show[] = [...seeds];
+    for (const [id, name] of Object.entries({ ...follows, ...playlists }))
       if ((name || id === selected) && !all.some((s) => s.id === id))
-        all.push({ id, name: name || cache[id]?.name || id, episodes: [] });
+        all.push({
+          id,
+          name: name || cache[id]?.name || id,
+          episodes: [],
+          category: "custom",
+        });
     return all.map((s) => {
-      const fresh = cache[s.id];
+      const fresh = cache[feedKey(s)];
       if (!fresh) return s;
       const episodes = fresh.episodes.filter(
-        (e) => e.duration >= (s.minimum ?? 180),
+        (e) => e.audio || e.duration >= (s.minimum ?? 180),
       );
       return {
         ...s,
         ...fresh,
         name: s.name,
-        art: fresh.art || s.art,
+        art: s.art || fresh.art,
         description: s.description || fresh.description,
         episodes: episodes.length ? episodes : s.episodes,
       };
     });
-  }, [seeds, follows, cache, selected]);
+  }, [seeds, follows, playlists, cache, selected]);
   useEffect(() => {
     if (isTauri)
       void invoke<Record<string, Show | Analysis>>("show_cache", { lang })
@@ -208,12 +146,12 @@ export function useShows(lang: LangCode) {
         .catch(() => {})
         .finally(() => setReady(true));
   }, [lang]);
-  async function refresh(id: string) {
+  async function refresh(id: string, history = false) {
     if (!isTauri || !id) return;
     attempted.current.add(id);
     setBusy((b) => ({ ...b, [id]: true }));
     try {
-      const result = await request(lang, id);
+      const result = await request(lang, id, history);
       setCache((c) => ({ ...c, [id]: result }));
       setFailed((f) => ({ ...f, [id]: false }));
     } catch {
@@ -222,12 +160,25 @@ export function useShows(lang: LangCode) {
       setBusy((b) => ({ ...b, [id]: false }));
     }
   }
+  const current = shows.find((s) => s.id === selected);
+  const active = current ? feedKey(current, audio) : "";
+  const detail =
+    current && audio
+      ? { ...current, episodes: cache[active]?.episodes ?? [] }
+      : current;
   useEffect(() => {
     if (!ready || !isTauri) return;
-    const targets = new Set([
-      selected,
-      ...(auto ? Object.keys(follows).filter((id) => follows[id]) : []),
-    ]);
+    // Refresh only the visible show
+    // or a small number of previously opened shows, never the entire catalog.
+    const targets = active
+      ? [active]
+      : auto && !selected
+        ? shows
+            .filter((s) => follows[s.id] && s.updated)
+            .sort((a, b) => a.updated! - b.updated!)
+            .slice(0, 2)
+            .map((s) => feedKey(s))
+        : [];
     for (const id of targets)
       if (
         id &&
@@ -235,64 +186,38 @@ export function useShows(lang: LangCode) {
         Date.now() / 1000 - (cache[id]?.updated || 0) > 21600
       )
         void refresh(id);
-    // Rotate one stale recommendation source per visit, keeping the foreground queue free.
-    if (auto && !selected && !attempted.current.has("rotation")) {
-      const next = shows
-        .filter((s) => !follows[s.id])
-        .sort((a, b) => (a.updated || 0) - (b.updated || 0))[0];
-      if (next && Date.now() / 1000 - (next.updated || 0) > 86400) {
-        const timer = window.setTimeout(() => {
-          attempted.current.add("rotation");
-          void refresh(next.id);
-        }, 3500);
-        return () => window.clearTimeout(timer);
-      }
-    }
-  }, [ready, selected, auto, follows]);
-  useEffect(() => {
-    if (!ready || !links) return;
-    let stop = false;
-    async function recover() {
-      const playlistByVideo = new Map<string, Origin>();
-      for (const [key, value] of Object.entries(cache)) {
-        if (key.startsWith("PL"))
-          for (const episode of value.episodes)
-            playlistByVideo.set(episode.id, { id: key, name: value.name });
-      }
-      const missing = new Set<string>();
-      for (const l of [...links!].reverse()) {
-        const id = youtubeId(l.source);
-        if (!id) continue;
-        const source =
-          origin(l, shows, id) ??
-          playlistByVideo.get(id) ??
-          cache["origin-" + id];
-        if (source) follow(lang, source, true, true);
-        else missing.add(id);
-      }
-      if (!auto || !isTauri) return;
-      let failures = 0;
-      for (const id of [...missing].slice(0, 8)) {
-        if (stop || failures >= 2) return;
-        try {
-          const source = await resolveSource(lang, id);
-          follow(lang, source, true, true);
-        } catch {
-          failures++;
-        }
-      }
-    }
-    void recover();
-    return () => {
-      stop = true;
-    };
-  }, [ready, links, auto]);
+  }, [active, ready, auto, selected, follows]);
+  async function addPlaylist(input: string) {
+    const id = playlistId(input);
+    if (!id || !isTauri) return false;
+    const result = await request(lang, id);
+    if (!result.name) return false;
+    setCache((c) => ({ ...c, [id]: result }));
+    if (!seeds.some((s) => s.id === id))
+      await useApp
+        .getState()
+        .setSetting(
+          playlistKey,
+          JSON.stringify({ ...read(saved), [id]: result.name }),
+        );
+    select(id);
+    return true;
+  }
+  function removePlaylist(id: string) {
+    if (follows[id]) follow(lang, { id, name: "" }, false);
+    void useApp
+      .getState()
+      .setSetting(playlistKey, JSON.stringify({ ...read(saved), [id]: false }));
+    select("");
+  }
   async function analyze(id: string) {
     const value = await invoke<Analysis>("show_analysis", { lang, id });
     setAnalyses((c) => ({ ...c, [id]: value }));
   }
   return {
     shows,
+    addPlaylist,
+    removePlaylist,
     follows,
     links,
     analyses,
@@ -302,6 +227,9 @@ export function useShows(lang: LangCode) {
     refresh,
     selected,
     select,
-    unavailable: seeds.filter((s) => !s.id),
+    active,
+    detail,
+    audio,
+    setAudio,
   };
 }

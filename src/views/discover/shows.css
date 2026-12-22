@@ -208,3 +208,40 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.collection-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.show-shelf.all-shows {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr));
+  row-gap: 24px;
+}
+.show-detail .btn {
+  margin-block-end: 8px;
+}
+.episode-query {
+  width: min(280px, 100%);
+  margin-inline-start: auto;
+}
+.shows .audio-note {
+  color: var(--room-muted);
+}
+.shows .episode img[src*="mzstatic"] {
+  object-fit: contain;
+}
+.shows .playlist-link {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.shows .playlist-link input {
+  flex: 1 1 260px;
+}
+.shows .playlist-link p {
+  flex-basis: 100%;
+}

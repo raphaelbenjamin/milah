@@ -1,4 +1,4 @@
-import catalog from "./discover/catalog.json";
+import { catalog } from "../catalog/podcasts";
 import { Shows } from "./discover/PodcastBrowser";
 import { isMobile } from "../lib/platform";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -478,7 +478,7 @@ export function Discover({ lang }: { lang: LangCode }) {
       } />
       {query ? (
         <SearchResults lang={lang} local={local} onBack={clearSearch} renderLocal={renderLocal} />
-      ) : !more ? <Shows lang={lang} level={level}/> : (
+      ) : !more ? <Shows key={lang} lang={lang} level={level}/> : (
         <>
           {first ? (
             working ? (

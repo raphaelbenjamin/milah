@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
-import { ago } from "../../lib/discover";
+import { Segmented } from "../../components/ui";
+import { episodeOrder, type Episode, type Show } from "../../catalog/podcasts";
+import { ago, openSource } from "../../lib/discover";
 import { t } from "../../lib/i18n";
 import { useImports } from "../../lib/imports";
 import { useLessonOf } from "../../lib/known";
@@ -8,22 +10,18 @@ import { formatDuration, useApp } from "../../lib/store";
 import { youtubeId } from "../../lib/covers";
 import type { LangCode } from "../../lib/types";
 import { coverage, rank } from "./recommend";
-import {
-  follow,
-  thumb,
-  episodeJob,
-  urlOf,
-  useShows,
-  type Show,
-  type Episode,
-} from "./shows";
+import { follow, thumb, episodeJob, urlOf, useShows } from "./shows";
 import "./shows.css";
 
 function Artwork({ show }: { show: Show }) {
   const [fallback, setFallback] = useState(0);
   const image =
     (!fallback && show.art) ||
-    (fallback < 2 && show.episodes[0] && thumb(show.episodes[0].id));
+    (fallback < 2 &&
+      show.episodes[0] &&
+      (show.episodes[0].audio
+        ? show.episodes[0].image
+        : thumb(show.episodes[0].id)));
   return (
     <span className="show-art">
       {image ? (
@@ -60,12 +58,15 @@ function Row({
       (j) =>
         j.spec.lang === lang &&
         j.spec.media &&
-        youtubeId(j.spec.media.url) === e.id,
+        (e.audio
+          ? j.spec.media.url === e.audio
+          : youtubeId(j.spec.media.url) === e.id),
     ),
   );
   const [checking, check] = useState(false);
   const [error, setError] = useState("");
   const a = model.analyses[e.id];
+  const image = e.audio ? e.image || show.art : thumb(e.id);
   const pct = coverage(a);
   const done = lesson || job?.lessonId;
   const failed = job?.status === "error";
@@ -96,58 +97,78 @@ function Row({
   return (
     <div className="episode">
       <button className="ep-main" onClick={open} disabled={!!model.selected}>
-        <img loading="lazy" alt="" src={thumb(e.id)} />
+        {image ? (
+          <img loading="lazy" alt="" src={image} />
+        ) : (
+          <Icon name="podcast" size={24} />
+        )}
         <span>
           <strong dir="auto">{e.title}</strong>
           <small>
-            <bdi>{show.name}</bdi> · {formatDuration(e.duration)}{" "}
+            <bdi>{show.name}</bdi>{" "}
+            {e.duration > 0 && <> · {formatDuration(e.duration)}</>}{" "}
             {e.at > 0 && <> · {ago(e.at)}</>}
+            {e.views != null && (
+              <>
+                {" "}
+                · {e.views.toLocaleString()} {t("vues", "views")}
+              </>
+            )}
           </small>
         </span>
       </button>
-      <button
-        className="ep-analysis"
-        title={error || t("Analyser à nouveau", "Check vocabulary")}
-        disabled={checking}
-        onClick={async () => {
-          check(true);
-          setError("");
-          try {
-            await model.analyze(e.id);
-          } catch (err) {
-            setError(String(err));
-          } finally {
-            check(false);
-          }
-        }}
-      >
-        {checking ? (
-          t("Analyse…", "Checking…")
-        ) : error ? (
-          unavailable ? (
-            t("Sans sous-titres", "No captions")
+      {e.audio ? (
+        <span className="ep-analysis audio-note">
+          {t(
+            "Audio · transcription à l’import",
+            "Audio · transcribed on import",
+          )}
+        </span>
+      ) : (
+        <button
+          className="ep-analysis"
+          title={error || t("Analyser à nouveau", "Check vocabulary")}
+          disabled={checking}
+          onClick={async () => {
+            check(true);
+            setError("");
+            try {
+              await model.analyze(e.id);
+            } catch (err) {
+              setError(String(err));
+            } finally {
+              check(false);
+            }
+          }}
+        >
+          {checking ? (
+            t("Analyse…", "Checking…")
+          ) : error ? (
+            unavailable ? (
+              t("Sans sous-titres", "No captions")
+            ) : (
+              t("Réessayer", "Retry analysis")
+            )
+          ) : a ? (
+            <>
+              {track}
+              {pct !== null && (
+                <small>
+                  ≈ {pct}% {t("connus", "known")} · {a.unfamiliar}{" "}
+                  {t("inconnus", "unfamiliar")} ·{" "}
+                  {pct >= 95
+                    ? t("Facile", "Easy")
+                    : pct >= 85
+                      ? t("Modéré", "Moderate")
+                      : t("Difficile", "Challenging")}
+                </small>
+              )}
+            </>
           ) : (
-            t("Réessayer", "Retry analysis")
-          )
-        ) : a ? (
-          <>
-            {track}
-            {pct !== null && (
-              <small>
-                ≈ {pct}% {t("connus", "known")} · {a.unfamiliar}{" "}
-                {t("inconnus", "unfamiliar")} ·{" "}
-                {pct >= 95
-                  ? t("Facile", "Easy")
-                  : pct >= 85
-                    ? t("Modéré", "Moderate")
-                    : t("Difficile", "Challenging")}
-              </small>
-            )}
-          </>
-        ) : (
-          t("Vocabulaire", "Check vocabulary")
-        )}
-      </button>
+            t("Vocabulaire", "Check vocabulary")
+          )}
+        </button>
+      )}
       <button
         className="btn soft sm ep-add"
         aria-label={action + " · " + e.title}
@@ -176,10 +197,34 @@ export function Shows({ lang, level }: { lang: LangCode; level: number }) {
     busy,
     refresh,
     failed,
+    active,
+    detail,
+    audio,
+    setAudio,
   } = model;
   const lessonOf = useLessonOf(lang);
-  const lesson = (e: Episode) => lessonOf({ url: urlOf(e.id) });
-  const detail = shows.find((s) => s.id === selected);
+  const lesson = (e: Episode) => lessonOf({ url: e.audio || urlOf(e.id) });
+  const [expanded, expand] = useState(false);
+  const [limit, setLimit] = useState(30);
+  const [query, search] = useState("");
+  const [popular, setPopular] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  const [input, setInput] = useState("");
+  const categories = [
+    ["language", t("Apprentissage", "Language learning")],
+    ["world", t("Actualité et politique", "News & politics")],
+    ["knowledge", t("Histoire et sciences", "History & science")],
+    ["stories", t("Récits et enquêtes", "Stories & true crime")],
+    ["life", t("Vie, culture et entretiens", "Life, culture & interviews")],
+  ];
+  const filtered = episodeOrder(
+    detail?.episodes.filter((e) =>
+      e.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+    ) ?? [],
+    popular && !audio,
+  );
   const saved = shows.filter((s) => follows[s.id]);
   const { latest, recommended } = rank(
     shows,
@@ -197,14 +242,30 @@ export function Shows({ lang, level }: { lang: LangCode; level: number }) {
   }, [selected]);
   function open(s: Show) {
     scroll.current = ref.current?.closest(".view")?.scrollTop || 0;
+    setLimit(30);
+    search("");
+    setPopular(false);
     select(s.id);
   }
-  function shelf(label: string, list: Show[]) {
+  function shelf(label: string, list: Show[], following = false, grid = false) {
     return (
       list.length > 0 && (
         <section>
-          <h2>{label}</h2>
-          <div className="show-shelf">
+          <div className="collection-heading">
+            <h2>{label}</h2>
+            {following && list.length > 8 && (
+              <button
+                className="btn soft sm"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                {expanded
+                  ? t("Réduire", "Show less")
+                  : t("Tout voir", "See all")}
+              </button>
+            )}
+          </div>
+          <div className={grid ? "show-shelf all-shows" : "show-shelf"}>
             {list.map((s) => (
               <button key={s.id} onClick={() => open(s)}>
                 <Artwork show={s} />
@@ -247,69 +308,260 @@ export function Shows({ lang, level }: { lang: LangCode; level: number }) {
             <Artwork show={detail} />
             <div>
               <h2 dir="auto">{detail.name}</h2>
-              <p dir="auto">
-                {detail.description?.split("http")[0].trim() ||
-                  detail.episodes[0]?.title}
+              <p>
+                {detail.publisher && (
+                  <>
+                    <bdi>{detail.publisher}</bdi> ·{" "}
+                  </>
+                )}
+                {[
+                  detail.topic,
+                  detail.difficulty && "≈ " + detail.difficulty,
+                  detail.spoken?.join(" / ").toUpperCase(),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
+              {detail.description && (
+                <p dir="auto">{detail.description.split("http")[0].trim()}</p>
+              )}
+              {detail.review && (
+                <p>{t("Source à vérifier", "Source needs verification")}</p>
+              )}
               <button
                 className="btn primary sm"
                 onClick={() => follow(lang, detail, !follows[selected])}
               >
                 {follows[selected]
-                  ? t("Ne plus suivre", "Unfollow")
-                  : t("Suivre", "Follow")}
+                  ? t("Retirer des favoris", "Remove from favorites")
+                  : t("Ajouter aux favoris", "Add to favorites")}
               </button>
-              <button
-                className="btn soft sm"
-                disabled={busy[selected]}
-                onClick={() => void refresh(selected)}
-              >
-                <Icon name="refresh" size={14} />
-                {busy[selected]
-                  ? t("Actualisation…", "Refreshing…")
-                  : t("Actualiser", "Refresh")}
-              </button>
+              {detail.category === "custom" && (
+                <button
+                  className="btn soft sm"
+                  onClick={() => model.removePlaylist(selected)}
+                >
+                  {t("Retirer de Découvrir", "Remove from Discover")}
+                </button>
+              )}
+              {active && (
+                <button
+                  className="btn soft sm"
+                  disabled={busy[active]}
+                  onClick={() => void refresh(active)}
+                >
+                  <Icon name="refresh" size={14} />
+                  {busy[active]
+                    ? t("Actualisation…", "Refreshing…")
+                    : t("Actualiser", "Refresh")}
+                </button>
+              )}
+              {detail.official && (
+                <button
+                  className="btn soft sm"
+                  onClick={() => void openSource(detail.official!)}
+                >
+                  {t("Site officiel", "Official site")}
+                </button>
+              )}
+              {detail.apple && (
+                <button
+                  className="btn soft sm"
+                  onClick={() => void openSource(detail.apple!)}
+                >
+                  Apple Podcasts
+                </button>
+              )}
+              {detail.spotify && (
+                <button
+                  className="btn soft sm"
+                  onClick={() => void openSource(detail.spotify!)}
+                >
+                  Spotify
+                </button>
+              )}
             </div>
           </div>
-          {failed[selected] && (
+          <div className="collection-heading">
+            {detail.channel && detail.rss && (
+              <Segmented
+                id="show-source"
+                label={t("Source", "Source")}
+                value={audio ? "rss" : "youtube"}
+                onChange={(v) => {
+                  setAudio(v === "rss");
+                  search("");
+                  setLimit(30);
+                }}
+                options={[
+                  { value: "youtube", label: "YouTube" },
+                  {
+                    value: "rss",
+                    label: t("Audio du podcast", "Podcast audio"),
+                  },
+                ]}
+              />
+            )}
+            {!audio && detail.episodes.some((e) => e.views != null) && (
+              <Segmented
+                id="episode-sort"
+                label={t("Trier les épisodes", "Sort episodes")}
+                value={popular ? "popular" : "source"}
+                onChange={(v) => {
+                  setPopular(v === "popular");
+                  setLimit(30);
+                }}
+                options={[
+                  {
+                    value: "source",
+                    label: t("Ordre original", "Source order"),
+                  },
+                  { value: "popular", label: t("Les plus vus", "Most viewed") },
+                ]}
+              />
+            )}
+            {detail.episodes.length > 0 && (
+              <input
+                className="input episode-query"
+                type="search"
+                aria-label={t("Rechercher un épisode", "Search episodes")}
+                placeholder={t("Rechercher un épisode", "Search episodes")}
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  setLimit(30);
+                }}
+              />
+            )}
+          </div>
+          {failed[active] && (
             <p role="status">
               {t("Actualisation impossible.", "Couldn’t refresh episodes.")}
             </p>
           )}
           {rows(
             t("Épisodes", "Episodes"),
-            detail.episodes.map((e) => ({ show: detail, e })),
+            filtered.slice(0, limit).map((e) => ({ show: detail, e })),
+          )}
+          {query && !filtered.length && (
+            <p>
+              {t(
+                "Aucun résultat dans les épisodes chargés.",
+                "No match in loaded episodes.",
+              )}
+            </p>
+          )}
+          {filtered.length > limit ? (
+            <button className="btn soft" onClick={() => setLimit(limit + 30)}>
+              {t("Voir plus", "Show more")}
+            </button>
+          ) : (
+            (detail.channel || detail.id.startsWith("PL")) &&
+            !audio &&
+            detail.episodes.length < 200 && (
+              <button
+                disabled={busy[active]}
+                className="btn soft"
+                onClick={() => {
+                  void refresh(active, true);
+                  setLimit(200);
+                }}
+              >
+                {t("Charger les archives YouTube", "Load YouTube archive")}
+              </button>
+            )
           )}
         </>
       ) : (
         <>
-          {shelf(t("Abonnements", "Following"), saved)}
+          {shelf(t("Favoris", "Favorites"), saved, true, expanded)}
+          {shelf(
+            t("Mes sources", "My sources"),
+            shows.filter((s) => s.category === "custom" && !follows[s.id]),
+          )}
+          <div className="collection-heading">
+            <h2>{t("Parcourir", "Browse")}</h2>
+            <button
+              disabled={pending}
+              className="btn soft sm"
+              aria-expanded={adding}
+              onClick={() => {
+                setAdding(!adding);
+                setError(false);
+              }}
+            >
+              {adding
+                ? t("Annuler", "Cancel")
+                : t("Ajouter une playlist YouTube", "Add YouTube playlist")}
+            </button>
+          </div>
+          {adding && (
+            <form
+              className="playlist-link"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (pending) return;
+                setPending(true);
+                setError(false);
+                try {
+                  if (!(await model.addPlaylist(input))) {
+                    setError(true);
+                    return;
+                  }
+                  setInput("");
+                  setAdding(false);
+                  setPopular(false);
+                  search("");
+                  setLimit(30);
+                } catch {
+                  setError(true);
+                } finally {
+                  setPending(false);
+                }
+              }}
+            >
+              <input
+                className="input"
+                required
+                disabled={pending}
+                dir="ltr"
+                type="url"
+                aria-label={t(
+                  "Lien de playlist YouTube",
+                  "YouTube playlist URL",
+                )}
+                placeholder={t(
+                  "Lien public ou non répertorié",
+                  "Public or unlisted playlist URL",
+                )}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+              />
+              <button className="btn primary sm" disabled={pending}>
+                {pending ? t("Chargement…", "Loading…") : t("Ajouter", "Add")}
+              </button>
+              {error && (
+                <p role="alert">
+                  {t(
+                    "Vérifiez le lien et la présence de vidéos accessibles de trois minutes ou plus.",
+                    "Check the playlist link and make sure it has accessible videos at least three minutes long.",
+                  )}
+                </p>
+              )}
+            </form>
+          )}
+          {categories.map(([category, label]) => (
+            <div key={category}>
+              {shelf(
+                label,
+                shows.filter((s) => s.category === category),
+                false,
+                true,
+              )}
+            </div>
+          ))}
           {rows(t("Derniers épisodes", "Latest episodes"), latest)}
           {rows(t("Pour vous", "Recommended for you"), recommended)}
-          {shelf(
-            t("Contenu pour apprendre", "Comprehensible input"),
-            shows.filter((s) => s.learner && !follows[s.id]),
-          )}
-          {shelf(
-            t("Contenu natif", "Native content"),
-            shows.filter((s) => s.learner === false && !follows[s.id]),
-          )}
-          {!saved.length && (
-            <p>
-              {t(
-                "Suivez une émission ou importez un épisode pour retrouver ses nouveautés ici.",
-                "Follow a show or import an episode to see its latest releases here.",
-              )}
-            </p>
-          )}
-          {model.unavailable.length > 0 && (
-            <details>
-              <summary>
-                {t("Indisponibles sur YouTube", "Unavailable in this catalog")}
-              </summary>
-              {model.unavailable.map((s) => s.name).join(" · ")}
-            </details>
-          )}
         </>
       )}
     </div>

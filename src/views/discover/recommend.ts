@@ -1,4 +1,5 @@
-import type { Episode, Show, Analysis } from "./shows";
+import type { Episode, Show } from "../../catalog/podcasts";
+import type { Analysis } from "./shows";
 import type { LessonLink } from "../../lib/types";
 
 export function coverage(a?: Analysis) {

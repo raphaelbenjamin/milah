@@ -74,7 +74,7 @@ fn listing(d: &Value) -> Result<Value, String> {
         {
             continue;
         }
-        episodes.push(json!({"id":id,"title":title,"duration":duration as i64,"at":entry["timestamp"].as_i64().unwrap_or(0)}));
+        episodes.push(json!({"id":id,"title":title,"duration":duration as i64,"views":entry["view_count"].as_u64(),"at":entry["timestamp"].as_i64().unwrap_or(0)}));
     }
     if episodes.is_empty() {
         return Err("No episodes".into());
@@ -131,12 +131,48 @@ async fn cached_art(url: &str) -> Option<String> {
     ))
 }
 
+// A feed request carries a catalog key. Accept only URLs from the shipped catalog.
+fn feed_url(lang: &str, id: &str) -> Option<&'static str> {
+    static SOURCES: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let catalog = SOURCES.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../src/catalog/podcasts.json"))
+            .expect("validated catalog")
+    });
+    catalog
+        .as_array()?
+        .iter()
+        .find(|row| row["lang"] == lang && row["id"] == id)?["rss"]
+        .as_str()
+}
+
+fn audio_listing(xml: &str, url: &str, id: &str) -> Result<Value, String> {
+    let info = link::feed_info(xml, url).ok_or("No audio enclosures")?;
+    let mut seen = HashSet::new();
+    let mut episodes:Vec<_>=info.media.into_iter().filter(|e| !e.video && e.url.starts_with("https://") && seen.insert(e.url.clone())).map(|e|{
+        let at=parse_date(&format!("{}T00:00:00Z",e.date));
+        json!({"id":item_id(id,&e.url),"title":e.title,"audio":e.url,"image":e.image,"duration":e.duration as i64,"at":at})
+    }).collect();
+    if episodes.is_empty() {
+        return Err("No supported episodes".into());
+    }
+    episodes.sort_by_key(|e| std::cmp::Reverse(e["at"].as_i64()));
+    Ok(json!({"name":info.title,"episodes":episodes,"updated":now()}))
+}
+
 #[tauri::command]
 pub async fn show_feed(
     state: State<'_, AppState>,
     lang: String,
     id: String,
+    history: Option<bool>,
 ) -> Result<Value, String> {
+    if let Some(key) = id.strip_prefix("rss:") {
+        let url = feed_url(&lang, key).ok_or("Unknown feed")?;
+        let client = link::client().map_err(error)?;
+        let xml = link::get_text(&client, url).await.map_err(error)?;
+        let listing = audio_listing(&xml, url, key)?;
+        return save(&state, &lang, &id, listing);
+    }
     if !valid(&id) || !(12..=64).contains(&id.len()) {
         return Err("Invalid source".into());
     }
@@ -152,11 +188,40 @@ pub async fn show_feed(
     let tool = tools::ensure_youtube_tools(dir, |_| {})
         .await
         .map_err(error)?;
-    let d = channel(dir, &tool, &url, 24, None).await.map_err(error)?;
+    let count = if history.unwrap_or(false) { 194 } else { 24 };
+    let d = channel(dir, &tool, &url, count, None)
+        .await
+        .map_err(error)?;
     if d["id"] != id {
         return Err("Source changed".into());
     }
     let mut show = listing(&d)?;
+    // Preserve previously browsed history across a short refresh.
+    let previous: Option<String> = state
+        .discover
+        .conn
+        .lock()
+        .query_row(
+            "SELECT payload FROM shows WHERE lang=? AND id=?",
+            params![lang, id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(error)?;
+    if let Some(old) = previous.and_then(|s| serde_json::from_str::<Value>(&s).ok()) {
+        if let (Some(new), Some(older)) =
+            (show["episodes"].as_array_mut(), old["episodes"].as_array())
+        {
+            let mut ids: HashSet<_> = new.iter().map(|e| e["id"].to_string()).collect();
+            new.extend(
+                older
+                    .iter()
+                    .filter(|e| ids.insert(e["id"].to_string()))
+                    .cloned(),
+            );
+            new.truncate(200);
+        }
+    }
     // Keep a small artwork copy with the listing even if YouTube rotates the URL.
     if let Some(art) = show["art"].as_str() {
         if let Some(data) = cached_art(art).await {
@@ -241,17 +306,28 @@ pub async fn show_analysis(
     )
 }
 
+#[test]
+fn catalog_audio_metadata() {
+    let xml = r#"<rss><channel><title>History</title><item><title>Episode 1</title><itunes:duration>1:23</itunes:duration><pubDate>Sat, 19 Dec 2026 10:00:00 +0000</pubDate><enclosure url="https://example.test/one.mp3" type="audio/mpeg"/></item><item><title>Duplicate</title><enclosure url="https://example.test/one.mp3"/></item></channel></rss>"#;
+    let feed = audio_listing(xml, "https://example.test/rss", "test").unwrap();
+    let rows = feed["episodes"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["duration"], 83);
+    assert!(rows[0]["at"].as_i64().unwrap() > 0);
+    assert!(feed_url("de", "https://example.test").is_none());
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn filters_and_deduplicates() {
-        let e = json!({"id":"abcdefghijk","title":"Full","duration":380});
+        let e = json!({"id":"abcdefghijk","title":"Full","duration":380,"view_count":456});
         let d = json!({"entries":[e,e,{"id":"12345678901","title":"Trailer","duration":320},{"id":"12345678902","title":"Short","duration":12}]});
         assert_eq!(
             listing(&d).unwrap()["episodes"].as_array().unwrap().len(),
             1
         );
+        assert_eq!(listing(&d).unwrap()["episodes"][0]["views"], 456);
         assert!(watch("abcd&x=1234").is_err());
     }
     #[test]

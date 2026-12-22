@@ -1,5 +1,14 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · Personal podcast catalog
+
+Latest direction supersedes default follows. 244 supplied entries + 26 prior suggestions + 8 targeted additions. Manual favorites, five topics per language, saved PL links and Most viewed for loaded YouTube metadata. See docs/milah/discover-podcasts.md. 18 personal entries flagged for verification. No live media imports.
+- `node --test scripts/discover-{shows,feed}.test.mjs` → ℹ tests 8, ℹ pass 8, ℹ fail 0
+- `npx tsc -b` → exit 0
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- discover captions link::tests` → test result: ok. 25 passed; 0 failed; 6 ignored; 0 measured; 199 filtered out; finished in 0.23s
+
+Baseline fe9652d on codex/pre-personal-catalog-fe9652d. Reconciled supplied grid against Apple Podcasts artwork, publisher data and public YouTube listings. No episode media or transcripts retrieved. `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline catalog_audio_metadata` → test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 229 filtered out; finished in 0.00s
+
 ## Codex · Discover
 
 Packaged source `3fca352`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → exit 0, Finished 1 bundle. `codesign --verify --deep --strict --verbose=2 "$app"` → valid on disk, satisfies its Designated Requirement. 87/87 assets plus index.html embedded. SHA-256 and executable timestamp in docs/milah/verified-builds.json. Canonical app gracefully quit and reopened via `open -g "$app"` on default profile. Native visual review pending. No mobile deployment.
