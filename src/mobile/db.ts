@@ -1,3 +1,4 @@
+import { playbackRates } from "../lib/reading";
 import type {
   MobileCoverRecord,
   MobileInlinePinRecord,
@@ -159,7 +160,11 @@ export function normalizeReaderPrefs(raw?: Partial<ReaderPrefs> & Record<string,
       ? rawFont
       : DEFAULT_READER_PREFS.font;
   const fontSize = Math.min(28, Math.max(13, Number(saved.fontSize) || DEFAULT_READER_PREFS.fontSize));
-  const playbackRate = Math.min(2, Math.max(0.6, Number(saved.playbackRate) || DEFAULT_READER_PREFS.playbackRate));
+  const validRates = playbackRates(true).map(Number);
+  const rawRate = Number(saved.playbackRate);
+  const playbackRate = Number.isFinite(rawRate) && rawRate > 0
+    ? validRates.reduce((best, r) => (Math.abs(r - rawRate) < Math.abs(best - rawRate) ? r : best), DEFAULT_READER_PREFS.playbackRate)
+    : DEFAULT_READER_PREFS.playbackRate;
   const textAlign: ReaderPrefs["textAlign"] = saved.textAlign === "justify" ? "justify" : "left";
 
   return {

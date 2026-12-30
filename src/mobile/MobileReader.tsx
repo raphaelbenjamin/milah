@@ -17,7 +17,7 @@ import {
   Type,
   X,
 } from "lucide-react";
-import { annotatedLineHeightPx, readerGlossSize } from "../lib/reading";
+import { annotatedLineHeightPx, playbackRates, readerGlossSize } from "../lib/reading";
 import { resolveClickKnownCycle } from "../views/reader/clickKnownCycle";
 import { LanternSpring } from "../views/reader/lanternSpring";
 import { playbackTiming } from "../views/reader/playbackTiming";
@@ -59,7 +59,7 @@ const LINE_SPACING_PREFERRED: Record<LineSpacingPreset, number> = {
   airy: 2.2,
 };
 
-const PLAYBACK_RATES = [0.8, 1, 1.25, 1.5] as const;
+const MEDIA_PLAYBACK_RATES = playbackRates(true).map(Number);
 const LANTERN_LEAD = 0.06;
 const AUDIO_KINDS = new Set(["audio", "podcast", "song", "video"]);
 
@@ -835,8 +835,11 @@ export function MobileReader({
   );
 
   const handleCyclePlaybackRate = useCallback(() => {
-    const idx = PLAYBACK_RATES.findIndex((r) => Math.abs(r - prefs.playbackRate) < 0.05);
-    const nextRate = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
+    const idx = MEDIA_PLAYBACK_RATES.findIndex((r) => Math.abs(r - prefs.playbackRate) < 0.01);
+    const nextRate =
+      idx >= 0
+        ? MEDIA_PLAYBACK_RATES[(idx + 1) % MEDIA_PLAYBACK_RATES.length]
+        : MEDIA_PLAYBACK_RATES.find((r) => r > prefs.playbackRate) ?? MEDIA_PLAYBACK_RATES[0];
     onUpdatePrefs({ playbackRate: nextRate });
     if (recordingRef.current) {
       recordingRef.current.playbackRate = nextRate;
