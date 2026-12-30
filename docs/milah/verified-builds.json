@@ -1030,5 +1030,20 @@
       "index-D9nQ7Izn.css"
     ],
     "evidence": "Strict deep signature valid. 85/85 asset names, 41/41 podcast-covers and index.html embedded. Fixes Hebrew offline dictionary quality (filters to-infinitive/bare infinitive/construct/defective meta-glosses, promotes lemma entries ahead of meta-only entries, adds closed-class Hebrew inflected preposition & unpointed homograph resolution, ktiv male & suffix stripping, simplified short_dict_gloss_with_pos, DICT_GLOSS_VERSION=3 auto re-push), fixes RTL annotated line-height override, isolates LTR BiDi on under-word glosses (mobile + desktop), adds horizontal gloss nudge/collision avoidance and stale-pin self-healing. Mobile PWA deployed live (version e6424ca3-bb30-4c06-9c5b-832cb8ceb2ad, index-_zYaph9c.js, index-L-wTmco5.css, milah-mobile-shell-v14). cargo test --lib --offline (9/9 targeted passed), npm run test:mobile-sync (2/2 passed), npx tsc -b exit 0. Gracefully quit PID 4528 and reopened verified canonical Milah.app (PID 7762) in background on default profile."
+  },
+  {
+    "revision": "dcb6d4dea0123e452e3a1001878403e8589fbef1",
+    "sha256": "14878a584db93415d34fa074f84f007f8ce8e0477023c023b6eb1bac611d2032",
+    "executableModifiedAt": "2026-12-30T22:08:49.467Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-D0kxXogD.js",
+      "Reader-BwrXrw84.js",
+      "Settings-Bj7Z8WAP.js",
+      "index-CZf37h97.js",
+      "index-D9nQ7Izn.css"
+    ],
+    "evidence": "Strict deep signature valid (including milah-whisper and milah-preload). 85/85 asset names, 41/41 podcast-covers and index.html embedded. Fixes mobile_sync.rs so unopened lessons recorded in preloaded_translation_lessons automatically re-push AI glosses to Cloudflare D1 without requiring manual open, and adds milah-preload headless CLI reusing Milah's exact WordPreload pipeline. cargo test --lib --offline mobile_sync passed (0 warnings). Reopened canonical Milah.app in background on default profile."
   }
 ]
