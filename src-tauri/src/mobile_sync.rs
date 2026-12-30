@@ -35,7 +35,7 @@ const AUTO_POLL_SECS: u64 = 15;
 const QUOTA_BACKOFF_SECS: u64 = 900;
 const INITIAL_DELAY_SECS: u64 = 6;
 const MAX_COVER_BYTES: u64 = 300 * 1024;
-const DICT_GLOSS_VERSION: u32 = 2;
+const DICT_GLOSS_VERSION: u32 = 3;
 
 #[derive(Default)]
 pub struct Tracker {
@@ -373,27 +373,106 @@ fn utf16_slice(text: &str, start16: usize, end16: usize) -> &str {
     }
 }
 
+fn strip_bracketed(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut paren = 0usize;
+    let mut bracket = 0usize;
+    for ch in s.chars() {
+        match ch {
+            '(' => paren += 1,
+            ')' => paren = paren.saturating_sub(1),
+            '[' => bracket += 1,
+            ']' => bracket = bracket.saturating_sub(1),
+            _ if paren == 0 && bracket == 0 => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
 fn short_dict_gloss(raw: &str) -> Option<String> {
+    short_dict_gloss_with_pos(raw, "")
+}
+
+fn short_dict_gloss_with_pos(raw: &str, pos: &str) -> Option<String> {
     let cleaned = raw.trim();
     if cleaned.is_empty() || crate::dict::is_meta_gloss(cleaned) {
         return None;
     }
-    let first = cleaned.split([';', ',']).next().unwrap_or(cleaned).trim();
-    // Strip leading parenthetical notes like "(figurative) ..."
-    let stripped = if let Some(rest) = first.strip_prefix('(') {
-        rest.split_once(')').map(|(_, after)| after.trim()).unwrap_or(first)
+    // Preserve compact intentional parenthetical markers like "(object) / you"
+    let stripped_raw = if cleaned.starts_with("(object)") {
+        cleaned.to_string()
     } else {
-        first
+        strip_bracketed(cleaned)
     };
-    let candidate = if stripped.is_empty() { first } else { stripped };
-    if crate::dict::is_meta_gloss(candidate) {
+    let mut candidate = "";
+    for part in stripped_raw.split([';', ':', ',', '—', '–']) {
+        let p = part.trim().trim_end_matches(['.', ',', ';', ':', '!']).trim();
+        if !p.is_empty() && !crate::dict::is_meta_gloss(p) {
+            candidate = p;
+            break;
+        }
+    }
+    if candidate.is_empty() {
         return None;
     }
-    if compact_word_gloss(candidate) {
-        return Some(candidate.to_string());
+    let normalized = normalize_ws(candidate);
+    let lower = normalized.to_ascii_lowercase();
+    // Drop verbose Wiktionary leading indefinite articles ("A height" -> "height", "A trail" -> "trail")
+    // while keeping natural idioms ("a little", "a bit", "a lot", "a few").
+    let without_article = if matches!(lower.as_str(), "a little" | "a bit" | "a lot" | "a few") {
+        lower
+    } else if let Some(rest) = normalized.strip_prefix("A ").or_else(|| normalized.strip_prefix("a ")) {
+        rest.trim().to_string()
+    } else if let Some(rest) = normalized.strip_prefix("An ").or_else(|| normalized.strip_prefix("an ")) {
+        rest.trim().to_string()
+    } else {
+        normalized
+    };
+    if without_article.is_empty() || crate::dict::is_meta_gloss(&without_article) {
+        return None;
     }
-    let short: String = candidate.split_whitespace().take(4).collect::<Vec<_>>().join(" ");
-    compact_word_gloss(&short).then_some(short)
+    // Lowercase sentence-cased Wiktionary glosses ("To run" -> "to run", "Walking" -> "walking",
+    // "Despite" -> "despite") while preserving proper nouns and "I ...".
+    let pos_lower = pos.to_ascii_lowercase();
+    let should_lowercase_first = pos_lower != "proper noun"
+        && (without_article.starts_with("To ")
+            || matches!(
+                pos_lower.as_str(),
+                "verb" | "adverb" | "conjunction" | "preposition" | "particle" | "determiner" | "pronoun" | "interjection"
+            )
+            || cleaned.ends_with('.')
+            || cleaned.contains(';')
+            || cleaned.contains(',')
+            || cleaned.contains(':'));
+    let final_str = if should_lowercase_first
+        && !without_article.starts_with("I ")
+        && without_article != "I"
+        && !without_article.starts_with("I'")
+    {
+        let mut chars = without_article.chars();
+        match (chars.next(), chars.clone().next()) {
+            (Some(c), Some(next)) if c.is_ascii_uppercase() && next.is_ascii_lowercase() => {
+                let mut s = String::with_capacity(without_article.len());
+                s.push(c.to_ascii_lowercase());
+                s.push_str(chars.as_str());
+                s
+            }
+            _ => without_article,
+        }
+    } else {
+        without_article
+    };
+    if final_str.chars().count() <= 26 && final_str.split_whitespace().count() <= 4 && compact_word_gloss(&final_str) {
+        return Some(final_str);
+    }
+    let short: String = final_str.split_whitespace().take(3).collect::<Vec<_>>().join(" ");
+    let trimmed = short.trim_end_matches(['.', ',', ';', ':']).trim().to_string();
+    if trimmed.chars().count() <= 28 && compact_word_gloss(&trimmed) {
+        Some(trimmed)
+    } else {
+        None
+    }
 }
 
 /// Resolve contextual AI glosses (preload > context > tutor) with offline dictionary fallback (`dict`).
@@ -577,15 +656,25 @@ fn resolve_lesson_glosses(
                 ai_gloss_count += 1;
             } else if has_dict {
                 // 4. Instant offline dictionary fallback (always overridden once Mac preloads GPT-6.2 Sol)
+                let after = utf16_slice(lesson_text, tk.e, sent_end_16);
+                let cache_key = if lang == "he" && tk.k.starts_with('ב') {
+                    let next_w = text::word_keys(after, "he").into_iter().next().unwrap_or_default();
+                    format!("{}:{next_w}", tk.k)
+                } else {
+                    tk.k.clone()
+                };
                 let dict_hit = dict_cache
-                    .entry(tk.k.clone())
+                    .entry(cache_key)
                     .or_insert_with(|| {
-                        let d = dicts?.lookup_in(native, lang, word).ok()?;
+                        let d = dicts?.lookup_ctx(native, lang, word, after).ok()?;
                         let g = d
                             .entries
                             .iter()
-                            .flat_map(|e| e.glosses.iter())
-                            .find_map(|raw| short_dict_gloss(raw))?;
+                            .find_map(|e| {
+                                e.glosses
+                                    .iter()
+                                    .find_map(|raw| short_dict_gloss_with_pos(raw, &e.pos))
+                            })?;
                         let py = d.pinyin.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
                         Some((g, py))
                     })
@@ -1897,7 +1986,27 @@ mod tests {
         assert_eq!(short_dict_gloss("compound of the infinitive colpire with la"), None);
         assert_eq!(short_dict_gloss("inflection of sputare: first-person singular"), None);
         assert_eq!(short_dict_gloss("plural of amico"), None);
+        assert_eq!(short_dict_gloss("to-infinitive of רץ (rats)."), None);
+        assert_eq!(short_dict_gloss("bare infinitive (infinitive absolute) of הלך"), None);
         assert_eq!(short_dict_gloss("(transitive) to hit, strike"), Some("to hit".into()));
         assert_eq!(short_dict_gloss("to spit; to spew"), Some("to spit".into()));
+        assert_eq!(
+            short_dict_gloss("dog (the species Canis familiaris (sometimes designated Canis lupus familiaris))"),
+            Some("dog".into())
+        );
+        assert_eq!(
+            short_dict_gloss("A height, an altitude: the distance from the base of something to the top."),
+            Some("height".into())
+        );
+        assert_eq!(
+            short_dict_gloss("To ascend, rise, go up; to move from a point to a higher point."),
+            Some("to ascend".into())
+        );
+        assert_eq!(short_dict_gloss("Walking, the act of walking."), Some("walking".into()));
+        assert_eq!(short_dict_gloss("A little, a bit, a little bit."), Some("a little".into()));
+        assert_eq!(
+            short_dict_gloss("Because of, due to [with noun phrase]."),
+            Some("because of".into())
+        );
     }
 }

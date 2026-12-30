@@ -63,7 +63,41 @@ const MEDIA_PLAYBACK_RATES = playbackRates(true).map(Number);
 const LANTERN_LEAD = 0.06;
 const AUDIO_KINDS = new Set(["audio", "podcast", "song", "video"]);
 const META_GLOSS_RE =
-  /^(compound of|inflection of|plural of|singular of|feminine |masculine |diminutive of|augmentative of|superlative of|comparative of|past participle|present participle|gerund of|imperative of|indicative |subjunctive |conditional |first-person|second-person|third-person|1st |2nd |3rd |alternative (form|spelling) of|archaic form of|obsolete form of|contraction of|apocopic form of|form of |variant of |participle of|infinitive of|reflexive of)/i;
+  /^(compound of|inflection of|plural of|singular of|feminine |masculine |diminutive of|augmentative of|superlative of|comparative of|past participle|present participle|active participle|passive participle|gerund of|imperative of|indicative |subjunctive |conditional |first-person|second-person|third-person|1st |2nd |3rd |alternative (form|spelling) of|alternative |archaic form of|obsolete form of|dated form of|defective spelling|excessive spelling|plene spelling|ktiv male|ktiv haser|contraction of|apocopic form of|ellipsis of|form of |variant of |participle of|to-infinitive|bare infinitive|infinitive construct|infinitive absolute|infinitive of|construct state|plural construct|singular construct|vav-consecutive|noun-from-verb|verbal noun of|action noun of|syllabic abbreviation of|abbreviation of|acronym of|initialism of|reflexive of|simple past of|past tense of|present tense of|future tense of|used in |see )/i;
+
+function isStaleOrVerboseGloss(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return true;
+  if (META_GLOSS_RE.test(s)) return true;
+  if (s.startsWith("(object)")) return false;
+  return /[()[\]:;]/.test(s) || s.length > 26;
+}
+
+function cleanDisplayGloss(raw: string): string {
+  const s = raw.trim();
+  if (!s || META_GLOSS_RE.test(s)) return "";
+  if (s.startsWith("(object)")) return s;
+  const noParens = s.replace(/\([^)]*\)/g, "").replace(/\[[^\]]*\]/g, "");
+  const first = noParens.split(/[;:—–]/)[0]?.trim().replace(/[.,;:!]+$/, "").trim() ?? "";
+  if (!first || META_GLOSS_RE.test(first)) return "";
+  return first;
+}
+
+function resolveDisplayedPinGloss(
+  pinTranslation: string,
+  glossInfo?: { g?: string; src?: string },
+): string {
+  const live = glossInfo?.g?.trim() || "";
+  // Contextual AI preload/context/tutor always upgrades earlier offline dictionary pins.
+  if (live && glossInfo?.src !== "dict" && !META_GLOSS_RE.test(live)) {
+    return live;
+  }
+  const pinClean = pinTranslation.trim();
+  if (isStaleOrVerboseGloss(pinClean) && live && !META_GLOSS_RE.test(live)) {
+    return live;
+  }
+  return cleanDisplayGloss(pinClean) || (live && !META_GLOSS_RE.test(live) ? live : "");
+}
 
 function formatAudioTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -142,14 +176,11 @@ const ReaderParagraph = memo(function ReaderParagraph({
         const saved = termsByKey.get(termKey(lang, token.k));
         const status = saved && !saved.deleted ? saved.status : 0;
         const pin = pinsByKey.get(pinKey(lessonUid, token.s));
-        const showGloss =
-          showInlineTranslations &&
-          status !== 4 &&
-          status !== 5 &&
-          pin &&
-          !pin.deleted &&
-          pin.translation;
         const glossInfo = glosses?.[token.s];
+        const displayedGloss =
+          showInlineTranslations && status !== 4 && status !== 5 && pin && !pin.deleted && pin.translation
+            ? resolveDisplayedPinGloss(pin.translation, glossInfo)
+            : "";
         const showReading = isChinese && showPinyin && glossInfo?.r;
         const isSelected = selectedIndexInBlock === index;
         const isResume = resumeAnchorInBlock === index;
@@ -166,7 +197,11 @@ const ReaderParagraph = memo(function ReaderParagraph({
           >
             {showReading && <span className="m-word-pinyin">{glossInfo?.r}</span>}
             {surface}
-            {showGloss && <span className="m-word-gloss">{pin.translation}</span>}
+            {displayedGloss && (
+              <span className="m-word-gloss" dir="ltr" data-pin-ts={pin?.updated_at || 0}>
+                {displayedGloss}
+              </span>
+            )}
           </span>
         );
       })}
@@ -1168,6 +1203,147 @@ export function MobileReader({
     paragraphs,
   ]);
 
+  // Prevent adjacent under-word glosses from overlapping horizontally or clipping screen edges.
+  // Runs only when pins/glosses/typography/viewport change — never during 120Hz scroll.
+  const resolveGlossCollisions = useCallback(() => {
+    const article = articleRef.current;
+    if (!article) return;
+    const labels = Array.from(article.querySelectorAll<HTMLElement>(".m-word-gloss"));
+    if (!labels.length) return;
+
+    for (let i = 0; i < labels.length; i++) {
+      labels[i].style.removeProperty("--gloss-shift");
+      delete labels[i].dataset.glossCollided;
+    }
+
+    const artRect = article.getBoundingClientRect();
+    const minX = artRect.left + 2;
+    const maxX = artRect.right - 2;
+    const GAP = 6;
+    const MAX_NUDGE = 20;
+
+    type GlossItem = {
+      el: HTMLElement;
+      left: number;
+      right: number;
+      top: number;
+      center: number;
+      shift: number;
+      ts: number;
+      hidden: boolean;
+    };
+
+    const items: GlossItem[] = [];
+    for (let i = 0; i < labels.length; i++) {
+      const el = labels[i];
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      items.push({
+        el,
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        center: (r.left + r.right) / 2,
+        shift: 0,
+        ts: Number(el.dataset.pinTs || 0),
+        hidden: false,
+      });
+    }
+    if (!items.length) return;
+
+    // Group labels into visual lines
+    items.sort((a, b) => a.top - b.top || a.center - b.center);
+    const lines: GlossItem[][] = [];
+    for (const item of items) {
+      const lastLine = lines[lines.length - 1];
+      if (lastLine && Math.abs(item.top - lastLine[0].top) <= 8) {
+        lastLine.push(item);
+      } else {
+        lines.push([item]);
+      }
+    }
+
+    for (const line of lines) {
+      line.sort((a, b) => a.center - b.center);
+
+      // 1. Keep every gloss inside the readable article column
+      for (const item of line) {
+        if (item.left < minX) {
+          item.shift = Math.min(MAX_NUDGE * 1.5, minX - item.left);
+        } else if (item.right > maxX) {
+          item.shift = -Math.min(MAX_NUDGE * 1.5, item.right - maxX);
+        }
+      }
+
+      // 2. Gently nudge neighboring glosses apart so short pairs both remain legible
+      for (let i = 1; i < line.length; i++) {
+        const prev = line[i - 1];
+        const curr = line[i];
+        const overlap = prev.right + prev.shift + GAP - (curr.left + curr.shift);
+        if (overlap <= 0) continue;
+
+        const wantHalf = overlap / 2;
+        const prevLeftBound = Math.max(minX - prev.left, -MAX_NUDGE);
+        const prevRoom = Math.max(0, prev.shift - prevLeftBound);
+        const movePrev = Math.min(wantHalf, prevRoom);
+        prev.shift -= movePrev;
+
+        const remaining = overlap - movePrev;
+        const currRightBound = Math.min(maxX - curr.right, MAX_NUDGE);
+        const currRoom = Math.max(0, currRightBound - curr.shift);
+        const moveCurr = Math.min(remaining, currRoom);
+        curr.shift += moveCurr;
+
+        const leftover = remaining - moveCurr;
+        if (leftover > 0) {
+          const extraPrev = Math.min(leftover, Math.max(0, prev.shift - prevLeftBound));
+          prev.shift -= extraPrev;
+        }
+      }
+
+      // 3. Final strict overlap guarantee: newest pinned gloss wins, older overlapping one hides cleanly
+      const byPriority = [...line].sort((a, b) => b.ts - a.ts);
+      const placed: Array<[number, number]> = [];
+      for (const item of byPriority) {
+        const l = item.left + item.shift;
+        const r = item.right + item.shift;
+        if (placed.some(([pl, pr]) => l < pr + 4 && r + 4 > pl)) {
+          item.hidden = true;
+        } else {
+          placed.push([l, r]);
+        }
+      }
+    }
+
+    for (const item of items) {
+      if (item.hidden) {
+        item.el.dataset.glossCollided = "true";
+      } else if (Math.abs(item.shift) >= 0.5) {
+        item.el.style.setProperty("--gloss-shift", `${item.shift.toFixed(1)}px`);
+      }
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    resolveGlossCollisions();
+  }, [
+    resolveGlossCollisions,
+    paragraphs,
+    pinsByKey,
+    lesson.glosses,
+    prefs.showInlineTranslations,
+    prefs.fontSize,
+    prefs.font,
+    prefs.lineSpacing,
+  ]);
+
+  useEffect(() => {
+    if (!prefs.showInlineTranslations) return;
+    const onResize = () => resolveGlossCollisions();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [prefs.showInlineTranslations, resolveGlossCollisions]);
+
   const handleBackToCurrent = useCallback(() => {
     const scroller = scrollRef.current;
     const view = getUsableViewport();
@@ -1289,7 +1465,7 @@ export function MobileReader({
                 : "Cached",
         };
       }
-      if (savedTerm && !savedTerm.deleted && savedTerm.translation && !META_GLOSS_RE.test(savedTerm.translation.trim())) {
+      if (savedTerm && !savedTerm.deleted && savedTerm.translation && !isStaleOrVerboseGloss(savedTerm.translation)) {
         return {
           gloss: savedTerm.translation,
           reading: preloaded?.r,
@@ -1302,6 +1478,16 @@ export function MobileReader({
           reading: preloaded.r,
           sourceLabel: "Dictionary",
         };
+      }
+      if (savedTerm && !savedTerm.deleted && savedTerm.translation) {
+        const cleaned = cleanDisplayGloss(savedTerm.translation);
+        if (cleaned) {
+          return {
+            gloss: cleaned,
+            reading: preloaded?.r,
+            sourceLabel: "Saved",
+          };
+        }
       }
       return { gloss: "", reading: preloaded?.r, sourceLabel: "" };
     },

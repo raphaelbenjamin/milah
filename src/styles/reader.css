@@ -279,6 +279,8 @@
   top: calc(100% + 2px);
   left: 50%;
   transform: translateX(-50%);
+  direction: ltr;
+  unicode-bidi: isolate;
   display: inline-block;
   width: max-content;
   max-width: min(22em, 56vw);

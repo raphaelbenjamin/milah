@@ -429,6 +429,20 @@ impl Dict {
 
     fn hebrew_context(&self, surface: &str, after: &str, mut exact: DictResult) -> Result<DictResult> {
         let key = key(surface, "he");
+        if let Some((pos, gloss, note)) = hebrew_closed_class(&key) {
+            let entry = DictEntry {
+                word: surface.to_string(),
+                pos: pos.to_string(),
+                ipa: String::new(),
+                glosses: vec![gloss.to_string()],
+            };
+            exact.entries.retain(|e| e.glosses.first().map(String::as_str) != Some(gloss));
+            exact.entries.insert(0, entry);
+            if !note.is_empty() {
+                exact.form_note = Some(note.to_string());
+            }
+            return Ok(exact);
+        }
         let Some(stem) = key.strip_prefix('ב').filter(|s| s.chars().count() >= 3) else {
             return Ok(exact);
         };
@@ -547,18 +561,37 @@ impl Dict {
         // (le livre), avant le pluriel masculin défini de كاتب (les écrivains)
         forms.sort_by_key(|(_, n)| (n.is_empty(), n.split_whitespace().count()));
         if let Some((lemma, note)) = forms.first().cloned() {
+            let surface_only_meta = !res.entries.is_empty()
+                && res.entries.iter().all(|e| {
+                    e.pos.to_lowercase().starts_with("form")
+                        || e.glosses.iter().all(|g| is_meta_gloss(g))
+                });
             // « volt » (hongrois) : le volt, unité, puis « van », être, dont c'est le passé
-            if res.entries.len() < 2 || res.entries.iter().all(|e| e.pos.starts_with("Forme")) {
+            if res.entries.len() < 2 || surface_only_meta {
+                let mut added: Vec<DictEntry> = Vec::new();
                 for (l, _) in forms.iter().take(2) {
                     let mut lemma_entries = entries_by(&self.conn, "word", l)?;
                     if lemma_entries.is_empty() {
                         lemma_entries = self.entries(&self.key(l, lang), false)?;
                     }
                     for e in lemma_entries {
-                        if !res.entries.iter().any(|x| x.word == e.word && x.pos == e.pos) {
-                            res.entries.push(e);
+                        if !res.entries.iter().any(|x| x.word == e.word && x.pos == e.pos)
+                            && !added.iter().any(|x| x.word == e.word && x.pos == e.pos)
+                        {
+                            added.push(e);
                         }
                     }
+                }
+                if surface_only_meta && !added.is_empty() {
+                    if note.is_empty() {
+                        if let Some(meta_note) = res.entries.first().and_then(|e| e.glosses.first()).cloned() {
+                            res.form_note = Some(meta_note);
+                        }
+                    }
+                    added.extend(res.entries);
+                    res.entries = added;
+                } else {
+                    res.entries.extend(added);
                 }
             }
             res.lemma = Some(lemma);
@@ -818,7 +851,7 @@ const ID_SUFFIXES: &[&str] = &["-nya", "nya", "lah", "kah", "pun", "ku", "mu"];
 /// Formes sans les particules ou affixes attachés, de la plus probable à la moins probable,
 /// avec la description de la décomposition.
 /// Returns true for Wiktionary grammatical form-of descriptions ("compound of the infinitive...",
-/// "plural of...", "first-person singular...") that do not carry an actual translation meaning.
+/// "to-infinitive of...", "plural of...", "first-person singular...") that do not carry an actual translation meaning.
 pub fn is_meta_gloss(raw: &str) -> bool {
     let g = raw.trim().to_ascii_lowercase();
     if g.is_empty() {
@@ -837,6 +870,8 @@ pub fn is_meta_gloss(raw: &str) -> bool {
         "comparative of ",
         "past participle",
         "present participle",
+        "active participle",
+        "passive participle",
         "gerund of ",
         "imperative of ",
         "indicative ",
@@ -850,16 +885,38 @@ pub fn is_meta_gloss(raw: &str) -> bool {
         "3rd ",
         "alternative form of ",
         "alternative spelling of ",
+        "alternative ",
         "archaic form of ",
         "obsolete form of ",
         "dated form of ",
+        "defective spelling",
+        "excessive spelling",
+        "plene spelling",
+        "ktiv male",
+        "ktiv haser",
         "contraction of ",
         "apocopic form of ",
         "ellipsis of ",
         "form of ",
         "variant of ",
         "participle of ",
+        "to-infinitive of ",
+        "to-infinitive ",
+        "bare infinitive",
+        "infinitive construct",
+        "infinitive absolute",
         "infinitive of ",
+        "construct state",
+        "plural construct",
+        "singular construct",
+        "vav-consecutive",
+        "noun-from-verb",
+        "verbal noun of ",
+        "action noun of ",
+        "syllabic abbreviation of ",
+        "abbreviation of ",
+        "acronym of ",
+        "initialism of ",
         "reflexive of ",
         "simple past of ",
         "past tense of ",
@@ -869,6 +926,92 @@ pub fn is_meta_gloss(raw: &str) -> bool {
         "see ",
     ];
     PREFIXES.iter().any(|p| g.starts_with(p))
+}
+
+/// High-frequency unpointed Hebrew inflected prepositions, object pronouns, and homographs
+/// where unpointed Wiktionary ranks rare nouns/verbs above the everyday modern Hebrew sense
+/// (e.g. אליהם -> "god (a deity)" via אל instead of "to them"; אלה -> "A goddess" instead of "these").
+fn hebrew_closed_class(k: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    Some(match k {
+        // Inflected אל ("to / towards")
+        "אלי" | "אליי" => ("Preposition", "to me", "אל + אני"),
+        "אליך" => ("Preposition", "to you", "אל + אתה/את"),
+        "אליו" => ("Preposition", "to him", "אל + הוא"),
+        "אליה" => ("Preposition", "to her", "אל + היא"),
+        "אלינו" => ("Preposition", "to us", "אל + אנחנו"),
+        "אליכם" | "אליכן" => ("Preposition", "to you (pl.)", "אל + אתם"),
+        "אליהם" | "אליהן" => ("Preposition", "to them", "אל + הם"),
+        // Inflected ל־ ("to / for")
+        "לי" => ("Preposition", "to me", "ל־ + אני"),
+        "לך" => ("Preposition", "to you", "ל־ + אתה/את"),
+        "לו" => ("Preposition", "to him", "ל־ + הוא"),
+        "לה" => ("Preposition", "to her", "ל־ + היא"),
+        "לנו" => ("Preposition", "to us", "ל־ + אנחנו"),
+        "לכם" | "לכן" => ("Preposition", "to you (pl.)", "ל־ + אתם"),
+        "להם" | "להן" => ("Preposition", "to them", "ל־ + הם"),
+        // Inflected ב־ ("in / at / with")
+        "בי" => ("Preposition", "in me", "ב־ + אני"),
+        "בך" => ("Preposition", "in you", "ב־ + אתה/את"),
+        "בו" => ("Preposition", "in it / him", "ב־ + הוא"),
+        "בה" => ("Preposition", "in it / her", "ב־ + היא"),
+        "בנו" => ("Preposition", "in us", "ב־ + אנחנו"),
+        "בכם" | "בכן" => ("Preposition", "in you (pl.)", "ב־ + אתם"),
+        "בהם" | "בהן" => ("Preposition", "in them", "ב־ + הם"),
+        // Inflected על ("on / about")
+        "עלי" | "עליי" => ("Preposition", "on me", "על + אני"),
+        "עליך" => ("Preposition", "on you", "על + אתה/את"),
+        "עליו" => ("Preposition", "on him / it", "על + הוא"),
+        "עליה" => ("Preposition", "on her / it", "על + היא"),
+        "עלינו" => ("Preposition", "on us", "על + אנחנו"),
+        "עליכם" | "עליכן" => ("Preposition", "on you (pl.)", "על + אתם"),
+        "עליהם" | "עליהן" => ("Preposition", "on them", "על + הם"),
+        // Inflected את (direct object pronoun)
+        "אותי" => ("Pronoun", "me", "את + אני"),
+        "אותך" => ("Pronoun", "you", "את + אתה/את"),
+        "אותו" => ("Pronoun", "him / it", "את + הוא"),
+        "אותה" => ("Pronoun", "her / it", "את + היא"),
+        "אותנו" => ("Pronoun", "us", "את + אנחנו"),
+        "אתכם" | "אתכן" => ("Pronoun", "you (pl.)", "את + אתם"),
+        "אותם" | "אותן" => ("Pronoun", "them", "את + הם"),
+        // Inflected עם ("with")
+        "איתי" | "אתי" => ("Preposition", "with me", "עם + אני"),
+        "איתך" | "אתך" => ("Preposition", "with you", "עם + אתה/את"),
+        "איתו" | "אתו" => ("Preposition", "with him", "עם + הוא"),
+        "איתה" => ("Preposition", "with her", "עם + היא"),
+        "איתנו" => ("Preposition", "with us", "עם + אנחנו"),
+        "איתכם" | "איתכן" => ("Preposition", "with you (pl.)", "עם + אתם"),
+        "איתם" | "איתן" => ("Preposition", "with them", "עם + הם"),
+        // Inflected של ("of / possessive")
+        "שלי" => ("Pronoun", "my / mine", "של + אני"),
+        "שלך" => ("Pronoun", "your / yours", "של + אתה/את"),
+        "שלו" => ("Pronoun", "his", "של + הוא"),
+        "שלה" => ("Pronoun", "her / hers", "של + היא"),
+        "שלנו" => ("Pronoun", "our / ours", "של + אנחנו"),
+        "שלכם" | "שלכן" => ("Pronoun", "your (pl.)", "של + אתם"),
+        "שלהם" | "שלהן" => ("Pronoun", "their / theirs", "של + הם"),
+        // Inflected מן / מ־ ("from / than")
+        "ממני" => ("Preposition", "from me", "מן + אני"),
+        "ממך" => ("Preposition", "from you", "מן + אתה/את"),
+        "ממנו" => ("Preposition", "from him / it", "מן + הוא"),
+        "ממנה" => ("Preposition", "from her / it", "מן + היא"),
+        "מאיתנו" => ("Preposition", "from us", "מן + אנחנו"),
+        "מכם" | "מכן" => ("Preposition", "from you (pl.)", "מן + אתם"),
+        "מהם" | "מהן" => ("Preposition", "from them", "מן + הם"),
+        // Ultra-common unpointed modern Hebrew homographs
+        "אל" => ("Preposition", "to / towards", ""),
+        "את" => ("Particle", "(object) / you", ""),
+        "אלה" => ("Determiner", "these", ""),
+        "אם" => ("Conjunction", "if", ""),
+        "כי" => ("Conjunction", "because", ""),
+        "לשם" => ("Adverb", "there / for", ""),
+        "ביום" => ("Noun", "in a day", "ב־ + יום"),
+        "נוכל" => ("Verb", "we will be able", "יכול"),
+        "לשבוע" => ("Noun", "for a week", "ל־ + שבוע"),
+        "כולם" | "כולן" => ("Pronoun", "everyone", "כל"),
+        "לכולם" | "לכולן" => ("Pronoun", "to everyone", "ל־ + כולם"),
+        "בשני" => ("Number", "in two", "ב־ + שני"),
+        _ => return None,
+    })
 }
 
 fn strip_spanish_accent(s: &str) -> String {
@@ -901,11 +1044,43 @@ fn variants(lang: &str, word: &str) -> Vec<(String, Option<String>)> {
         }
         "he" => {
             // Exact headwords and attested forms take precedence. This fallback
-            // covers common attached articles, conjunctions and prepositions.
+            // covers common attached articles, conjunctions, prepositions,
+            // ktiv male doubled matres lectionis, and pronominal suffixes.
             let w = key(word, "he");
-            for prefix in ["ו", "ה", "ב", "כ", "ל", "מ", "ש", "וה", "וב", "וכ", "ול", "ומ", "וש", "שה", "כש", "מה"] {
+            const HE_PREFIXES: &[&str] = &[
+                "ו", "ה", "ב", "כ", "ל", "מ", "ש",
+                "וה", "וב", "וכ", "ול", "ומ", "וש",
+                "שה", "שב", "של", "שמ", "שכ", "כש", "מה",
+                "כשה", "ובה", "ולה", "ומה",
+            ];
+            const HE_SUFFIXES: &[&str] = &["הם", "הן", "כם", "כן", "נו", "ם", "ן", "ו", "ה"];
+            if w.contains("יי") || w.contains("וו") {
+                let collapsed = w.replace("יי", "י").replace("וו", "ו");
+                if collapsed.chars().count() >= 3 {
+                    out.push((collapsed, None));
+                }
+            }
+            let mut push_with_ktiv = |stem: &str| {
+                out.push((stem.to_owned(), None));
+                if stem.contains("יי") || stem.contains("וו") {
+                    let collapsed = stem.replace("יי", "י").replace("וו", "ו");
+                    if collapsed.chars().count() >= 3 {
+                        out.push((collapsed, None));
+                    }
+                }
+            };
+            for prefix in HE_PREFIXES {
                 if let Some(stem) = w.strip_prefix(prefix).filter(|s| s.chars().count() >= 3) {
-                    out.push((stem.to_owned(), None));
+                    push_with_ktiv(stem);
+                }
+            }
+            // Also try stripping attached pronominal suffixes (e.g. בזכותם -> ב + זכות + ם)
+            for prefix in std::iter::once(&"").chain(HE_PREFIXES.iter()) {
+                let Some(rest) = w.strip_prefix(prefix) else { continue };
+                for suffix in HE_SUFFIXES {
+                    if let Some(stem) = rest.strip_suffix(suffix).filter(|s| s.chars().count() >= 3) {
+                        push_with_ktiv(stem);
+                    }
                 }
             }
         }
@@ -1656,5 +1831,36 @@ mod tests {
 
         let decirmelo = dict.find_with_variants("en", "es", "decírmelo").unwrap();
         assert_eq!(decirmelo.entries[0].word, "decir");
+    }
+
+    #[test]
+    fn hebrew_offline_lookup_filters_to_infinitive_and_resolves_closed_class() {
+        let res = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/dicts");
+        if !res.join("en-he.db.gz").exists() {
+            return;
+        }
+        let tmp = std::env::temp_dir().join(format!("milah-he-test-{}", std::process::id()));
+        let d = Dicts::new(res, tmp.clone());
+
+        let run = d.lookup_in("en", "he", "לרוץ").unwrap();
+        assert_eq!(run.entries[0].word, "רץ", "{run:?}");
+        assert!(run.entries[0].glosses[0].to_lowercase().contains("run"), "{run:?}");
+
+        let think = d.lookup_in("en", "he", "לחשוב").unwrap();
+        assert!(!is_meta_gloss(&think.entries[0].glosses[0]), "{think:?}");
+
+        let to_them = d.lookup_in("en", "he", "אליהם").unwrap();
+        assert_eq!(to_them.entries[0].glosses[0], "to them", "{to_them:?}");
+
+        let these = d.lookup_in("en", "he", "אלה").unwrap();
+        assert_eq!(these.entries[0].glosses[0], "these", "{these:?}");
+
+        let merit = d.lookup_in("en", "he", "בזכותם").unwrap();
+        assert!(merit.found(), "{merit:?}");
+
+        let produce = d.lookup_in("en", "he", "לייצר").unwrap();
+        assert!(produce.found(), "{produce:?}");
+
+        let _ = std::fs::remove_dir_all(tmp);
     }
 }
