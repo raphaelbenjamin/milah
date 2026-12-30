@@ -5,7 +5,7 @@
  * - Leaves /api/* strictly network-only (IndexedDB owns all synced reading & vocab state).
  */
 
-const CACHE_NAME = "milah-mobile-shell-v16";
+const CACHE_NAME = "milah-mobile-shell-v17";
 const AUDIO_CACHE_NAME = "milah-mobile-audio-v1";
 const SHELL_URLS = [
   "/",
@@ -47,10 +47,10 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
-  // Navigation requests: network-first with instant cached app-shell fallback for Airplane Mode
+  // Navigation requests: network-first (bypassing HTTP disk cache) with instant cached shell fallback
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(new Request(request, { cache: "no-cache" }))
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();

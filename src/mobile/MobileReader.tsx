@@ -317,7 +317,8 @@ export function MobileReader({
   const wordDomMapRef = useRef<Map<number, HTMLElement>>(new Map());
   const paraDomListRef = useRef<HTMLElement[]>([]);
   const pageSwipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
-  const wordTapRef = useRef<{ x: number; y: number; scrollTop: number; time: number; pointerId: number } | null>(null);
+  const lastTouchAtRef = useRef<number>(0);
+  const handleTapAtPointRef = useRef<(target: EventTarget | null, clientX: number, clientY: number) => void>(() => {});
   const applyLanternRef = useRef<(tok: number | null, triggerFollow?: boolean) => void>(() => {});
 
   const rtl = isRtlLang(lesson.lang);
@@ -1651,18 +1652,55 @@ export function MobileReader({
     ],
   );
 
-  // Resolve a tap to either the directly tapped word or the nearest word in the same paragraph
-  // (eliminates missed taps in the vertical gap/underline/gloss lane on iOS Safari).
+  // Resolve a tap to either the directly tapped word or the nearest word in the same paragraph.
+  // Handles iOS Safari Text nodes, elementFromPoint fallbacks, and generous vertical hit-snapping.
   const resolveWordTokenAtPoint = useCallback(
     (target: EventTarget | null, clientX: number, clientY: number): number | null => {
-      const el = target instanceof HTMLElement ? target : null;
-      if (!el || el.closest("button, a, input, footer, .m-reader-chapter-heading")) return null;
-      const direct = el.closest<HTMLElement>("[data-tok]");
-      if (direct) {
-        const tok = Number(direct.dataset.tok);
-        return Number.isFinite(tok) ? tok : null;
+      const toElement = (node: EventTarget | null): HTMLElement | null => {
+        if (!node) return null;
+        if (node instanceof HTMLElement) return node;
+        if (node instanceof Node) return node.parentElement;
+        return null;
+      };
+
+      const checkElement = (el: HTMLElement | null): { tok?: number; para?: HTMLElement; blocked?: boolean } => {
+        if (!el) return {};
+        if (el.closest("button, a, input, select, textarea, footer, .m-reader-chapter-heading")) {
+          return { blocked: true };
+        }
+        const direct = el.closest<HTMLElement>("[data-tok]");
+        if (direct) {
+          const tok = Number(direct.dataset.tok);
+          if (Number.isFinite(tok)) return { tok };
+        }
+        const para = el.closest<HTMLElement>(".m-para");
+        if (para) return { para };
+        return {};
+      };
+
+      let para: HTMLElement | null = null;
+      const first = checkElement(toElement(target));
+      if (first.blocked) return null;
+      if (first.tok !== undefined) return first.tok;
+      if (first.para) para = first.para;
+
+      if (!para && typeof document !== "undefined" && typeof document.elementFromPoint === "function") {
+        const probes: Array<[number, number]> = [
+          [clientX, clientY],
+          [clientX, clientY - 9],
+          [clientX, clientY + 9],
+        ];
+        for (const [px, py] of probes) {
+          const hit = checkElement(toElement(document.elementFromPoint(px, py)));
+          if (hit.blocked) return null;
+          if (hit.tok !== undefined) return hit.tok;
+          if (hit.para) {
+            para = hit.para;
+            break;
+          }
+        }
       }
-      const para = el.closest<HTMLElement>(".m-para");
+
       if (!para) return null;
       const words = para.querySelectorAll<HTMLElement>("[data-tok]");
       let bestTok: number | null = null;
@@ -1671,12 +1709,15 @@ export function MobileReader({
         const w = words[i];
         const r = w.getBoundingClientRect();
         if (!r.width || !r.height) continue;
-        // Allow slightly more forgiveness below the baseline where underline & gloss sit.
+        // Generous forgiveness below baseline where underline & gloss sit (visually belongs to this line).
         const dx = clientX < r.left ? r.left - clientX : clientX > r.right ? clientX - r.right : 0;
         const dy = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
-        const maxDown = clientY > r.bottom ? 18 : 11;
-        if (dx <= 10 && dy <= maxDown) {
-          const score = dx * dx + dy * dy;
+        const below = clientY > r.bottom;
+        const maxY = below ? 22 : 12;
+        if (dx <= 15 && dy <= maxY) {
+          // Slight preference for the line above the tap (underline/gloss lane) over the next line below.
+          const effectiveDy = below ? dy * 0.72 : dy;
+          const score = dx * dx + effectiveDy * effectiveDy;
           if (score < bestScore) {
             bestScore = score;
             const tok = Number(w.dataset.tok);
@@ -1688,6 +1729,138 @@ export function MobileReader({
     },
     [],
   );
+
+  handleTapAtPointRef.current = (target: EventTarget | null, clientX: number, clientY: number) => {
+    const tokIdx = resolveWordTokenAtPoint(target, clientX, clientY);
+    if (tokIdx !== null) {
+      handleWordTapByIndex(tokIdx);
+      return;
+    }
+    if (selectedIndex !== null) {
+      setSelectedIndex(null);
+      return;
+    }
+    if (isPaged) {
+      const w = window.innerWidth;
+      if (clientX < w * 0.22) {
+        const prev = rtl ? pageIdx + 1 : pageIdx - 1;
+        if (prev >= 0 && prev < pages.length) {
+          goToPage(prev);
+          return;
+        }
+      }
+      if (clientX > w * 0.78) {
+        const next = rtl ? pageIdx - 1 : pageIdx + 1;
+        if (next >= 0 && next < pages.length) {
+          goToPage(next);
+          return;
+        }
+      }
+    }
+    setChromeHidden((prev) => !prev);
+  };
+
+  // Native non-passive iOS touch tap recognizer directly on the scroll container.
+  // Bypasses iOS Safari's flaky pointercancel-inside-scroll-container bug and suppresses
+  // delayed synthetic click synthesis via e.preventDefault() on verified stationary taps.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+
+    let activeTouch: {
+      id: number;
+      x: number;
+      y: number;
+      scrollTop: number;
+      time: number;
+      moved: boolean;
+      target: EventTarget | null;
+    } | null = null;
+
+    const isInteractiveControl = (node: EventTarget | null): boolean => {
+      const el = node instanceof HTMLElement ? node : node instanceof Node ? node.parentElement : null;
+      return Boolean(el?.closest("button, a, input, select, textarea, footer"));
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || isInteractiveControl(e.target)) {
+        activeTouch = null;
+        return;
+      }
+      const t = e.touches[0];
+      activeTouch = {
+        id: t.identifier,
+        x: t.clientX,
+        y: t.clientY,
+        scrollTop: scroller.scrollTop,
+        time: performance.now(),
+        moved: false,
+        target: t.target ?? e.target,
+      };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!activeTouch) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier !== activeTouch.id) continue;
+        if (
+          Math.hypot(t.clientX - activeTouch.x, t.clientY - activeTouch.y) > 15 ||
+          Math.abs(scroller.scrollTop - activeTouch.scrollTop) > 10
+        ) {
+          activeTouch.moved = true;
+        }
+        break;
+      }
+    };
+
+    const onTouchCancel = () => {
+      activeTouch = null;
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      const start = activeTouch;
+      if (!start) return;
+      let ended: Touch | null = null;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === start.id) {
+          ended = e.changedTouches[i];
+          break;
+        }
+      }
+      if (!ended) return;
+      activeTouch = null;
+
+      const dist = Math.hypot(ended.clientX - start.x, ended.clientY - start.y);
+      const scrollDelta = Math.abs(scroller.scrollTop - start.scrollTop);
+      const dt = performance.now() - start.time;
+      if (start.moved || dist > 15 || scrollDelta > 10 || dt > 650) {
+        return;
+      }
+      if (isInteractiveControl(ended.target ?? start.target)) {
+        return;
+      }
+
+      lastTouchAtRef.current = performance.now();
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+      // Resolve at touchdown coordinates (start.x, start.y) so slight thumb roll on lift never shifts lines.
+      handleTapAtPointRef.current(start.target ?? ended.target, start.x, start.y);
+    };
+
+    scroller.addEventListener("touchstart", onTouchStart, { passive: true });
+    scroller.addEventListener("touchmove", onTouchMove, { passive: true });
+    scroller.addEventListener("touchcancel", onTouchCancel, { passive: true });
+    scroller.addEventListener("touchend", onTouchEnd, { passive: false });
+
+    return () => {
+      scroller.removeEventListener("touchstart", onTouchStart);
+      scroller.removeEventListener("touchmove", onTouchMove);
+      scroller.removeEventListener("touchcancel", onTouchCancel);
+      scroller.removeEventListener("touchend", onTouchEnd);
+    };
+  }, []);
 
   const isLastPage = !isPaged || pageIdx >= pages.length - 1;
   const nearChapterEnd = isPaged ? pageIdx >= pages.length - 1 : scrollPct >= 85;
@@ -1843,72 +2016,15 @@ export function MobileReader({
         onTouchCancel={() => {
           edgeSwipe.onTouchCancel();
           pageSwipeRef.current = null;
-          wordTapRef.current = null;
         }}
-        onPointerDown={(e) => {
-          if (e.button !== 0 && e.pointerType === "mouse") return;
-          if (!e.isPrimary) {
-            wordTapRef.current = null;
-            return;
-          }
+        onClick={(e) => {
+          // Touch devices are handled synchronously by the native non-passive touchend listener above.
+          if (performance.now() - lastTouchAtRef.current < 1500) return;
           const target = e.target instanceof HTMLElement ? e.target : null;
-          if (target?.closest("button, a, input, footer")) {
-            wordTapRef.current = null;
-            return;
-          }
-          wordTapRef.current = {
-            x: e.clientX,
-            y: e.clientY,
-            scrollTop: scrollRef.current?.scrollTop ?? 0,
-            time: performance.now(),
-            pointerId: e.pointerId,
-          };
-        }}
-        onPointerCancel={() => {
-          wordTapRef.current = null;
-        }}
-        onPointerUp={(e) => {
-          // Single exclusive tap path (no duplicate onClick handler) so a tap can NEVER double-fire.
-          const start = wordTapRef.current;
-          wordTapRef.current = null;
-          if (!start || start.pointerId !== e.pointerId) return;
-          const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-          const scrollDelta = Math.abs((scrollRef.current?.scrollTop ?? 0) - start.scrollTop);
-          const dt = performance.now() - start.time;
-          if (dist > 10 || scrollDelta > 3 || dt > 500) return;
-
+          if (target?.closest("button, a, input, select, textarea, footer")) return;
           const sel = window.getSelection();
           if (sel && sel.type === "Range" && sel.toString().trim().length > 1) return;
-
-          const tokIdx = resolveWordTokenAtPoint(e.target, e.clientX, e.clientY);
-          if (tokIdx !== null) {
-            handleWordTapByIndex(tokIdx);
-            return;
-          }
-
-          if (selectedIndex !== null) {
-            setSelectedIndex(null);
-            return;
-          }
-          if (isPaged) {
-            const x = e.clientX;
-            const w = window.innerWidth;
-            if (x < w * 0.22) {
-              const prev = rtl ? pageIdx + 1 : pageIdx - 1;
-              if (prev >= 0 && prev < pages.length) {
-                goToPage(prev);
-                return;
-              }
-            }
-            if (x > w * 0.78) {
-              const next = rtl ? pageIdx - 1 : pageIdx + 1;
-              if (next >= 0 && next < pages.length) {
-                goToPage(next);
-                return;
-              }
-            }
-          }
-          setChromeHidden((prev) => !prev);
+          handleTapAtPointRef.current(e.target, e.clientX, e.clientY);
         }}
       >
         <article
