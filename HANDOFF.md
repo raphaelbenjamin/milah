@@ -1,5 +1,20 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Antigravity · Hebrew offline glosses, RTL spacing, BiDi & collision fix
+
+Packaged `7fc6103`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → Finished 1 bundle at canonical `Milah.app` (115.71 MiB). `codesign --verify --deep --strict --verbose=2 "$app"` → valid on disk, satisfies its Designated Requirement. 85/85 asset names, 41/41 podcast-covers and `index.html` embedded. Executable SHA-256 (`9eb3ac23...`) and timestamp (`2026-12-30T21:26:48.141Z`) recorded in `docs/milah/verified-builds.json`. Gracefully closed prior `Milah.app` (`PID 4528`) and reopened verified build (`PID 7762`) in background on default profile so auto-sync upgrades remote glosses (`DICT_GLOSS_VERSION = 3`).
+
+Fixed Hebrew offline Wiktionary gloss quality and mobile/desktop under-word layout:
+- `src-tauri/src/dict.rs`: expanded `is_meta_gloss()` (`to-infinitive of`, `bare infinitive`, `defective spelling`, `construct state`, `vav-consecutive`, `noun-from-verb`, etc.); promoted lemma entries ahead of meta-only surface entries in `find()` (fixing `לרוץ` → `רץ` / `to run`, `לחשוב` → `to think`, `לקחת` → `to take`, `לעשות` → `to do`); added closed-class Hebrew inflected preposition & unpointed homograph disambiguation (`hebrew_closed_class`: `אליהם` → `to them`, `אלה` → `these`, `אם` → `if`, `כי` → `because`, `לשם`, `ביום`, `נוכל`, `לשבוע`, etc.); added compound prefixes, ktiv male (`יי`→`י`, `וו`→`ו`), and pronominal suffix fallback in `variants("he")`.
+- `src-tauri/src/mobile_sync.rs`: upgraded `short_dict_gloss_with_pos()` to strip nested `(...)` / `[...]`, split on `; : , — –`, trim verbose Wiktionary articles (`A height` → `height`), normalize sentence-case, cap inline gloss length, pass sentence `after` context (`lookup_ctx`), and bumped `DICT_GLOSS_VERSION = 3` for automatic re-push of un-preloaded lessons.
+- `src/mobile/mobile.css`, `src/styles/reader.css`, `src/mobile/MobileReader.tsx`, `mobile-web/public/sw.js`: scoped `.m-reader-article[dir="rtl"]:not([data-annotated="true"]) .m-para` so RTL annotated lines keep full `--m-read-line-px` clearance; added `direction: ltr; unicode-bidi: isolate;` on `.m-word-gloss` and `.reader-inline-translation`; added post-layout horizontal gloss nudge + collision hiding (`resolveGlossCollisions`) and stale-pin self-healing (`resolveDisplayedPinGloss`, upgrading old bad dict pins automatically when upgraded dict or AI preload arrives).
+
+Live Cloudflare deployment: `npm run mobile:build` → `✓ built in 136ms` (`index-_zYaph9c.js`, `index-L-wTmco5.css`). `wrangler deploy --config mobile-sync/wrangler.toml` → `https://milah-mobile.benjaminlevy00.workers.dev`, Version ID `e6424ca3-bb30-4c06-9c5b-832cb8ceb2ad` (`milah-mobile-shell-v14`).
+- `npx tsc -b` → exit 0
+- `npm run test:mobile-sync` → ℹ tests 2, ℹ pass 2, ℹ fail 0
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- hebrew_offline_lookup short_dict_gloss mobile_sync dict::tests::lookup_real_dictionaries dict::tests::romance_enclitics dict::tests::hebrew_year_context` → test result: ok. 9 passed; 0 failed
+- `git diff --check` → exit 0
+
 ## Antigravity · Mobile PWA icon, auto-loaded audio & Lantern sync
 
 Packaged `5a5eb92`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` → Finished 1 bundle at canonical `Milah.app` (115.71 MiB). `codesign --verify --deep --strict --verbose=2 "$app"` → valid on disk, satisfies its Designated Requirement. 85/85 asset names, 41/41 covers and `index.html` embedded. Executable SHA-256 (`40ead398...`) and timestamp recorded in `docs/milah/verified-builds.json`. Gracefully closed prior `Milah.app` (`PID 3371`) and reopened verified build (`PID 4528`) in background on default profile.

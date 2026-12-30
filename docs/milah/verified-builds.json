@@ -1015,5 +1015,20 @@
       "index-Bnhvpfy9.js"
     ],
     "evidence": "Strict deep signature valid. 85/85 asset names, 41/41 covers and index.html embedded. Adds end-to-end lesson deletion sync (Mac -> D1 soft-delete + R2 audio cleanup -> iPhone IndexedDB/cache removal) with periodic UID reconciliation, plus live Mac-matching new-word counts and clear done indicators in MobileLibrary. Mobile PWA deployed live (version 825beddd-f16c-466e-aedc-a7f5501b521d, index-Dfrb_hgI.js, milah-mobile-shell-v13). cargo test --lib --offline -- mobile_sync romance_enclitics 6/6 passed, npm run test:mobile-sync 2/2 passed, npx tsc -b exit 0. Reopened canonical Milah.app (PID 4528) in background on default profile."
+  },
+  {
+    "revision": "7fc6103959ec32a7ee96c4bd2853ca551dc58ded",
+    "sha256": "9eb3ac236b426c15ddcf0a5d9c49a3a8705b0953c09a949334a01d67ee890caa",
+    "executableModifiedAt": "2026-12-30T21:26:48.141Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-D0kxXogD.js",
+      "Reader-BwrXrw84.js",
+      "Settings-Bj7Z8WAP.js",
+      "index-CZf37h97.js",
+      "index-D9nQ7Izn.css"
+    ],
+    "evidence": "Strict deep signature valid. 85/85 asset names, 41/41 podcast-covers and index.html embedded. Fixes Hebrew offline dictionary quality (filters to-infinitive/bare infinitive/construct/defective meta-glosses, promotes lemma entries ahead of meta-only entries, adds closed-class Hebrew inflected preposition & unpointed homograph resolution, ktiv male & suffix stripping, simplified short_dict_gloss_with_pos, DICT_GLOSS_VERSION=3 auto re-push), fixes RTL annotated line-height override, isolates LTR BiDi on under-word glosses (mobile + desktop), adds horizontal gloss nudge/collision avoidance and stale-pin self-healing. Mobile PWA deployed live (version e6424ca3-bb30-4c06-9c5b-832cb8ceb2ad, index-_zYaph9c.js, index-L-wTmco5.css, milah-mobile-shell-v14). cargo test --lib --offline (9/9 targeted passed), npm run test:mobile-sync (2/2 passed), npx tsc -b exit 0. Gracefully quit PID 4528 and reopened verified canonical Milah.app (PID 7762) in background on default profile."
   }
 ]
