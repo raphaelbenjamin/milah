@@ -970,5 +970,20 @@
       "index-Bnhvpfy9.js"
     ],
     "evidence": "Strict deep signature valid. 85 asset names, 41 covers and index.html embedded. Mobile sync JS 2 passed, Rust 3 passed. Local D1 and R2 synthetic WAV round trip. Live R2 and iPhone playback pending."
+  },
+  {
+    "revision": "7a852f687bfb0b64325f447d8562200246860ddd",
+    "sha256": "9332d25d26200459816044cbe7f9f23de582b3693d80ad6cb4083fbe07a980e8",
+    "executableModifiedAt": "2026-12-30T18:51:32.624Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-YUhha9cm.js",
+      "Reader-CvPaHPLN.js",
+      "Settings-DEO8PY1Z.js",
+      "index-BhxD5sC7.css",
+      "index-Bnhvpfy9.js"
+    ],
+    "evidence": "Strict deep signature valid. 85/85 asset names, 41/41 covers and index.html embedded. Syncs lesson timings, duration, and has_audio to D1 for mobile Lantern playback. Mobile PWA deployed live (version e8a902dc-35c2-489a-92a9-027c51ee1f66, index-DWMVzBqi.js, milah-mobile-shell-v8, updated glass book icon verified by SHA-256). npx tsc -b exit 0, npm run mobile:build 180ms, npm run test:mobile-sync 2/2 passed, cargo test --lib --offline mobile_sync 4/4 passed. Native iPhone playback review pending."
   }
 ]
