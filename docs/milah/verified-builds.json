@@ -1000,5 +1000,20 @@
       "index-Bnhvpfy9.js"
     ],
     "evidence": "Strict deep signature valid. 85/85 asset names, 41/41 covers and index.html embedded. Adds Italian/Spanish enclitic lemmatization (colpirla->colpire, sputarle->sputare, prepararmela->preparare, decirmelo->decir) and Wiktionary meta-gloss filtering (is_meta_gloss + pushed_dict_v=2 re-sync). Mobile PWA deployed live (version d2501728-08eb-40c8-8808-60e7e90bd89a, index-C6HZl4Vw.js, milah-mobile-shell-v12). cargo test --lib --offline -- mobile_sync romance_enclitics 6/6 passed, npm run test:mobile-sync 2/2 passed, npx tsc -b exit 0. Reopened canonical Milah.app in background (default profile)."
+  },
+  {
+    "revision": "5a5eb926fdc832737333d60ca8b5484ce030da38",
+    "sha256": "40ead398017ff23a377855f20ea0e81d565a9b7beda27f89c39e1c8050517c3c",
+    "executableModifiedAt": "2026-12-30T19:47:01.664Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-YUhha9cm.js",
+      "Reader-CvPaHPLN.js",
+      "Settings-DEO8PY1Z.js",
+      "index-BhxD5sC7.css",
+      "index-Bnhvpfy9.js"
+    ],
+    "evidence": "Strict deep signature valid. 85/85 asset names, 41/41 covers and index.html embedded. Adds end-to-end lesson deletion sync (Mac -> D1 soft-delete + R2 audio cleanup -> iPhone IndexedDB/cache removal) with periodic UID reconciliation, plus live Mac-matching new-word counts and clear done indicators in MobileLibrary. Mobile PWA deployed live (version 825beddd-f16c-466e-aedc-a7f5501b521d, index-Dfrb_hgI.js, milah-mobile-shell-v13). cargo test --lib --offline -- mobile_sync romance_enclitics 6/6 passed, npm run test:mobile-sync 2/2 passed, npx tsc -b exit 0. Reopened canonical Milah.app (PID 4528) in background on default profile."
   }
 ]
