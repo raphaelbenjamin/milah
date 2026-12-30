@@ -594,7 +594,12 @@ impl Dict {
                 }
             }
         }
-        if res.found() || !self.v2 {
+        let has_real_gloss = res.entries.iter().any(|e| {
+            !e.pos.to_lowercase().starts_with("form")
+                && e.glosses.iter().any(|g| !is_meta_gloss(g))
+        });
+        let allow_variants = self.v2 || matches!(lang, "it" | "es");
+        if (res.found() && has_real_gloss) || !allow_variants {
             return Ok(res);
         }
         if lang == "ja" {
@@ -608,6 +613,14 @@ impl Dict {
                 }
                 if r.form_note.is_none() {
                     r.form_note = note;
+                }
+                // Preserve any existing surface-form note if we fell through from a meta-only hit.
+                if res.found() {
+                    for e in res.entries {
+                        if !r.entries.iter().any(|x| x.word == e.word && x.pos == e.pos) {
+                            r.entries.push(e);
+                        }
+                    }
                 }
                 return Ok(r);
             }
@@ -804,6 +817,73 @@ const ID_SUFFIXES: &[&str] = &["-nya", "nya", "lah", "kah", "pun", "ku", "mu"];
 
 /// Formes sans les particules ou affixes attachés, de la plus probable à la moins probable,
 /// avec la description de la décomposition.
+/// Returns true for Wiktionary grammatical form-of descriptions ("compound of the infinitive...",
+/// "plural of...", "first-person singular...") that do not carry an actual translation meaning.
+pub fn is_meta_gloss(raw: &str) -> bool {
+    let g = raw.trim().to_ascii_lowercase();
+    if g.is_empty() {
+        return true;
+    }
+    const PREFIXES: &[&str] = &[
+        "compound of ",
+        "inflection of ",
+        "plural of ",
+        "singular of ",
+        "feminine ",
+        "masculine ",
+        "diminutive of ",
+        "augmentative of ",
+        "superlative of ",
+        "comparative of ",
+        "past participle",
+        "present participle",
+        "gerund of ",
+        "imperative of ",
+        "indicative ",
+        "subjunctive ",
+        "conditional ",
+        "first-person",
+        "second-person",
+        "third-person",
+        "1st ",
+        "2nd ",
+        "3rd ",
+        "alternative form of ",
+        "alternative spelling of ",
+        "archaic form of ",
+        "obsolete form of ",
+        "dated form of ",
+        "contraction of ",
+        "apocopic form of ",
+        "ellipsis of ",
+        "form of ",
+        "variant of ",
+        "participle of ",
+        "infinitive of ",
+        "reflexive of ",
+        "simple past of ",
+        "past tense of ",
+        "present tense of ",
+        "future tense of ",
+        "used in ",
+        "see ",
+    ];
+    PREFIXES.iter().any(|p| g.starts_with(p))
+}
+
+fn strip_spanish_accent(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'á' => 'a',
+            'é' => 'e',
+            'í' => 'i',
+            'ó' => 'o',
+            'ú' => 'u',
+            _ => c,
+        })
+        .collect()
+}
+
 fn variants(lang: &str, word: &str) -> Vec<(String, Option<String>)> {
     let mut out: Vec<(String, Option<String>)> = Vec::new();
     match lang {
@@ -864,6 +944,55 @@ fn variants(lang: &str, word: &str) -> Vec<(String, Option<String>)> {
             let lower = word.to_lowercase();
             if let Some(stem) = lower.strip_prefix("ne").filter(|s| s.chars().count() > 2) {
                 out.push((stem.to_string(), Some(format!("ne + {stem}"))));
+            }
+        }
+        "it" => {
+            let lower = word.to_lowercase();
+            // Italian enclitic pronouns attached to apocopated infinitives (colpirla -> colpire,
+            // sputarle -> sputare, prepararmela -> preparare) and gerunds (guardandolo -> guardando).
+            const IT_CLITICS: &[&str] = &[
+                "glielo", "gliela", "glieli", "gliele", "gliene",
+                "melo", "mela", "meli", "mele", "mene",
+                "telo", "tela", "teli", "tele", "tene",
+                "selo", "sela", "seli", "sele", "sene",
+                "celo", "cela", "celi", "cele", "cene",
+                "velo", "vela", "veli", "vele", "vene",
+                "gli", "mi", "ti", "si", "ci", "vi", "lo", "la", "li", "le", "ne",
+            ];
+            for cl in IT_CLITICS {
+                let Some(stem) = lower.strip_suffix(cl) else { continue };
+                if stem.chars().count() < 3 {
+                    continue;
+                }
+                if stem.ends_with("ar") || stem.ends_with("er") || stem.ends_with("ir") || stem.ends_with("rr") {
+                    let inf = format!("{stem}e");
+                    out.push((inf.clone(), Some(format!("{inf} + {cl}"))));
+                } else if stem.ends_with("ando") || stem.ends_with("endo") {
+                    out.push((stem.to_string(), Some(format!("{stem} + {cl}"))));
+                }
+            }
+        }
+        "es" => {
+            let lower = word.to_lowercase();
+            // Spanish enclitic pronouns attached to infinitives (hacerlo -> hacer, decírmelo -> decir)
+            // and gerunds (haciéndolo -> haciendo).
+            const ES_CLITICS: &[&str] = &[
+                "melos", "melas", "telos", "telas", "selos", "selas",
+                "noslos", "noslas", "oslos", "oslas",
+                "melo", "mela", "telo", "tela", "selo", "sela", "noslo", "nosla", "oslo", "osla",
+                "nos", "los", "las", "les", "me", "te", "se", "lo", "la", "le", "os",
+            ];
+            for cl in ES_CLITICS {
+                let Some(raw_stem) = lower.strip_suffix(cl) else { continue };
+                if raw_stem.chars().count() < 3 {
+                    continue;
+                }
+                let stem = strip_spanish_accent(raw_stem);
+                if stem.ends_with("ar") || stem.ends_with("er") || stem.ends_with("ir") {
+                    out.push((stem.clone(), Some(format!("{stem} + {cl}"))));
+                } else if stem.ends_with("ando") || stem.ends_with("iendo") || stem.ends_with("yendo") {
+                    out.push((stem.clone(), Some(format!("{stem} + {cl}"))));
+                }
             }
         }
         "tr" if word.contains(['I', 'İ']) => {
@@ -1497,5 +1626,35 @@ mod tests {
         let r = d.lookup_in("fr", "el", "ΣΠΙΤΙ").unwrap();
         assert!(gloss(&r, "maison"), "{r:?}");
         let _ = std::fs::remove_dir_all(tmp);
+    }
+
+    #[test]
+    fn romance_enclitics_resolve_missing_and_meta_only_entries() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("
+            CREATE TABLE entries(k TEXT, word TEXT, pos TEXT, ipa TEXT, gloss TEXT, rank INTEGER);
+            CREATE TABLE forms(k TEXT, lemma TEXT, note TEXT);
+            INSERT INTO entries VALUES
+                ('colpirla','colpirla','Verb','','compound of the infinitive colpire with la',0),
+                ('colpire','colpire','Verb','','to hit; to strike',0),
+                ('sputare','sputare','Verb','','to spit',0),
+                ('preparare','preparare','Verb','','to prepare',0),
+                ('decir','decir','Verb','','to say; to tell',0);
+        ").unwrap();
+        let dict = Dict { conn, v2: false };
+
+        let colpirla = dict.find_with_variants("en", "it", "colpirla").unwrap();
+        assert_eq!(colpirla.entries[0].word, "colpire");
+        assert_eq!(colpirla.entries[0].glosses[0], "to hit; to strike");
+
+        let sputarle = dict.find_with_variants("en", "it", "sputarle").unwrap();
+        assert_eq!(sputarle.entries[0].word, "sputare");
+        assert_eq!(sputarle.entries[0].glosses[0], "to spit");
+
+        let prepararmela = dict.find_with_variants("en", "it", "prepararmela").unwrap();
+        assert_eq!(prepararmela.entries[0].word, "preparare");
+
+        let decirmelo = dict.find_with_variants("en", "es", "decírmelo").unwrap();
+        assert_eq!(decirmelo.entries[0].word, "decir");
     }
 }

@@ -62,6 +62,8 @@ const LINE_SPACING_PREFERRED: Record<LineSpacingPreset, number> = {
 const MEDIA_PLAYBACK_RATES = playbackRates(true).map(Number);
 const LANTERN_LEAD = 0.06;
 const AUDIO_KINDS = new Set(["audio", "podcast", "song", "video"]);
+const META_GLOSS_RE =
+  /^(compound of|inflection of|plural of|singular of|feminine |masculine |diminutive of|augmentative of|superlative of|comparative of|past participle|present participle|gerund of|imperative of|indicative |subjunctive |conditional |first-person|second-person|third-person|1st |2nd |3rd |alternative (form|spelling) of|archaic form of|obsolete form of|contraction of|apocopic form of|form of |variant of |participle of|infinitive of|reflexive of)/i;
 
 function formatAudioTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -1287,14 +1289,14 @@ export function MobileReader({
                 : "Cached",
         };
       }
-      if (savedTerm && !savedTerm.deleted && savedTerm.translation) {
+      if (savedTerm && !savedTerm.deleted && savedTerm.translation && !META_GLOSS_RE.test(savedTerm.translation.trim())) {
         return {
           gloss: savedTerm.translation,
           reading: preloaded?.r,
           sourceLabel: "Saved",
         };
       }
-      if (preloaded?.g) {
+      if (preloaded?.g && !META_GLOSS_RE.test(preloaded.g.trim())) {
         return {
           gloss: preloaded.g,
           reading: preloaded.r,

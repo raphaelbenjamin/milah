@@ -35,6 +35,7 @@ const AUTO_POLL_SECS: u64 = 15;
 const QUOTA_BACKOFF_SECS: u64 = 900;
 const INITIAL_DELAY_SECS: u64 = 6;
 const MAX_COVER_BYTES: u64 = 300 * 1024;
+const DICT_GLOSS_VERSION: u32 = 2;
 
 #[derive(Default)]
 pub struct Tracker {
@@ -70,6 +71,9 @@ struct StoredConfig {
     /// Signature of last pushed `(timings, duration, has_audio)` per lesson `uid`.
     #[serde(default)]
     pushed_timings: HashMap<String, String>,
+    /// Offline dictionary gloss resolver version last pushed per lesson `uid`.
+    #[serde(default)]
+    pushed_dict_v: HashMap<String, u32>,
     /// Last pushed progress tuple per lesson `uid`: (page, anchor, completed, opened_at).
     #[serde(default)]
     pushed_progress: HashMap<String, (i64, i64, bool, i64)>,
@@ -368,7 +372,7 @@ fn utf16_slice(text: &str, start16: usize, end16: usize) -> &str {
 
 fn short_dict_gloss(raw: &str) -> Option<String> {
     let cleaned = raw.trim();
-    if cleaned.is_empty() {
+    if cleaned.is_empty() || crate::dict::is_meta_gloss(cleaned) {
         return None;
     }
     let first = cleaned.split([';', ',']).next().unwrap_or(cleaned).trim();
@@ -379,6 +383,9 @@ fn short_dict_gloss(raw: &str) -> Option<String> {
         first
     };
     let candidate = if stripped.is_empty() { first } else { stripped };
+    if crate::dict::is_meta_gloss(candidate) {
+        return None;
+    }
     if compact_word_gloss(candidate) {
         return Some(candidate.to_string());
     }
@@ -913,17 +920,19 @@ fn collect_push_snapshot(
             collect_pins(&uid);
 
             // Check if recently opened or newly preloaded lesson received more GPT-6.2 Sol glosses,
-            // or if a recording/timings payload has not yet been synced for this lesson.
+            // if a recording/timings payload has not yet been synced, or if offline dictionary glosses upgraded.
             let needs_audio_meta = !audio_sig.is_empty() && cfg.pushed_timings.get(&uid) != Some(&audio_sig);
+            let needs_dict_upgrade =
+                prev_glosses < 5 && cfg.pushed_dict_v.get(&uid).copied().unwrap_or(0) < DICT_GLOSS_VERSION;
             let needs_gloss_check = opened_at > cfg.last_sync_at.saturating_sub(7200);
-            if lessons_out.len() < max_new_lessons && (needs_audio_meta || needs_gloss_check) {
+            if lessons_out.len() < max_new_lessons && (needs_audio_meta || needs_dict_upgrade || needs_gloss_check) {
                 load_tcache(&mut tcache_loaded)?;
                 let tokens = text::tokenize(&text_body, &lang);
                 let (glosses, ai_count) = resolve_lesson_glosses(tcache_loaded.as_ref().unwrap(), dicts, &lang, &text_body, &tokens, &settings);
                 if ai_count >= 5 {
                     preloaded_lesson_ids.push((id, ai_count));
                 }
-                if needs_audio_meta || ai_count > prev_glosses {
+                if needs_audio_meta || needs_dict_upgrade || ai_count > prev_glosses {
                     let lens: Vec<usize> = tokens.iter().map(|tk| tk.e.saturating_sub(tk.s)).collect();
                     let tokens_json = json!({ "v": 2, "lens": lens }).to_string();
                     let glosses_json = serde_json::to_string(&glosses)?;
@@ -1382,6 +1391,7 @@ async fn sync_inner(
             cfg.since_rev = cfg.since_rev.max(r);
         }
         cfg.pushed_lessons.insert(uid.clone(), gloss_count);
+        cfg.pushed_dict_v.insert(uid.clone(), DICT_GLOSS_VERSION);
         if !audio_sig.is_empty() {
             cfg.pushed_timings.insert(uid.clone(), audio_sig);
         }
@@ -1804,9 +1814,19 @@ mod tests {
         assert_eq!(payload.duration, 12.5);
         assert!(payload.has_audio);
 
-        // Once recorded in pushed_timings, steady-state polls skip re-pushing unchanged timings.
+        // Once recorded in pushed_timings + pushed_dict_v, steady-state polls skip re-pushing unchanged lessons.
         cfg.pushed_timings.insert(uid.clone(), sig.clone());
+        cfg.pushed_dict_v.insert(uid.clone(), DICT_GLOSS_VERSION);
         let snap2 = collect_push_snapshot(&c, None, &cfg, &HashSet::new(), 5).unwrap();
         assert_eq!(snap2.lessons.len(), 0);
+    }
+
+    #[test]
+    fn short_dict_gloss_filters_wiktionary_meta_descriptions() {
+        assert_eq!(short_dict_gloss("compound of the infinitive colpire with la"), None);
+        assert_eq!(short_dict_gloss("inflection of sputare: first-person singular"), None);
+        assert_eq!(short_dict_gloss("plural of amico"), None);
+        assert_eq!(short_dict_gloss("(transitive) to hit, strike"), Some("to hit".into()));
+        assert_eq!(short_dict_gloss("to spit; to spew"), Some("to spit".into()));
     }
 }
