@@ -6,18 +6,19 @@ import {
   ChevronLeft,
   ChevronRight,
   List,
+  Loader2,
   Pause,
   Pin,
   PinOff,
   Play,
+  RotateCw,
   Sparkles,
   Type,
-  Volume2,
   X,
 } from "lucide-react";
 import { annotatedLineHeightPx, readerGlossSize } from "../lib/reading";
-import { loadVoices, sayWord, speak, ttsAvailable, type SpeakHandle } from "../lib/tts";
 import { resolveClickKnownCycle } from "../views/reader/clickKnownCycle";
+import { playbackTiming } from "../views/reader/playbackTiming";
 import {
   continuousTarget,
   ReaderScrollDriver,
@@ -29,6 +30,7 @@ import { compactWordGloss } from "../views/reader/wordGloss";
 import { MOBILE_FONT_STACKS, MobileAppearanceControls } from "./MobileAppearanceControls";
 import { MobileFloatingCard, MobileSheet, useEdgeSwipeBack } from "./components/MobileGlass";
 import { pinKey, termKey } from "./db";
+import { fetchAndCacheLessonAudio, getCachedLessonAudio } from "./syncClient";
 import {
   decodeLessonTokens,
   displayText,
@@ -56,6 +58,43 @@ const LINE_SPACING_PREFERRED: Record<LineSpacingPreset, number> = {
 };
 
 const PLAYBACK_RATES = [0.8, 1, 1.25, 1.5] as const;
+const LANTERN_LEAD = 0.06;
+const AUDIO_KINDS = new Set(["audio", "podcast", "song", "video"]);
+
+function formatAudioTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const total = Math.floor(seconds);
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+function readSavedAudioPos(uid: string): number {
+  try {
+    const raw = window.localStorage.getItem(`milah:audioPos:${uid}`);
+    const n = raw ? Number(raw) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeSavedAudioPos(uid: string, seconds: number): void {
+  try {
+    const key = `milah:audioPos:${uid}`;
+    if (!Number.isFinite(seconds) || seconds <= 1) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, seconds.toFixed(1));
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+}
 
 interface ParagraphProps {
   block: ParagraphBlock;
@@ -159,48 +198,6 @@ interface Props {
   onProgressChange: (lessonUid: string, anchor: number, page: number, completed: boolean) => void;
 }
 
-interface SpeechWordMap {
-  charStart: number;
-  charEnd: number;
-  tokenIndex: number;
-}
-
-function buildParagraphSpeech(
-  block: ParagraphBlock,
-  lang: string,
-  fromTokenIndex: number,
-): { text: string; words: SpeechWordMap[] } {
-  let text = "";
-  const words: SpeechWordMap[] = [];
-  for (const { token, index } of block.tokens) {
-    if (index < fromTokenIndex) continue;
-    const part = displayText(token.t, lang);
-    const start = text.length;
-    text += part;
-    if (token.w) {
-      words.push({ charStart: start, charEnd: text.length, tokenIndex: index });
-    }
-  }
-  return { text: text.trimEnd(), words };
-}
-
-function findSpokenToken(words: SpeechWordMap[], charIndex: number): number | null {
-  if (!words.length) return null;
-  let lo = 0;
-  let hi = words.length - 1;
-  let best = words[0].tokenIndex;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (words[mid].charStart <= charIndex) {
-      best = words[mid].tokenIndex;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  return best;
-}
-
 export function MobileReader({
   syncConfig,
   lesson,
@@ -227,17 +224,21 @@ export function MobileReader({
   const [pageIdx, setPageIdx] = useState(0);
   const [finishedBanner, setFinishedBanner] = useState(false);
 
-  // Offline Lantern read-aloud state
+  // Real lesson audio & Lantern state
   const [playbackState, setPlaybackState] = useState<"idle" | "playing" | "paused">("idle");
   const [spokenTokenIndex, setSpokenTokenIndex] = useState<number | null>(null);
   const [followState, setFollowState] = useState<ScrollFollowState>("following");
   const [returnDir, setReturnDir] = useState<-1 | 0 | 1>(0);
+  const [audioTime, setAudioTime] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(lesson.duration || 0);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);
   const hairlineRef = useRef<HTMLDivElement | null>(null);
   const lanternRef = useRef<HTMLDivElement | null>(null);
   const outgoingLampRef = useRef<HTMLDivElement | null>(null);
+  const scrubberWrapRef = useRef<HTMLDivElement | null>(null);
+  const scrubberInputRef = useRef<HTMLInputElement | null>(null);
   const lampFadesRef = useRef<Animation[]>([]);
   const lastLampPosRef = useRef<{ x: number; y: number; width: number; height: number; tok: number } | null>(null);
   const lampBaseRef = useRef<{ width: number; height: number } | null>(null);
@@ -251,16 +252,22 @@ export function MobileReader({
   const progressTimer = useRef<number | null>(null);
   const latestAnchorRef = useRef<number>(lesson.anchor || 0);
 
-  const speakHandleRef = useRef<SpeakHandle | null>(null);
-  const playbackGenRef = useRef(0);
+  const spokenTokRef = useRef<number | null>(null);
+  const lastDisplayedSecRef = useRef(-1);
+  const lastSavedPosAtRef = useRef(0);
+  const isScrubbingRef = useRef(false);
+  const wantAutoPlayRef = useRef(false);
+  const lastSyncedRetryRef = useRef<number | null>(syncStatus.lastSyncedAt);
   const activeParaDomRef = useRef<number | null>(null);
   const activeSpokenDomRef = useRef<HTMLElement | null>(null);
+  const wordDomMapRef = useRef<Map<number, HTMLElement>>(new Map());
+  const paraDomListRef = useRef<HTMLElement[]>([]);
   const pageSwipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
-  const canSpeak = useMemo(() => ttsAvailable(), []);
   const rtl = isRtlLang(lesson.lang);
   const isChinese = lesson.lang === "zh";
   const isPaged = prefs.layout === "pages";
+  const lanternLead = isChinese ? 0 : LANTERN_LEAD;
   const reducedMotion = useMemo(
     () =>
       typeof window !== "undefined" &&
@@ -271,6 +278,11 @@ export function MobileReader({
   const tokens = useMemo(
     () => decodeLessonTokens(lesson.text || "", lesson.lang, lesson.tokens_json),
     [lesson.text, lesson.lang, lesson.tokens_json],
+  );
+
+  const timing = useMemo(
+    () => playbackTiming(lesson.timings, lesson.lang, tokens),
+    [lesson.timings, lesson.lang, tokens],
   );
 
   // Exact same 230-word pagination as Desktop Milah (Reader.tsx) so (page, anchor) stay 1:1 synced
@@ -321,82 +333,142 @@ export function MobileReader({
   }, [hasAnnotationLane, preferredLh, lesson.lang, prefs.fontSize, isChinese, prefs.showPinyin, prefs.showInlineTranslations]);
   const annotationLanePx = hasAnnotationLane ? Math.round(glossSize * 1.16 + 4) : 0;
 
-  // Preload system voices once for snappy offline read-aloud
-  useEffect(() => {
-    if (canSpeak) void loadVoices();
-  }, [canSpeak]);
-
-  const recording = useRef<HTMLAudioElement>(null);
-  const [recordingState, setRecordingState] = useState<"hidden" | "available" | "loading" | "retry" | "ready">("hidden");
-  const [requestAudio, setRequestAudio] = useState(0);
-  const audioUrl = syncConfig
-    ? syncConfig.url.replace(/\/+$/, "") + "/api/sync/audio/" + encodeURIComponent(lesson.uid)
-    : null;
-  const token = syncConfig?.token;
-  useEffect(() => {
-    setRequestAudio(0);
-    setRecordingState("hidden");
-  }, [audioUrl, token]);
-
-  // A recording may arrive after its text, while this chapter is already open.
-  useEffect(() => {
-    if (!isOnline || !audioUrl || !token || recordingState !== "hidden") return;
-    const controller = new AbortController();
-    void fetch(audioUrl, {
-      method: "HEAD",
-      signal: controller.signal,
-      headers: { authorization: "Bearer " + token },
-    }).then(response => {
-      if (!controller.signal.aborted && response.ok && response.headers.get("content-type")?.startsWith("audio/")) {
-        setRecordingState("available");
-      }
-    }).catch(() => { /* Retry on the next sync. */ });
-    return () => controller.abort();
-  }, [audioUrl, token, recordingState, isOnline, syncStatus.lastSyncedAt]);
-
-  useEffect(() => {
-    const player = recording.current;
-    if (!requestAudio || !audioUrl || !token || !player) return;
-    const controller = new AbortController();
-    let objectUrl: string | undefined;
-    setRecordingState("loading");
-    void fetch(audioUrl, {
-      signal: controller.signal,
-      headers: { authorization: "Bearer " + token },
-    }).then(async response => {
-      if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/")) {
-        throw new Error("Recording unavailable");
-      }
-      const blob = await response.blob();
-      if (controller.signal.aborted) return;
-      objectUrl = URL.createObjectURL(blob);
-      player.src = objectUrl;
-      setRecordingState("ready");
-    }).catch(() => {
-      if (!controller.signal.aborted) setRecordingState("retry");
-    });
-    return () => {
-      controller.abort();
-      if (objectUrl) {
-        player.pause();
-        player.removeAttribute("src");
-        URL.revokeObjectURL(objectUrl);
-      }
-    };
-  }, [audioUrl, token, requestAudio]);
+  const recordingRef = useRef<HTMLAudioElement | null>(null);
+  const [recordingState, setRecordingState] = useState<"hidden" | "loading" | "ready" | "retry">("hidden");
+  const [audioRetryNonce, setAudioRetryNonce] = useState(0);
+  const knownAudio =
+    lesson.has_audio === true || AUDIO_KINDS.has((lesson.kind || "").toLowerCase());
+  const definitelyNoAudio =
+    lesson.has_audio === false && !AUDIO_KINDS.has((lesson.kind || "").toLowerCase());
 
   const stopPlayback = useCallback((clearSpoken = true) => {
-    playbackGenRef.current += 1;
-    speakHandleRef.current?.stop();
-    speakHandleRef.current = null;
+    const player = recordingRef.current;
+    if (player && !player.paused) {
+      player.pause();
+    }
     scrollDriverRef.current.cancel();
     setPlaybackState(clearSpoken ? "idle" : "paused");
     if (clearSpoken) {
+      spokenTokRef.current = null;
       setSpokenTokenIndex(null);
       setFollowState("following");
       setReturnDir(0);
     }
   }, []);
+
+  // Automatically load & cache the real lesson recording whenever a lesson opens.
+  useEffect(() => {
+    const player = recordingRef.current;
+    wantAutoPlayRef.current = false;
+    setAudioTime(0);
+    setAudioDuration(lesson.duration || 0);
+    lastDisplayedSecRef.current = -1;
+
+    if (definitelyNoAudio || !player) {
+      setRecordingState("hidden");
+      return;
+    }
+
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+
+    const attachBlob = (blob: Blob) => {
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      player.src = objectUrl;
+      player.playbackRate = prefs.playbackRate;
+      if ("preservesPitch" in player) {
+        (player as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+      }
+      setRecordingState("ready");
+      if (wantAutoPlayRef.current) {
+        wantAutoPlayRef.current = false;
+        void player.play().catch(() => {});
+      }
+    };
+
+    void (async () => {
+      const cached = await getCachedLessonAudio(lesson.uid);
+      if (controller.signal.aborted) return;
+      if (cached) {
+        attachBlob(cached);
+        return;
+      }
+
+      if (!syncConfig || !isOnline) {
+        setRecordingState(knownAudio ? "retry" : "hidden");
+        return;
+      }
+
+      // Legacy text/book records (has_audio === undefined): probe quietly before showing loader
+      if (!knownAudio) {
+        try {
+          const headUrl = `${syncConfig.url.replace(/\/+$/, "")}/api/sync/audio/${encodeURIComponent(lesson.uid)}`;
+          const head = await fetch(headUrl, {
+            method: "HEAD",
+            signal: controller.signal,
+            headers: { authorization: `Bearer ${syncConfig.token}` },
+          });
+          if (controller.signal.aborted) return;
+          if (!head.ok || !head.headers.get("content-type")?.startsWith("audio/")) {
+            setRecordingState("hidden");
+            return;
+          }
+        } catch {
+          if (!controller.signal.aborted) setRecordingState("hidden");
+          return;
+        }
+      }
+
+      setRecordingState("loading");
+      try {
+        const res = await fetchAndCacheLessonAudio(syncConfig, lesson.uid, controller.signal);
+        if (controller.signal.aborted) return;
+        if (res.status === "not_found") {
+          setRecordingState("hidden");
+          return;
+        }
+        attachBlob(res.blob);
+      } catch {
+        if (!controller.signal.aborted) {
+          setRecordingState("retry");
+        }
+      }
+    })();
+
+    return () => {
+      controller.abort();
+      if (player) {
+        if (player.currentTime > 1) {
+          writeSavedAudioPos(lesson.uid, player.currentTime);
+        }
+        player.pause();
+        player.removeAttribute("src");
+        player.load();
+      }
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    // Intentionally exclude prefs.playbackRate so speed changes never re-fetch the audio blob.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson.uid, lesson.has_audio, definitelyNoAudio, knownAudio, syncConfig?.url, syncConfig?.token, isOnline, audioRetryNonce]);
+
+  // If a recording was still uploading from Mac when the lesson first opened, retry once a new sync completes.
+  useEffect(() => {
+    if (syncStatus.lastSyncedAt === lastSyncedRetryRef.current) return;
+    lastSyncedRetryRef.current = syncStatus.lastSyncedAt;
+    if (recordingState === "hidden" && !definitelyNoAudio && isOnline && syncConfig) {
+      setAudioRetryNonce((n) => n + 1);
+    }
+  }, [syncStatus.lastSyncedAt, recordingState, definitelyNoAudio, isOnline, syncConfig]);
+
+  // Keep audio playbackRate synced with user speed preference without reloading media.
+  useEffect(() => {
+    const player = recordingRef.current;
+    if (!player) return;
+    player.playbackRate = prefs.playbackRate;
+  }, [prefs.playbackRate]);
 
   // Reset state cleanly when switching chapters
   useEffect(() => {
@@ -412,12 +484,9 @@ export function MobileReader({
     setPageIdx(pageOfToken(pages, lesson.anchor || 0));
   }, [lesson.uid, pages, stopPlayback]);
 
-  // Stop speech cleanly on unmount or page hide
+  // Clean up scroll driver on unmount
   useEffect(() => {
     return () => {
-      playbackGenRef.current += 1;
-      speakHandleRef.current?.stop();
-      speakHandleRef.current = null;
       scrollDriverRef.current.cancel();
     };
   }, []);
@@ -609,107 +678,211 @@ export function MobileReader({
     [pages, tokens, commitProgress, playbackState, stopPlayback],
   );
 
-  // Chain offline Web Speech paragraph-by-paragraph for rock-solid iOS WebKit reliability
-  const startSpeakingFrom = useCallback(
-    (startToken: number, rateOverride?: number) => {
-      if (!canSpeak || !paragraphs.length) return;
-      recording.current?.pause();
-      playbackGenRef.current += 1;
-      const gen = playbackGenRef.current;
-      speakHandleRef.current?.stop();
-      speakHandleRef.current = null;
-
-      let pIdx = paragraphs.findIndex((p) => startToken >= p.startToken && startToken < p.endToken);
-      if (pIdx < 0) {
-        pIdx = paragraphs.findIndex((p) => p.endToken > startToken);
+  const syncAudioFrame = useCallback(
+    (seconds: number, totalDur: number, forceState = false) => {
+      const dur = Number.isFinite(totalDur) && totalDur > 0 ? totalDur : audioDuration;
+      const pct = dur > 0 ? Math.min(100, Math.max(0, (seconds / dur) * 100)) : 0;
+      if (scrubberWrapRef.current) {
+        scrubberWrapRef.current.style.setProperty("--scrubber-pct", `${pct.toFixed(2)}%`);
       }
-      if (pIdx < 0) pIdx = 0;
-
-      const rate = rateOverride ?? prefs.playbackRate;
-      setPlaybackState("playing");
-      setFollowState("following");
-      setReturnDir(0);
-      setChromeHidden(false);
-
-      const speakParagraphAt = (idx: number, fromTok: number) => {
-        if (gen !== playbackGenRef.current) return;
-        if (idx >= paragraphs.length) {
-          if (isPaged && pageIdx < pages.length - 1) {
-            goToPage(pageIdx + 1, true);
-            setPlaybackState("idle");
-            setSpokenTokenIndex(null);
-            return;
+      if (scrubberInputRef.current && !isScrubbingRef.current) {
+        if (dur > 0) scrubberInputRef.current.max = String(dur);
+        scrubberInputRef.current.value = String(seconds);
+      }
+      const secInt = Math.floor(seconds);
+      if (forceState || secInt !== lastDisplayedSecRef.current) {
+        lastDisplayedSecRef.current = secInt;
+        setAudioTime(seconds);
+      }
+      if (timing) {
+        const tok = timing.at(seconds, lanternLead, 0);
+        if (tok >= 0 && tok !== spokenTokRef.current) {
+          spokenTokRef.current = tok;
+          latestAnchorRef.current = tok;
+          setSpokenTokenIndex(tok);
+          if (isPaged && prefs.autoFollow && pages.length > 1) {
+            const targetPage = pageOfToken(pages, tok);
+            if (targetPage !== pageIdx) {
+              setPageIdx(targetPage);
+              if (scrollRef.current) scrollRef.current.scrollTop = 0;
+              setScrollPct(Math.round((targetPage / (pages.length - 1)) * 100));
+            }
           }
-          speakHandleRef.current = null;
-          setPlaybackState("idle");
-          setSpokenTokenIndex(null);
-          return;
         }
-        const block = paragraphs[idx];
-        const { text, words } = buildParagraphSpeech(block, lesson.lang, fromTok);
-        if (!text || !words.length) {
-          speakParagraphAt(idx + 1, paragraphs[idx + 1]?.startToken ?? 0);
-          return;
-        }
-        setSpokenTokenIndex(words[0].tokenIndex);
-        speakHandleRef.current = speak(text, {
-          lang: lesson.lang,
-          rate,
-          onWord(charIndex) {
-            if (gen !== playbackGenRef.current) return;
-            const tok = findSpokenToken(words, charIndex);
-            if (tok !== null) {
-              setSpokenTokenIndex(tok);
-              latestAnchorRef.current = tok;
-            }
-          },
-          onEnd(completed) {
-            if (gen !== playbackGenRef.current) return;
-            if (!completed) return;
-            const nextIdx = idx + 1;
-            if (nextIdx < paragraphs.length) {
-              speakParagraphAt(nextIdx, paragraphs[nextIdx].startToken);
-            } else {
-              speakHandleRef.current = null;
-              setPlaybackState("idle");
-              setSpokenTokenIndex(null);
-              commitProgress(words[words.length - 1].tokenIndex, !isPaged || pageIdx >= pages.length - 1);
-            }
-          },
-        });
-      };
-
-      speakParagraphAt(pIdx, Math.max(startToken, paragraphs[pIdx].startToken));
+      }
     },
-    [canSpeak, paragraphs, prefs.playbackRate, lesson.lang, isPaged, pageIdx, pages.length, goToPage, commitProgress],
+    [audioDuration, timing, lanternLead, isPaged, prefs.autoFollow, pages, pageIdx],
+  );
+
+  // 60/120fps audio-to-Lantern synchronization loop while real recording plays
+  useEffect(() => {
+    if (playbackState !== "playing") return;
+    let raf = 0;
+    const tick = (now: number) => {
+      const player = recordingRef.current;
+      if (player && !player.paused) {
+        syncAudioFrame(player.currentTime, player.duration);
+        if (now - lastSavedPosAtRef.current >= 3000) {
+          lastSavedPosAtRef.current = now;
+          writeSavedAudioPos(lesson.uid, player.currentTime);
+        }
+        raf = window.requestAnimationFrame(tick);
+      }
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [playbackState, syncAudioFrame, lesson.uid]);
+
+  // If timings arrive via background sync while audio is already loaded/paused, snap Lantern immediately.
+  useEffect(() => {
+    const player = recordingRef.current;
+    if (!timing || !player || recordingState !== "ready") return;
+    if (player.currentTime > 0 || playbackState === "playing") {
+      syncAudioFrame(player.currentTime, player.duration, true);
+    }
+  }, [timing, recordingState, playbackState, syncAudioFrame]);
+
+  const handleSeekAudio = useCallback(
+    (nextSeconds: number, autoPlay = false) => {
+      const player = recordingRef.current;
+      if (!player || recordingState !== "ready") return;
+      const dur = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : audioDuration;
+      const clamped = Math.max(0, dur > 0 ? Math.min(nextSeconds, dur) : nextSeconds);
+      player.currentTime = clamped;
+      writeSavedAudioPos(lesson.uid, clamped);
+      syncAudioFrame(clamped, dur, true);
+      if (autoPlay && player.paused) {
+        player.playbackRate = prefs.playbackRate;
+        setFollowState("following");
+        setReturnDir(0);
+        void player.play().catch(() => {});
+      }
+    },
+    [recordingState, audioDuration, lesson.uid, syncAudioFrame, prefs.playbackRate],
   );
 
   const handleTogglePlayback = useCallback(() => {
-    if (!canSpeak) return;
-    if (playbackState === "playing") {
-      stopPlayback(false);
-      if (spokenTokenIndex !== null) {
-        commitProgress(spokenTokenIndex, false);
-      }
+    if (recordingState === "retry") {
+      wantAutoPlayRef.current = true;
+      setAudioRetryNonce((n) => n + 1);
       return;
     }
-    const startTok =
-      selectedIndex !== null
-        ? selectedIndex
-        : spokenTokenIndex !== null
-          ? spokenTokenIndex
-          : findFirstVisibleToken();
-    startSpeakingFrom(startTok);
-  }, [canSpeak, playbackState, stopPlayback, spokenTokenIndex, selectedIndex, findFirstVisibleToken, startSpeakingFrom, commitProgress]);
+    if (recordingState === "loading") {
+      wantAutoPlayRef.current = true;
+      recordingRef.current?.load();
+      return;
+    }
+    const player = recordingRef.current;
+    if (recordingState !== "ready" || !player) return;
+    if (!player.paused) {
+      player.pause();
+      return;
+    }
+    player.playbackRate = prefs.playbackRate;
+    setFollowState("following");
+    setReturnDir(0);
+    setChromeHidden(false);
+    void player.play().catch(() => {});
+  }, [recordingState, prefs.playbackRate]);
+
+  const handlePlayFromToken = useCallback(
+    (tokenIndex: number) => {
+      if (!timing || recordingState !== "ready") return;
+      const idx = timing.seekIndex(tokenIndex);
+      const row = timing.raw[idx];
+      if (!row) return;
+      const targetSec = Math.max(0, row[2] - Math.min(0.05, lanternLead));
+      setSelectedIndex(null);
+      handleSeekAudio(targetSec, true);
+    },
+    [timing, recordingState, lanternLead, handleSeekAudio],
+  );
 
   const handleCyclePlaybackRate = useCallback(() => {
     const idx = PLAYBACK_RATES.findIndex((r) => Math.abs(r - prefs.playbackRate) < 0.05);
     const nextRate = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
     onUpdatePrefs({ playbackRate: nextRate });
-    if (playbackState === "playing" && spokenTokenIndex !== null) {
-      startSpeakingFrom(spokenTokenIndex, nextRate);
+    if (recordingRef.current) {
+      recordingRef.current.playbackRate = nextRate;
     }
-  }, [prefs.playbackRate, onUpdatePrefs, playbackState, spokenTokenIndex, startSpeakingFrom]);
+  }, [prefs.playbackRate, onUpdatePrefs]);
+
+  // Native iOS Lock Screen / Control Center / AirPods controls via Media Session API
+  useEffect(() => {
+    if (recordingState !== "ready" || typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+      return;
+    }
+    const ms = navigator.mediaSession;
+    try {
+      ms.metadata = new MediaMetadata({
+        title: lesson.title,
+        artist: lesson.collection || "Milah",
+        artwork: [{ src: "/icon-512.png?v=2", sizes: "512x512", type: "image/png" }],
+      });
+      ms.setActionHandler("play", () => {
+        const player = recordingRef.current;
+        if (player) void player.play().catch(() => {});
+      });
+      ms.setActionHandler("pause", () => {
+        recordingRef.current?.pause();
+      });
+      ms.setActionHandler("seekbackward", (details) => {
+        const player = recordingRef.current;
+        if (player) handleSeekAudio(player.currentTime - (details.seekOffset ?? 10));
+      });
+      ms.setActionHandler("seekforward", (details) => {
+        const player = recordingRef.current;
+        if (player) handleSeekAudio(player.currentTime + (details.seekOffset ?? 15));
+      });
+      ms.setActionHandler("seekto", (details) => {
+        if (typeof details.seekTime === "number") handleSeekAudio(details.seekTime);
+      });
+    } catch {
+      // ignore unsupported Media Session action handlers
+    }
+    return () => {
+      try {
+        ms.playbackState = "none";
+        ms.setActionHandler("play", null);
+        ms.setActionHandler("pause", null);
+        ms.setActionHandler("seekbackward", null);
+        ms.setActionHandler("seekforward", null);
+        ms.setActionHandler("seekto", null);
+      } catch {
+        // ignore
+      }
+    };
+  }, [recordingState, lesson.title, lesson.collection, handleSeekAudio]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState =
+        playbackState === "playing" ? "playing" : playbackState === "paused" ? "paused" : "none";
+    } catch {
+      // ignore
+    }
+  }, [playbackState]);
+
+  // Build O(1) DOM lookup maps once per chapter/page so Lantern moves with zero DOM scans.
+  useLayoutEffect(() => {
+    const article = articleRef.current;
+    const wordMap = new Map<number, HTMLElement>();
+    const paras: HTMLElement[] = [];
+    if (article) {
+      article.querySelectorAll<HTMLElement>(".m-para[data-para]").forEach((p) => paras.push(p));
+      article.querySelectorAll<HTMLElement>("[data-tok]").forEach((w) => {
+        const tok = Number(w.dataset.tok);
+        if (Number.isFinite(tok)) wordMap.set(tok, w);
+      });
+    }
+    wordDomMapRef.current = wordMap;
+    paraDomListRef.current = paras;
+    activeParaDomRef.current = null;
+    activeSpokenDomRef.current = null;
+    lastLampPosRef.current = null;
+    lampBaseRef.current = null;
+  }, [paragraphs, lesson.uid]);
 
   // O(1) Incremental DOM updates for Read-Along dimming, spoken word, active paragraph, and Lantern lamp
   const isReadAlongActive = spokenTokenIndex !== null && prefs.lanternStyle === "read-along";
@@ -726,14 +899,14 @@ export function MobileReader({
       activeSpokenDomRef.current = null;
     }
 
-    const paraEls = article.querySelectorAll<HTMLElement>(".m-para[data-para]");
+    const paraEls = paraDomListRef.current;
 
     if (spokenTokenIndex === null) {
       // Clean up read-along & active paragraph attributes
-      paraEls.forEach((p) => {
-        delete p.dataset.read;
-        p.classList.remove("is-spoken-para");
-      });
+      for (let i = 0; i < paraEls.length; i++) {
+        delete paraEls[i].dataset.read;
+        paraEls[i].classList.remove("is-spoken-para");
+      }
       activeParaDomRef.current = null;
       if (lantern) lantern.style.opacity = "0";
       if (outgoing) outgoing.style.opacity = "0";
@@ -741,7 +914,7 @@ export function MobileReader({
       return;
     }
 
-    const wordEl = article.querySelector<HTMLElement>(`[data-tok="${spokenTokenIndex}"]`);
+    const wordEl = wordDomMapRef.current.get(spokenTokenIndex) ?? null;
     const parentPara = wordEl?.closest<HTMLElement>(".m-para[data-para]") ?? null;
     const nextParaIdx = parentPara ? Number(parentPara.dataset.para) : null;
 
@@ -754,15 +927,17 @@ export function MobileReader({
     if (nextParaIdx !== null) {
       const prevParaIdx = activeParaDomRef.current;
       if (prevParaIdx === null) {
-        paraEls.forEach((p) => {
+        for (let i = 0; i < paraEls.length; i++) {
+          const p = paraEls[i];
           const idx = Number(p.dataset.para);
           p.dataset.read = idx < nextParaIdx ? "past" : idx === nextParaIdx ? "active" : "future";
           p.classList.toggle("is-spoken-para", prefs.highlightParagraph && idx === nextParaIdx);
-        });
+        }
       } else if (prevParaIdx !== nextParaIdx) {
         const lo = Math.min(prevParaIdx, nextParaIdx);
         const hi = Math.max(prevParaIdx, nextParaIdx);
-        paraEls.forEach((p) => {
+        for (let i = 0; i < paraEls.length; i++) {
+          const p = paraEls[i];
           const idx = Number(p.dataset.para);
           if (idx >= lo && idx <= hi) {
             p.dataset.read = idx < nextParaIdx ? "past" : idx === nextParaIdx ? "active" : "future";
@@ -770,7 +945,7 @@ export function MobileReader({
           if (idx === prevParaIdx || idx === nextParaIdx) {
             p.classList.toggle("is-spoken-para", prefs.highlightParagraph && idx === nextParaIdx);
           }
-        });
+        }
       } else {
         parentPara?.classList.toggle("is-spoken-para", prefs.highlightParagraph);
       }
@@ -855,10 +1030,9 @@ export function MobileReader({
       return;
     }
     const scroller = scrollRef.current;
-    const article = articleRef.current;
     const view = getUsableViewport();
-    if (!scroller || !article || !view) return;
-    const wordEl = article.querySelector<HTMLElement>(`[data-tok="${spokenTokenIndex}"]`);
+    if (!scroller || !view) return;
+    const wordEl = wordDomMapRef.current.get(spokenTokenIndex) ?? null;
     if (!wordEl) return;
 
     const wordRect = wordEl.getBoundingClientRect();
@@ -895,10 +1069,9 @@ export function MobileReader({
 
   const handleBackToCurrent = useCallback(() => {
     const scroller = scrollRef.current;
-    const article = articleRef.current;
     const view = getUsableViewport();
-    if (!scroller || !article || !view || spokenTokenIndex === null) return;
-    const wordEl = article.querySelector<HTMLElement>(`[data-tok="${spokenTokenIndex}"]`);
+    if (!scroller || !view || spokenTokenIndex === null) return;
+    const wordEl = wordDomMapRef.current.get(spokenTokenIndex) ?? null;
     if (!wordEl) return;
     const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
     const targetTop = continuousTarget(
@@ -959,7 +1132,7 @@ export function MobileReader({
       // Check auto-reattach or Back-to-current direction when user is browsing during playback
       if (playbackState === "playing" && spokenTokenIndex !== null && followState === "browsing") {
         const view = getUsableViewport();
-        const wordEl = articleRef.current?.querySelector<HTMLElement>(`[data-tok="${spokenTokenIndex}"]`);
+        const wordEl = wordDomMapRef.current.get(spokenTokenIndex) ?? null;
         if (view && wordEl) {
           const rect = wordEl.getBoundingClientRect();
           if (shouldAutoReattach(rect, view)) {
@@ -974,7 +1147,7 @@ export function MobileReader({
       const maxScroll = Math.max(1, container.scrollHeight - container.clientHeight);
       const pct = Math.min(100, Math.max(0, Math.round((y / maxScroll) * 100)));
       if (hairlineRef.current) {
-        hairlineRef.current.style.width = `${pct}%`;
+        hairlineRef.current.style.transform = `scaleX(${pct / 100})`;
       }
       setScrollPct((prev) => (prev === pct ? prev : pct));
 
@@ -1195,7 +1368,7 @@ export function MobileReader({
           <div
             ref={hairlineRef}
             className="m-hairline-progress-fill"
-            style={{ width: `${scrollPct}%` }}
+            style={{ transform: `scaleX(${scrollPct / 100})` }}
           />
         </div>
       )}
@@ -1399,26 +1572,61 @@ export function MobileReader({
         </article>
       </div>
 
-      {/* ElevenReader-inspired Floating Bottom Dock: Back-to-Current Pill + Compact Liquid Glass Player/Progress Capsule */}
+      {/* Unified Floating Liquid Glass Bottom Dock (Real Audio + Lantern or Text Progress) */}
+      <audio
+        ref={recordingRef}
+        playsInline
+        preload="auto"
+        aria-label="Lesson recording"
+        style={{ display: "none" }}
+        onLoadedMetadata={(e) => {
+          const player = e.currentTarget;
+          const dur = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : lesson.duration || 0;
+          setAudioDuration(dur);
+          player.playbackRate = prefs.playbackRate;
+          const saved = readSavedAudioPos(lesson.uid);
+          if (saved > 1 && dur > 3 && saved < dur - 2) {
+            player.currentTime = saved;
+            syncAudioFrame(saved, dur, true);
+          } else {
+            syncAudioFrame(0, dur, true);
+          }
+        }}
+        onPlay={() => {
+          setPlaybackState("playing");
+          setChromeHidden(false);
+        }}
+        onPause={(e) => {
+          const player = e.currentTarget;
+          if (!player.ended) {
+            setPlaybackState("paused");
+            writeSavedAudioPos(lesson.uid, player.currentTime);
+            if (spokenTokRef.current !== null) {
+              commitProgress(spokenTokRef.current, false);
+            }
+          }
+        }}
+        onSeeked={(e) => {
+          syncAudioFrame(e.currentTarget.currentTime, e.currentTarget.duration, true);
+        }}
+        onEnded={() => {
+          writeSavedAudioPos(lesson.uid, 0);
+          setPlaybackState("idle");
+          spokenTokRef.current = null;
+          setSpokenTokenIndex(null);
+          setFollowState("following");
+          setReturnDir(0);
+          syncAudioFrame(0, audioDuration, true);
+          commitProgress(Math.max(0, tokens.length - 1), !isPaged || pageIdx >= pages.length - 1);
+        }}
+        onError={() => {
+          if (recordingRef.current?.hasAttribute("src")) {
+            setPlaybackState("idle");
+            setRecordingState("retry");
+          }
+        }}
+      />
       <div className="m-reader-bottom-dock">
-        <audio
-          ref={recording}
-          controls
-          aria-label="Lesson recording"
-          style={{ display: recordingState === "ready" && !chromeHidden ? "block" : "none", pointerEvents: "auto", width: "100%" }}
-          onPlay={() => stopPlayback(true)}
-          onError={() => { if (recording.current?.hasAttribute("src")) setRecordingState("retry"); }}
-        />
-        {!chromeHidden && recordingState !== "hidden" && recordingState !== "ready" && (
-          <button
-            type="button"
-            className="m-back-to-current"
-            disabled={!isOnline || recordingState === "loading"}
-            onClick={() => setRequestAudio(n => n + 1)}
-          >
-            {recordingState === "loading" ? "Loading recording…" : recordingState === "retry" ? "Retry recording" : "Load recording"}
-          </button>
-        )}
         {showBackToCurrent && (
           <button
             type="button"
@@ -1435,89 +1643,158 @@ export function MobileReader({
 
         <div
           className="m-reader-bottombar"
+          data-audio={recordingState !== "hidden" ? "true" : undefined}
           data-hidden={
             (chromeHidden && playbackState !== "playing") ||
             (prefs.showWordSheet && selectedIndex !== null)
           }
           onClick={(e) => e.stopPropagation()}
         >
-          {canSpeak && (
-            <button
-              type="button"
-              className="m-play-btn"
-              aria-label={playbackState === "playing" ? "Pause read aloud" : "Read aloud"}
-              onClick={handleTogglePlayback}
-            >
-              {playbackState === "playing" ? (
-                <Pause size={16} strokeWidth={2.2} fill="currentColor" />
-              ) : (
-                <Play size={16} strokeWidth={2.2} fill="currentColor" style={{ marginInlineStart: 2 }} />
-              )}
-            </button>
-          )}
-
-          <div className="m-bottom-center">
-            {isPaged ? (
-              <>
-                <button
-                  type="button"
-                  className="m-page-nav-btn"
-                  disabled={pageIdx <= 0}
-                  onClick={() => goToPage(pageIdx - 1)}
-                >
-                  <ChevronLeft size={15} />
-                  <span>Prev</span>
-                </button>
-                <span className="m-bottom-progress">
-                  {Math.min(pageIdx + 1, Math.max(1, pages.length))} / {Math.max(1, pages.length)}
-                </span>
-                <button
-                  type="button"
-                  className="m-page-nav-btn"
-                  disabled={pageIdx >= pages.length - 1}
-                  onClick={() => goToPage(pageIdx + 1)}
-                >
-                  <span>Next</span>
-                  <ChevronRight size={15} />
-                </button>
-              </>
-            ) : (
-              <div className="m-bottom-progress">
-                <span>{scrollPct}%</span>
-                <span>·</span>
-                <span>{lesson.word_count.toLocaleString()} words</span>
-              </div>
-            )}
-          </div>
-
-          <div className="m-bottom-right">
-            {canSpeak && playbackState !== "idle" ? (
+          {recordingState !== "hidden" ? (
+            <>
               <button
                 type="button"
-                className="m-speed-chip"
-                aria-label={`Playback speed ${prefs.playbackRate}x`}
-                onClick={handleCyclePlaybackRate}
+                className="m-play-btn"
+                aria-label={
+                  recordingState === "loading"
+                    ? "Loading audio"
+                    : recordingState === "retry"
+                      ? "Retry loading audio"
+                      : playbackState === "playing"
+                        ? "Pause audio"
+                        : "Play audio"
+                }
+                onClick={handleTogglePlayback}
               >
-                {prefs.playbackRate}×
+                {recordingState === "loading" ? (
+                  <Loader2 size={16} strokeWidth={2.2} className="m-spin" />
+                ) : recordingState === "retry" ? (
+                  <RotateCw size={15} strokeWidth={2.2} />
+                ) : playbackState === "playing" ? (
+                  <Pause size={16} strokeWidth={2.2} fill="currentColor" />
+                ) : (
+                  <Play size={16} strokeWidth={2.2} fill="currentColor" style={{ marginInlineStart: 2 }} />
+                )}
               </button>
-            ) : (
-              <div className="m-bottom-progress" title={isOnline ? "Synced" : "Offline ready"}>
-                <span
-                  className="m-sync-dot"
-                  data-state={!isOnline ? "offline" : syncStatus.phase}
-                />
-                <span>
-                  {!isOnline
-                    ? syncStatus.pendingCount > 0
-                      ? `Offline (${syncStatus.pendingCount})`
-                      : "Offline"
-                    : syncStatus.pendingCount > 0
-                      ? `Syncing ${syncStatus.pendingCount}`
-                      : "Synced"}
-                </span>
+
+              <div className="m-audio-center" ref={scrubberWrapRef}>
+                {recordingState === "ready" ? (
+                  <>
+                    <span className="m-audio-time">{formatAudioTime(audioTime)}</span>
+                    <div className="m-scrubber-track">
+                      <div className="m-scrubber-fill" />
+                      <div className="m-scrubber-thumb" aria-hidden="true" />
+                      <input
+                        ref={scrubberInputRef}
+                        type="range"
+                        className="m-audio-scrubber"
+                        aria-label="Audio timeline"
+                        min={0}
+                        max={audioDuration > 0 ? audioDuration : 1}
+                        step={0.1}
+                        defaultValue={audioTime}
+                        onPointerDown={() => {
+                          isScrubbingRef.current = true;
+                        }}
+                        onPointerUp={() => {
+                          isScrubbingRef.current = false;
+                        }}
+                        onPointerCancel={() => {
+                          isScrubbingRef.current = false;
+                        }}
+                        onTouchStart={() => {
+                          isScrubbingRef.current = true;
+                        }}
+                        onTouchEnd={() => {
+                          isScrubbingRef.current = false;
+                        }}
+                        onChange={(e) => {
+                          const next = Number(e.currentTarget.value);
+                          handleSeekAudio(next);
+                        }}
+                      />
+                    </div>
+                    <span className="m-audio-time">{formatAudioTime(audioDuration)}</span>
+                  </>
+                ) : (
+                  <span className="m-audio-status-label">
+                    {recordingState === "loading"
+                      ? audioDuration > 0
+                        ? `Loading audio · ${formatAudioTime(audioDuration)}`
+                        : "Loading audio…"
+                      : isOnline
+                        ? "Tap to retry audio"
+                        : "Audio offline"}
+                  </span>
+                )}
               </div>
-            )}
-          </div>
+
+              <div className="m-bottom-right">
+                <button
+                  type="button"
+                  className="m-speed-chip"
+                  aria-label={`Playback speed ${prefs.playbackRate}x`}
+                  onClick={handleCyclePlaybackRate}
+                >
+                  {prefs.playbackRate}×
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="m-bottom-center">
+                {isPaged ? (
+                  <>
+                    <button
+                      type="button"
+                      className="m-page-nav-btn"
+                      disabled={pageIdx <= 0}
+                      onClick={() => goToPage(pageIdx - 1)}
+                    >
+                      <ChevronLeft size={15} />
+                      <span>Prev</span>
+                    </button>
+                    <span className="m-bottom-progress">
+                      {Math.min(pageIdx + 1, Math.max(1, pages.length))} / {Math.max(1, pages.length)}
+                    </span>
+                    <button
+                      type="button"
+                      className="m-page-nav-btn"
+                      disabled={pageIdx >= pages.length - 1}
+                      onClick={() => goToPage(pageIdx + 1)}
+                    >
+                      <span>Next</span>
+                      <ChevronRight size={15} />
+                    </button>
+                  </>
+                ) : (
+                  <div className="m-bottom-progress">
+                    <span>{scrollPct}%</span>
+                    <span>·</span>
+                    <span>{lesson.word_count.toLocaleString()} words</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="m-bottom-right">
+                <div className="m-bottom-progress" title={isOnline ? "Synced" : "Offline ready"}>
+                  <span
+                    className="m-sync-dot"
+                    data-state={!isOnline ? "offline" : syncStatus.phase}
+                  />
+                  <span>
+                    {!isOnline
+                      ? syncStatus.pendingCount > 0
+                        ? `Offline (${syncStatus.pendingCount})`
+                        : "Offline"
+                      : syncStatus.pendingCount > 0
+                        ? `Syncing ${syncStatus.pendingCount}`
+                        : "Synced"}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -1554,14 +1831,14 @@ export function MobileReader({
             </div>
 
             <div className="m-word-top-btns">
-              {canSpeak && (
+              {recordingState === "ready" && timing && selectedIndex !== null && (
                 <button
                   type="button"
                   className="m-icon-btn m-icon-btn--quiet m-word-close"
-                  aria-label="Pronounce word"
-                  onClick={() => sayWord(displayText(selectedToken.t, lesson.lang), lesson.lang)}
+                  aria-label="Play audio from this word"
+                  onClick={() => handlePlayFromToken(selectedIndex)}
                 >
-                  <Volume2 size={15} strokeWidth={1.85} />
+                  <Play size={14} strokeWidth={2} fill="currentColor" style={{ marginInlineStart: 1 }} />
                 </button>
               )}
               <button

@@ -221,7 +221,7 @@ export function MobileAppearanceControls({
           >
             <div>
               <div className="m-toggle-title">Follow playback</div>
-              <div className="m-toggle-desc">Scroll smoothly with read-aloud narration</div>
+              <div className="m-toggle-desc">Scroll smoothly with audio playback</div>
             </div>
             <span className="m-switch" data-on={prefs.autoFollow} />
           </button>

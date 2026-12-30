@@ -5,14 +5,15 @@
  * - Leaves /api/* strictly network-only (IndexedDB owns all synced reading & vocab state).
  */
 
-const CACHE_NAME = "milah-mobile-shell-v7";
+const CACHE_NAME = "milah-mobile-shell-v8";
+const AUDIO_CACHE_NAME = "milah-mobile-audio-v1";
 const SHELL_URLS = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
-  "/apple-touch-icon.png",
-  "/icon-192.png",
-  "/icon-512.png",
+  "/apple-touch-icon.png?v=2",
+  "/icon-192.png?v=2",
+  "/icon-512.png?v=2",
 ];
 
 self.addEventListener("install", (event) => {
@@ -29,7 +30,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== AUDIO_CACHE_NAME)
+            .map((k) => caches.delete(k)),
+        ),
       )
       .then(() => self.clients.claim()),
   );

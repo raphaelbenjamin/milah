@@ -32,11 +32,14 @@ export interface MobileLessonRecord {
   progress_updated_at: number;
   content_updated_at: number;
   rev: number;
+  duration?: number;
+  has_audio?: boolean;
   /** Full content fields present once lesson is cached offline */
   downloaded: boolean;
   text?: string;
   tokens_json?: string;
   glosses?: Record<number, MobileGloss>;
+  timings?: string | null;
 }
 
 export interface MobileTermRecord {

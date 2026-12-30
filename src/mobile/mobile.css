@@ -772,6 +772,7 @@ input:focus-visible {
   margin: 0 0 1.05em;
   text-wrap: pretty;
   border-radius: 6px;
+  contain: style;
   transition: background-color 180ms ease-out, outline-color 180ms ease-out;
 }
 
@@ -1149,6 +1150,10 @@ input:focus-visible {
     border-color 200ms ease;
 }
 
+.m-reader-bottombar:not([data-audio="true"]) {
+  padding-inline: 14px;
+}
+
 .m-reader-bottombar[data-hidden="true"] {
   transform: translateY(145%);
   opacity: 0;
@@ -1231,6 +1236,91 @@ input:focus-visible {
   gap: 6px;
   padding-right: 4px;
   flex-shrink: 0;
+}
+
+.m-spin {
+  animation: m-spin 900ms linear infinite;
+}
+
+@keyframes m-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.m-audio-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-audio-time {
+  font-size: 11.5px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  color: var(--m-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.m-audio-status-label {
+  flex: 1;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 540;
+  color: var(--m-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-scrubber-track {
+  position: relative;
+  flex: 1;
+  min-width: 60px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--m-border-strong);
+  display: flex;
+  align-items: center;
+}
+
+.m-scrubber-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--scrubber-pct, 0%);
+  border-radius: 999px;
+  background: var(--m-text);
+  pointer-events: none;
+}
+
+.m-scrubber-thumb {
+  position: absolute;
+  left: var(--scrubber-pct, 0%);
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--m-text);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.m-audio-scrubber {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* ==========================================================================

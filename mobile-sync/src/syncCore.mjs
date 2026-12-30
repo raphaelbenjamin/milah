@@ -26,6 +26,9 @@ async function ensureSchemaV2(db) {
   for (const ddl of [
     "ALTER TABLE lessons ADD COLUMN cover_key TEXT",
     "ALTER TABLE lessons ADD COLUMN preloaded_count INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE lessons ADD COLUMN timings TEXT",
+    "ALTER TABLE lessons ADD COLUMN duration REAL NOT NULL DEFAULT 0",
+    "ALTER TABLE lessons ADD COLUMN has_audio INTEGER NOT NULL DEFAULT 0",
   ]) {
     try {
       await db.run(ddl);
@@ -104,6 +107,10 @@ function buildLessonUpsert(lesson, rev) {
   const glossesJson = typeof lesson.glosses_json === "string"
     ? lesson.glosses_json
     : JSON.stringify(lesson.glosses ?? {});
+  const timings = typeof lesson.timings === "string" && lesson.timings.trim() ? lesson.timings : null;
+  const rawDuration = Number(lesson.duration);
+  const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
+  const hasAudio = lesson.has_audio ? 1 : 0;
   const coverData = typeof lesson.cover_data === "string" ? lesson.cover_data : null;
   const coverKey = typeof lesson.cover_key === "string" && lesson.cover_key.trim() ? sanitizeString(lesson.cover_key, 256) : null;
   const preloadedCount = Math.max(0, sanitizeInt(lesson.preloaded_count, 0));
@@ -117,9 +124,10 @@ function buildLessonUpsert(lesson, rev) {
 
   return {
     sql: `INSERT INTO lessons (
-            uid, lang, title, collection, kind, text, tokens_json, glosses_json, cover_data, cover_key, preloaded_count,
+            uid, lang, title, collection, kind, text, tokens_json, glosses_json, timings, duration, has_audio,
+            cover_data, cover_key, preloaded_count,
             word_count, page, anchor, completed, opened_at, progress_updated_at, content_updated_at, rev
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(uid) DO UPDATE SET
             lang = excluded.lang,
             title = excluded.title,
@@ -128,6 +136,9 @@ function buildLessonUpsert(lesson, rev) {
             text = CASE WHEN excluded.content_updated_at >= lessons.content_updated_at THEN excluded.text ELSE lessons.text END,
             tokens_json = CASE WHEN excluded.content_updated_at >= lessons.content_updated_at THEN excluded.tokens_json ELSE lessons.tokens_json END,
             glosses_json = CASE WHEN excluded.content_updated_at >= lessons.content_updated_at THEN excluded.glosses_json ELSE lessons.glosses_json END,
+            timings = CASE WHEN excluded.content_updated_at >= lessons.content_updated_at THEN COALESCE(excluded.timings, lessons.timings) ELSE lessons.timings END,
+            duration = CASE WHEN excluded.content_updated_at >= lessons.content_updated_at AND excluded.duration > 0 THEN excluded.duration ELSE lessons.duration END,
+            has_audio = CASE WHEN excluded.content_updated_at >= lessons.content_updated_at THEN MAX(lessons.has_audio, excluded.has_audio) ELSE lessons.has_audio END,
             cover_data = COALESCE(excluded.cover_data, lessons.cover_data),
             cover_key = COALESCE(excluded.cover_key, lessons.cover_key),
             preloaded_count = CASE WHEN excluded.content_updated_at >= lessons.content_updated_at THEN excluded.preloaded_count ELSE lessons.preloaded_count END,
@@ -140,7 +151,8 @@ function buildLessonUpsert(lesson, rev) {
             content_updated_at = MAX(lessons.content_updated_at, excluded.content_updated_at),
             rev = excluded.rev`,
     params: [
-      uid, lang, title, collection, kind, text, tokensJson, glossesJson, coverData, coverKey, preloadedCount,
+      uid, lang, title, collection, kind, text, tokensJson, glossesJson, timings, duration, hasAudio,
+      coverData, coverKey, preloadedCount,
       wordCount, page, anchor, completed, openedAt, progressUpdatedAt, contentUpdatedAt, rev,
     ],
   };
@@ -349,7 +361,7 @@ export async function handleApiRequest(request, db, expectedToken, audio) {
       const lessons = await db.all(
         `SELECT uid, lang, title, collection, kind,
                 CASE WHEN cover_key IS NOT NULL AND cover_key <> '' THEN NULL ELSE cover_data END AS cover_data,
-                cover_key, preloaded_count, word_count,
+                cover_key, preloaded_count, word_count, duration, has_audio,
                 page, anchor, completed, opened_at, progress_updated_at, content_updated_at, rev
          FROM lessons
          ORDER BY opened_at DESC, title ASC`,
@@ -382,7 +394,7 @@ export async function handleApiRequest(request, db, expectedToken, audio) {
       const lessons = await db.all(
         `SELECT uid, lang, title, collection, kind,
                 CASE WHEN cover_key IS NOT NULL AND cover_key <> '' THEN NULL ELSE cover_data END AS cover_data,
-                cover_key, preloaded_count, word_count,
+                cover_key, preloaded_count, word_count, duration, has_audio,
                 page, anchor, completed, opened_at, progress_updated_at, content_updated_at, rev
          FROM lessons
          WHERE rev > ?

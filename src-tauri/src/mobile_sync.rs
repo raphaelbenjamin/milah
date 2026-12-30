@@ -67,6 +67,9 @@ struct StoredConfig {
     pushed_covers: HashSet<String>,
     #[serde(default)]
     pushed_audio: HashMap<String, (String, u64)>,
+    /// Signature of last pushed `(timings, duration, has_audio)` per lesson `uid`.
+    #[serde(default)]
+    pushed_timings: HashMap<String, String>,
     /// Last pushed progress tuple per lesson `uid`: (page, anchor, completed, opened_at).
     #[serde(default)]
     pushed_progress: HashMap<String, (i64, i64, bool, i64)>,
@@ -173,6 +176,9 @@ struct PushLessonPayload {
     text: String,
     tokens_json: String,
     glosses_json: String,
+    timings: Option<String>,
+    duration: f64,
+    has_audio: bool,
     cover_data: Option<String>,
     cover_key: Option<String>,
     preloaded_count: usize,
@@ -754,7 +760,7 @@ fn apply_pull_to_db(conn: &mut Connection, pull: &PullResponse) -> Result<(Repor
 }
 
 struct PushSnapshot {
-    lessons: Vec<(String, usize, PushLessonPayload)>,
+    lessons: Vec<(String, usize, String, PushLessonPayload)>,
     covers: Vec<PushCoverPayload>,
     progress: Vec<PushProgressPayload>,
     terms: Vec<RemoteTerm>,
@@ -770,6 +776,14 @@ fn cover_key_for(lang: &str, collection: &str, uid: &str) -> String {
     } else {
         format!("c:{lang}:{col}")
     }
+}
+
+fn audio_meta_sig(timings: Option<&str>, has_audio: bool, duration: f64) -> String {
+    let t = timings.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("");
+    if t.is_empty() && !has_audio {
+        return String::new();
+    }
+    cache_hash(&[t, if has_audio { "1" } else { "0" }, &format!("{:.1}", duration.max(0.0))])
 }
 
 fn collect_push_snapshot(
@@ -814,7 +828,8 @@ fn collect_push_snapshot(
     // Scan lessons ordered by most recently opened so active books sync to iPhone first
     let mut stmt = conn.prepare(
         "SELECT id, uid, lang, title, collection, kind, text, cover_path, word_count,
-                page, anchor, completed, created_at, COALESCE(opened_at, 0)
+                page, anchor, completed, created_at, COALESCE(opened_at, 0),
+                media_path, timings, COALESCE(duration, 0)
          FROM lessons
          WHERE uid IS NOT NULL AND uid <> ''
          ORDER BY COALESCE(opened_at, 0) DESC, created_at DESC",
@@ -835,11 +850,19 @@ fn collect_push_snapshot(
             r.get::<_, i64>(11)?,
             r.get::<_, i64>(12)?,
             r.get::<_, i64>(13)?,
+            r.get::<_, Option<String>>(14)?,
+            r.get::<_, Option<String>>(15)?,
+            r.get::<_, f64>(16)?,
         ))
     })?;
 
     for row in rows.flatten() {
-        let (id, uid, lang, title, collection, kind, text_body, cover_path, word_count, page, anchor, completed, created_at, opened_at) = row;
+        let (id, uid, lang, title, collection, kind, text_body, cover_path, word_count, page, anchor, completed, created_at, opened_at, media_path, timings, duration) = row;
+        let has_audio = media_path
+            .as_deref()
+            .is_some_and(|p| recording_type(Path::new(p)).is_some());
+        let timings_clean = timings.filter(|s| !s.trim().is_empty());
+        let audio_sig = audio_meta_sig(timings_clean.as_deref(), has_audio, duration);
         let already_pushed = cfg.pushed_lessons.get(&uid).copied();
 
         // Collect only new or updated inline pins (never re-write unchanged pins to D1)
@@ -889,15 +912,18 @@ fn collect_push_snapshot(
             }
             collect_pins(&uid);
 
-            // Check if recently opened or newly preloaded lesson received more GPT-6.2 Sol glosses
-            if lessons_out.len() < max_new_lessons && opened_at > cfg.last_sync_at.saturating_sub(7200) {
+            // Check if recently opened or newly preloaded lesson received more GPT-6.2 Sol glosses,
+            // or if a recording/timings payload has not yet been synced for this lesson.
+            let needs_audio_meta = !audio_sig.is_empty() && cfg.pushed_timings.get(&uid) != Some(&audio_sig);
+            let needs_gloss_check = opened_at > cfg.last_sync_at.saturating_sub(7200);
+            if lessons_out.len() < max_new_lessons && (needs_audio_meta || needs_gloss_check) {
                 load_tcache(&mut tcache_loaded)?;
                 let tokens = text::tokenize(&text_body, &lang);
                 let (glosses, ai_count) = resolve_lesson_glosses(tcache_loaded.as_ref().unwrap(), dicts, &lang, &text_body, &tokens, &settings);
                 if ai_count >= 5 {
                     preloaded_lesson_ids.push((id, ai_count));
                 }
-                if ai_count > prev_glosses {
+                if needs_audio_meta || ai_count > prev_glosses {
                     let lens: Vec<usize> = tokens.iter().map(|tk| tk.e.saturating_sub(tk.s)).collect();
                     let tokens_json = json!({ "v": 2, "lens": lens }).to_string();
                     let glosses_json = serde_json::to_string(&glosses)?;
@@ -913,7 +939,8 @@ fn collect_push_snapshot(
                     };
                     lessons_out.push((
                         uid.clone(),
-                        ai_count,
+                        ai_count.max(prev_glosses),
+                        audio_sig,
                         PushLessonPayload {
                             uid,
                             lang,
@@ -923,6 +950,9 @@ fn collect_push_snapshot(
                             text: text_body,
                             tokens_json,
                             glosses_json,
+                            timings: timings_clean,
+                            duration: duration.max(0.0),
+                            has_audio,
                             cover_data: None,
                             cover_key: has_cover.then_some(ckey),
                             preloaded_count: ai_count,
@@ -975,6 +1005,7 @@ fn collect_push_snapshot(
         lessons_out.push((
             uid.clone(),
             ai_count,
+            audio_sig,
             PushLessonPayload {
                 uid,
                 lang,
@@ -984,6 +1015,9 @@ fn collect_push_snapshot(
                 text: text_body,
                 tokens_json,
                 glosses_json,
+                timings: timings_clean,
+                duration: duration.max(0.0),
+                has_audio,
                 cover_data: None,
                 cover_key: has_cover.then_some(ckey),
                 preloaded_count: ai_count,
@@ -1330,7 +1364,7 @@ async fn sync_inner(
     }
 
     // Push lessons one by one and persist progress incrementally so UI counter updates live
-    for (uid, gloss_count, payload) in snap.lessons {
+    for (uid, gloss_count, audio_sig, payload) in snap.lessons {
         let prog_tuple = (payload.page, payload.anchor, payload.completed, payload.opened_at);
         let resp = client
             .post(&push_url)
@@ -1348,6 +1382,9 @@ async fn sync_inner(
             cfg.since_rev = cfg.since_rev.max(r);
         }
         cfg.pushed_lessons.insert(uid.clone(), gloss_count);
+        if !audio_sig.is_empty() {
+            cfg.pushed_timings.insert(uid.clone(), audio_sig);
+        }
         cfg.pushed_progress.insert(uid, prog_tuple);
         run.pushed_lessons += 1;
         let _ = save_config(&state.data_dir, cfg);
@@ -1570,6 +1607,9 @@ mod tests {
               collection TEXT NOT NULL DEFAULT '',
               kind TEXT NOT NULL DEFAULT 'text',
               text TEXT NOT NULL,
+              media_path TEXT,
+              timings TEXT,
+              duration REAL NOT NULL DEFAULT 0,
               cover_path TEXT,
               word_count INTEGER NOT NULL DEFAULT 0,
               page INTEGER NOT NULL DEFAULT 0,
@@ -1728,15 +1768,45 @@ mod tests {
 
         let snap = collect_push_snapshot(&c, None, &StoredConfig::default(), &HashSet::new(), 5).unwrap();
         assert_eq!(snap.lessons.len(), 2);
-        let it_lesson = snap.lessons.iter().find(|(uid, _, _)| uid == "uid-it-2").unwrap();
-        let it_glosses: Value = serde_json::from_str(&it_lesson.2.glosses_json).unwrap();
+        let it_lesson = snap.lessons.iter().find(|(uid, _, _, _)| uid == "uid-it-2").unwrap();
+        let it_glosses: Value = serde_json::from_str(&it_lesson.3.glosses_json).unwrap();
         assert_eq!(it_glosses["4"]["g"], "awards ceremony");
         assert_eq!(it_glosses["4"]["src"], "preload");
 
-        let zh_lesson = snap.lessons.iter().find(|(uid, _, _)| uid == "uid-zh-1").unwrap();
-        let glosses: Value = serde_json::from_str(&zh_lesson.2.glosses_json).unwrap();
+        let zh_lesson = snap.lessons.iter().find(|(uid, _, _, _)| uid == "uid-zh-1").unwrap();
+        let glosses: Value = serde_json::from_str(&zh_lesson.3.glosses_json).unwrap();
         let entry = &glosses[train.s.to_string()];
         assert_eq!(entry["g"], "train");
         assert_eq!(entry["r"], "huǒchē");
+    }
+
+    #[test]
+    fn mobile_sync_pushes_timings_and_has_audio_for_existing_podcast_lessons() {
+        let c = test_conn();
+        let timings = r#"[[0,4,0.1,0.5],[5,10,0.6,1.1]]"#;
+        c.execute(
+            "INSERT INTO lessons(id, uid, lang, title, kind, text, media_path, timings, duration, word_count, created_at, opened_at)
+             VALUES (1, 'uid-pod-1', 'es', 'Episodio 1', 'podcast', 'Hola mundo.', '/tmp/ep1.m4a', ?1, 12.5, 2, 100, 150)",
+            [timings],
+        )
+        .unwrap();
+
+        let mut cfg = StoredConfig::default();
+        cfg.pushed_lessons.insert("uid-pod-1".into(), 0);
+        cfg.last_sync_at = 99_999;
+
+        let snap = collect_push_snapshot(&c, None, &cfg, &HashSet::new(), 5).unwrap();
+        assert_eq!(snap.lessons.len(), 1);
+        let (uid, _, sig, payload) = &snap.lessons[0];
+        assert_eq!(uid, "uid-pod-1");
+        assert!(!sig.is_empty());
+        assert_eq!(payload.timings.as_deref(), Some(timings));
+        assert_eq!(payload.duration, 12.5);
+        assert!(payload.has_audio);
+
+        // Once recorded in pushed_timings, steady-state polls skip re-pushing unchanged timings.
+        cfg.pushed_timings.insert(uid.clone(), sig.clone());
+        let snap2 = collect_push_snapshot(&c, None, &cfg, &HashSet::new(), 5).unwrap();
+        assert_eq!(snap2.lessons.len(), 0);
     }
 }

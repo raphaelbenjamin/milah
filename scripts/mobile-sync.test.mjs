@@ -61,12 +61,13 @@ function createSyntheticMilahDb(dbPath) {
   db.prepare("INSERT INTO settings(key, value) VALUES (?, ?)").run("online_model_chatgpt_preload", "gpt-6.2-sol");
   db.prepare("INSERT INTO settings(key, value) VALUES (?, ?)").run("level_zh", "B1");
 
-  // 1. Spanish chapter with preloaded GPT-6.2 Sol contextual glosses
+  // 1. Spanish chapter with preloaded GPT-6.2 Sol contextual glosses + audio timings
   const esText = "Exponte a la luz solar temprano.";
+  const esTimings = JSON.stringify([[0, 7, 0.1, 0.6], [10, 12, 0.7, 0.9], [13, 16, 1.0, 1.3]]);
   db.prepare(
-    `INSERT INTO lessons(id, uid, lang, title, collection, kind, text, word_count, page, anchor, completed, created_at, opened_at)
-     VALUES (10, 'uid-es-1', 'es', 'Capítulo 1', 'Protocolos', 'book', ?, 6, 1, 2, 0, 1700000000, 1700000100)`,
-  ).run(esText);
+    `INSERT INTO lessons(id, uid, lang, title, collection, kind, text, media_path, timings, duration, word_count, page, anchor, completed, created_at, opened_at)
+     VALUES (10, 'uid-es-1', 'es', 'Capítulo 1', 'Protocolos', 'book', ?, '/tmp/ep.m4a', ?, 42.5, 6, 1, 2, 0, 1700000000, 1700000100)`,
+  ).run(esText, esTimings);
 
   const esTokens = tokenizeText(esText, "es");
   const exponteIdx = esTokens.findIndex((t) => t.k === "exponte");
@@ -183,12 +184,18 @@ test("mobile sync: auth, Mac preloaded export, Mandarin pinyin, conflict resolut
     }).then((r) => r.json());
     assert.equal(bootRes.lessons.length, 1);
     assert.equal(bootRes.lessons[0].uid, "uid-es-1");
+    assert.equal(bootRes.lessons[0].has_audio, 1);
+    assert.equal(bootRes.lessons[0].duration, 42.5);
+    assert.equal(bootRes.lessons[0].timings, undefined);
     assert.equal(bootRes.terms.length, 2);
 
     const fullLessonRes = await fetch(`${baseUrl}/api/sync/lesson/uid-es-1`, {
       headers: { authorization: `Bearer ${token}` },
     }).then((r) => r.json());
     assert.equal(fullLessonRes.lesson.text, "Exponte a la luz solar temprano.");
+    assert.equal(fullLessonRes.lesson.has_audio, 1);
+    assert.equal(fullLessonRes.lesson.duration, 42.5);
+    assert.deepEqual(JSON.parse(fullLessonRes.lesson.timings), [[0, 7, 0.1, 0.6], [10, 12, 0.7, 0.9], [13, 16, 1.0, 1.3]]);
     const packed = JSON.parse(fullLessonRes.lesson.tokens_json);
     assert.equal(packed.v, 2);
 

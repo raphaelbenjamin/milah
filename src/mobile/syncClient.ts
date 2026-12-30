@@ -34,6 +34,8 @@ interface ServerLessonSummary {
   cover_key?: string | null;
   preloaded_count?: number;
   word_count: number;
+  duration?: number;
+  has_audio?: number | boolean;
   page: number;
   anchor: number;
   completed: number;
@@ -47,6 +49,7 @@ interface ServerLessonFull extends ServerLessonSummary {
   text: string;
   tokens_json: string;
   glosses_json: string;
+  timings?: string | null;
 }
 
 interface ServerTerm {
@@ -146,10 +149,13 @@ export async function downloadLessonContent(config: SyncConfig, uid: string): Pr
     ),
     content_updated_at: Number(srv.content_updated_at || 0),
     rev: Number(srv.rev || 0),
+    duration: Number(srv.duration ?? existing?.duration ?? 0),
+    has_audio: srv.has_audio !== undefined ? Boolean(srv.has_audio) : existing?.has_audio,
     downloaded: true,
     text: srv.text || "",
     tokens_json: srv.tokens_json || "[]",
     glosses: parseGlosses(srv.glosses_json),
+    timings: typeof srv.timings === "string" && srv.timings.trim() ? srv.timings : (existing?.timings ?? null),
   };
   await putLessons([merged]);
   return merged;
@@ -196,9 +202,12 @@ async function mergeServerDelta(
         (pendingProgress && pendingProgress.updated_at >= Number(srv.progress_updated_at || 0)) ||
         (local && Number(local.progress_updated_at || 0) > Number(srv.progress_updated_at || 0));
 
+      const serverHasAudio = srv.has_audio !== undefined ? Boolean(srv.has_audio) : local?.has_audio;
+      const missingAudioTimings = Boolean(local?.downloaded && serverHasAudio && !local?.timings);
       const contentChanged =
         Boolean(local?.downloaded) &&
-        Number(srv.content_updated_at || 0) > Number(local?.content_updated_at || 0);
+        (Number(srv.content_updated_at || 0) > Number(local?.content_updated_at || 0) ||
+          missingAudioTimings);
 
       toWrite.push({
         uid: srv.uid,
@@ -210,6 +219,8 @@ async function mergeServerDelta(
         cover_key: srv.cover_key ?? local?.cover_key ?? null,
         preloaded_count: Number(srv.preloaded_count ?? local?.preloaded_count ?? 0),
         word_count: Number(srv.word_count || 0),
+        duration: Number(srv.duration ?? local?.duration ?? 0),
+        has_audio: serverHasAudio,
         page: keepLocalProgress && local ? local.page : Number(srv.page || 0),
         anchor: keepLocalProgress && local ? local.anchor : Number(srv.anchor || 0),
         completed: keepLocalProgress && local ? local.completed : Boolean(srv.completed),
@@ -226,6 +237,7 @@ async function mergeServerDelta(
         text: local?.text,
         tokens_json: local?.tokens_json,
         glosses: local?.glosses,
+        timings: local?.timings ?? null,
       });
 
       if (contentChanged || !local?.downloaded) {
@@ -363,4 +375,84 @@ export async function runBidirectionalSync(config: SyncConfig): Promise<{
     pulledChanges,
     remainingOutbox: remaining.length,
   };
+}
+
+const AUDIO_CACHE_NAME = "milah-mobile-audio-v1";
+const AUDIO_CACHE_MAX_ENTRIES = 8;
+
+function audioCacheKey(uid: string): string {
+  return `${window.location.origin}/__milah_audio_cache__/${encodeURIComponent(uid)}`;
+}
+
+async function openAudioCache(): Promise<Cache | null> {
+  if (typeof caches === "undefined") return null;
+  try {
+    return await caches.open(AUDIO_CACHE_NAME);
+  } catch {
+    return null;
+  }
+}
+
+export async function getCachedLessonAudio(uid: string): Promise<Blob | null> {
+  const cache = await openAudioCache();
+  if (!cache) return null;
+  try {
+    const hit = await cache.match(audioCacheKey(uid));
+    if (!hit) return null;
+    const contentType = hit.headers.get("content-type") || "";
+    if (!contentType.startsWith("audio/")) return null;
+    return await hit.blob();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAndCacheLessonAudio(
+  config: SyncConfig,
+  uid: string,
+  signal?: AbortSignal,
+): Promise<{ status: "ok"; blob: Blob } | { status: "not_found" }> {
+  const url = `${config.url.replace(/\/+$/, "")}/api/sync/audio/${encodeURIComponent(uid)}`;
+  const response = await fetch(url, {
+    signal,
+    headers: { authorization: `Bearer ${config.token}` },
+  });
+  if (response.status === 404) {
+    return { status: "not_found" };
+  }
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.ok || !contentType.startsWith("audio/")) {
+    throw new Error(`Recording unavailable (${response.status})`);
+  }
+  const blob = await response.blob();
+  if (signal?.aborted) {
+    throw new DOMException("Aborted", "AbortError");
+  }
+  // Best-effort local Cache Storage with simple LRU cap for instant repeat & offline playback
+  void (async () => {
+    const cache = await openAudioCache();
+    if (!cache) return;
+    try {
+      const key = audioCacheKey(uid);
+      // Re-insert so this uid is newest in Cache Storage insertion order
+      await cache.delete(key);
+      await cache.put(
+        key,
+        new Response(blob, {
+          headers: {
+            "content-type": contentType,
+            "content-length": String(blob.size),
+          },
+        }),
+      );
+      const keys = await cache.keys();
+      if (keys.length > AUDIO_CACHE_MAX_ENTRIES) {
+        const excess = keys.slice(0, keys.length - AUDIO_CACHE_MAX_ENTRIES);
+        await Promise.all(excess.map((req) => cache.delete(req)));
+      }
+    } catch {
+      // Ignore quota errors; playback still works from the in-memory blob URL.
+    }
+  })();
+  return { status: "ok", blob };
 }
