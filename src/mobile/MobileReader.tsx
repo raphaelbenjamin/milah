@@ -70,7 +70,7 @@ function isStaleOrVerboseGloss(raw: string): boolean {
   if (!s) return true;
   if (META_GLOSS_RE.test(s)) return true;
   if (s.startsWith("(object)")) return false;
-  return /[()[\]:;]/.test(s) || s.length > 26;
+  return /[()[\]:;]/.test(s) || /\s+or\s+/i.test(s) || s.length > 24;
 }
 
 function cleanDisplayGloss(raw: string): string {
@@ -78,7 +78,9 @@ function cleanDisplayGloss(raw: string): string {
   if (!s || META_GLOSS_RE.test(s)) return "";
   if (s.startsWith("(object)")) return s;
   const noParens = s.replace(/\([^)]*\)/g, "").replace(/\[[^\]]*\]/g, "");
-  const first = noParens.split(/[;:—–]/)[0]?.trim().replace(/[.,;:!]+$/, "").trim() ?? "";
+  let first = noParens.split(/[;:—–]/)[0]?.trim().replace(/[.,;:!]+$/, "").trim() ?? "";
+  const orSplit = first.split(/\s+or\s+|\s+\/\s+/i)[0]?.trim();
+  if (orSplit) first = orSplit;
   if (!first || META_GLOSS_RE.test(first)) return "";
   return first;
 }
@@ -146,7 +148,50 @@ interface ParagraphProps {
   isChinese: boolean;
   selectedIndexInBlock: number | null;
   resumeAnchorInBlock: number | null;
-  onWordTap: (e: React.MouseEvent, tokenIndex: number) => void;
+}
+
+function areParagraphPropsEqual(prev: ParagraphProps, next: ParagraphProps): boolean {
+  if (
+    prev.block !== next.block ||
+    prev.lang !== next.lang ||
+    prev.lessonUid !== next.lessonUid ||
+    prev.showInlineTranslations !== next.showInlineTranslations ||
+    prev.showPinyin !== next.showPinyin ||
+    prev.isChinese !== next.isChinese ||
+    prev.selectedIndexInBlock !== next.selectedIndexInBlock ||
+    prev.resumeAnchorInBlock !== next.resumeAnchorInBlock
+  ) {
+    return false;
+  }
+  const glossesChanged = prev.glosses !== next.glosses;
+  const termsChanged = prev.termsByKey !== next.termsByKey;
+  const pinsChanged = prev.pinsByKey !== next.pinsByKey;
+  if (!glossesChanged && !termsChanged && !pinsChanged) {
+    return true;
+  }
+  const { tokens } = next.block;
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i].token;
+    if (!tk.w) continue;
+    if (glossesChanged && prev.glosses?.[tk.s] !== next.glosses?.[tk.s]) {
+      return false;
+    }
+    if (termsChanged) {
+      const k = termKey(next.lang, tk.k);
+      const pTerm = prev.termsByKey.get(k);
+      const nTerm = next.termsByKey.get(k);
+      const pStatus = pTerm && !pTerm.deleted ? pTerm.status : 0;
+      const nStatus = nTerm && !nTerm.deleted ? nTerm.status : 0;
+      if (pStatus !== nStatus) return false;
+    }
+    if (pinsChanged) {
+      const pk = pinKey(next.lessonUid, tk.s);
+      if (prev.pinsByKey.get(pk) !== next.pinsByKey.get(pk)) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 const ReaderParagraph = memo(function ReaderParagraph({
@@ -161,7 +206,6 @@ const ReaderParagraph = memo(function ReaderParagraph({
   isChinese,
   selectedIndexInBlock,
   resumeAnchorInBlock,
-  onWordTap,
 }: ParagraphProps) {
   return (
     <p className="m-para" data-para={block.index}>
@@ -193,7 +237,6 @@ const ReaderParagraph = memo(function ReaderParagraph({
             data-tok={index}
             data-status={status}
             data-selected={isSelected || undefined}
-            onClick={(e) => onWordTap(e, index)}
           >
             {showReading && <span className="m-word-pinyin">{glossInfo?.r}</span>}
             {surface}
@@ -207,7 +250,7 @@ const ReaderParagraph = memo(function ReaderParagraph({
       })}
     </p>
   );
-});
+}, areParagraphPropsEqual);
 
 interface Props {
   syncConfig: SyncConfig | null;
@@ -311,6 +354,8 @@ export function MobileReader({
   const wordDomMapRef = useRef<Map<number, HTMLElement>>(new Map());
   const paraDomListRef = useRef<HTMLElement[]>([]);
   const pageSwipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const wordTapRef = useRef<{ x: number; y: number; time: number; pointerId: number } | null>(null);
+  const lastPointerTapAtRef = useRef<number>(0);
   const applyLanternRef = useRef<(tok: number | null, triggerFollow?: boolean) => void>(() => {});
 
   const rtl = isRtlLang(lesson.lang);
@@ -1494,11 +1539,8 @@ export function MobileReader({
     [lesson.glosses, lesson.lang, termsByKey],
   );
 
-  const handleWordTap = useCallback(
-    (e: React.MouseEvent, tokenIndex: number) => {
-      const sel = window.getSelection();
-      if (sel && sel.toString().trim().length > 0) return;
-      e.stopPropagation();
+  const handleWordTapByIndex = useCallback(
+    (tokenIndex: number) => {
       const tk = tokens[tokenIndex];
       if (!tk?.w) return;
 
@@ -1565,7 +1607,48 @@ export function MobileReader({
     ],
   );
 
+  // Resolve a tap to either the directly tapped word or the nearest word in the same paragraph
+  // (eliminates missed taps in the vertical gap/underline/gloss lane on iOS Safari).
+  const resolveWordTokenAtPoint = useCallback(
+    (target: EventTarget | null, clientX: number, clientY: number): number | null => {
+      const el = target instanceof HTMLElement ? target : null;
+      if (!el || el.closest("button, a, input, footer, .m-reader-chapter-heading")) return null;
+      const direct = el.closest<HTMLElement>("[data-tok]");
+      if (direct) {
+        const tok = Number(direct.dataset.tok);
+        return Number.isFinite(tok) ? tok : null;
+      }
+      const para = el.closest<HTMLElement>(".m-para");
+      if (!para) return null;
+      const words = para.querySelectorAll<HTMLElement>("[data-tok]");
+      let bestTok: number | null = null;
+      let bestScore = Infinity;
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
+        const r = w.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        // Allow slightly more forgiveness below the baseline where underline & gloss sit.
+        const dx = clientX < r.left ? r.left - clientX : clientX > r.right ? clientX - r.right : 0;
+        const dy = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+        const maxDown = clientY > r.bottom ? 18 : 11;
+        if (dx <= 10 && dy <= maxDown) {
+          const score = dx * dx + dy * dy;
+          if (score < bestScore) {
+            bestScore = score;
+            const tok = Number(w.dataset.tok);
+            if (Number.isFinite(tok)) bestTok = tok;
+          }
+        }
+      }
+      return bestTok;
+    },
+    [],
+  );
+
+  const isLastPage = !isPaged || pageIdx >= pages.length - 1;
+
   const remainingNewWordKeys = useMemo(() => {
+    if (!isLastPage) return [];
     const keys = new Set<string>();
     for (const tk of tokens) {
       if (!tk.w || !tk.k) continue;
@@ -1575,7 +1658,7 @@ export function MobileReader({
       }
     }
     return [...keys];
-  }, [tokens, termsByKey, lesson.lang]);
+  }, [isLastPage, tokens, termsByKey, lesson.lang]);
 
   const handleFinish = () => {
     stopPlayback(true);
@@ -1639,7 +1722,6 @@ export function MobileReader({
     "--m-gloss-size": `${glossSize}px`,
   } as React.CSSProperties;
 
-  const isLastPage = !isPaged || pageIdx >= pages.length - 1;
   const showBackToCurrent =
     !isPaged &&
     playbackState === "playing" &&
@@ -1711,10 +1793,58 @@ export function MobileReader({
         onTouchCancel={() => {
           edgeSwipe.onTouchCancel();
           pageSwipeRef.current = null;
+          wordTapRef.current = null;
+        }}
+        onPointerDown={(e) => {
+          if (e.button !== 0 && e.pointerType === "mouse") return;
+          if (!e.isPrimary) {
+            wordTapRef.current = null;
+            return;
+          }
+          const target = e.target instanceof HTMLElement ? e.target : null;
+          if (target?.closest("button, a, input, footer")) {
+            wordTapRef.current = null;
+            return;
+          }
+          wordTapRef.current = {
+            x: e.clientX,
+            y: e.clientY,
+            time: performance.now(),
+            pointerId: e.pointerId,
+          };
+        }}
+        onPointerCancel={() => {
+          wordTapRef.current = null;
+        }}
+        onPointerUp={(e) => {
+          const start = wordTapRef.current;
+          wordTapRef.current = null;
+          if (!start || start.pointerId !== e.pointerId) return;
+          const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+          const dt = performance.now() - start.time;
+          if (dist > 12 || dt > 550) return;
+
+          const sel = window.getSelection();
+          if (sel && sel.type === "Range" && sel.toString().trim().length > 1) return;
+
+          const tokIdx = resolveWordTokenAtPoint(e.target, e.clientX, e.clientY);
+          if (tokIdx !== null) {
+            lastPointerTapAtRef.current = performance.now();
+            handleWordTapByIndex(tokIdx);
+          }
         }}
         onClick={(e) => {
+          // Ignore trailing synthetic click right after instant pointerup word tap
+          if (performance.now() - lastPointerTapAtRef.current < 450) return;
           const sel = window.getSelection();
-          if (sel && sel.toString().trim().length > 0) return;
+          if (sel && sel.type === "Range" && sel.toString().trim().length > 1) return;
+
+          const tokIdx = resolveWordTokenAtPoint(e.target, e.clientX, e.clientY);
+          if (tokIdx !== null) {
+            handleWordTapByIndex(tokIdx);
+            return;
+          }
+
           if (selectedIndex !== null) {
             setSelectedIndex(null);
             return;
@@ -1795,7 +1925,6 @@ export function MobileReader({
                   ? resumeHighlightTok
                   : null
               }
-              onWordTap={handleWordTap}
             />
           ))}
 

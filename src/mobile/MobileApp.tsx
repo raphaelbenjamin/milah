@@ -97,6 +97,8 @@ export function MobileApp() {
   const syncDebounceRef = useRef<number | null>(null);
   const configRef = useRef<SyncConfig | null>(null);
   configRef.current = syncConfig;
+  const termsByKeyRef = useRef(termsByKey);
+  termsByKeyRef.current = termsByKey;
 
   const hydrateFromIndexedDb = useCallback(async () => {
     const [allLessons, allCovers, allTerms, allPins, outbox, lastSyncedAt] = await Promise.all([
@@ -305,7 +307,7 @@ export function MobileApp() {
     ) => {
       const nowSec = Math.floor(Date.now() / 1000);
       const k = termKey(lang, normalizedTerm);
-      const existing = termsByKey.get(k);
+      const existing = termsByKeyRef.current.get(k);
       const deleted = status === 0;
       const record: MobileTermRecord = {
         key: k,
@@ -349,7 +351,7 @@ export function MobileApp() {
         scheduleSync();
       })();
     },
-    [termsByKey, scheduleSync],
+    [scheduleSync],
   );
 
   const handleFinishChapter = useCallback(

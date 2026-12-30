@@ -773,7 +773,7 @@ input:focus-visible {
   z-index: 1;
   margin: 0 0 1.05em;
   border-radius: 6px;
-  contain: style;
+  contain: layout style;
   transition: background-color 180ms ease-out, outline-color 180ms ease-out;
 }
 
@@ -826,8 +826,19 @@ input:focus-visible {
   padding: 0.04em 0.1em;
   margin-inline: -0.1em;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+/* Generous invisible vertical tap hit-area in annotated mode so taps near underline/gloss always land on the word */
+.m-reader-article[data-annotated="true"] .m-word::after {
+  content: "";
+  position: absolute;
+  inset: -8px -2px -12px -2px;
+  pointer-events: auto;
 }
 
 .m-reader-article[lang="zh"] .m-word,

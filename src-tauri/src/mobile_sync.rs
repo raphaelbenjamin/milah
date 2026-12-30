@@ -35,7 +35,7 @@ const AUTO_POLL_SECS: u64 = 15;
 const QUOTA_BACKOFF_SECS: u64 = 900;
 const INITIAL_DELAY_SECS: u64 = 6;
 const MAX_COVER_BYTES: u64 = 300 * 1024;
-const DICT_GLOSS_VERSION: u32 = 3;
+const DICT_GLOSS_VERSION: u32 = 4;
 
 #[derive(Default)]
 pub struct Tracker {
@@ -417,6 +417,18 @@ fn short_dict_gloss_with_pos(raw: &str, pos: &str) -> Option<String> {
     if candidate.is_empty() {
         return None;
     }
+    // Keep the simplest primary translation instead of "small bench or seat" or "bench / seat".
+    if !cleaned.starts_with("(object)") {
+        for sep in [" or ", " / "] {
+            if let Some((head, _)) = candidate.split_once(sep) {
+                let h = head.trim();
+                if !h.is_empty() && !crate::dict::is_meta_gloss(h) {
+                    candidate = h;
+                    break;
+                }
+            }
+        }
+    }
     let normalized = normalize_ws(candidate);
     let lower = normalized.to_ascii_lowercase();
     // Drop verbose Wiktionary leading indefinite articles ("A height" -> "height", "A trail" -> "trail")
@@ -429,6 +441,19 @@ fn short_dict_gloss_with_pos(raw: &str, pos: &str) -> Option<String> {
         rest.trim().to_string()
     } else {
         normalized
+    };
+    // Trim dangling prepositions left by Wiktionary definitions like "to innovate in".
+    let without_article = if without_article.split_whitespace().count() >= 3 {
+        let words: Vec<&str> = without_article.split_whitespace().collect();
+        if matches!(words.last().copied(), Some("in" | "of" | "with" | "for" | "at" | "by" | "to"))
+            && words[0].eq_ignore_ascii_case("to")
+        {
+            words[..words.len() - 1].join(" ")
+        } else {
+            without_article
+        }
+    } else {
+        without_article
     };
     if without_article.is_empty() || crate::dict::is_meta_gloss(&without_article) {
         return None;
@@ -464,12 +489,24 @@ fn short_dict_gloss_with_pos(raw: &str, pos: &str) -> Option<String> {
     } else {
         without_article
     };
-    if final_str.chars().count() <= 26 && final_str.split_whitespace().count() <= 4 && compact_word_gloss(&final_str) {
+    let max_words = if final_str.starts_with("to ")
+        || final_str.starts_with("in ")
+        || final_str.starts_with("on ")
+        || final_str.starts_with("for ")
+        || final_str.starts_with("from ")
+        || final_str.starts_with("there ")
+        || final_str.starts_with("we ")
+    {
+        3
+    } else {
+        2
+    };
+    if final_str.chars().count() <= 24 && final_str.split_whitespace().count() <= max_words && compact_word_gloss(&final_str) {
         return Some(final_str);
     }
-    let short: String = final_str.split_whitespace().take(3).collect::<Vec<_>>().join(" ");
+    let short: String = final_str.split_whitespace().take(max_words).collect::<Vec<_>>().join(" ");
     let trimmed = short.trim_end_matches(['.', ',', ';', ':']).trim().to_string();
-    if trimmed.chars().count() <= 28 && compact_word_gloss(&trimmed) {
+    if trimmed.chars().count() <= 24 && compact_word_gloss(&trimmed) {
         Some(trimmed)
     } else {
         None
@@ -2031,6 +2068,14 @@ mod tests {
         assert_eq!(
             short_dict_gloss("Because of, due to [with noun phrase]."),
             Some("because of".into())
+        );
+        assert_eq!(
+            short_dict_gloss("small bench or seat (in a garden or park)"),
+            Some("small bench".into())
+        );
+        assert_eq!(
+            short_dict_gloss("to innovate in, to reform, to change"),
+            Some("to innovate".into())
         );
     }
 }
