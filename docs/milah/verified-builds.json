@@ -1045,5 +1045,20 @@
       "index-D9nQ7Izn.css"
     ],
     "evidence": "Strict deep signature valid (including milah-whisper and milah-preload). 85/85 asset names, 41/41 podcast-covers and index.html embedded. Fixes mobile_sync.rs so unopened lessons recorded in preloaded_translation_lessons automatically re-push AI glosses to Cloudflare D1 without requiring manual open, and adds milah-preload headless CLI reusing Milah's exact WordPreload pipeline. cargo test --lib --offline mobile_sync passed (0 warnings). Reopened canonical Milah.app in background on default profile."
+  },
+  {
+    "revision": "242b4e201f5a1fcad9dbdcdb290edeaac222bc5d",
+    "sha256": "a2cd841bdcb17d402cbf165a726a9fc5d7b651bb730e09da64680eae134cd032",
+    "executableModifiedAt": "2026-12-30T23:01:07.103Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-D0kxXogD.js",
+      "Reader-BwrXrw84.js",
+      "Settings-Bj7Z8WAP.js",
+      "index-CZf37h97.js",
+      "index-D9nQ7Izn.css"
+    ],
+    "evidence": "Strict deep signature valid. 85/85 asset names, 41/41 podcast-covers and index.html embedded. Simplifies offline short_dict_gloss_with_pos to 1-2 words (splits ' or ' / ' / ', trims dangling verb prepositions, DICT_GLOSS_VERSION=4), overhauls MobileReader tap responsiveness and long-chapter performance (custom React.memo comparator on ReaderParagraph avoiding full-chapter re-renders, delegated instant pointerup tap recognizer with nearest-word hit-snap inside .m-para, expanded vertical hit box + user-select: none on .m-word, contain: layout style on .m-para). Mobile PWA deployed live (version 228c383f-e62a-4d1d-a201-be30c31ffd77, index-C2YH9WS9.js, index-CVfbEMHK.css, milah-mobile-shell-v15). cargo test --lib --offline mobile_sync 5/5 passed, npm run test:mobile-sync 2/2 passed, npx tsc -b exit 0. Reopened canonical Milah.app in background on default profile."
   }
 ]
