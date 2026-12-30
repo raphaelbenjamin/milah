@@ -809,10 +809,10 @@ input:focus-visible {
 .m-nw,
 .m-word-gloss {
   transition:
-    color 140ms var(--m-ink-ease),
-    background-color 120ms ease-out,
-    box-shadow 120ms ease-out,
-    text-decoration-color 140ms ease-out;
+    color 90ms var(--m-ink-ease),
+    background-color 80ms ease-out,
+    box-shadow 80ms ease-out,
+    text-decoration-color 90ms ease-out;
 }
 
 .m-nw {
@@ -831,14 +831,6 @@ input:focus-visible {
   -webkit-touch-callout: none;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-}
-
-/* Generous invisible vertical tap hit-area in annotated mode so taps near underline/gloss always land on the word */
-.m-reader-article[data-annotated="true"] .m-word::after {
-  content: "";
-  position: absolute;
-  inset: -8px -2px -12px -2px;
-  pointer-events: auto;
 }
 
 .m-reader-article[lang="zh"] .m-word,
@@ -1081,6 +1073,16 @@ input:focus-visible {
   user-select: none;
   -webkit-user-select: none;
   z-index: 2;
+  animation: m-gloss-in 110ms var(--m-ease) both;
+}
+
+@keyframes m-gloss-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .m-word-gloss[data-gloss-collided="true"] {

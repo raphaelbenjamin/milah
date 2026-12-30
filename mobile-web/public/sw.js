@@ -5,7 +5,7 @@
  * - Leaves /api/* strictly network-only (IndexedDB owns all synced reading & vocab state).
  */
 
-const CACHE_NAME = "milah-mobile-shell-v15";
+const CACHE_NAME = "milah-mobile-shell-v16";
 const AUDIO_CACHE_NAME = "milah-mobile-audio-v1";
 const SHELL_URLS = [
   "/",

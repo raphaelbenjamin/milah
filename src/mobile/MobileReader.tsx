@@ -148,50 +148,8 @@ interface ParagraphProps {
   isChinese: boolean;
   selectedIndexInBlock: number | null;
   resumeAnchorInBlock: number | null;
-}
-
-function areParagraphPropsEqual(prev: ParagraphProps, next: ParagraphProps): boolean {
-  if (
-    prev.block !== next.block ||
-    prev.lang !== next.lang ||
-    prev.lessonUid !== next.lessonUid ||
-    prev.showInlineTranslations !== next.showInlineTranslations ||
-    prev.showPinyin !== next.showPinyin ||
-    prev.isChinese !== next.isChinese ||
-    prev.selectedIndexInBlock !== next.selectedIndexInBlock ||
-    prev.resumeAnchorInBlock !== next.resumeAnchorInBlock
-  ) {
-    return false;
-  }
-  const glossesChanged = prev.glosses !== next.glosses;
-  const termsChanged = prev.termsByKey !== next.termsByKey;
-  const pinsChanged = prev.pinsByKey !== next.pinsByKey;
-  if (!glossesChanged && !termsChanged && !pinsChanged) {
-    return true;
-  }
-  const { tokens } = next.block;
-  for (let i = 0; i < tokens.length; i++) {
-    const tk = tokens[i].token;
-    if (!tk.w) continue;
-    if (glossesChanged && prev.glosses?.[tk.s] !== next.glosses?.[tk.s]) {
-      return false;
-    }
-    if (termsChanged) {
-      const k = termKey(next.lang, tk.k);
-      const pTerm = prev.termsByKey.get(k);
-      const nTerm = next.termsByKey.get(k);
-      const pStatus = pTerm && !pTerm.deleted ? pTerm.status : 0;
-      const nStatus = nTerm && !nTerm.deleted ? nTerm.status : 0;
-      if (pStatus !== nStatus) return false;
-    }
-    if (pinsChanged) {
-      const pk = pinKey(next.lessonUid, tk.s);
-      if (prev.pinsByKey.get(pk) !== next.pinsByKey.get(pk)) {
-        return false;
-      }
-    }
-  }
-  return true;
+  /** Monotonic per-paragraph version so tapping one word re-renders ONLY affected paragraphs in O(1). */
+  version: number;
 }
 
 const ReaderParagraph = memo(function ReaderParagraph({
@@ -250,7 +208,7 @@ const ReaderParagraph = memo(function ReaderParagraph({
       })}
     </p>
   );
-}, areParagraphPropsEqual);
+});
 
 interface Props {
   syncConfig: SyncConfig | null;
@@ -258,6 +216,7 @@ interface Props {
   chapters: MobileLessonRecord[];
   termsByKey: Map<string, MobileTermRecord>;
   pinsByKey: Map<string, MobileInlinePinRecord>;
+  remoteSyncRev: number;
   prefs: ReaderPrefs;
   syncStatus: SyncStatusState;
   isOnline: boolean;
@@ -287,6 +246,7 @@ export function MobileReader({
   chapters,
   termsByKey,
   pinsByKey,
+  remoteSyncRev,
   prefs,
   syncStatus,
   isOnline,
@@ -307,6 +267,9 @@ export function MobileReader({
   const [scrollPct, setScrollPct] = useState(0);
   const [pageIdx, setPageIdx] = useState(0);
   const [finishedBanner, setFinishedBanner] = useState(false);
+  const [paraVersions, setParaVersions] = useState<Record<number, number>>({});
+  const [collisionTick, setCollisionTick] = useState(0);
+  const dirtyCollisionParasRef = useRef<Set<number> | null>(null);
 
   // Real lesson audio & Lantern state (high-frequency updates stay in refs/DOM for 120Hz scroll)
   const [playbackState, setPlaybackState] = useState<"idle" | "playing" | "paused">("idle");
@@ -354,8 +317,7 @@ export function MobileReader({
   const wordDomMapRef = useRef<Map<number, HTMLElement>>(new Map());
   const paraDomListRef = useRef<HTMLElement[]>([]);
   const pageSwipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
-  const wordTapRef = useRef<{ x: number; y: number; time: number; pointerId: number } | null>(null);
-  const lastPointerTapAtRef = useRef<number>(0);
+  const wordTapRef = useRef<{ x: number; y: number; scrollTop: number; time: number; pointerId: number } | null>(null);
   const applyLanternRef = useRef<(tok: number | null, triggerFollow?: boolean) => void>(() => {});
 
   const rtl = isRtlLang(lesson.lang);
@@ -403,6 +365,58 @@ export function MobileReader({
       })),
     }));
   }, [isPaged, tokens, visibleTokenRange]);
+
+  // O(1) lookup tables built once per chapter/page so tapping a word only re-renders affected paragraphs.
+  const { keyToParas, tokenSToPara } = useMemo(() => {
+    const kMap = new Map<string, number[]>();
+    const sMap = new Map<number, number>();
+    for (let p = 0; p < paragraphs.length; p++) {
+      const block = paragraphs[p];
+      const seenInPara = new Set<string>();
+      for (let i = 0; i < block.tokens.length; i++) {
+        const tk = block.tokens[i].token;
+        if (!tk.w) continue;
+        sMap.set(tk.s, block.index);
+        if (tk.k && !seenInPara.has(tk.k)) {
+          seenInPara.add(tk.k);
+          let list = kMap.get(tk.k);
+          if (!list) {
+            list = [];
+            kMap.set(tk.k, list);
+          }
+          list.push(block.index);
+        }
+      }
+    }
+    return { keyToParas: kMap, tokenSToPara: sMap };
+  }, [paragraphs]);
+
+  const bumpParagraphsForWord = useCallback(
+    (normalizedKey: string, tokenS: number, pinChanged: boolean) => {
+      const affected = new Set<number>();
+      const byKey = keyToParas.get(normalizedKey);
+      if (byKey) {
+        for (let i = 0; i < byKey.length; i++) affected.add(byKey[i]);
+      }
+      const byS = tokenSToPara.get(tokenS);
+      if (byS !== undefined) affected.add(byS);
+      if (!affected.size) return;
+
+      setParaVersions((prev) => {
+        const next = { ...prev };
+        for (const pIdx of affected) {
+          next[pIdx] = (next[pIdx] ?? 0) + 1;
+        }
+        return next;
+      });
+      if (pinChanged) {
+        if (!dirtyCollisionParasRef.current) dirtyCollisionParasRef.current = new Set();
+        for (const pIdx of affected) dirtyCollisionParasRef.current.add(pIdx);
+        setCollisionTick((t) => t + 1);
+      }
+    },
+    [keyToParas, tokenSToPara],
+  );
 
   const chapterIndex = useMemo(
     () => chapters.findIndex((c) => c.uid === lesson.uid),
@@ -580,6 +594,8 @@ export function MobileReader({
     setResumeHighlightTok(null);
     setChromeHidden(false);
     setFinishedBanner(false);
+    setParaVersions({});
+    dirtyCollisionParasRef.current = null;
     restoredKeyRef.current = "";
     localEditedAtRef.current = 0;
     latestAnchorRef.current = lesson.anchor || 0;
@@ -1249,11 +1265,21 @@ export function MobileReader({
   ]);
 
   // Prevent adjacent under-word glosses from overlapping horizontally or clipping screen edges.
-  // Runs only when pins/glosses/typography/viewport change — never during 120Hz scroll.
-  const resolveGlossCollisions = useCallback(() => {
+  // Scoped to only dirty paragraphs on word tap (O(1) with contain: layout style) — zero full-chapter reflow!
+  const resolveGlossCollisions = useCallback((onlyParaIndices?: Set<number> | null) => {
     const article = articleRef.current;
     if (!article) return;
-    const labels = Array.from(article.querySelectorAll<HTMLElement>(".m-word-gloss"));
+
+    const labels: HTMLElement[] = [];
+    if (onlyParaIndices && onlyParaIndices.size > 0) {
+      for (const pIdx of onlyParaIndices) {
+        const pEl = article.querySelector<HTMLElement>(`.m-para[data-para="${pIdx}"]`);
+        if (!pEl) continue;
+        pEl.querySelectorAll<HTMLElement>(".m-word-gloss").forEach((el) => labels.push(el));
+      }
+    } else {
+      article.querySelectorAll<HTMLElement>(".m-word-gloss").forEach((el) => labels.push(el));
+    }
     if (!labels.length) return;
 
     for (let i = 0; i < labels.length; i++) {
@@ -1369,22 +1395,32 @@ export function MobileReader({
     }
   }, []);
 
+  // Full collision pass only on chapter/layout/typography/remote-sync changes
   useLayoutEffect(() => {
-    resolveGlossCollisions();
+    dirtyCollisionParasRef.current = null;
+    resolveGlossCollisions(null);
   }, [
     resolveGlossCollisions,
     paragraphs,
-    pinsByKey,
     lesson.glosses,
+    remoteSyncRev,
     prefs.showInlineTranslations,
     prefs.fontSize,
     prefs.font,
     prefs.lineSpacing,
   ]);
 
+  // Scoped O(1) collision pass when a single word pin changes
+  useLayoutEffect(() => {
+    const dirty = dirtyCollisionParasRef.current;
+    if (!dirty || !dirty.size) return;
+    dirtyCollisionParasRef.current = null;
+    resolveGlossCollisions(dirty);
+  }, [collisionTick, resolveGlossCollisions]);
+
   useEffect(() => {
     if (!prefs.showInlineTranslations) return;
-    const onResize = () => resolveGlossCollisions();
+    const onResize = () => resolveGlossCollisions(null);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [prefs.showInlineTranslations, resolveGlossCollisions]);
@@ -1567,6 +1603,7 @@ export function MobileReader({
           promotedInLesson.current.has(tk.k),
         );
         if (action.markPromoted) promotedInLesson.current.add(tk.k);
+        let pinChanged = false;
         if (action.nextStatus !== undefined) {
           onSetWordStatus(lesson.lang, tk.k, action.nextStatus, {
             translation: bestGloss || undefined,
@@ -1575,12 +1612,16 @@ export function MobileReader({
         }
         if (action.inline === "show" && prefs.showInlineTranslations && compactWordGloss(bestGloss)) {
           onSetInlinePin(lesson.uid, tk.s, tk.t, bestGloss);
+          pinChanged = true;
         } else if (action.inline === "hide" && hasPin) {
           onSetInlinePin(lesson.uid, tk.s, tk.t, null);
+          pinChanged = true;
         }
+        bumpParagraphsForWord(tk.k, tk.s, pinChanged);
         return;
       }
 
+      let pinChanged = false;
       if (currentStatus === 0) {
         onSetWordStatus(lesson.lang, tk.k, 1, {
           translation: bestGloss || undefined,
@@ -1589,7 +1630,9 @@ export function MobileReader({
       }
       if (prefs.showInlineTranslations && !hasPin && compactWordGloss(bestGloss)) {
         onSetInlinePin(lesson.uid, tk.s, tk.t, bestGloss);
+        pinChanged = true;
       }
+      bumpParagraphsForWord(tk.k, tk.s, pinChanged);
     },
     [
       tokens,
@@ -1604,6 +1647,7 @@ export function MobileReader({
       prefs.showWordSheet,
       onSetWordStatus,
       onSetInlinePin,
+      bumpParagraphsForWord,
     ],
   );
 
@@ -1646,11 +1690,12 @@ export function MobileReader({
   );
 
   const isLastPage = !isPaged || pageIdx >= pages.length - 1;
+  const nearChapterEnd = isPaged ? pageIdx >= pages.length - 1 : scrollPct >= 85;
 
-  const remainingNewWordKeys = useMemo(() => {
-    if (!isLastPage) return [];
+  const computeRemainingNewWordKeys = useCallback(() => {
     const keys = new Set<string>();
-    for (const tk of tokens) {
+    for (let i = 0; i < tokens.length; i++) {
+      const tk = tokens[i];
       if (!tk.w || !tk.k) continue;
       const saved = termsByKey.get(termKey(lesson.lang, tk.k));
       if (!saved || saved.deleted || saved.status === 0) {
@@ -1658,11 +1703,16 @@ export function MobileReader({
       }
     }
     return [...keys];
-  }, [isLastPage, tokens, termsByKey, lesson.lang]);
+  }, [tokens, termsByKey, lesson.lang]);
+
+  const remainingNewWordKeys = useMemo(() => {
+    if (!nearChapterEnd) return [];
+    return computeRemainingNewWordKeys();
+  }, [nearChapterEnd, computeRemainingNewWordKeys, remoteSyncRev, paraVersions]);
 
   const handleFinish = () => {
     stopPlayback(true);
-    onFinishChapter(lesson.uid, lesson.lang, remainingNewWordKeys);
+    onFinishChapter(lesson.uid, lesson.lang, computeRemainingNewWordKeys());
     setFinishedBanner(true);
   };
 
@@ -1809,6 +1859,7 @@ export function MobileReader({
           wordTapRef.current = {
             x: e.clientX,
             y: e.clientY,
+            scrollTop: scrollRef.current?.scrollTop ?? 0,
             time: performance.now(),
             pointerId: e.pointerId,
           };
@@ -1817,25 +1868,15 @@ export function MobileReader({
           wordTapRef.current = null;
         }}
         onPointerUp={(e) => {
+          // Single exclusive tap path (no duplicate onClick handler) so a tap can NEVER double-fire.
           const start = wordTapRef.current;
           wordTapRef.current = null;
           if (!start || start.pointerId !== e.pointerId) return;
           const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+          const scrollDelta = Math.abs((scrollRef.current?.scrollTop ?? 0) - start.scrollTop);
           const dt = performance.now() - start.time;
-          if (dist > 12 || dt > 550) return;
+          if (dist > 10 || scrollDelta > 3 || dt > 500) return;
 
-          const sel = window.getSelection();
-          if (sel && sel.type === "Range" && sel.toString().trim().length > 1) return;
-
-          const tokIdx = resolveWordTokenAtPoint(e.target, e.clientX, e.clientY);
-          if (tokIdx !== null) {
-            lastPointerTapAtRef.current = performance.now();
-            handleWordTapByIndex(tokIdx);
-          }
-        }}
-        onClick={(e) => {
-          // Ignore trailing synthetic click right after instant pointerup word tap
-          if (performance.now() - lastPointerTapAtRef.current < 450) return;
           const sel = window.getSelection();
           if (sel && sel.type === "Range" && sel.toString().trim().length > 1) return;
 
@@ -1925,6 +1966,7 @@ export function MobileReader({
                   ? resumeHighlightTok
                   : null
               }
+              version={remoteSyncRev * 100000 + (paraVersions[block.index] ?? 0)}
             />
           ))}
 
@@ -2314,6 +2356,7 @@ export function MobileReader({
                 onClick={() => {
                   onSetWordStatus(lesson.lang, selectedToken.k, 0, {});
                   if (selectedHasPin) onSetInlinePin(lesson.uid, selectedToken.s, selectedToken.t, null);
+                  bumpParagraphsForWord(selectedToken.k, selectedToken.s, selectedHasPin);
                 }}
               >
                 New
@@ -2328,6 +2371,7 @@ export function MobileReader({
                     translation: selectedLookup.gloss || undefined,
                     context: extractSentence(lesson.text || "", tokens, selectedIndex ?? 0),
                   });
+                  bumpParagraphsForWord(selectedToken.k, selectedToken.s, false);
                 }}
               >
                 Learning
@@ -2343,6 +2387,7 @@ export function MobileReader({
                     translation: selectedLookup.gloss || undefined,
                   });
                   if (selectedHasPin) onSetInlinePin(lesson.uid, selectedToken.s, selectedToken.t, null);
+                  bumpParagraphsForWord(selectedToken.k, selectedToken.s, selectedHasPin);
                 }}
               >
                 Known
@@ -2365,6 +2410,7 @@ export function MobileReader({
                     selectedToken.t,
                     selectedHasPin ? null : selectedLookup.gloss,
                   );
+                  bumpParagraphsForWord(selectedToken.k, selectedToken.s, true);
                 }}
               >
                 {selectedHasPin ? <PinOff size={14} /> : <Pin size={14} />}

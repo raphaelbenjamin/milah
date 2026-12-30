@@ -76,8 +76,10 @@ export function MobileApp() {
   const [hydrated, setHydrated] = useState(false);
   const [lessons, setLessons] = useState<MobileLessonRecord[]>([]);
   const [coversByKey, setCoversByKey] = useState<Map<string, string>>(new Map());
-  const [termsByKey, setTermsByKey] = useState<Map<string, MobileTermRecord>>(new Map());
-  const [pinsByKey, setPinsByKey] = useState<Map<string, MobileInlinePinRecord>>(new Map());
+  // Keep large vocab (~40k terms) & pin maps in stable mutable refs so word taps never clone 40k-entry Maps.
+  const termsMapRef = useRef<Map<string, MobileTermRecord>>(new Map());
+  const pinsMapRef = useRef<Map<string, MobileInlinePinRecord>>(new Map());
+  const [remoteSyncRev, setRemoteSyncRev] = useState(0);
   const [activeUid, setActiveUid] = useState<string | null>(null);
   const [loadingLessonUid, setLoadingLessonUid] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_READER_PREFS);
@@ -97,8 +99,8 @@ export function MobileApp() {
   const syncDebounceRef = useRef<number | null>(null);
   const configRef = useRef<SyncConfig | null>(null);
   configRef.current = syncConfig;
-  const termsByKeyRef = useRef(termsByKey);
-  termsByKeyRef.current = termsByKey;
+  const activeUidRef = useRef<string | null>(null);
+  activeUidRef.current = activeUid;
 
   const hydrateFromIndexedDb = useCallback(async () => {
     const [allLessons, allCovers, allTerms, allPins, outbox, lastSyncedAt] = await Promise.all([
@@ -109,10 +111,11 @@ export function MobileApp() {
       getOutbox(),
       getMeta<number | null>("lastSyncedAt", null),
     ]);
+    termsMapRef.current = new Map(allTerms.map((t) => [t.key, t]));
+    pinsMapRef.current = new Map(allPins.map((p) => [p.key, p]));
     setLessons(allLessons);
     setCoversByKey(new Map(allCovers.map((c) => [c.key, c.data])));
-    setTermsByKey(new Map(allTerms.map((t) => [t.key, t])));
-    setPinsByKey(new Map(allPins.map((p) => [p.key, p])));
+    setRemoteSyncRev((r) => r + 1);
     setSyncStatus((prev) => ({
       ...prev,
       pendingCount: outbox.length,
@@ -133,11 +136,28 @@ export function MobileApp() {
       }
       if (syncingRef.current) return;
       syncingRef.current = true;
-      setSyncStatus((prev) => ({ ...prev, phase: "syncing", error: null }));
+      // Avoid unnecessary full-reader re-renders while actively reading; update sync indicator once finished.
+      if (!activeUidRef.current) {
+        setSyncStatus((prev) => ({ ...prev, phase: "syncing", error: null }));
+      }
       try {
         const res = await runBidirectionalSync(cfg);
-        if (res.pulledChanges > 0) {
-          await hydrateFromIndexedDb();
+        if (res.lessonsChanged || res.coversChanged) {
+          const [allLessons, allCovers] = await Promise.all([
+            res.lessonsChanged ? getAllLessons() : Promise.resolve(null),
+            res.coversChanged ? getAllCovers() : Promise.resolve(null),
+          ]);
+          if (allLessons) setLessons(allLessons);
+          if (allCovers) setCoversByKey(new Map(allCovers.map((c) => [c.key, c.data])));
+        }
+        if (res.mergedTerms.length) {
+          for (const t of res.mergedTerms) termsMapRef.current.set(t.key, t);
+        }
+        if (res.mergedPins.length) {
+          for (const p of res.mergedPins) pinsMapRef.current.set(p.key, p);
+        }
+        if (res.mergedTerms.length || res.mergedPins.length) {
+          setRemoteSyncRev((r) => r + 1);
         }
         setSyncStatus((prev) => ({
           ...prev,
@@ -153,7 +173,7 @@ export function MobileApp() {
         syncingRef.current = false;
       }
     },
-    [hydrateFromIndexedDb],
+    [],
   );
 
   const scheduleSync = useCallback(() => {
@@ -161,7 +181,7 @@ export function MobileApp() {
     syncDebounceRef.current = window.setTimeout(() => {
       syncDebounceRef.current = null;
       void triggerSync();
-    }, 1500);
+    }, 3000);
   }, [triggerSync]);
 
   useEffect(() => {
@@ -307,7 +327,7 @@ export function MobileApp() {
     ) => {
       const nowSec = Math.floor(Date.now() / 1000);
       const k = termKey(lang, normalizedTerm);
-      const existing = termsByKeyRef.current.get(k);
+      const existing = termsMapRef.current.get(k);
       const deleted = status === 0;
       const record: MobileTermRecord = {
         key: k,
@@ -322,34 +342,32 @@ export function MobileApp() {
         deleted,
       };
 
-      setTermsByKey((prev) => {
-        const next = new Map(prev);
-        next.set(k, record);
-        return next;
-      });
+      // O(1) in-place update — zero 40k-entry Map cloning, zero MobileApp re-render during reading
+      termsMapRef.current.set(k, record);
 
-      void (async () => {
-        await putTerms([record]);
-        await enqueueOutbox({
-          id: `term:${k}`,
-          kind: "term",
-          updated_at: nowSec,
-          payload: {
-            lang: record.lang,
-            term: record.term,
-            status: record.status,
-            translation: record.translation,
-            note: record.note,
-            lemma: record.lemma,
-            context: record.context,
-            updated_at: record.updated_at,
-            deleted: record.deleted ? 1 : 0,
-          },
-        });
-        const outbox = await getOutbox();
-        setSyncStatus((prev) => ({ ...prev, pendingCount: outbox.length }));
-        scheduleSync();
-      })();
+      // Defer IndexedDB write after paint so tap feedback hits the very next 120Hz frame
+      window.setTimeout(() => {
+        void (async () => {
+          await putTerms([record]);
+          await enqueueOutbox({
+            id: `term:${k}`,
+            kind: "term",
+            updated_at: nowSec,
+            payload: {
+              lang: record.lang,
+              term: record.term,
+              status: record.status,
+              translation: record.translation,
+              note: record.note,
+              lemma: record.lemma,
+              context: record.context,
+              updated_at: record.updated_at,
+              deleted: record.deleted ? 1 : 0,
+            },
+          });
+          scheduleSync();
+        })();
+      }, 0);
     },
     [scheduleSync],
   );
@@ -371,11 +389,8 @@ export function MobileApp() {
       }));
 
       if (newRecords.length) {
-        setTermsByKey((prev) => {
-          const next = new Map(prev);
-          for (const rec of newRecords) next.set(rec.key, rec);
-          return next;
-        });
+        for (const rec of newRecords) termsMapRef.current.set(rec.key, rec);
+        setRemoteSyncRev((r) => r + 1);
       }
 
       setLessons((prev) =>
@@ -450,31 +465,28 @@ export function MobileApp() {
         deleted,
       };
 
-      setPinsByKey((prev) => {
-        const next = new Map(prev);
-        next.set(k, record);
-        return next;
-      });
+      // O(1) in-place update — zero Map cloning, zero MobileApp re-render during reading
+      pinsMapRef.current.set(k, record);
 
-      void (async () => {
-        await putInlinePins([record]);
-        await enqueueOutbox({
-          id: `pin:${k}`,
-          kind: "pin",
-          updated_at: nowMs,
-          payload: {
-            lesson_uid: lessonUid,
-            token_s: tokenS,
-            word,
-            translation: translation || "",
+      window.setTimeout(() => {
+        void (async () => {
+          await putInlinePins([record]);
+          await enqueueOutbox({
+            id: `pin:${k}`,
+            kind: "pin",
             updated_at: nowMs,
-            deleted: deleted ? 1 : 0,
-          },
-        });
-        const outbox = await getOutbox();
-        setSyncStatus((prev) => ({ ...prev, pendingCount: outbox.length }));
-        scheduleSync();
-      })();
+            payload: {
+              lesson_uid: lessonUid,
+              token_s: tokenS,
+              word,
+              translation: translation || "",
+              updated_at: nowMs,
+              deleted: deleted ? 1 : 0,
+            },
+          });
+          scheduleSync();
+        })();
+      }, 0);
     },
     [scheduleSync],
   );
@@ -549,12 +561,17 @@ export function MobileApp() {
         syncConfig={syncConfig}
         lesson={activeLesson}
         chapters={activeBookChapters}
-        termsByKey={termsByKey}
-        pinsByKey={pinsByKey}
+        termsByKey={termsMapRef.current}
+        pinsByKey={pinsMapRef.current}
+        remoteSyncRev={remoteSyncRev}
         prefs={prefs}
         syncStatus={syncStatus}
         isOnline={isOnline}
-        onBack={() => setActiveUid(null)}
+        onBack={() => {
+          setActiveUid(null);
+          setRemoteSyncRev((r) => r + 1);
+          void triggerSync();
+        }}
         onOpenLesson={(uid) => void handleOpenLesson(uid)}
         onRefreshLesson={handleRefreshLesson}
         onUpdatePrefs={handleUpdatePrefs}
@@ -570,7 +587,7 @@ export function MobileApp() {
     <MobileLibrary
       lessons={lessons}
       coversByKey={coversByKey}
-      termsByKey={termsByKey}
+      termsByKey={termsMapRef.current}
       prefs={prefs}
       syncConfig={syncConfig}
       syncStatus={syncStatus}

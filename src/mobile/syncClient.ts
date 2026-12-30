@@ -177,6 +177,17 @@ export async function downloadLessonsOffline(
   return done;
 }
 
+export interface SyncDeltaResult {
+  rev: number;
+  pushed: number;
+  pulledChanges: number;
+  remainingOutbox: number;
+  lessonsChanged: boolean;
+  coversChanged: boolean;
+  mergedTerms: MobileTermRecord[];
+  mergedPins: MobileInlinePinRecord[];
+}
+
 async function mergeServerDelta(
   config: SyncConfig,
   lessons: ServerLessonSummary[],
@@ -184,14 +195,24 @@ async function mergeServerDelta(
   terms: ServerTerm[],
   inlinePins: ServerPin[],
   pendingOutbox: OutboxItem[],
-): Promise<void> {
+): Promise<{
+  lessonsChanged: boolean;
+  coversChanged: boolean;
+  mergedTerms: MobileTermRecord[];
+  mergedPins: MobileInlinePinRecord[];
+}> {
   const pendingById = new Map(pendingOutbox.map((item) => [item.id, item]));
+  let lessonsChanged = false;
+  const coversChanged = covers.length > 0;
+  const mergedTerms: MobileTermRecord[] = [];
+  const mergedPins: MobileInlinePinRecord[] = [];
 
   if (covers.length) {
     await putCovers(covers);
   }
 
   if (lessons.length) {
+    lessonsChanged = true;
     const deletedUids = lessons.filter((srv) => Boolean(srv.deleted)).map((srv) => srv.uid);
     if (deletedUids.length) {
       await deleteLessons(deletedUids);
@@ -282,13 +303,12 @@ async function mergeServerDelta(
 
   if (terms.length) {
     const existingTerms = new Map((await getAllTerms()).map((t) => [t.key, t]));
-    const mergedTerms: MobileTermRecord[] = [];
     for (const srv of terms) {
       const k = termKey(srv.lang, srv.term);
       const pending = pendingById.get(`term:${k}`);
       if (pending && pending.updated_at >= Number(srv.updated_at || 0)) continue;
       const local = existingTerms.get(k);
-      if (local && local.updated_at > Number(srv.updated_at || 0)) continue;
+      if (local && local.updated_at >= Number(srv.updated_at || 0)) continue;
       mergedTerms.push({
         key: k,
         lang: srv.lang,
@@ -302,18 +322,19 @@ async function mergeServerDelta(
         deleted: Boolean(srv.deleted),
       });
     }
-    await putTerms(mergedTerms);
+    if (mergedTerms.length) {
+      await putTerms(mergedTerms);
+    }
   }
 
   if (inlinePins.length) {
     const existingPins = new Map((await getAllInlinePins()).map((p) => [p.key, p]));
-    const mergedPins: MobileInlinePinRecord[] = [];
     for (const srv of inlinePins) {
       const k = pinKey(srv.lesson_uid, srv.token_s);
       const pending = pendingById.get(`pin:${k}`);
       if (pending && pending.updated_at >= Number(srv.updated_at || 0)) continue;
       const local = existingPins.get(k);
-      if (local && local.updated_at > Number(srv.updated_at || 0)) continue;
+      if (local && local.updated_at >= Number(srv.updated_at || 0)) continue;
       mergedPins.push({
         key: k,
         lesson_uid: srv.lesson_uid,
@@ -324,16 +345,15 @@ async function mergeServerDelta(
         deleted: Boolean(srv.deleted),
       });
     }
-    await putInlinePins(mergedPins);
+    if (mergedPins.length) {
+      await putInlinePins(mergedPins);
+    }
   }
+
+  return { lessonsChanged, coversChanged, mergedTerms, mergedPins };
 }
 
-export async function runBidirectionalSync(config: SyncConfig): Promise<{
-  rev: number;
-  pushed: number;
-  pulledChanges: number;
-  remainingOutbox: number;
-}> {
+export async function runBidirectionalSync(config: SyncConfig): Promise<SyncDeltaResult> {
   const queued = await getOutbox();
   let pushed = 0;
 
@@ -367,8 +387,14 @@ export async function runBidirectionalSync(config: SyncConfig): Promise<{
     (pulled.terms?.length || 0) +
     (pulled.inline_pins?.length || 0);
 
+  let delta = {
+    lessonsChanged: false,
+    coversChanged: false,
+    mergedTerms: [] as MobileTermRecord[],
+    mergedPins: [] as MobileInlinePinRecord[],
+  };
   if (pulledChanges > 0) {
-    await mergeServerDelta(
+    delta = await mergeServerDelta(
       config,
       pulled.lessons || [],
       pulled.covers || [],
@@ -387,6 +413,7 @@ export async function runBidirectionalSync(config: SyncConfig): Promise<{
     pushed,
     pulledChanges,
     remainingOutbox: remaining.length,
+    ...delta,
   };
 }
 
