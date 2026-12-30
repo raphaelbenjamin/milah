@@ -228,17 +228,16 @@ export function MobileReader({
   const [pageIdx, setPageIdx] = useState(0);
   const [finishedBanner, setFinishedBanner] = useState(false);
 
-  // Real lesson audio & Lantern state
+  // Real lesson audio & Lantern state (high-frequency updates stay in refs/DOM for 120Hz scroll)
   const [playbackState, setPlaybackState] = useState<"idle" | "playing" | "paused">("idle");
-  const [spokenTokenIndex, setSpokenTokenIndex] = useState<number | null>(null);
-  const [followState, setFollowState] = useState<ScrollFollowState>("following");
   const [returnDir, setReturnDir] = useState<-1 | 0 | 1>(0);
-  const [audioTime, setAudioTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(lesson.duration || 0);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);
   const hairlineRef = useRef<HTMLDivElement | null>(null);
+  const scrollPctTextRef = useRef<HTMLSpanElement | null>(null);
+  const audioTimeTextRef = useRef<HTMLSpanElement | null>(null);
   const lanternRef = useRef<HTMLDivElement | null>(null);
   const outgoingLampRef = useRef<HTMLDivElement | null>(null);
   const scrubberWrapRef = useRef<HTMLDivElement | null>(null);
@@ -258,6 +257,12 @@ export function MobileReader({
   const progressTimer = useRef<number | null>(null);
   const latestAnchorRef = useRef<number>(lesson.anchor || 0);
 
+  const playbackStateRef = useRef<"idle" | "playing" | "paused">("idle");
+  playbackStateRef.current = playbackState;
+  const followStateRef = useRef<ScrollFollowState>("following");
+  const returnDirRef = useRef<-1 | 0 | 1>(0);
+  const chromeHiddenRef = useRef(false);
+  chromeHiddenRef.current = chromeHidden;
   const spokenTokRef = useRef<number | null>(null);
   const lastDisplayedSecRef = useRef(-1);
   const lastSavedPosAtRef = useRef(0);
@@ -269,6 +274,7 @@ export function MobileReader({
   const wordDomMapRef = useRef<Map<number, HTMLElement>>(new Map());
   const paraDomListRef = useRef<HTMLElement[]>([]);
   const pageSwipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const applyLanternRef = useRef<(tok: number | null, triggerFollow?: boolean) => void>(() => {});
 
   const rtl = isRtlLang(lesson.lang);
   const isChinese = lesson.lang === "zh";
@@ -347,28 +353,36 @@ export function MobileReader({
   const definitelyNoAudio =
     lesson.has_audio === false && !AUDIO_KINDS.has((lesson.kind || "").toLowerCase());
 
+  const updateReturnDir = useCallback((next: -1 | 0 | 1) => {
+    if (returnDirRef.current !== next) {
+      returnDirRef.current = next;
+      setReturnDir(next);
+    }
+  }, []);
+
   const stopPlayback = useCallback((clearSpoken = true) => {
     const player = recordingRef.current;
     if (player && !player.paused) {
       player.pause();
     }
     scrollDriverRef.current.cancel();
+    playbackStateRef.current = clearSpoken ? "idle" : "paused";
     setPlaybackState(clearSpoken ? "idle" : "paused");
     if (clearSpoken) {
       spokenTokRef.current = null;
-      setSpokenTokenIndex(null);
-      setFollowState("following");
-      setReturnDir(0);
+      followStateRef.current = "following";
+      updateReturnDir(0);
+      applyLanternRef.current(null, false);
     }
-  }, []);
+  }, [updateReturnDir]);
 
   // Automatically load & cache the real lesson recording whenever a lesson opens.
   useEffect(() => {
     const player = recordingRef.current;
     wantAutoPlayRef.current = false;
-    setAudioTime(0);
     setAudioDuration(lesson.duration || 0);
     lastDisplayedSecRef.current = -1;
+    if (audioTimeTextRef.current) audioTimeTextRef.current.textContent = "0:00";
 
     if (definitelyNoAudio || !player) {
       setRecordingState("hidden");
@@ -712,14 +726,16 @@ export function MobileReader({
       const secInt = Math.floor(seconds);
       if (forceState || secInt !== lastDisplayedSecRef.current) {
         lastDisplayedSecRef.current = secInt;
-        setAudioTime(seconds);
+        if (audioTimeTextRef.current) {
+          audioTimeTextRef.current.textContent = formatAudioTime(seconds);
+        }
       }
       if (timing) {
         const tok = timing.at(seconds, lanternLead, 0);
         if (tok >= 0 && tok !== spokenTokRef.current) {
           spokenTokRef.current = tok;
           latestAnchorRef.current = tok;
-          setSpokenTokenIndex(tok);
+          applyLanternRef.current(tok, true);
           if (isPaged && prefs.autoFollow && pages.length > 1) {
             const targetPage = pageOfToken(pages, tok);
             if (targetPage !== pageIdx) {
@@ -773,12 +789,12 @@ export function MobileReader({
       syncAudioFrame(clamped, dur, true);
       if (autoPlay && player.paused) {
         player.playbackRate = prefs.playbackRate;
-        setFollowState("following");
-        setReturnDir(0);
+        followStateRef.current = "following";
+        updateReturnDir(0);
         void player.play().catch(() => {});
       }
     },
-    [recordingState, audioDuration, lesson.uid, syncAudioFrame, prefs.playbackRate],
+    [recordingState, audioDuration, lesson.uid, syncAudioFrame, prefs.playbackRate, updateReturnDir],
   );
 
   const handleTogglePlayback = useCallback(() => {
@@ -799,11 +815,11 @@ export function MobileReader({
       return;
     }
     player.playbackRate = prefs.playbackRate;
-    setFollowState("following");
-    setReturnDir(0);
+    followStateRef.current = "following";
+    updateReturnDir(0);
     setChromeHidden(false);
     void player.play().catch(() => {});
-  }, [recordingState, prefs.playbackRate]);
+  }, [recordingState, prefs.playbackRate, updateReturnDir]);
 
   const handlePlayFromToken = useCallback(
     (tokenIndex: number) => {
@@ -908,243 +924,251 @@ export function MobileReader({
     }
   }, [paragraphs, lesson.uid]);
 
-  // O(1) Incremental DOM updates for Read-Along dimming, spoken word, active paragraph, and Mac LanternSpring physics
-  const isReadAlongActive =
-    spokenTokenIndex !== null && prefs.lanternStyle === "read-along" && followState !== "browsing";
+  // Zero-re-render O(1) DOM Lantern + Mac LanternSpring physics + auto-follow
+  const applyLanternToDom = useCallback(
+    (tok: number | null, triggerFollow = false) => {
+      const article = articleRef.current;
+      const lantern = lanternRef.current;
+      const outgoing = outgoingLampRef.current;
+      const spring = lanternSpringRef.current;
+      if (!article) return;
 
-  useLayoutEffect(() => {
-    const article = articleRef.current;
-    const lantern = lanternRef.current;
-    const outgoing = outgoingLampRef.current;
-    const spring = lanternSpringRef.current;
-    if (!article) return;
-
-    const applyBox = (el: HTMLElement, b: { x: number; y: number; width: number; height: number }) => {
-      const sx = spring.target.width > 0 ? b.width / spring.target.width : 1;
-      const sy = spring.target.height > 0 ? b.height / spring.target.height : 1;
-      el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) scale(${sx}, ${sy})`;
-    };
-
-    // Clear previous spoken word attribute
-    if (activeSpokenDomRef.current) {
-      delete activeSpokenDomRef.current.dataset.spoken;
-      activeSpokenDomRef.current = null;
-    }
-
-    const paraEls = paraDomListRef.current;
-
-    if (spokenTokenIndex === null) {
-      for (let i = 0; i < paraEls.length; i++) {
-        delete paraEls[i].dataset.read;
-        paraEls[i].classList.remove("is-spoken-para");
+      const wantReadAlong = tok !== null && prefs.lanternStyle === "read-along" ? "1" : "0";
+      if (article.dataset.readAlong !== wantReadAlong) {
+        article.dataset.readAlong = wantReadAlong;
       }
-      activeParaDomRef.current = null;
-      if (lanternRafRef.current) {
-        window.cancelAnimationFrame(lanternRafRef.current);
-        lanternRafRef.current = 0;
+
+      const applyBox = (el: HTMLElement, b: { x: number; y: number; width: number; height: number }) => {
+        const sx = spring.target.width > 0 ? b.width / spring.target.width : 1;
+        const sy = spring.target.height > 0 ? b.height / spring.target.height : 1;
+        el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) scale(${sx}, ${sy})`;
+      };
+
+      // Clear previous spoken word attribute
+      if (activeSpokenDomRef.current) {
+        delete activeSpokenDomRef.current.dataset.spoken;
+        activeSpokenDomRef.current = null;
       }
-      spring.active = false;
-      if (lantern) lantern.style.opacity = "0";
-      if (outgoing) outgoing.style.opacity = "0";
-      lastLampPosRef.current = null;
-      return;
-    }
 
-    const wordEl = wordDomMapRef.current.get(spokenTokenIndex) ?? null;
-    const parentPara = wordEl?.closest<HTMLElement>(".m-para[data-para]") ?? null;
-    const nextParaIdx = parentPara ? Number(parentPara.dataset.para) : null;
+      const paraEls = paraDomListRef.current;
 
-    if (wordEl) {
-      wordEl.dataset.spoken = "true";
-      activeSpokenDomRef.current = wordEl;
-    }
-
-    // Update paragraph past/active/future & spoken paragraph highlight incrementally
-    if (nextParaIdx !== null) {
-      const prevParaIdx = activeParaDomRef.current;
-      if (prevParaIdx === null) {
+      if (tok === null) {
         for (let i = 0; i < paraEls.length; i++) {
-          const p = paraEls[i];
-          const idx = Number(p.dataset.para);
-          p.dataset.read = idx < nextParaIdx ? "past" : idx === nextParaIdx ? "active" : "future";
-          p.classList.toggle("is-spoken-para", prefs.highlightParagraph && idx === nextParaIdx);
+          delete paraEls[i].dataset.read;
+          paraEls[i].classList.remove("is-spoken-para");
         }
-      } else if (prevParaIdx !== nextParaIdx) {
-        const lo = Math.min(prevParaIdx, nextParaIdx);
-        const hi = Math.max(prevParaIdx, nextParaIdx);
-        for (let i = 0; i < paraEls.length; i++) {
-          const p = paraEls[i];
-          const idx = Number(p.dataset.para);
-          if (idx >= lo && idx <= hi) {
-            p.dataset.read = idx < nextParaIdx ? "past" : idx === nextParaIdx ? "active" : "future";
-          }
-          if (idx === prevParaIdx || idx === nextParaIdx) {
-            p.classList.toggle("is-spoken-para", prefs.highlightParagraph && idx === nextParaIdx);
-          }
-        }
-      } else {
-        parentPara?.classList.toggle("is-spoken-para", prefs.highlightParagraph);
-      }
-      activeParaDomRef.current = nextParaIdx;
-    }
-
-    // Position GPU-composited Lantern lamp for Highlight & Underline modes using Mac LanternSpring physics
-    if (!lantern) return;
-    if (prefs.lanternStyle === "read-along" || !wordEl) {
-      if (lanternRafRef.current) {
-        window.cancelAnimationFrame(lanternRafRef.current);
-        lanternRafRef.current = 0;
-      }
-      spring.active = false;
-      lantern.style.opacity = "0";
-      lastLampPosRef.current = null;
-      return;
-    }
-
-    const articleRect = article.getBoundingClientRect();
-    const wordRect = wordEl.getBoundingClientRect();
-    if (!wordRect.width || !wordRect.height) {
-      lantern.style.opacity = "0";
-      lastLampPosRef.current = null;
-      return;
-    }
-    const isUnderline = prefs.lanternStyle === "underline";
-    const target = {
-      x: wordRect.left - articleRect.left - (isUnderline ? 0 : 3),
-      y: isUnderline
-        ? wordRect.bottom - articleRect.top + 1
-        : wordRect.top - articleRect.top - 1.5,
-      width: wordRect.width + (isUnderline ? 0 : 6),
-      height: isUnderline ? 2.5 : wordRect.height + 3,
-      tok: spokenTokenIndex,
-    };
-
-    const prev = lastLampPosRef.current;
-    const sameLine =
-      !reducedMotion &&
-      !document.hidden &&
-      lesson.lang !== "zh" &&
-      Boolean(prev) &&
-      Math.abs(target.y - prev!.y) <= Math.max(12, target.height * 0.55) &&
-      Math.abs(target.x - prev!.x) <= Math.max(target.width, prev!.width) + target.height * 2.5;
-
-    // Mac 100ms crossfade on line wraps & jumps
-    if (!sameLine && prev && prev.tok !== spokenTokenIndex && outgoing && !document.hidden) {
-      lampFadesRef.current.forEach((a) => a.cancel());
-      outgoing.style.width = `${prev.width}px`;
-      outgoing.style.height = `${prev.height}px`;
-      outgoing.style.transformOrigin = "0 0";
-      outgoing.style.transform = `translate3d(${prev.x}px, ${prev.y}px, 0)`;
-      const fadeTiming = { duration: 100, easing: "ease-out" };
-      lampFadesRef.current = [
-        outgoing.animate({ opacity: [1, 0] }, fadeTiming),
-        lantern.animate({ opacity: [0, 1] }, fadeTiming),
-      ];
-    }
-
-    lantern.style.transformOrigin = "0 0";
-    lantern.style.width = `${target.width}px`;
-    lantern.style.height = `${target.height}px`;
-    lantern.style.opacity = "1";
-    lastLampPosRef.current = target;
-
-    if (!sameLine) {
-      if (lanternRafRef.current) {
-        window.cancelAnimationFrame(lanternRafRef.current);
-        lanternRafRef.current = 0;
-      }
-      spring.snap(target);
-      applyBox(lantern, spring.current);
-      return;
-    }
-
-    if (!spring.moveTo(target)) {
-      if (lanternRafRef.current) {
-        window.cancelAnimationFrame(lanternRafRef.current);
-        lanternRafRef.current = 0;
-      }
-      applyBox(lantern, spring.current);
-      return;
-    }
-
-    if (!lanternRafRef.current) {
-      let last = performance.now();
-      const stepFrame = (now: number) => {
-        const dt = (now - last) / 1000;
-        last = now;
-        const more = spring.step(dt);
-        if (lanternRef.current === lantern) {
-          applyBox(lantern, spring.current);
-        }
-        if (more && lanternRef.current === lantern) {
-          lanternRafRef.current = window.requestAnimationFrame(stepFrame);
-        } else {
+        activeParaDomRef.current = null;
+        if (lanternRafRef.current) {
+          window.cancelAnimationFrame(lanternRafRef.current);
           lanternRafRef.current = 0;
         }
+        spring.active = false;
+        if (lantern) lantern.style.opacity = "0";
+        if (outgoing) outgoing.style.opacity = "0";
+        lastLampPosRef.current = null;
+        return;
+      }
+
+      const wordEl = wordDomMapRef.current.get(tok) ?? null;
+      const parentPara = wordEl?.closest<HTMLElement>(".m-para[data-para]") ?? null;
+      const nextParaIdx = parentPara ? Number(parentPara.dataset.para) : null;
+
+      if (wordEl) {
+        wordEl.dataset.spoken = "true";
+        activeSpokenDomRef.current = wordEl;
+      }
+
+      // Update paragraph past/active/future & spoken paragraph highlight incrementally
+      if (nextParaIdx !== null) {
+        const prevParaIdx = activeParaDomRef.current;
+        if (prevParaIdx === null) {
+          for (let i = 0; i < paraEls.length; i++) {
+            const p = paraEls[i];
+            const idx = Number(p.dataset.para);
+            p.dataset.read = idx < nextParaIdx ? "past" : idx === nextParaIdx ? "active" : "future";
+            p.classList.toggle("is-spoken-para", prefs.highlightParagraph && idx === nextParaIdx);
+          }
+        } else if (prevParaIdx !== nextParaIdx) {
+          const lo = Math.min(prevParaIdx, nextParaIdx);
+          const hi = Math.max(prevParaIdx, nextParaIdx);
+          for (let i = 0; i < paraEls.length; i++) {
+            const p = paraEls[i];
+            const idx = Number(p.dataset.para);
+            if (idx >= lo && idx <= hi) {
+              p.dataset.read = idx < nextParaIdx ? "past" : idx === nextParaIdx ? "active" : "future";
+            }
+            if (idx === prevParaIdx || idx === nextParaIdx) {
+              p.classList.toggle("is-spoken-para", prefs.highlightParagraph && idx === nextParaIdx);
+            }
+          }
+        } else {
+          parentPara?.classList.toggle("is-spoken-para", prefs.highlightParagraph);
+        }
+        activeParaDomRef.current = nextParaIdx;
+      }
+
+      // Auto-follow during continuous playback (80% trigger → 18% landing)
+      if (
+        triggerFollow &&
+        !isPaged &&
+        playbackStateRef.current === "playing" &&
+        prefs.autoFollow &&
+        wordEl
+      ) {
+        const scroller = scrollRef.current;
+        const view = getUsableViewport();
+        if (scroller && view) {
+          const wordRect = wordEl.getBoundingClientRect();
+          if (followStateRef.current === "browsing") {
+            updateReturnDir(tokenVisibility(wordRect, view));
+          } else if (followStateRef.current === "following") {
+            const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+            const targetTop = continuousTarget(
+              wordRect,
+              view,
+              scroller.scrollTop,
+              maxScroll,
+              false,
+              annotationLanePx,
+            );
+            if (targetTop !== undefined) {
+              scrollDriverRef.current.follow(scroller, targetTop, reducedMotion, () => {}, {
+                kind: "follow",
+              });
+            }
+          }
+        }
+      }
+
+      // Position GPU-composited Lantern lamp for Highlight & Underline modes using Mac LanternSpring physics
+      if (!lantern) return;
+      if (prefs.lanternStyle === "read-along" || !wordEl) {
+        if (lanternRafRef.current) {
+          window.cancelAnimationFrame(lanternRafRef.current);
+          lanternRafRef.current = 0;
+        }
+        spring.active = false;
+        lantern.style.opacity = "0";
+        lastLampPosRef.current = null;
+        return;
+      }
+
+      const articleRect = article.getBoundingClientRect();
+      const wordRect = wordEl.getBoundingClientRect();
+      if (!wordRect.width || !wordRect.height) {
+        lantern.style.opacity = "0";
+        lastLampPosRef.current = null;
+        return;
+      }
+      const isUnderline = prefs.lanternStyle === "underline";
+      const target = {
+        x: wordRect.left - articleRect.left - (isUnderline ? 0 : 3),
+        y: isUnderline
+          ? wordRect.bottom - articleRect.top + 1
+          : wordRect.top - articleRect.top - 1.5,
+        width: wordRect.width + (isUnderline ? 0 : 6),
+        height: isUnderline ? 2.5 : wordRect.height + 3,
+        tok,
       };
-      lanternRafRef.current = window.requestAnimationFrame(stepFrame);
-    }
+
+      const prev = lastLampPosRef.current;
+      const sameLine =
+        !reducedMotion &&
+        !document.hidden &&
+        lesson.lang !== "zh" &&
+        Boolean(prev) &&
+        Math.abs(target.y - prev!.y) <= Math.max(12, target.height * 0.55) &&
+        Math.abs(target.x - prev!.x) <= Math.max(target.width, prev!.width) + target.height * 2.5;
+
+      // Mac 100ms crossfade on line wraps & jumps
+      if (!sameLine && prev && prev.tok !== tok && outgoing && !document.hidden) {
+        lampFadesRef.current.forEach((a) => a.cancel());
+        outgoing.style.width = `${prev.width}px`;
+        outgoing.style.height = `${prev.height}px`;
+        outgoing.style.transformOrigin = "0 0";
+        outgoing.style.transform = `translate3d(${prev.x}px, ${prev.y}px, 0)`;
+        const fadeTiming = { duration: 100, easing: "ease-out" };
+        lampFadesRef.current = [
+          outgoing.animate({ opacity: [1, 0] }, fadeTiming),
+          lantern.animate({ opacity: [0, 1] }, fadeTiming),
+        ];
+      }
+
+      lantern.style.transformOrigin = "0 0";
+      lantern.style.width = `${target.width}px`;
+      lantern.style.height = `${target.height}px`;
+      lantern.style.opacity = "1";
+      lastLampPosRef.current = target;
+
+      if (!sameLine) {
+        if (lanternRafRef.current) {
+          window.cancelAnimationFrame(lanternRafRef.current);
+          lanternRafRef.current = 0;
+        }
+        spring.snap(target);
+        applyBox(lantern, spring.current);
+        return;
+      }
+
+      if (!spring.moveTo(target)) {
+        if (lanternRafRef.current) {
+          window.cancelAnimationFrame(lanternRafRef.current);
+          lanternRafRef.current = 0;
+        }
+        applyBox(lantern, spring.current);
+        return;
+      }
+
+      if (!lanternRafRef.current) {
+        let last = performance.now();
+        const stepFrame = (now: number) => {
+          const dt = (now - last) / 1000;
+          last = now;
+          const more = spring.step(dt);
+          if (lanternRef.current === lantern) {
+            applyBox(lantern, spring.current);
+          }
+          if (more && lanternRef.current === lantern) {
+            lanternRafRef.current = window.requestAnimationFrame(stepFrame);
+          } else {
+            lanternRafRef.current = 0;
+          }
+        };
+        lanternRafRef.current = window.requestAnimationFrame(stepFrame);
+      }
+    },
+    [
+      prefs.lanternStyle,
+      prefs.highlightParagraph,
+      prefs.autoFollow,
+      isPaged,
+      annotationLanePx,
+      reducedMotion,
+      lesson.lang,
+      getUsableViewport,
+      updateReturnDir,
+    ],
+  );
+  applyLanternRef.current = applyLanternToDom;
+
+  // Re-apply Lantern whenever typography, style preferences, or rendered page paragraphs change.
+  useLayoutEffect(() => {
+    applyLanternToDom(spokenTokRef.current, false);
   }, [
-    spokenTokenIndex,
-    prefs.lanternStyle,
-    prefs.highlightParagraph,
+    applyLanternToDom,
     prefs.fontSize,
     prefs.lineSpacing,
     prefs.font,
     prefs.showInlineTranslations,
-    reducedMotion,
-    lesson.lang,
     paragraphs,
-  ]);
-
-  // Auto-follow during continuous playback using macOS ReaderScrollDriver (80% trigger → 18% landing)
-  useEffect(() => {
-    if (isPaged || playbackState !== "playing" || spokenTokenIndex === null || !prefs.autoFollow) {
-      return;
-    }
-    const scroller = scrollRef.current;
-    const view = getUsableViewport();
-    if (!scroller || !view) return;
-    const wordEl = wordDomMapRef.current.get(spokenTokenIndex) ?? null;
-    if (!wordEl) return;
-
-    const wordRect = wordEl.getBoundingClientRect();
-    if (followState === "browsing") {
-      const vis = tokenVisibility(wordRect, view);
-      setReturnDir(vis);
-      return;
-    }
-
-    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    const targetTop = continuousTarget(
-      wordRect,
-      view,
-      scroller.scrollTop,
-      maxScroll,
-      false,
-      annotationLanePx,
-    );
-    if (targetTop !== undefined) {
-      scrollDriverRef.current.follow(scroller, targetTop, reducedMotion, () => {}, {
-        kind: "follow",
-      });
-    }
-  }, [
-    isPaged,
-    playbackState,
-    spokenTokenIndex,
-    prefs.autoFollow,
-    followState,
-    annotationLanePx,
-    reducedMotion,
-    getUsableViewport,
   ]);
 
   const handleBackToCurrent = useCallback(() => {
     const scroller = scrollRef.current;
     const view = getUsableViewport();
-    if (!scroller || !view || spokenTokenIndex === null) return;
-    const wordEl = wordDomMapRef.current.get(spokenTokenIndex) ?? null;
+    const tok = spokenTokRef.current;
+    if (!scroller || !view || tok === null) return;
+    const wordEl = wordDomMapRef.current.get(tok) ?? null;
     if (!wordEl) return;
     const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
     const targetTop = continuousTarget(
@@ -1155,31 +1179,29 @@ export function MobileReader({
       true,
       annotationLanePx,
     );
-    setFollowState("returning");
-    setReturnDir(0);
+    followStateRef.current = "returning";
+    updateReturnDir(0);
     if (targetTop !== undefined) {
       scrollDriverRef.current.follow(
         scroller,
         targetTop,
         reducedMotion,
         () => {
-          setFollowState("following");
+          followStateRef.current = "following";
         },
         { kind: "return" },
       );
     } else {
-      setFollowState("following");
+      followStateRef.current = "following";
     }
-  }, [spokenTokenIndex, annotationLanePx, reducedMotion, getUsableViewport]);
+  }, [annotationLanePx, reducedMotion, getUsableViewport, updateReturnDir]);
 
-  const handleUserScrollIntent = useCallback(() => {
+  const handleTouchCancelGlide = useCallback(() => {
+    // Yield immediately to user finger without mutating React state or flashing Read-Along dimming
     if (scrollDriverRef.current.moving) {
       scrollDriverRef.current.cancel();
     }
-    if (playbackState === "playing" && followState !== "browsing") {
-      setFollowState("browsing");
-    }
-  }, [playbackState, followState]);
+  }, []);
 
   const handleScroll = useCallback(() => {
     if (isPaged || scrollRafRef.current !== null) return;
@@ -1190,58 +1212,61 @@ export function MobileReader({
       const y = container.scrollTop;
       const delta = y - lastScrollY.current;
       lastScrollY.current = y;
+      const programmatic = scrollDriverRef.current.owns(container);
 
-      // Auto-hide chrome smoothly on downward scroll when not actively following playback
-      if (!scrollDriverRef.current.moving) {
+      // Auto-hide chrome smoothly on downward scroll when not playing audio
+      if (!programmatic) {
         if (y < 36) {
-          setChromeHidden(false);
-        } else if (delta > 16 && playbackState !== "playing") {
-          setChromeHidden(true);
+          if (chromeHiddenRef.current) setChromeHidden(false);
+        } else if (delta > 18 && playbackStateRef.current !== "playing") {
+          if (!chromeHiddenRef.current) setChromeHidden(true);
         } else if (delta < -22) {
-          setChromeHidden(false);
+          if (chromeHiddenRef.current) setChromeHidden(false);
         }
       }
 
-      // Check auto-reattach or Back-to-current direction when user is browsing during playback
-      if (playbackState === "playing" && spokenTokenIndex !== null && followState === "browsing") {
-        const view = getUsableViewport();
-        const wordEl = wordDomMapRef.current.get(spokenTokenIndex) ?? null;
-        if (view && wordEl) {
-          const rect = wordEl.getBoundingClientRect();
-          if (shouldAutoReattach(rect, view)) {
-            setFollowState("following");
-            setReturnDir(0);
-          } else {
-            setReturnDir(tokenVisibility(rect, view));
+      // Track manual browsing & Back-to-current direction without flashing Read-Along dimming
+      const tok = spokenTokRef.current;
+      if (playbackStateRef.current === "playing" && tok !== null) {
+        if (!programmatic && Math.abs(delta) > 3 && followStateRef.current !== "browsing") {
+          followStateRef.current = "browsing";
+        }
+        if (followStateRef.current === "browsing") {
+          const view = getUsableViewport();
+          const wordEl = wordDomMapRef.current.get(tok) ?? null;
+          if (view && wordEl) {
+            const rect = wordEl.getBoundingClientRect();
+            if (shouldAutoReattach(rect, view)) {
+              followStateRef.current = "following";
+              updateReturnDir(0);
+            } else {
+              updateReturnDir(tokenVisibility(rect, view));
+            }
           }
         }
       }
 
+      // Direct DOM progress updates (zero React re-renders during 120Hz momentum scroll)
       const maxScroll = Math.max(1, container.scrollHeight - container.clientHeight);
       const pct = Math.min(100, Math.max(0, Math.round((y / maxScroll) * 100)));
       if (hairlineRef.current) {
         hairlineRef.current.style.transform = `scaleX(${pct / 100})`;
       }
-      setScrollPct((prev) => (prev === pct ? prev : pct));
+      if (scrollPctTextRef.current) {
+        scrollPctTextRef.current.textContent = `${pct}%`;
+      }
 
       if (progressTimer.current !== null) window.clearTimeout(progressTimer.current);
       progressTimer.current = window.setTimeout(() => {
         progressTimer.current = null;
+        setScrollPct((prev) => (prev === pct ? prev : pct));
         const anchor = findFirstVisibleToken();
         latestAnchorRef.current = anchor;
         localEditedAtRef.current = Math.floor(Date.now() / 1000);
         commitProgress(anchor, pct >= 99);
       }, 650);
     });
-  }, [
-    isPaged,
-    playbackState,
-    spokenTokenIndex,
-    followState,
-    getUsableViewport,
-    findFirstVisibleToken,
-    commitProgress,
-  ]);
+  }, [isPaged, getUsableViewport, findFirstVisibleToken, commitProgress, updateReturnDir]);
 
   const lookupGlossForToken = useCallback(
     (tokenS: number, normalizedKey: string): { gloss: string; reading?: string; sourceLabel: string } => {
@@ -1376,7 +1401,7 @@ export function MobileReader({
 
   // Horizontal swipe gesture for Paged mode (RTL-aware)
   const handleTouchStart = (e: React.TouchEvent) => {
-    handleUserScrollIntent();
+    handleTouchCancelGlide();
     edgeSwipe.onTouchStart(e);
     if (!isPaged || e.touches.length !== 1) return;
     const touch = e.touches[0];
@@ -1427,8 +1452,6 @@ export function MobileReader({
   const showBackToCurrent =
     !isPaged &&
     playbackState === "playing" &&
-    spokenTokenIndex !== null &&
-    followState === "browsing" &&
     returnDir !== 0;
 
   return (
@@ -1491,7 +1514,7 @@ export function MobileReader({
         ref={scrollRef}
         className="m-reader-scroll"
         onScroll={handleScroll}
-        onWheel={handleUserScrollIntent}
+        onWheel={handleTouchCancelGlide}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={() => {
@@ -1537,7 +1560,6 @@ export function MobileReader({
           data-annotated={hasAnnotationLane}
           data-pinyin={isChinese && prefs.showPinyin ? "true" : undefined}
           data-lantern-style={prefs.lanternStyle}
-          data-read-along={isReadAlongActive ? "1" : "0"}
           data-dimmed-underlines={prefs.dimmedUnderlines ? "1" : "0"}
           data-text-align={rtl ? "left" : prefs.textAlign}
         >
@@ -1666,12 +1688,14 @@ export function MobileReader({
           }
         }}
         onPlay={() => {
+          playbackStateRef.current = "playing";
           setPlaybackState("playing");
           setChromeHidden(false);
         }}
         onPause={(e) => {
           const player = e.currentTarget;
           if (!player.ended) {
+            playbackStateRef.current = "paused";
             setPlaybackState("paused");
             writeSavedAudioPos(lesson.uid, player.currentTime);
             if (spokenTokRef.current !== null) {
@@ -1684,11 +1708,12 @@ export function MobileReader({
         }}
         onEnded={() => {
           writeSavedAudioPos(lesson.uid, 0);
+          playbackStateRef.current = "idle";
           setPlaybackState("idle");
           spokenTokRef.current = null;
-          setSpokenTokenIndex(null);
-          setFollowState("following");
-          setReturnDir(0);
+          followStateRef.current = "following";
+          updateReturnDir(0);
+          applyLanternRef.current(null, false);
           syncAudioFrame(0, audioDuration, true);
           commitProgress(Math.max(0, tokens.length - 1), !isPaged || pageIdx >= pages.length - 1);
         }}
@@ -1728,7 +1753,7 @@ export function MobileReader({
               <div className="m-audio-center" ref={scrubberWrapRef}>
                 {recordingState === "ready" ? (
                   <>
-                    <span className="m-audio-time">{formatAudioTime(audioTime)}</span>
+                    <span className="m-audio-time" ref={audioTimeTextRef}>0:00</span>
                     <div className="m-scrubber-track">
                       <div className="m-scrubber-fill" />
                       <div className="m-scrubber-thumb" aria-hidden="true" />
@@ -1740,7 +1765,7 @@ export function MobileReader({
                         min={0}
                         max={audioDuration > 0 ? audioDuration : 1}
                         step={0.1}
-                        defaultValue={audioTime}
+                        defaultValue={0}
                         onPointerDown={() => {
                           isScrubbingRef.current = true;
                         }}
@@ -1792,7 +1817,7 @@ export function MobileReader({
                     className="m-skip-btn"
                     aria-label="Skip back 15 seconds"
                     disabled={recordingState !== "ready"}
-                    onClick={() => handleSeekAudio((recordingRef.current?.currentTime ?? audioTime) - 15)}
+                    onClick={() => handleSeekAudio((recordingRef.current?.currentTime ?? 0) - 15)}
                   >
                     <RotateCcw size={18} strokeWidth={1.8} />
                     <span className="m-skip-num">15</span>
@@ -1828,7 +1853,7 @@ export function MobileReader({
                     className="m-skip-btn"
                     aria-label="Skip forward 15 seconds"
                     disabled={recordingState !== "ready"}
-                    onClick={() => handleSeekAudio((recordingRef.current?.currentTime ?? audioTime) + 15)}
+                    onClick={() => handleSeekAudio((recordingRef.current?.currentTime ?? 0) + 15)}
                   >
                     <RotateCw size={18} strokeWidth={1.8} />
                     <span className="m-skip-num">15</span>
@@ -1876,7 +1901,7 @@ export function MobileReader({
                   </>
                 ) : (
                   <div className="m-bottom-progress">
-                    <span>{scrollPct}%</span>
+                    <span ref={scrollPctTextRef}>{scrollPct}%</span>
                     <span>·</span>
                     <span>{lesson.word_count.toLocaleString()} words</span>
                   </div>

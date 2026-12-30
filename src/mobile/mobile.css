@@ -608,6 +608,7 @@ input:focus-visible {
   height: calc(env(safe-area-inset-top, 0px) + 22px);
   z-index: 26;
   pointer-events: none;
+  transform: translateZ(0);
   background: linear-gradient(to bottom, var(--m-bg) 56%, transparent 100%);
   transition: background 300ms ease-in-out;
 }
@@ -620,6 +621,7 @@ input:focus-visible {
   height: calc(env(safe-area-inset-bottom, 0px) + 56px);
   z-index: 20;
   pointer-events: none;
+  transform: translateZ(0);
   background: linear-gradient(to top, var(--m-bg) 34%, transparent 100%);
   transition: background 300ms ease-in-out, opacity 200ms var(--m-ease);
 }
@@ -643,22 +645,21 @@ input:focus-visible {
   transition: transform 160ms linear;
 }
 
-/* Floating translucent Reader Top Bar with scroll-edge effect */
+/* Floating Reader Top Bar — single-pass edge fade (no nested backdrop-filter over glass buttons for 120Hz scroll) */
 .m-reader-topbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 30;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 12px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 14px;
   background: linear-gradient(
     to bottom,
-    var(--m-glass-strong) 0%,
-    var(--m-glass) 72%,
+    var(--m-bg) 0%,
+    color-mix(in srgb, var(--m-bg) 84%, transparent) 66%,
     transparent 100%
   );
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  transform: translateZ(0);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -769,8 +770,8 @@ input:focus-visible {
 
 .m-para {
   position: relative;
+  z-index: 1;
   margin: 0 0 1.05em;
-  text-wrap: pretty;
   border-radius: 6px;
   contain: style;
   transition: background-color 180ms ease-out, outline-color 180ms ease-out;
@@ -815,13 +816,11 @@ input:focus-visible {
 }
 
 .m-nw {
-  position: relative;
-  z-index: 2;
+  /* Keep plain inline flow with zero per-token stacking contexts for 120Hz iOS scroll */
 }
 
 .m-word {
   position: relative;
-  z-index: 2;
   display: inline;
   border-radius: 0.22em;
   padding: 0.04em 0.1em;
@@ -1001,12 +1000,12 @@ input:focus-visible {
   color: var(--milah-word-learning);
 }
 
-/* Floating Lantern Lamp Layer (Highlight & Underline modes — sits above para tint, below prose text) */
+/* Floating Lantern Lamp Layer (Highlight & Underline modes — sits below prose paragraphs at z-index 0) */
 .m-lantern-track {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 1;
+  z-index: 0;
 }
 
 .m-lantern {
@@ -1083,6 +1082,7 @@ input:focus-visible {
   z-index: 28;
   max-width: 440px;
   margin: 0 auto;
+  transform: translateZ(0);
   display: flex;
   flex-direction: column;
   align-items: center;
