@@ -74,6 +74,9 @@ struct StoredConfig {
     /// Offline dictionary gloss resolver version last pushed per lesson `uid`.
     #[serde(default)]
     pushed_dict_v: HashMap<String, u32>,
+    /// Last Unix timestamp when Mac reconciled remote D1 lesson UIDs to prune deletions.
+    #[serde(default)]
+    last_prune_at: i64,
     /// Last pushed progress tuple per lesson `uid`: (page, anchor, completed, opened_at).
     #[serde(default)]
     pushed_progress: HashMap<String, (i64, i64, bool, i64)>,
@@ -768,6 +771,8 @@ fn apply_pull_to_db(conn: &mut Connection, pull: &PullResponse) -> Result<(Repor
 
 struct PushSnapshot {
     lessons: Vec<(String, usize, String, PushLessonPayload)>,
+    live_uids: HashSet<String>,
+    deleted_lessons: Vec<String>,
     covers: Vec<PushCoverPayload>,
     progress: Vec<PushProgressPayload>,
     terms: Vec<RemoteTerm>,
@@ -825,6 +830,7 @@ fn collect_push_snapshot(
     };
 
     let mut lessons_out = Vec::new();
+    let mut live_uids: HashSet<String> = HashSet::new();
     let mut covers_out = Vec::new();
     let mut seen_covers: HashSet<String> = cfg.pushed_covers.clone();
     let mut progress_out = Vec::new();
@@ -865,6 +871,7 @@ fn collect_push_snapshot(
 
     for row in rows.flatten() {
         let (id, uid, lang, title, collection, kind, text_body, cover_path, word_count, page, anchor, completed, created_at, opened_at, media_path, timings, duration) = row;
+        live_uids.insert(uid.clone());
         let has_audio = media_path
             .as_deref()
             .is_some_and(|p| recording_type(Path::new(p)).is_some());
@@ -1135,8 +1142,18 @@ fn collect_push_snapshot(
         max_term_ts = db::now();
     }
 
+    let mut deleted_lessons: Vec<String> = cfg
+        .pushed_lessons
+        .keys()
+        .filter(|uid| !live_uids.contains(*uid))
+        .cloned()
+        .collect();
+    deleted_lessons.sort();
+
     Ok(PushSnapshot {
         lessons: lessons_out,
+        live_uids,
+        deleted_lessons,
         covers: covers_out,
         progress: progress_out,
         terms: terms_map.into_values().collect(),
@@ -1349,6 +1366,60 @@ async fn sync_inner(
     };
 
     let push_url = format!("{}/api/sync/push", cfg.url);
+
+    // Periodically reconcile remote D1 UIDs so lessons deleted before this build (or via CLI) are pruned cleanly.
+    let mut deleted_lessons: HashSet<String> = snap.deleted_lessons.into_iter().collect();
+    let now_prune = db::now();
+    if cfg.last_prune_at == 0 || now_prune.saturating_sub(cfg.last_prune_at) >= 300 {
+        if let Ok(resp) = client
+            .get(format!("{}/api/sync/lesson-uids", cfg.url))
+            .bearer_auth(&cfg.token)
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(body) = resp.json::<Value>().await {
+                    if let Some(arr) = body.get("uids").and_then(Value::as_array) {
+                        for u in arr.iter().filter_map(Value::as_str) {
+                            if !snap.live_uids.contains(u) {
+                                deleted_lessons.insert(u.to_string());
+                            }
+                        }
+                        cfg.last_prune_at = now_prune;
+                    }
+                }
+            }
+        }
+    }
+    if !deleted_lessons.is_empty() {
+        let mut del_vec: Vec<String> = deleted_lessons.into_iter().collect();
+        del_vec.sort();
+        for chunk in del_vec.chunks(80) {
+            let resp = client
+                .post(&push_url)
+                .bearer_auth(&cfg.token)
+                .json(&json!({ "deleted_lessons": chunk }))
+                .send()
+                .await
+                .map_err(|e| anyhow!("Delete lessons failed: {e}"))?;
+            if !resp.status().is_success() {
+                return Err(response_error("Delete lessons failed", resp).await);
+            }
+            let body: Value = resp.json().await.unwrap_or_default();
+            if let Some(r) = body.get("rev").and_then(Value::as_i64) {
+                run.rev = run.rev.max(r);
+                cfg.since_rev = cfg.since_rev.max(r);
+            }
+            for uid in chunk {
+                cfg.pushed_lessons.remove(uid);
+                cfg.pushed_progress.remove(uid);
+                cfg.pushed_timings.remove(uid);
+                cfg.pushed_dict_v.remove(uid);
+                cfg.pushed_audio.remove(uid);
+            }
+            let _ = save_config(&state.data_dir, cfg);
+        }
+    }
 
     // Push deduplicated covers once per book before pushing lessons
     for cover in snap.covers {

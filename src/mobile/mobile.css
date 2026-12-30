@@ -2353,6 +2353,27 @@ input:focus-visible {
   background: color-mix(in srgb, var(--m-gloss-color) 13%, transparent);
 }
 
+.m-new-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+  color: var(--milah-word-new);
+}
+
+.m-new-chip.is-done {
+  color: var(--milah-word-known);
+}
+
+.m-new-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
 .m-chapter-right {
   display: flex;
   align-items: center;

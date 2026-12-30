@@ -1,5 +1,6 @@
 import {
   clearFlushedOutbox,
+  deleteLessons,
   getAllInlinePins,
   getAllLessons,
   getAllTerms,
@@ -42,6 +43,7 @@ interface ServerLessonSummary {
   opened_at: number;
   progress_updated_at: number;
   content_updated_at: number;
+  deleted?: number;
   rev: number;
 }
 
@@ -190,12 +192,23 @@ async function mergeServerDelta(
   }
 
   if (lessons.length) {
+    const deletedUids = lessons.filter((srv) => Boolean(srv.deleted)).map((srv) => srv.uid);
+    if (deletedUids.length) {
+      await deleteLessons(deletedUids);
+      void (async () => {
+        const cache = await openAudioCache();
+        if (!cache) return;
+        await Promise.all(deletedUids.map((uid) => cache.delete(audioCacheKey(uid)).catch(() => {})));
+      })();
+    }
+
+    const activeServerLessons = lessons.filter((srv) => !srv.deleted);
     const existingList = await getAllLessons();
     const existingByUid = new Map(existingList.map((l) => [l.uid, l]));
     const toWrite: MobileLessonRecord[] = [];
     const needsRefresh: { uid: string; openedAt: number; wasDownloaded: boolean }[] = [];
 
-    for (const srv of lessons) {
+    for (const srv of activeServerLessons) {
       const local = existingByUid.get(srv.uid);
       const pendingProgress = pendingById.get(`progress:${srv.uid}`);
       const keepLocalProgress =

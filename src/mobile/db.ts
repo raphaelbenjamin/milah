@@ -214,6 +214,15 @@ export async function putLessons(lessons: MobileLessonRecord[]): Promise<void> {
   await txPromise(tx, () => undefined);
 }
 
+export async function deleteLessons(uids: string[]): Promise<void> {
+  if (!uids.length) return;
+  const db = await openDb();
+  const tx = db.transaction("lessons", "readwrite");
+  const store = tx.objectStore("lessons");
+  for (const uid of uids) store.delete(uid);
+  await txPromise(tx, () => undefined);
+}
+
 export async function getAllCovers(): Promise<MobileCoverRecord[]> {
   const db = await openDb();
   const tx = db.transaction("covers", "readonly");

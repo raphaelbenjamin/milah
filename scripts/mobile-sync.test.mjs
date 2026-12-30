@@ -281,6 +281,33 @@ test("mobile sync: auth, Mac preloaded export, Mandarin pinyin, conflict resolut
     } finally {
       verifyDb.close();
     }
+    // 8. Verify lesson deletion propagation (soft-delete in D1 + omitted from bootstrap + flagged in pull)
+    const delRes = await fetch(`${baseUrl}/api/sync/push`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ deleted_lessons: ["uid-es-1"] }),
+    }).then((r) => r.json());
+    assert.equal(delRes.ok, true);
+    assert.equal(delRes.applied.deleted_lessons, 1);
+
+    const uidsRes = await fetch(`${baseUrl}/api/sync/lesson-uids`, {
+      headers: { authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
+    assert.deepEqual(uidsRes.uids, []);
+
+    const bootAfterDel = await fetch(`${baseUrl}/api/sync/bootstrap`, {
+      headers: { authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
+    assert.equal(bootAfterDel.lessons.length, 0);
+
+    const pullAfterDel = await fetch(`${baseUrl}/api/sync/pull?since_rev=${delRes.rev - 1}`, {
+      headers: { authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
+    assert.equal(pullAfterDel.lessons.length, 1);
+    assert.equal(pullAfterDel.lessons[0].deleted, 1);
   } finally {
     globalThis.fetch = originalFetch;
     sqlite.close();

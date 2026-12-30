@@ -29,6 +29,7 @@ async function ensureSchemaV2(db) {
     "ALTER TABLE lessons ADD COLUMN timings TEXT",
     "ALTER TABLE lessons ADD COLUMN duration REAL NOT NULL DEFAULT 0",
     "ALTER TABLE lessons ADD COLUMN has_audio INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE lessons ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0",
   ]) {
     try {
       await db.run(ddl);
@@ -149,6 +150,7 @@ function buildLessonUpsert(lesson, rev) {
             opened_at = MAX(lessons.opened_at, excluded.opened_at),
             progress_updated_at = MAX(lessons.progress_updated_at, excluded.progress_updated_at),
             content_updated_at = MAX(lessons.content_updated_at, excluded.content_updated_at),
+            deleted = 0,
             rev = excluded.rev`,
     params: [
       uid, lang, title, collection, kind, text, tokensJson, glossesJson, timings, duration, hasAudio,
@@ -343,7 +345,7 @@ export async function handleApiRequest(request, db, expectedToken, audio) {
 
     if (request.method === "GET" && path === "/api/health") {
       const rev = await getCurrentRev(db);
-      const lessonCount = await db.first("SELECT count(*) AS n FROM lessons");
+      const lessonCount = await db.first("SELECT count(*) AS n FROM lessons WHERE deleted = 0");
       const termCount = await db.first("SELECT count(*) AS n FROM terms WHERE deleted = 0");
       return jsonResponse({
         ok: true,
@@ -355,6 +357,11 @@ export async function handleApiRequest(request, db, expectedToken, audio) {
       });
     }
 
+    if (request.method === "GET" && path === "/api/sync/lesson-uids") {
+      const rows = await db.all("SELECT uid FROM lessons WHERE deleted = 0");
+      return jsonResponse({ uids: rows.map((r) => r.uid) });
+    }
+
     if (request.method === "GET" && path === "/api/sync/bootstrap") {
       const rev = await getCurrentRev(db);
       // Omit duplicated per-chapter cover_data when cover_key is present to keep bootstrap lean
@@ -362,8 +369,9 @@ export async function handleApiRequest(request, db, expectedToken, audio) {
         `SELECT uid, lang, title, collection, kind,
                 CASE WHEN cover_key IS NOT NULL AND cover_key <> '' THEN NULL ELSE cover_data END AS cover_data,
                 cover_key, preloaded_count, word_count, duration, has_audio,
-                page, anchor, completed, opened_at, progress_updated_at, content_updated_at, rev
+                page, anchor, completed, opened_at, progress_updated_at, content_updated_at, deleted, rev
          FROM lessons
+         WHERE deleted = 0
          ORDER BY opened_at DESC, title ASC`,
       );
       const covers = await db.all("SELECT key, data, rev FROM covers");
@@ -395,7 +403,7 @@ export async function handleApiRequest(request, db, expectedToken, audio) {
         `SELECT uid, lang, title, collection, kind,
                 CASE WHEN cover_key IS NOT NULL AND cover_key <> '' THEN NULL ELSE cover_data END AS cover_data,
                 cover_key, preloaded_count, word_count, duration, has_audio,
-                page, anchor, completed, opened_at, progress_updated_at, content_updated_at, rev
+                page, anchor, completed, opened_at, progress_updated_at, content_updated_at, deleted, rev
          FROM lessons
          WHERE rev > ?
          ORDER BY rev ASC`,
@@ -422,31 +430,62 @@ export async function handleApiRequest(request, db, expectedToken, audio) {
     if (request.method === "POST" && path === "/api/sync/push") {
       const payload = await request.json();
       const lessons = Array.isArray(payload?.lessons) ? payload.lessons : [];
+      const deletedLessons = Array.isArray(payload?.deleted_lessons)
+        ? payload.deleted_lessons.map((u) => sanitizeString(u, 128).trim()).filter(Boolean)
+        : [];
       const covers = Array.isArray(payload?.covers) ? payload.covers : [];
       const progress = Array.isArray(payload?.progress) ? payload.progress : [];
       const terms = Array.isArray(payload?.terms) ? payload.terms : [];
       const inlinePins = Array.isArray(payload?.inline_pins) ? payload.inline_pins : [];
 
-      const hasWork = lessons.length || covers.length || progress.length || terms.length || inlinePins.length;
+      const hasWork =
+        lessons.length ||
+        deletedLessons.length ||
+        covers.length ||
+        progress.length ||
+        terms.length ||
+        inlinePins.length;
       const rev = hasWork ? await bumpRev(db) : await getCurrentRev(db);
 
       const lessonStmts = lessons.map((l) => buildLessonUpsert(l, rev)).filter(Boolean);
+      const deleteLessonStmts = deletedLessons.map((uid) => ({
+        sql: `UPDATE lessons
+                 SET deleted = 1,
+                     text = '',
+                     tokens_json = '[]',
+                     glosses_json = '{}',
+                     timings = NULL,
+                     has_audio = 0,
+                     rev = ?
+               WHERE uid = ? AND deleted = 0`,
+        params: [rev, uid],
+      }));
       const coverStmts = covers.map((c) => buildCoverUpsert(c, rev)).filter(Boolean);
       const progressStmts = progress.map((p) => buildProgressUpdate(p, rev)).filter(Boolean);
       const termStmts = terms.map((t) => buildTermUpsert(t, rev)).filter(Boolean);
       const pinStmts = inlinePins.map((p) => buildInlinePinUpsert(p, rev)).filter(Boolean);
 
       const appliedLessons = await execBatched(db, lessonStmts);
+      const appliedDeletedLessons = await execBatched(db, deleteLessonStmts);
       const appliedCovers = await execBatched(db, coverStmts);
       const appliedProgress = await execBatched(db, progressStmts);
       const appliedTerms = await execBatched(db, termStmts);
       const appliedPins = await execBatched(db, pinStmts);
+
+      if (audio && deletedLessons.length && typeof audio.delete === "function") {
+        await Promise.all(
+          deletedLessons.map((uid) =>
+            Promise.resolve(audio.delete("lessons/" + encodeURIComponent(uid))).catch(() => {}),
+          ),
+        );
+      }
 
       return jsonResponse({
         ok: true,
         rev,
         applied: {
           lessons: appliedLessons,
+          deleted_lessons: appliedDeletedLessons,
           covers: appliedCovers,
           progress: appliedProgress,
           terms: appliedTerms,

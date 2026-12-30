@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS lessons (
   opened_at INTEGER NOT NULL DEFAULT 0,
   progress_updated_at INTEGER NOT NULL DEFAULT 0,
   content_updated_at INTEGER NOT NULL DEFAULT 0,
+  deleted INTEGER NOT NULL DEFAULT 0,
   rev INTEGER NOT NULL DEFAULT 0
 );
 

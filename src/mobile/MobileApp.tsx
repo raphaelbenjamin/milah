@@ -568,6 +568,7 @@ export function MobileApp() {
     <MobileLibrary
       lessons={lessons}
       coversByKey={coversByKey}
+      termsByKey={termsByKey}
       prefs={prefs}
       syncConfig={syncConfig}
       syncStatus={syncStatus}

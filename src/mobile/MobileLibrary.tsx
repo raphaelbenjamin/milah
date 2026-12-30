@@ -17,8 +17,10 @@ import {
 } from "lucide-react";
 import { MobileAppearanceControls } from "./MobileAppearanceControls";
 import { MobileSheet, useEdgeSwipeBack } from "./components/MobileGlass";
+import { termKey } from "./db";
 import { downloadLessonsOffline, testSyncConnection } from "./syncClient";
-import type { MobileLessonRecord, ReaderPrefs, SyncConfig, SyncStatusState } from "./types";
+import { decodeLessonTokens } from "./tokens";
+import type { MobileLessonRecord, MobileTermRecord, ReaderPrefs, SyncConfig, SyncStatusState } from "./types";
 
 const LANG_NAMES: Record<string, string> = {
   es: "Spanish",
@@ -132,9 +134,38 @@ export function resolveLessonCover(
   return lesson.cover_data || null;
 }
 
+export interface LessonWordStats {
+  newWords: number;
+  distinctWords: number;
+  newPct: number;
+}
+
+function computeLessonWordStats(
+  lesson: MobileLessonRecord,
+  termsByKey: Map<string, MobileTermRecord>,
+): LessonWordStats | null {
+  if (!lesson.downloaded || !lesson.text) return null;
+  const tokens = decodeLessonTokens(lesson.text, lesson.lang, lesson.tokens_json);
+  const distinct = new Set<string>();
+  const unseen = new Set<string>();
+  for (const tk of tokens) {
+    if (!tk.w || !tk.k) continue;
+    distinct.add(tk.k);
+    const saved = termsByKey.get(termKey(lesson.lang, tk.k));
+    if (!saved || saved.deleted || saved.status === 0) {
+      unseen.add(tk.k);
+    }
+  }
+  const distinctWords = distinct.size;
+  const newWords = unseen.size;
+  const newPct = distinctWords > 0 ? Math.round((newWords / distinctWords) * 100) : 0;
+  return { newWords, distinctWords, newPct };
+}
+
 interface Props {
   lessons: MobileLessonRecord[];
   coversByKey: Map<string, string>;
+  termsByKey: Map<string, MobileTermRecord>;
   prefs: ReaderPrefs;
   syncConfig: SyncConfig | null;
   syncStatus: SyncStatusState;
@@ -149,6 +180,7 @@ interface Props {
 export function MobileLibrary({
   lessons,
   coversByKey,
+  termsByKey,
   prefs,
   syncConfig,
   syncStatus,
@@ -267,6 +299,15 @@ export function MobileLibrary({
   }, [lessons, selectedLang, query]);
 
   const openBook = openBookKey ? booksByKey.get(openBookKey) ?? null : null;
+  const openBookWordStats = useMemo(() => {
+    const map = new Map<string, LessonWordStats>();
+    if (!openBook) return map;
+    for (const ch of openBook.chapters) {
+      const stats = computeLessonWordStats(ch, termsByKey);
+      if (stats) map.set(ch.uid, stats);
+    }
+    return map;
+  }, [openBook, termsByKey]);
   const bookEdgeSwipe = useEdgeSwipeBack(Boolean(openBook), () => setOpenBookKey(null));
 
   const syncLabel = (() => {
@@ -345,9 +386,13 @@ export function MobileLibrary({
     }
   }
 
-  // Book Chapters Drill-Down View
+  // Book / Podcast Episodes Drill-Down View
   if (openBook) {
     const remainingToDownload = openBook.chapters.length - openBook.downloadedCount;
+    const isAudioSeries = openBook.chapters.some((c) =>
+      ["audio", "podcast", "song", "video"].includes((c.kind || "").toLowerCase()) || c.has_audio,
+    );
+    const unitLabel = isAudioSeries ? "episodes" : "chapters";
     return (
       <div className="m-shell" {...bookEdgeSwipe}>
         <header className="m-lib-header">
@@ -372,14 +417,14 @@ export function MobileLibrary({
               {openBook.cover ? (
                 <img className="m-cover-img" src={openBook.cover} alt="" />
               ) : (
-                <MobileCoverPlaceholder kind="book" />
+                <MobileCoverPlaceholder kind={isAudioSeries ? "podcast" : "book"} />
               )}
             </div>
             <div className="m-book-hero-meta">
               <div className="m-book-hero-lang">{LANG_NAMES[openBook.lang] || openBook.lang}</div>
               <h1 className="m-book-hero-title" dir="auto">{openBook.title}</h1>
               <div className="m-book-hero-stats">
-                <span>{openBook.chapters.length} chapters</span>
+                <span>{openBook.chapters.length} {unitLabel}</span>
                 <span>·</span>
                 <span>{openBook.progressPct}% read</span>
                 {openBook.preloadedCount > 0 && (
@@ -423,6 +468,8 @@ export function MobileLibrary({
               const pct = lessonProgressPct(ch);
               const isResume = ch.uid === openBook.activeChapter.uid;
               const isPreloaded = (ch.preloaded_count || 0) >= 5;
+              const stats = openBookWordStats.get(ch.uid) ?? null;
+              const isDone = ch.completed || (stats !== null && stats.newWords === 0);
               return (
                 <button
                   key={ch.uid}
@@ -435,7 +482,18 @@ export function MobileLibrary({
                   <div className="m-chapter-info">
                     <div className="m-chapter-title" dir="auto">{ch.title}</div>
                     <div className="m-chapter-sub">
-                      <span>{ch.word_count.toLocaleString()} words</span>
+                      {stats !== null ? (
+                        <span className={stats.newWords === 0 ? "m-new-chip is-done" : "m-new-chip"}>
+                          <span className="m-new-dot" aria-hidden="true" />
+                          <span>
+                            {stats.newWords === 0
+                              ? "0 new"
+                              : `${stats.newWords} new (${stats.newPct}%)`}
+                          </span>
+                        </span>
+                      ) : (
+                        <span>{ch.word_count.toLocaleString()} words</span>
+                      )}
                       {isResume && (
                         <>
                           <span>·</span>
@@ -451,8 +509,8 @@ export function MobileLibrary({
                     </div>
                   </div>
                   <div className="m-chapter-right">
-                    {ch.completed ? (
-                      <span className="m-done-badge">
+                    {isDone ? (
+                      <span className="m-done-badge" title="Finished">
                         <Check size={13} strokeWidth={2.4} />
                       </span>
                     ) : pct > 0 ? (
@@ -612,6 +670,9 @@ export function MobileLibrary({
             {entries.map((entry) => {
               if (entry.kind === "book") {
                 const { book } = entry;
+                const isAudioBook = book.chapters.some((c) =>
+                  ["audio", "podcast", "song", "video"].includes((c.kind || "").toLowerCase()) || c.has_audio,
+                );
                 return (
                   <button
                     key={book.key}
@@ -623,13 +684,13 @@ export function MobileLibrary({
                       {book.cover ? (
                         <img className="m-cover-img" src={book.cover} alt="" loading="lazy" decoding="async" />
                       ) : (
-                        <MobileCoverPlaceholder kind="book" />
+                        <MobileCoverPlaceholder kind={isAudioBook ? "podcast" : "book"} />
                       )}
                     </div>
                     <div className="m-book-meta">
                       <div className="m-book-title" dir="auto">{book.title}</div>
                       <div className="m-book-sub">
-                        {book.chapters.length} chapters
+                        {book.chapters.length} {isAudioBook ? "episodes" : "chapters"}
                         {book.preloadedCount > 0 ? (
                           <>
                             {" · "}
