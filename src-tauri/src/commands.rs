@@ -1173,6 +1173,216 @@ pub async fn preload_word_batch(state: State<'_, AppState>, lang: String, target
     Ok(answers)
 }
 
+/// Headless lesson word-translation preloader reusing Milah's exact tokenization,
+/// sentence offsets, ChatGPT/online WordPreload pipeline, and SQLite `tcache`.
+pub async fn preload_lessons_headless(
+    data_dir: &std::path::Path,
+    lesson_ids: &[i64],
+) -> anyhow::Result<Vec<(i64, String, usize, usize)>> {
+    use rusqlite::OptionalExtension;
+    use serde_json::{json, Value};
+
+    crate::chatgpt::init(data_dir);
+    let conn = db::open(&db::path(data_dir))?;
+    let _ = conn.busy_timeout(std::time::Duration::from_secs(15));
+    let ui_lang = db::setting(&conn, "ui_lang").unwrap_or_else(|| "en".into());
+    i18n::set(&ui_lang);
+    let native = i18n::native();
+    let model = online::word_preload_model(&conn);
+    let cfg = online::config(&conn, online::Role::WordPreload)
+        .ok_or_else(|| anyhow::anyhow!("Word preload provider is not configured."))?
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let ai = crate::ai::Engine::new();
+    let mut results = Vec::new();
+
+    for &lesson_id in lesson_ids {
+        let row: Option<(String, String, String)> = conn
+            .query_row(
+                "SELECT lang, title, text FROM lessons WHERE id = ?1",
+                [lesson_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let Some((lang, title, lesson_text)) = row else {
+            eprintln!("[preload] lesson {lesson_id} not found");
+            continue;
+        };
+
+        let mut known = std::collections::HashSet::new();
+        {
+            let mut st = conn.prepare("SELECT term FROM terms WHERE lang = ?1 AND status >= 4")?;
+            let rows = st.query_map([&lang], |r| r.get::<_, String>(0))?;
+            for term in rows.flatten() {
+                known.insert(term);
+            }
+        }
+
+        let tokens = text::tokenize(&lesson_text, &lang);
+        let sentences = text::sentences(&tokens);
+        let mut seen = std::collections::HashSet::new();
+        let mut targets: Vec<WordPreloadTarget> = Vec::new();
+
+        for (sent_start_idx, sent_end_idx) in sentences {
+            let Some(first_tk) = tokens.get(sent_start_idx) else { continue };
+            let Some(last_tk) = tokens.get(sent_end_idx.saturating_sub(1)) else { continue };
+            let sent_start_16 = first_tk.s;
+            let sent_end_16 = last_tk.e;
+            let sentence = utf16_slice_norm(&lesson_text, sent_start_16, sent_end_16);
+            if sentence.is_empty() || sentence.len() > 16_000 {
+                continue;
+            }
+            for tk in &tokens[sent_start_idx..sent_end_idx] {
+                if !tk.w || known.contains(&tk.k) {
+                    continue;
+                }
+                let selection = tk.t.split_whitespace().collect::<Vec<_>>().join(" ");
+                if selection.is_empty() || selection.chars().count() > 160 {
+                    continue;
+                }
+                let offset = utf16_prefix_offset(&lesson_text, sent_start_16, tk.s);
+                let dedup_key = (selection.clone(), sentence.clone(), offset);
+                if seen.insert(dedup_key) {
+                    targets.push(WordPreloadTarget {
+                        selection,
+                        sentence: sentence.clone(),
+                        offset,
+                    });
+                }
+            }
+        }
+
+        let total = targets.len();
+        let mut done = 0usize;
+        eprintln!("[preload] id={lesson_id} lang={lang} targets={total} title={title}");
+
+        for (batch_idx, chunk) in targets.chunks(300).enumerate() {
+            let keys: Vec<String> = chunk
+                .iter()
+                .map(|target| {
+                    word_preload_key(&model, &lang, native, &target.selection, &target.sentence, target.offset)
+                })
+                .collect();
+            let mut answers: Vec<Option<WordAnswer>> = keys
+                .iter()
+                .map(|k| {
+                    db::cache_get(&conn, k).map(|translation| WordAnswer {
+                        translation,
+                        note: String::new(),
+                        cached: true,
+                        preloaded: true,
+                    })
+                })
+                .collect();
+            let missing_before = answers.iter().filter(|a| a.is_none()).count();
+            if missing_before > 0 {
+                run_word_preload_passes(
+                    &lang,
+                    native,
+                    chunk,
+                    &mut answers,
+                    |prompt, payload, count| {
+                        let cfg = cfg.clone();
+                        let ai = &ai;
+                        async move {
+                            let messages = [("system", prompt.into()), ("user", payload)];
+                            let ask = online::Ask {
+                                messages: &messages,
+                                max_tokens: count * 24 + 80,
+                                think: None,
+                                exact: false,
+                            };
+                            Ok(online::run(&cfg, ask, online::halter(ai, &Priority::Background), |_| true)
+                                .await
+                                .map_err(err)?
+                                .answer)
+                        }
+                    },
+                    |batch| {
+                        for (index, translation) in batch {
+                            db::cache_put(&conn, &keys[*index], translation);
+                        }
+                    },
+                )
+                .await
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            }
+            let filled = answers.iter().filter(|a| a.is_some()).count();
+            done += filled;
+            eprintln!(
+                "[preload]   batch {}: {filled}/{} (fetched {missing_before})",
+                batch_idx + 1,
+                chunk.len()
+            );
+        }
+
+        // Record preloaded count in settings so Desktop Library and Mobile Sync pick it up immediately.
+        if done >= 5 {
+            let raw: Option<String> = conn
+                .query_row(
+                    "SELECT value FROM settings WHERE key = 'preloaded_translation_lessons'",
+                    [],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            let mut map: serde_json::Map<String, Value> = raw
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or_default();
+            map.insert(lesson_id.to_string(), json!(done));
+            conn.execute(
+                "INSERT INTO settings(key, value) VALUES ('preloaded_translation_lessons', ?1)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [Value::Object(map).to_string()],
+            )?;
+        }
+
+        results.push((lesson_id, title, done, total));
+    }
+
+    Ok(results)
+}
+
+fn utf16_slice_raw(text: &str, start16: usize, end16: usize) -> &str {
+    let mut byte_start = text.len();
+    let mut byte_end = text.len();
+    let mut pos16 = 0usize;
+    for (byte_idx, ch) in text.char_indices() {
+        if pos16 == start16 {
+            byte_start = byte_idx;
+        }
+        if pos16 == end16 {
+            byte_end = byte_idx;
+            break;
+        }
+        pos16 += ch.len_utf16();
+    }
+    if byte_start > byte_end { "" } else { &text[byte_start..byte_end] }
+}
+
+fn utf16_slice_norm(text: &str, start16: usize, end16: usize) -> String {
+    utf16_slice_raw(text, start16, end16)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn utf16_prefix_offset(text: &str, sent_start_16: usize, tok_start_16: usize) -> usize {
+    let raw_prefix = utf16_slice_raw(text, sent_start_16, tok_start_16);
+    let mut out = String::new();
+    let mut in_ws = false;
+    for ch in raw_prefix.chars() {
+        if ch.is_whitespace() {
+            if !out.is_empty() && !in_ws {
+                out.push(' ');
+            }
+            in_ws = true;
+        } else {
+            out.push(ch);
+            in_ws = false;
+        }
+    }
+    out.encode_utf16().count()
+}
+
 #[test]
 fn word_preload_mandarin_uses_grammar_on_retry_and_lookup() {
     let targets = [WordPreloadTarget { selection: "把".into(), sentence: "把头发剪短".into(), offset: 0 }];

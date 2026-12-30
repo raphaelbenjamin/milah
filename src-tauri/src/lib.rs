@@ -271,6 +271,13 @@ fn apply_macos_glass(window: &tauri::WebviewWindow) -> String {
     "none".into()
 }
 
+pub async fn preload_lessons_headless(
+    data_dir: &std::path::Path,
+    lesson_ids: &[i64],
+) -> anyhow::Result<Vec<(i64, String, usize, usize)>> {
+    commands::preload_lessons_headless(data_dir, lesson_ids).await
+}
+
 // iPhone et iPad : point d'entrée appelé par le projet Xcode (gen/apple)
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

@@ -390,6 +390,7 @@ fn strip_bracketed(s: &str) -> String {
     out
 }
 
+#[cfg(test)]
 fn short_dict_gloss(raw: &str) -> Option<String> {
     short_dict_gloss_with_pos(raw, "")
 }
@@ -902,6 +903,15 @@ fn collect_push_snapshot(
             settings.insert(row.0, row.1);
         }
     }
+    let preloaded_setting_map: HashMap<i64, usize> = settings
+        .get("preloaded_translation_lessons")
+        .and_then(|raw| serde_json::from_str::<serde_json::Map<String, Value>>(raw).ok())
+        .map(|map| {
+            map.into_iter()
+                .filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_u64()? as usize)))
+                .collect()
+        })
+        .unwrap_or_default();
 
     // Load tcache lazily only if a lesson actually needs gloss resolution (~0ms on steady-state polls)
     let mut tcache_loaded: Option<HashMap<String, String>> = None;
@@ -1020,7 +1030,9 @@ fn collect_push_snapshot(
             let needs_audio_meta = !audio_sig.is_empty() && cfg.pushed_timings.get(&uid) != Some(&audio_sig);
             let needs_dict_upgrade =
                 prev_glosses < 5 && cfg.pushed_dict_v.get(&uid).copied().unwrap_or(0) < DICT_GLOSS_VERSION;
-            let needs_gloss_check = opened_at > cfg.last_sync_at.saturating_sub(7200);
+            let marked_preloaded = preloaded_setting_map.get(&id).copied().unwrap_or(0);
+            let needs_gloss_check =
+                opened_at > cfg.last_sync_at.saturating_sub(7200) || marked_preloaded > prev_glosses;
             if lessons_out.len() < max_new_lessons && (needs_audio_meta || needs_dict_upgrade || needs_gloss_check) {
                 load_tcache(&mut tcache_loaded)?;
                 let tokens = text::tokenize(&text_body, &lang);
@@ -1979,6 +1991,18 @@ mod tests {
         cfg.pushed_dict_v.insert(uid.clone(), DICT_GLOSS_VERSION);
         let snap2 = collect_push_snapshot(&c, None, &cfg, &HashSet::new(), 5).unwrap();
         assert_eq!(snap2.lessons.len(), 0);
+
+        // Preloading an unopened lesson updates `preloaded_translation_lessons` and triggers re-push.
+        c.execute(
+            "INSERT INTO settings(key, value) VALUES ('preloaded_translation_lessons', '{\"1\":10}')",
+            [],
+        )
+        .unwrap();
+        let pk = cache_hash(&["word-preload-1", "gpt-6.2-sol", "es", "en", "Hola", "Hola mundo.", "0"]);
+        c.execute("INSERT INTO tcache(k, v, created_at) VALUES (?1, 'hello', 160)", [&pk]).unwrap();
+        let snap3 = collect_push_snapshot(&c, None, &cfg, &HashSet::new(), 5).unwrap();
+        assert_eq!(snap3.lessons.len(), 1);
+        assert_eq!(snap3.lessons[0].1, 1);
     }
 
     #[test]
