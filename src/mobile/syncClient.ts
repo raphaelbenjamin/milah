@@ -250,17 +250,17 @@ async function mergeServerDelta(
     }
     await putLessons(toWrite);
 
-    // Refresh already-downloaded lessons whose Mac glosses updated (e.g. newly GPT-6.2 Sol preloaded),
+    // Refresh already-downloaded lessons whose Mac glosses or audio timings updated,
     // plus proactively cache the 5 most recently opened chapters for instant offline resume.
     const toFetch = needsRefresh
       .filter((item) => item.wasDownloaded)
+      .slice(0, 24)
       .concat(
         needsRefresh
           .filter((item) => !item.wasDownloaded)
           .sort((a, b) => b.openedAt - a.openedAt)
           .slice(0, 5),
-      )
-      .slice(0, 8);
+      );
 
     for (const item of toFetch) {
       await downloadLessonContent(config, item.uid);

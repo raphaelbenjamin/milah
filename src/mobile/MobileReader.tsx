@@ -11,6 +11,7 @@ import {
   Pin,
   PinOff,
   Play,
+  RotateCcw,
   RotateCw,
   Sparkles,
   Type,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { annotatedLineHeightPx, readerGlossSize } from "../lib/reading";
 import { resolveClickKnownCycle } from "../views/reader/clickKnownCycle";
+import { LanternSpring } from "../views/reader/lanternSpring";
 import { playbackTiming } from "../views/reader/playbackTiming";
 import {
   continuousTarget,
@@ -181,6 +183,7 @@ interface Props {
   isOnline: boolean;
   onBack: () => void;
   onOpenLesson: (uid: string) => void;
+  onRefreshLesson: (uid: string) => Promise<void>;
   onUpdatePrefs: (patch: Partial<ReaderPrefs>) => void;
   onSetWordStatus: (
     lang: string,
@@ -209,6 +212,7 @@ export function MobileReader({
   isOnline,
   onBack,
   onOpenLesson,
+  onRefreshLesson,
   onUpdatePrefs,
   onSetWordStatus,
   onFinishChapter,
@@ -240,8 +244,10 @@ export function MobileReader({
   const scrubberWrapRef = useRef<HTMLDivElement | null>(null);
   const scrubberInputRef = useRef<HTMLInputElement | null>(null);
   const lampFadesRef = useRef<Animation[]>([]);
+  const lanternSpringRef = useRef<LanternSpring>(new LanternSpring());
+  const lanternRafRef = useRef<number>(0);
   const lastLampPosRef = useRef<{ x: number; y: number; width: number; height: number; tok: number } | null>(null);
-  const lampBaseRef = useRef<{ width: number; height: number } | null>(null);
+  const timingsRefreshKeyRef = useRef<string>("");
 
   const scrollDriverRef = useRef<ReaderScrollDriver>(new ReaderScrollDriver());
   const scrollRafRef = useRef<number | null>(null);
@@ -484,10 +490,24 @@ export function MobileReader({
     setPageIdx(pageOfToken(pages, lesson.anchor || 0));
   }, [lesson.uid, pages, stopPlayback]);
 
-  // Clean up scroll driver on unmount
+  // If this audio lesson is missing synced word timings (e.g. cached before Mac pushed timings),
+  // automatically refresh the full lesson payload in the background.
+  useEffect(() => {
+    if (recordingState !== "ready" || lesson.timings || !isOnline || !syncConfig) return;
+    const key = `${lesson.uid}:${syncStatus.lastSyncedAt ?? 0}`;
+    if (timingsRefreshKeyRef.current === key) return;
+    timingsRefreshKeyRef.current = key;
+    void onRefreshLesson(lesson.uid);
+  }, [recordingState, lesson.timings, lesson.uid, isOnline, syncConfig, syncStatus.lastSyncedAt, onRefreshLesson]);
+
+  // Clean up scroll driver and Lantern spring animation frame on unmount
   useEffect(() => {
     return () => {
       scrollDriverRef.current.cancel();
+      if (lanternRafRef.current) {
+        window.cancelAnimationFrame(lanternRafRef.current);
+        lanternRafRef.current = 0;
+      }
     };
   }, []);
 
@@ -630,11 +650,11 @@ export function MobileReader({
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     const topInset = 68;
-    const bottomInset = 92;
+    const bottomInset = recordingState !== "hidden" ? 148 : 92;
     const top = rect.top + topInset;
     const bottom = Math.max(top + 120, rect.bottom - bottomInset);
     return { top, bottom, height: bottom - top };
-  }, []);
+  }, [recordingState]);
 
   const findFirstVisibleToken = useCallback((): number => {
     const el = scrollRef.current;
@@ -881,17 +901,29 @@ export function MobileReader({
     activeParaDomRef.current = null;
     activeSpokenDomRef.current = null;
     lastLampPosRef.current = null;
-    lampBaseRef.current = null;
+    lanternSpringRef.current.active = false;
+    if (lanternRafRef.current) {
+      window.cancelAnimationFrame(lanternRafRef.current);
+      lanternRafRef.current = 0;
+    }
   }, [paragraphs, lesson.uid]);
 
-  // O(1) Incremental DOM updates for Read-Along dimming, spoken word, active paragraph, and Lantern lamp
-  const isReadAlongActive = spokenTokenIndex !== null && prefs.lanternStyle === "read-along";
+  // O(1) Incremental DOM updates for Read-Along dimming, spoken word, active paragraph, and Mac LanternSpring physics
+  const isReadAlongActive =
+    spokenTokenIndex !== null && prefs.lanternStyle === "read-along" && followState !== "browsing";
 
   useLayoutEffect(() => {
     const article = articleRef.current;
     const lantern = lanternRef.current;
     const outgoing = outgoingLampRef.current;
+    const spring = lanternSpringRef.current;
     if (!article) return;
+
+    const applyBox = (el: HTMLElement, b: { x: number; y: number; width: number; height: number }) => {
+      const sx = spring.target.width > 0 ? b.width / spring.target.width : 1;
+      const sy = spring.target.height > 0 ? b.height / spring.target.height : 1;
+      el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) scale(${sx}, ${sy})`;
+    };
 
     // Clear previous spoken word attribute
     if (activeSpokenDomRef.current) {
@@ -902,12 +934,16 @@ export function MobileReader({
     const paraEls = paraDomListRef.current;
 
     if (spokenTokenIndex === null) {
-      // Clean up read-along & active paragraph attributes
       for (let i = 0; i < paraEls.length; i++) {
         delete paraEls[i].dataset.read;
         paraEls[i].classList.remove("is-spoken-para");
       }
       activeParaDomRef.current = null;
+      if (lanternRafRef.current) {
+        window.cancelAnimationFrame(lanternRafRef.current);
+        lanternRafRef.current = 0;
+      }
+      spring.active = false;
       if (lantern) lantern.style.opacity = "0";
       if (outgoing) outgoing.style.opacity = "0";
       lastLampPosRef.current = null;
@@ -952,9 +988,14 @@ export function MobileReader({
       activeParaDomRef.current = nextParaIdx;
     }
 
-    // Position GPU-composited Lantern lamp for Highlight & Underline modes (zero text reflow)
+    // Position GPU-composited Lantern lamp for Highlight & Underline modes using Mac LanternSpring physics
     if (!lantern) return;
     if (prefs.lanternStyle === "read-along" || !wordEl) {
+      if (lanternRafRef.current) {
+        window.cancelAnimationFrame(lanternRafRef.current);
+        lanternRafRef.current = 0;
+      }
+      spring.active = false;
       lantern.style.opacity = "0";
       lastLampPosRef.current = null;
       return;
@@ -962,6 +1003,11 @@ export function MobileReader({
 
     const articleRect = article.getBoundingClientRect();
     const wordRect = wordEl.getBoundingClientRect();
+    if (!wordRect.width || !wordRect.height) {
+      lantern.style.opacity = "0";
+      lastLampPosRef.current = null;
+      return;
+    }
     const isUnderline = prefs.lanternStyle === "underline";
     const target = {
       x: wordRect.left - articleRect.left - (isUnderline ? 0 : 3),
@@ -976,42 +1022,68 @@ export function MobileReader({
     const prev = lastLampPosRef.current;
     const sameLine =
       !reducedMotion &&
+      !document.hidden &&
+      lesson.lang !== "zh" &&
       Boolean(prev) &&
       Math.abs(target.y - prev!.y) <= Math.max(12, target.height * 0.55) &&
-      Math.abs(target.x - prev!.x) <= Math.max(target.width, prev!.width) + 120;
+      Math.abs(target.x - prev!.x) <= Math.max(target.width, prev!.width) + target.height * 2.5;
 
-    // Crossfade on line wraps & jumps (matches macOS c311c19)
+    // Mac 100ms crossfade on line wraps & jumps
     if (!sameLine && prev && prev.tok !== spokenTokenIndex && outgoing && !document.hidden) {
       lampFadesRef.current.forEach((a) => a.cancel());
       outgoing.style.width = `${prev.width}px`;
       outgoing.style.height = `${prev.height}px`;
       outgoing.style.transformOrigin = "0 0";
       outgoing.style.transform = `translate3d(${prev.x}px, ${prev.y}px, 0)`;
-      const timing = { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+      const fadeTiming = { duration: 100, easing: "ease-out" };
       lampFadesRef.current = [
-        outgoing.animate({ opacity: [1, 0] }, timing),
-        lantern.animate({ opacity: [0, 1] }, timing),
+        outgoing.animate({ opacity: [1, 0] }, fadeTiming),
+        lantern.animate({ opacity: [0, 1] }, fadeTiming),
       ];
     }
 
-    // Compositor-only transform scaling on same-line glides (matches desktop Reader.tsx)
     lantern.style.transformOrigin = "0 0";
-    if (!sameLine || !lampBaseRef.current || lampBaseRef.current.width <= 0 || lampBaseRef.current.height <= 0) {
-      lampBaseRef.current = { width: Math.max(1, target.width), height: Math.max(1, target.height) };
-      lantern.style.width = `${target.width}px`;
-      lantern.style.height = `${target.height}px`;
-      lantern.style.transition = "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)";
-      lantern.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) scale(1, 1)`;
-    } else {
-      const base = lampBaseRef.current;
-      const sx = target.width / base.width;
-      const sy = target.height / base.height;
-      lantern.style.transition =
-        "transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)";
-      lantern.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) scale(${sx}, ${sy})`;
-    }
+    lantern.style.width = `${target.width}px`;
+    lantern.style.height = `${target.height}px`;
     lantern.style.opacity = "1";
     lastLampPosRef.current = target;
+
+    if (!sameLine) {
+      if (lanternRafRef.current) {
+        window.cancelAnimationFrame(lanternRafRef.current);
+        lanternRafRef.current = 0;
+      }
+      spring.snap(target);
+      applyBox(lantern, spring.current);
+      return;
+    }
+
+    if (!spring.moveTo(target)) {
+      if (lanternRafRef.current) {
+        window.cancelAnimationFrame(lanternRafRef.current);
+        lanternRafRef.current = 0;
+      }
+      applyBox(lantern, spring.current);
+      return;
+    }
+
+    if (!lanternRafRef.current) {
+      let last = performance.now();
+      const stepFrame = (now: number) => {
+        const dt = (now - last) / 1000;
+        last = now;
+        const more = spring.step(dt);
+        if (lanternRef.current === lantern) {
+          applyBox(lantern, spring.current);
+        }
+        if (more && lanternRef.current === lantern) {
+          lanternRafRef.current = window.requestAnimationFrame(stepFrame);
+        } else {
+          lanternRafRef.current = 0;
+        }
+      };
+      lanternRafRef.current = window.requestAnimationFrame(stepFrame);
+    }
   }, [
     spokenTokenIndex,
     prefs.lanternStyle,
@@ -1021,6 +1093,7 @@ export function MobileReader({
     prefs.font,
     prefs.showInlineTranslations,
     reducedMotion,
+    lesson.lang,
     paragraphs,
   ]);
 
@@ -1651,32 +1724,7 @@ export function MobileReader({
           onClick={(e) => e.stopPropagation()}
         >
           {recordingState !== "hidden" ? (
-            <>
-              <button
-                type="button"
-                className="m-play-btn"
-                aria-label={
-                  recordingState === "loading"
-                    ? "Loading audio"
-                    : recordingState === "retry"
-                      ? "Retry loading audio"
-                      : playbackState === "playing"
-                        ? "Pause audio"
-                        : "Play audio"
-                }
-                onClick={handleTogglePlayback}
-              >
-                {recordingState === "loading" ? (
-                  <Loader2 size={16} strokeWidth={2.2} className="m-spin" />
-                ) : recordingState === "retry" ? (
-                  <RotateCw size={15} strokeWidth={2.2} />
-                ) : playbackState === "playing" ? (
-                  <Pause size={16} strokeWidth={2.2} fill="currentColor" />
-                ) : (
-                  <Play size={16} strokeWidth={2.2} fill="currentColor" style={{ marginInlineStart: 2 }} />
-                )}
-              </button>
-
+            <div className="m-audio-dock">
               <div className="m-audio-center" ref={scrubberWrapRef}>
                 {recordingState === "ready" ? (
                   <>
@@ -1729,17 +1777,76 @@ export function MobileReader({
                 )}
               </div>
 
-              <div className="m-bottom-right">
-                <button
-                  type="button"
-                  className="m-speed-chip"
-                  aria-label={`Playback speed ${prefs.playbackRate}x`}
-                  onClick={handleCyclePlaybackRate}
-                >
-                  {prefs.playbackRate}×
-                </button>
+              <div className="m-audio-transport">
+                <div className="m-audio-transport-side">
+                  <span
+                    className="m-sync-dot"
+                    data-state={!isOnline ? "offline" : syncStatus.phase}
+                    title={isOnline ? "Synced" : "Offline"}
+                  />
+                </div>
+
+                <div className="m-audio-transport-center">
+                  <button
+                    type="button"
+                    className="m-skip-btn"
+                    aria-label="Skip back 15 seconds"
+                    disabled={recordingState !== "ready"}
+                    onClick={() => handleSeekAudio((recordingRef.current?.currentTime ?? audioTime) - 15)}
+                  >
+                    <RotateCcw size={18} strokeWidth={1.8} />
+                    <span className="m-skip-num">15</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="m-play-btn m-play-btn--lg"
+                    aria-label={
+                      recordingState === "loading"
+                        ? "Loading audio"
+                        : recordingState === "retry"
+                          ? "Retry loading audio"
+                          : playbackState === "playing"
+                            ? "Pause audio"
+                            : "Play audio"
+                    }
+                    onClick={handleTogglePlayback}
+                  >
+                    {recordingState === "loading" ? (
+                      <Loader2 size={18} strokeWidth={2.2} className="m-spin" />
+                    ) : recordingState === "retry" ? (
+                      <RotateCw size={17} strokeWidth={2.2} />
+                    ) : playbackState === "playing" ? (
+                      <Pause size={18} strokeWidth={2.2} fill="currentColor" />
+                    ) : (
+                      <Play size={18} strokeWidth={2.2} fill="currentColor" style={{ marginInlineStart: 2 }} />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="m-skip-btn"
+                    aria-label="Skip forward 15 seconds"
+                    disabled={recordingState !== "ready"}
+                    onClick={() => handleSeekAudio((recordingRef.current?.currentTime ?? audioTime) + 15)}
+                  >
+                    <RotateCw size={18} strokeWidth={1.8} />
+                    <span className="m-skip-num">15</span>
+                  </button>
+                </div>
+
+                <div className="m-audio-transport-side m-audio-transport-side--end">
+                  <button
+                    type="button"
+                    className="m-speed-chip"
+                    aria-label={`Playback speed ${prefs.playbackRate}x`}
+                    onClick={handleCyclePlaybackRate}
+                  >
+                    {prefs.playbackRate}×
+                  </button>
+                </div>
               </div>
-            </>
+            </div>
           ) : (
             <>
               <div className="m-bottom-center">

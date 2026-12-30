@@ -286,6 +286,16 @@ export function MobileApp() {
     [lessons],
   );
 
+  const handleRefreshLesson = useCallback(async (uid: string) => {
+    if (!configRef.current || !navigator.onLine) return;
+    try {
+      const full = await downloadLessonContent(configRef.current, uid);
+      setLessons((prev) => prev.map((l) => (l.uid === uid ? full : l)));
+    } catch {
+      // best-effort background refresh for updated timings/glosses
+    }
+  }, []);
+
   const handleSetWordStatus = useCallback(
     (
       lang: string,
@@ -544,6 +554,7 @@ export function MobileApp() {
         isOnline={isOnline}
         onBack={() => setActiveUid(null)}
         onOpenLesson={(uid) => void handleOpenLesson(uid)}
+        onRefreshLesson={handleRefreshLesson}
         onUpdatePrefs={handleUpdatePrefs}
         onSetWordStatus={handleSetWordStatus}
         onFinishChapter={handleFinishChapter}
