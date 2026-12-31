@@ -4,7 +4,7 @@
 <h1 align="center">Milah</h1>
 <p align="center"><strong>Learn a language with the books you keep meaning to read<br>and the podcasts you already listen to—on Mac and iPhone.</strong></p>
 <p align="center">
-  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.60/Milah-2.0.60-macOS-arm64.zip"><strong>↓ Download for Mac</strong></a>
+  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip"><strong>↓ Download for Mac</strong></a>
   &nbsp; · &nbsp; <a href="#first-launch--guided-tour">First launch</a>
   &nbsp; · &nbsp; <a href="#read-on-your-iphone">iPhone sync</a>
   &nbsp; · &nbsp; <a href="#settings-explained">Settings guide</a>
@@ -138,11 +138,11 @@ Click the **Settings** icon in the top-right corner anytime. Every setting is or
 
 ## Install
 
-1. [Download Milah 2.0.60 for Apple silicon](https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.60/Milah-2.0.60-macOS-arm64.zip) and unzip the archive.
+1. [Download Milah 2.0.61 for Apple silicon](https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip) and unzip the archive.
 2. Drag **Milah.app** into **Applications** (requires macOS 13 or later). Because this open-source build is ad-hoc signed and not notarized by Apple, right-click **Milah.app → Open** on the first launch (or allow it in **System Settings → Privacy & Security**).
 3. Follow the 30-second welcome flow, read through the minimalist interactive tour, and click **+ Import** (or drop any EPUB, PDF, audio/video file, or YouTube link anywhere in the window).
 
-The [release page](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.60) includes a SHA-256 checksum.
+The [release page](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.61) includes a SHA-256 checksum.
 
 ---
 
