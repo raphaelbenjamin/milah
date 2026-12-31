@@ -1,0 +1,18 @@
+# Template Cloudflare Workers + D1 config for your own private Milah iPhone sync.
+# Recommended: run `npm run mobile:setup` from the repository root to generate
+# `mobile-sync/wrangler.local.toml` automatically with your own D1 database_id.
+
+name = "milah-mobile"
+main = "src/worker.mjs"
+compatibility_date = "2026-06-01"
+
+[assets]
+directory = "../dist-mobile"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "milah-mobile-sync"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

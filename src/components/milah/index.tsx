@@ -70,6 +70,7 @@ export function MilahDragBar({
             <button
               type="button"
               className="milah-icon-btn milah-top-util-btn"
+              data-tour="settings-btn"
               aria-current={view === "settings" ? "page" : undefined}
               aria-label={t("Réglages", "Settings")}
               title={t("Réglages", "Settings")}

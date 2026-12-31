@@ -347,11 +347,15 @@ function GeneralPane() {
   const setSetting = useApp((s) => s.setSetting);
   return (
     <>
-      <Section>
+      <Section
+        title="Appearance & layout"
+        note="Choose how Milah looks across your Library, Reader, and menus."
+      >
         <div className="set-card">
           <div className="set-row">
             <div className="grow">
               <strong>Theme</strong>
+              <span>Follow macOS automatically, or pick Light, warm Paper, or Dark.</span>
             </div>
             <Segmented
               id="appearance"
@@ -369,6 +373,7 @@ function GeneralPane() {
           <div className="set-row">
             <div className="grow">
               <strong>Library view</strong>
+              <span>Show covers as large cards, a compact grid, or a sortable list.</span>
             </div>
             <Segmented
               id="set-lib-view"
@@ -483,19 +488,21 @@ function ReadingPane() {
   }
   return (
     <>
-      <Section title={t("Au clic sur un mot", "When selecting a word")}>
+      <Section title={t("Au clic sur un mot", "When selecting a word")} note="Controls what happens automatically when you tap a word in the Reader.">
         <div className="set-card">
-          {option("auto_sentence", t("Traduire la phrase", "Translate the sentence"), true)}
+          {option("auto_sentence", t("Traduire la phrase", "Translate the sentence"), true,
+            t("Affiche la traduction de toute la phrase sous le mot sélectionné.", "Shows the full sentence translation beneath the selected word."))}
           {option("auto_pronounce", t("Prononcer la sélection", "Pronounce the selection"), true,
             t("Uniquement en pause.", "Only when playback is paused."))}
         </div>
       </Section>
-      <Section title={t("Chinois mandarin", "Mandarin Chinese")}>
+      <Section title={t("Chinois mandarin", "Mandarin Chinese")} note="Configure pinyin and script display for Mandarin lessons.">
         <div className="set-card"><PinyinOptions /></div>
       </Section>
-      <Section title={t("Progression et entraînement", "Progress and training")}>
+      <Section title={t("Progression et entraînement", "Progress and training")} note="Choose how Milah tracks known words and saves listening clips.">
         <div className="set-card">
-          {option("finish_marks_known", t("Marquer les mots bleus comme connus en fin de page", "Mark blue words as known on page completion"), true)}
+          {option("finish_marks_known", t("Marquer les mots bleus comme connus en fin de page", "Mark blue words as known on page completion"), true,
+            t("Les mots bleus non touchés deviennent connus quand vous terminez une page.", "Untapped blue words automatically become Known when you finish a page."))}
           {option("auto_save_word_audio", t("Enregistrer les extraits audio", "Save word audio to Training"), false,
             t("Au clic sur un mot dans une leçon audio.", "Saves a clip when you select a word in an audio lesson."))}
           {settings.auto_save_word_audio === "1" && option("auto_save_more_word_audio",

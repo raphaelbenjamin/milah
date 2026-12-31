@@ -325,10 +325,39 @@ function SceneModels({ still }: { still: boolean }) {
   );
 }
 
+/** 5. Settings & iPhone sync overview. */
+function SceneSync() {
+  const items: { icon: IconName; title: string; desc: string }[] = [
+    { icon: "settings", title: "Settings by category", desc: "General, Languages & Voice, Content & Import, AI & Models, and Data." },
+    { icon: "cloud", title: "Private iPhone sync", desc: "Scan a QR code from Settings › Backup & sync to read offline on your iPhone." },
+    { icon: "book", title: "Always in step", desc: "Books, preloaded translations, vocabulary colors, and reading position stay synced." },
+  ];
+  return (
+    <div className="g-scene models">
+      <div className="g-roles">
+        {items.map((item) => (
+          <div key={item.title} className="g-role">
+            <span className="ic">
+              <Icon name={item.icon} size={16} />
+            </span>
+            <span className="body">
+              <span className="head">
+                <strong>{item.title}</strong>
+              </span>
+              <span className="what">{item.desc}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 interface Card {
   title: string;
   body: string;
   note?: string;
+  action?: { label: string; tab: "ai" | "backup" };
 }
 
 const cards = (): Card[] => [
@@ -360,6 +389,13 @@ const cards = (): Card[] => [
       "Vous pouvez aussi connecter vos propres clés API ou changer de moteur par fonction.",
       "You can mix and match engines per feature—or add other API providers—anytime in Settings → AI & models.",
     ),
+    action: { label: t("Voir les modèles", "See models"), tab: "ai" },
+  },
+  {
+    title: "Settings & iPhone sync",
+    body: "Tune appearance, languages, voices, and AI models in Settings. Ready to read away from your Mac? Pair your iPhone with a single QR code in Backup & sync—your library and translations work offline right from your Home Screen.",
+    note: "Takes about two minutes to set up on your own free Cloudflare account.",
+    action: { label: "Open Backup & sync", tab: "backup" },
   },
 ];
 
@@ -407,9 +443,9 @@ export function Guide() {
     return () => window.removeEventListener("keydown", onKey, true);
   });
 
-  const seeModels = () => {
+  const openTab = (tab: "ai" | "backup") => {
     close();
-    openSettings("ai");
+    openSettings(tab);
   };
 
   const c = list[card];
@@ -438,6 +474,7 @@ export function Guide() {
           {card === 1 && <SceneTap sample={sample} lang={sampleLang} still={still} />}
           {card === 2 && <SceneListen sample={sample} lang={sampleLang} still={still} />}
           {card === 3 && <SceneModels still={still} />}
+          {card === 4 && <SceneSync />}
         </div>
       </div>
       <div className="guide-text">
@@ -446,9 +483,11 @@ export function Guide() {
         {c.note && (
           <p className="note">
             {c.note}{" "}
-            <button className="guide-more" onClick={seeModels}>
-              {t("Voir les modèles", "See models")} <Icon name="forward" size={12} />
-            </button>
+            {c.action && (
+              <button className="guide-more" onClick={() => openTab(c.action!.tab)}>
+                {c.action.label} <Icon name="forward" size={12} />
+              </button>
+            )}
           </p>
         )}
       </div>
