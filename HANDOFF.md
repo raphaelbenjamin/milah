@@ -2,6 +2,8 @@
 
 ## Codex · 31 December · 2.0.61 release
 
+Published [milah-v2.0.61](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.61) at 358fa65. `gh release view milah-v2.0.61 -R raphaelbenjamin/milah --json isDraft` → {"isDraft":false}. `curl -fsSL --retry 2` + `cmp` → Public ZIP and SHA-256 file byte-identical. Physical iPhone pairing and native visual review remain untested.
+
 Restored the verified bundle at 6a00ac3 (packaged source 2bb9b64). `git bundle verify "$b"` → is okay. `shasum -a 256 -c *.sha256` → Milah-2.0.61-macOS-arm64.zip: OK. No rebuild.
 `MILAH_DATA_DIR="$t/profile" PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline` → 196 passed, 1 failed, 39 ignored. Updated two test-only ChatGPT fallback assertions to use the UI language. Rerun → test result: ok. 197 passed; 0 failed; 39 ignored; 0 measured; 0 filtered out; finished in 1.17s
 
