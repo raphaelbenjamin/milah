@@ -3,6 +3,7 @@ dist
 dist-mobile
 mobile-sync/.wrangler
 mobile-sync/.dev.vars
+mobile-sync/wrangler.local.toml
 src-tauri/target
 src-tauri/binaries
 # schémas régénérés à chaque compilation ; le projet Xcode d'iOS (gen/apple), lui, est versionné

@@ -234,6 +234,7 @@ export interface Api {
   mobileSyncStatus(): Promise<MobileSyncStatus>;
   mobileSyncConfigure(url: string, token: string | null, enabled: boolean): Promise<MobileSyncStatus>;
   mobileSyncRun(full?: boolean): Promise<MobileSyncRunReport>;
+  mobileSyncPairingLink(): Promise<string>;
   mobileSyncListen(onStatus: (s: MobileSyncStatus) => void): Promise<() => void>;
   /** nuages installés sur ce Mac, iCloud Drive en tête */
   backupPlaces(): Promise<BackupPlace[]>;
@@ -429,6 +430,7 @@ async function createTauriApi(): Promise<Api> {
     mobileSyncStatus: () => invoke("mobile_sync_status"),
     mobileSyncConfigure: (url, token, enabled) => invoke("mobile_sync_configure", { url, token, enabled }),
     mobileSyncRun: (full = false) => invoke("mobile_sync_run", { full }),
+    mobileSyncPairingLink: () => invoke("mobile_sync_pairing_link"),
     mobileSyncListen: async (onStatus) => {
       const { listen } = await import("@tauri-apps/api/event");
       return listen<MobileSyncStatus>("mobile-sync", (e) => onStatus(e.payload));

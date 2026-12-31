@@ -87,7 +87,7 @@ export function ImmersiveDock({
   if (view === "reader") return null;
 
   return (
-    <div className="immersive-dock-wrap no-drag" role="region" aria-label={t("Navigation principale", "Main navigation")}>
+    <div className="immersive-dock-wrap no-drag" data-tour="dock" role="region" aria-label={t("Navigation principale", "Main navigation")}>
       <Dock label={t("Navigation", "Navigation")} material="frosted" className="immersive-dock">
         {PRIMARY_ITEMS.map((item) => {
           const active = view === item.view;
