@@ -1,188 +1,189 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="104" alt="Milah icon">
+  <img src="src-tauri/icons/128x128@2x.png" width="88" alt="">
 </p>
 <h1 align="center">Milah</h1>
-<p align="center"><strong>Learn a language with the books you keep meaning to read<br>and the podcasts you already listen to—on Mac and iPhone.</strong></p>
 <p align="center">
-  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip"><strong>↓ Download for Mac</strong></a>
-  &nbsp; · &nbsp; <a href="#first-launch--guided-tour">First launch</a>
-  &nbsp; · &nbsp; <a href="#read-on-your-iphone">iPhone sync</a>
-  &nbsp; · &nbsp; <a href="#settings-explained">Settings guide</a>
-  &nbsp; · &nbsp; <a href="#install">Install</a>
+  <strong>Learn a language with the books, podcasts and videos you love.</strong><br>
+  Read along, click a word to understand it, then practice it later.
 </p>
-<p align="center"><sub>Apple silicon &nbsp; · &nbsp; macOS 13+ &nbsp; · &nbsp; Installable iPhone PWA &nbsp; · &nbsp; 33 languages &nbsp; · &nbsp; Free and open source</sub></p>
+<p align="center">
+  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip"><strong>↓ Download Milah for Mac</strong></a>
+  <br><sub>Free and open source &nbsp; · &nbsp; Apple silicon &nbsp; · &nbsp; macOS 13 or later</sub>
+</p>
+<p align="center">
+  <a href="#get-started">How to install</a>
+  &nbsp; · &nbsp; <a href="#languages">33 languages</a>
+  &nbsp; · &nbsp; <a href="#milah-on-iphone">iPhone</a>
+</p>
 
-![Milah Library on macOS with Liquid Glass dock, curated book covers, and Continue Reading bar](docs/milah/tour/mac-library.webp)
+![Milah on Mac showing a Mandarin audio lesson in pinyin, English meanings below words and the word 常用 broken down in the sidebar](docs/milah/tour/reader.webp)
 
-**Seven minutes to spare?** Open a book, article, or podcast episode and see which words are new before you press play. Tap any word for its exact meaning in the sentence, listen along with synchronized word highlighting, and let Milah remember every word you learn—on your Mac and on your iPhone.
+## Get started
 
----
-
-## Read with meaning in context
-
-Every word carries a quiet color signal: **blue** for new words, **amber** for words you’re learning, and **plain ink** once you know them. Tap a word for an instant offline dictionary entry plus a contextual AI translation, or drag across several words for an entire expression.
-
-Switch effortlessly between **Light**, warm **Paper**, and true **OLED Dark** themes, with full support for Mandarin pinyin, Hebrew right-to-left vowel marks (niqqud), and European contractions.
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="docs/milah/tour/mac-reader-paper.webp"><img src="docs/milah/tour/mac-reader-paper.webp" alt="Milah Reader on macOS in Warm Paper theme with French contextual word lookup"></a>
-      <br><strong>Warm Paper Reader</strong><br>
-      Distraction-free prose with floating or docked contextual lookup, inline glosses, and one-click Learning/Known tracking.
-    </td>
-    <td width="50%" valign="top">
-      <a href="docs/milah/tour/mac-reader-chinese.webp"><img src="docs/milah/tour/mac-reader-chinese.webp" alt="Milah Reader on macOS in OLED Dark theme reading Mandarin with contextual translation"></a>
-      <br><strong>OLED Dark &amp; Mandarin study</strong><br>
-      Automatic Chinese word segmentation, contextual pinyin, inline meanings beneath words, and AI Tutor notes.
-    </td>
-  </tr>
-</table>
-
----
-
-## Read on your iPhone
-
-Take your Mac library anywhere with Milah’s installable **iPhone & mobile web app**—no App Store or Xcode required. Books, preloaded contextual translations, Mandarin pinyin, vocabulary colors, and reading position sync automatically and work **completely offline**.
-
-![Milah on iPhone showing Library, Warm Paper Reader, OLED Dark Mandarin Reader, and Appearance Settings](docs/milah/tour/ios-showcase.webp)
-
-### Connect your iPhone in 3 easy steps
-
-Milah syncs privately through **your own free Cloudflare account** (no third-party servers, no credit card, and your API keys never leave your Mac):
-
-1. **Run the 2-minute setup wizard** from the Milah folder:
-   ```sh
-   npm run mobile:setup
-   ```
-   It creates your private database, generates a secret sync token, deploys your personal iPhone web app, and links your Mac automatically.
-2. **Scan the QR code in Milah on your Mac:** Open **Settings → Data & About → Backup & sync** and point your **iPhone Camera** at the QR code (or AirDrop the one-tap pairing link). Safari pairs and syncs automatically—zero typing.
-3. **Add to Home Screen:** In Safari, tap **Share → Add to Home Screen** for a full-screen offline reading app.
-
-→ Full step-by-step instructions (including local Wi-Fi preview and native Xcode builds): **[iPhone Sync Setup Guide](docs/mobile-sync.md)**
-
----
-
-## First launch & guided tour
-
-New to Milah? Everything is designed to feel effortless from the very first minute:
-
-1. **Welcome & language picker:** Pick one or more of 33 languages. Each gets its own library, offline dictionary, and starter story.
-2. **Choose your AI (or skip for now):** Offline dictionaries work immediately. Sign in with **ChatGPT Plus/Pro** (no API key needed) or download a free local **Qwen3.5** model to run 100% offline.
-3. **Minimalist 1-minute interactive tour:** Milah opens your first story and calmly walks you through word colors, tapping a word, `Aa` themes, synced audio, finishing a page, importing content, and Settings. You can replay the tour anytime in **Settings → Data & About → About**.
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="docs/milah/tour/mac-onboarding.webp"><img src="docs/milah/tour/mac-onboarding.webp" alt="Milah Welcome onboarding screen"></a>
-      <br><strong>Clean first-open welcome</strong><br>
-      Pick your languages, choose ChatGPT Plus or free offline AI, or restore an existing backup in seconds.
-    </td>
-    <td width="50%" valign="top">
-      <a href="docs/milah/tour/mac-tutorial.webp"><img src="docs/milah/tour/mac-tutorial.webp" alt="Milah minimalist 8-step Liquid Glass guided tour inside a lesson"></a>
-      <br><strong>Minimalist 8-step walkthrough</strong><br>
-      Calm Liquid Glass cards highlight each core feature right inside your first story—skip or replay anytime.
-    </td>
-  </tr>
-</table>
-
----
-
-## Practice & watch your progress grow
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="docs/milah/tour/mac-training.webp"><img src="docs/milah/tour/mac-training.webp" alt="Milah Training view grouping saved vocabulary by CEFR level with example sentences"></a>
-      <br><strong>Focused vocabulary drills</strong><br>
-      Review words you marked as Learning grouped by level (A1–C1), complete with context sentences and audio.
-    </td>
-    <td width="50%" valign="top">
-      <a href="docs/milah/tour/mac-progress.webp"><img src="docs/milah/tour/mac-progress.webp" alt="Milah Progress view showing streak, daily goal, words read, and listening time"></a>
-      <br><strong>Daily momentum</strong><br>
-      Track reading time, listening minutes, daily streak goals, and your growing Known word count across each language.
-    </td>
-  </tr>
-</table>
-
----
-
-## Settings, explained
-
-Click the **Settings** icon in the top-right corner anytime. Every setting is organized into five clean categories:
-
-| Category | What lives here |
-| --- | --- |
-| **General** | **Appearance & layout** (Auto / Light / Paper / Dark theme, Library gallery or list view), **Learning** (auto-translate sentence, auto-pronounce, Mandarin pinyin rules, auto-mark blue words Known on page completion), and **Profile**. |
-| **Languages & Voice** | Add or switch between **33 languages** (each with offline dictionaries), download the offline **Supertonic natural voice**, or choose macOS system voices. |
-| **Content & Import** | Configure **Discover** daily feeds and level estimates (A1–C1), custom **AI Podcasts** (Gemini), **Online videos** (YouTube/Dailymotion browser cookies & yt-dlp), and **LingQ** import. |
-| **AI & Models** | Connect **ChatGPT Plus/Pro**, **DeepSeek**, **Gemini**, **Claude**, **OpenAI API**, **OpenRouter**, or **Ollama/LM Studio**, or download free offline local models (**Qwen3.5** for translation/chat and **Whisper / Qwen3-ASR / Parakeet** for audio transcription). Route each feature independently. |
-| **Data & About** | **Sync with your iPhone** (one-scan QR code & pairing link), **Automatic backup** (iCloud Drive, Dropbox, Google Drive, OneDrive, or local folder), **Storage** media compression, **Guided tour** replay, and keyboard shortcuts (`⌘/`). |
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="docs/milah/tour/mac-settings-sync.webp"><img src="docs/milah/tour/mac-settings-sync.webp" alt="Milah Settings Data & About showing Sync with your iPhone and live QR code"></a>
-      <br><strong>iPhone Sync &amp; Backups</strong><br>
-      Scan one QR code to connect your iPhone, or turn on automatic iCloud / cloud folder backups.
-    </td>
-    <td width="50%" valign="top">
-      <a href="docs/milah/tour/mac-settings-ai.webp"><img src="docs/milah/tour/mac-settings-ai.webp" alt="Milah Settings AI & Models showing ChatGPT Plus and per-feature model routing"></a>
-      <br><strong>Flexible AI &amp; Offline Models</strong><br>
-      Use ChatGPT Plus, your own API provider, or 100% private on-device models—mix and match per task.
-    </td>
-  </tr>
-</table>
-
----
-
-## Install
-
-1. [Download Milah 2.0.61 for Apple silicon](https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip) and unzip the archive.
-2. Drag **Milah.app** into **Applications** (requires macOS 13 or later). Because this open-source build is ad-hoc signed and not notarized by Apple, right-click **Milah.app → Open** on the first launch (or allow it in **System Settings → Privacy & Security**).
-3. Follow the 30-second welcome flow, read through the minimalist interactive tour, and click **+ Import** (or drop any EPUB, PDF, audio/video file, or YouTube link anywhere in the window).
-
-The [release page](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.61) includes a SHA-256 checksum.
-
----
-
-## Questions
+1. **[Download Milah for Mac](https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip).** Open the ZIP, drag **Milah** to **Applications**, then open the app. To check compatibility, look for an Apple M-series chip under **Apple menu → About This Mac**.
+2. **Pick a language.** Choose **Skip for now** on the AI screen to try Milah without signing up. A guided tour walks you through your first story.
+3. **Click a blue word.** Listen to it, check its meaning and mark it **Learning**. The next time you see it, even in a different book, it’ll be amber.
 
 <details>
-<summary><strong>What can I bring into Milah?</strong></summary>
+<summary><strong>What if macOS can’t verify Milah?</strong></summary>
 
-Import **EPUBs, PDFs, web articles, pasted text, podcast episodes, YouTube links, and local audio or video files**. Whisper transcribes audio and video privately on your Mac and aligns every word with playback.
+Apple hasn’t notarized this build. If you downloaded it from the [official release](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.61) and trust it, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway**. Follow [Apple’s guidance](https://support.apple.com/en-us/102445) if you see a different warning. The release page includes a checksum for verifying the download.
+
+</details>
+
+## From a sentence to a flashcard
+
+You’re reading in Italian and come across *paragonare*. Click it once to see **compare** right under the word. Drag across several words to look up a whole expression.
+
+![Italian text in dark mode with compare pinned beneath paragonare and equipment beneath attrezzature](docs/milah/tour/in-context.webp)
+
+**Vocabulary** keeps the sentence with the word. You can find it by typing *compare*, play the pronunciation or change how well you know it.
+
+![The saved entry for paragonare with its meaning, original sentence and learning level](docs/milah/tour/vocabulary.webp)
+
+**Training** turns the words you’re learning into practice. Try to remember the meaning, reveal it, then choose **Again** or **Known**. Known words blend back into the page.
+
+<p align="center">
+  <img src="docs/milah/tour/flashcard.webp" width="560" alt="A flashcard showing paragonare, its answer compare, and the Again, Reveal and Known controls">
+</p>
+
+<details>
+<summary><strong>Choose what to review and track your progress</strong></summary>
+
+- **Practice by level.** Filter by difficulty or your last result, shuffle the cards, or use Lightning cards saved from a lesson review. Play a word, an example sentence or a clip saved from an audio lesson.
+- **Keep your own list.** Search words and phrases, ignore names, adjust learning levels or export your vocabulary as a spreadsheet-friendly CSV file.
+- **See what’s changing.** Set a daily goal in Progress and follow your streak, time spent listening, words read and words you know in each language.
+- **Choose how words become Known.** By default, finishing a page marks untouched blue words as Known. Turn this off in **Settings → General → Learning** if you prefer to mark them yourself.
+
+</details>
+
+## Find something you want to finish
+
+Open **Discover** to browse podcasts, videos, music and articles by topic or level. Pick a show and use **Check vocabulary** on an available episode to see how much you already know before you listen.
+
+![Italian podcasts in Discover, including Stories, Una mattina and Altri Orienti](docs/milah/tour/discover.webp)
+
+**Already have something in mind?** Drop a book into Milah or choose **+ Import** to paste a passage, article or YouTube link. Add an audio or video file with its subtitles, or let Milah transcribe it on your Mac.
+
+<details>
+<summary><strong>Browse shows, save favorites and organize your library</strong></summary>
+
+![The Stories podcast with an estimated language level, a favorite button and a choice of video or podcast audio](docs/milah/tour/podcast.webp)
+
+Save a favorite show, search its episodes and choose video or podcast audio when both are available. Imports run in the background.
+
+![Milah’s dark Library with book, podcast and video covers, filters, sorting and layout controls](docs/milah/tour/library.webp)
+
+Search for a chapter, filter by format or switch between covers and a list. **Continue reading** takes you back to your place. Group lessons into books, change covers or make a playlist to play in order or on repeat.
+
+Milah accepts EPUB, PDF, plain text, Markdown, HTML, SRT and VTT files, podcast feeds and Apple Podcasts links. If you’re moving from LingQ, you can bring over vocabulary, lessons and audio in **Settings → Content & Import**.
+
+</details>
+
+## Listen at your own pace
+
+Press **Play** to follow the speaker word by word. Milah highlights the word you’re hearing and can scroll or turn the page for you. Slow down a fast conversation, press **R** to replay a phrase or **Option-click** a word to listen from there.
+
+**Want to practice speaking?** In a lesson with timed audio, press **Shift+R** to repeat a sentence while you say it aloud. Press it again to stop.
+
+Reading a book without audio? Have your Mac read it aloud or create a recording with a downloaded voice.
+
+<details>
+<summary><strong>Adjust the page and choose when translations appear</strong></summary>
+
+Use **Aa** to choose Light, Paper, Dark or your system theme. Change the font, size, spacing and line width, then scroll or turn pages. Show new words in color, underline them or highlight them.
+
+<p align="center">
+  <img src="docs/milah/tour/appearance.webp" width="340" alt="Reader controls for text size, theme, line spacing, width, alignment and page layout">
+</p>
+
+Hover to preview a meaning, pin it under a word or keep the dictionary beside the text. The moving highlight, called **Lantern**, can show translations for unfamiliar words as you listen. Scroll away to reread a paragraph and choose **Back to current** to catch up.
+
+</details>
+
+## Languages
+
+Each language has its own library, vocabulary and progress. Switch from the bottom of the window whenever you like.
+
+**Learning Mandarin?** Switch between Chinese characters, pinyin (pronunciation written in Latin letters) and Study mode. Read sentence by sentence, showing pronunciation and English meanings only when you need them. Open **Chat → Chinese page quiz** to practice what you just read.
+
+<p align="center">
+  <img src="docs/milah/tour/characters.webp" width="55%" alt="Mandarin sentences in character view, with new words in blue and learning words in amber">
+  <img src="docs/milah/tour/word.webp" width="41.6%" alt="AI Tutor breaks 常用 into 常, often, and 用, use, and shows two common expressions">
+</p>
+
+The **AI Tutor** shows how a word fits together. For example, **常** (*cháng*, often) and **用** (*yòng*, use) form **常用** (*chángyòng*, commonly used). You can hear it in a longer expression like **常用词**, “frequently used word.”
+
+<details>
+<summary><strong>See all 33 languages</strong></summary>
+
+Arabic, Bulgarian, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese.
+
+Milah reads Hebrew right to left with vowel marks and recognizes contractions in French and Italian. Add another language or choose a voice in **Settings → Languages & Voice**.
+
+</details>
+
+## Ask about the passage
+
+With optional AI, ask **“Why does this word mean that here?”** in **Chat**, get a simpler version of a difficult lesson or try a fill-in-the-blanks exercise. **Timeline** gives you a short or detailed recap and lets you jump back to the relevant passage.
+
+<details>
+<summary><strong>Explore study tools and AI options</strong></summary>
+
+<p align="center">
+  <img src="docs/milah/tour/chat.webp" width="358" alt="Reader Chat offers key points, preparation before reading, fill-in-the-blanks practice and recent coverage">
+</p>
+
+- **Before you read**, prepare translations and tutor notes for the next few pages. Check Mandarin pronunciation with pinyin review.
+- **Make your own podcast.** Pick a topic, level and one or two voices. This option requires a Google Gemini key.
+- **Choose how AI works.** In **Settings → AI & Models**, use a downloaded model on your Mac or connect ChatGPT Plus or Pro. You can use different options for quick translations, advance preparation, tutoring and chat. Other choices include Claude, Gemini, DeepSeek, OpenAI, OpenRouter, Ollama and LM Studio.
+
+</details>
+
+## Milah on iPhone
+
+Start a chapter on your Mac and pick it up on your phone. The iPhone web app syncs your place, vocabulary and prepared translations. Download chapters before you leave Wi-Fi to read offline.
+
+<!-- Add the iPhone Library and Reader captures here once available. -->
+
+**[Set up Milah on iPhone](docs/mobile-sync.md)** · This optional companion needs a one-time setup on your Mac with your own Cloudflare account. Then scan your private QR code and add Milah to your Home Screen from Safari.
+
+## Common questions
+
+<details>
+<summary><strong>Is Milah free? What works offline?</strong></summary>
+
+Milah is free. You can read imported material, look up words with installed dictionaries and review vocabulary without a subscription. Some dictionaries download on first use. Download local AI, transcription and voice tools before going offline. Available voices and tools vary by language.
+
+Discover, online imports and syncing require a connection. If you use an online AI service, it receives the relevant text or audio and may charge for usage. You can keep reading without enabling it.
 
 </details>
 
 <details>
-<summary><strong>Can I learn more than one language?</strong></summary>
+<summary><strong>How do I back up my library or get help?</strong></summary>
 
-Yes—Milah supports **33 languages**. Switch languages anytime from the bottom dock. Vocabulary, progress, and libraries are tracked separately per language, with native support for right-to-left Hebrew with vowel marks, Mandarin word segmentation and pinyin, and French/Italian contractions.
+In **Settings → Data & About → Backup & sync**, choose a folder on your Mac or a synced folder such as iCloud Drive. Turn on automatic backups and choose whether to include lesson audio and videos. **Storage** lets you compress media to save space.
 
-</details>
-
-<details>
-<summary><strong>Do I need a subscription or an internet connection?</strong></summary>
-
-No. Offline dictionaries work out of the box, and you can download free local models (**Qwen3.5**, **Whisper**, **Supertonic**) to translate, transcribe, chat, and listen completely offline. Connecting ChatGPT Plus/Pro or another online provider is completely optional.
+To replay the guided tour or see keyboard shortcuts, open **Settings → Data & About → About**. You can also [report an issue](https://github.com/raphaelbenjamin/milah/issues). Leave private content and pairing details out of screenshots.
 
 </details>
 
 <details>
 <summary><strong>How do I build Milah from source?</strong></summary>
 
-On an Apple silicon Mac with Node.js, Rust, CMake, and Xcode Command Line Tools installed:
+On an Apple silicon Mac with Node.js, Rust, CMake and Xcode Command Line Tools installed, run these commands from the repository folder.
 
 ```sh
 npm ci
 npm run app:build -- --bundles app
 ```
 
-The build produces `src-tauri/target/release/bundle/macos/Milah.app` including the Whisper sidecar. Run `npm run dev` for a quick browser preview with sample data, `npm run mobile:setup` to set up your private iPhone web app, or see the [iOS build guide](docs/ios.md) for native Xcode device installs.
+The app is built at `src-tauri/target/release/bundle/macos/Milah.app`. Use `npm run dev` for a browser preview with sample data. For native device builds, see the [iOS build guide](docs/ios.md).
 
 </details>
 
----
-
-<p align="center"><a href="LICENSE">GPL-3.0-or-later</a> &nbsp; · &nbsp; <a href="THIRD_PARTY_LICENSES.md">Third-party licenses</a> &nbsp; · &nbsp; <a href="docs/mobile-sync.md">iPhone sync guide</a> &nbsp; · &nbsp; <a href="https://github.com/raphaelbenjamin/milah/issues">Report an issue</a></p>
+<p align="center">
+  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip"><strong>↓ Download Milah for Mac</strong></a>
+  &nbsp; · &nbsp; <a href="LICENSE">GPL-3.0-or-later</a>
+  &nbsp; · &nbsp; <a href="THIRD_PARTY_LICENSES.md">Third-party licenses</a>
+</p>

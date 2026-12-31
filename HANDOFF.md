@@ -1,5 +1,13 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · 31 December · GitHub tour
+
+Docs only on `agent/milah-github-tour` from `70b85d5`. Packaged source remains `2bb9b64`. Replaced the public tour assets with Mac captures. Removed the import filename and excluded pairing credentials, account settings and personal totals. Keep original captures out of Git. Awaiting iPhone screenshots.
+
+- `npm run session` → Verified production source baseline 2bb9b6413d3abe8b8395934c4856e0d685e2c6f0.
+- `webpinfo` on each tour asset → 12/12 No error detected. Reviewed decoded crops. Release ZIP HEAD → HTTP/2 200, content-length 107780560.
+- `node "$tmp/check.mjs"` (temporary Markdown and headless Chrome check) → 12 WebPs referenced, no metadata. 33 languages match. README and mobile guide at 390 and 900 px, collapsed and expanded, no overflow. Local links and anchors resolved. `curl -sSLI` → 6/6 HTTP 200. `git diff --cached --check` → clean. No rebuild or device testing.
+
 ## Codex · 31 December · 2.0.61 release
 
 Published [milah-v2.0.61](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.61) at 358fa65. `gh release view milah-v2.0.61 -R raphaelbenjamin/milah --json isDraft` → {"isDraft":false}. `curl -fsSL --retry 2` + `cmp` → Public ZIP and SHA-256 file byte-identical. Physical iPhone pairing and native visual review remain untested.

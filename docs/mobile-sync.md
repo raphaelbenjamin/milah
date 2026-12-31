@@ -1,78 +1,68 @@
-# Connect Milah to Your iPhone
+# Read on your iPhone
 
-Milah includes an installable **iPhone & mobile web app** that brings your Mac library—books, chapters, preloaded contextual translations, Mandarin pinyin, vocabulary colors, and reading progress—into your pocket for **offline reading** and **Lantern read-aloud**.
+Milah’s iPhone web app keeps your books, prepared translations, vocabulary and reading position in sync with your Mac. Download chapters to read offline. Changes sync back when you reconnect.
 
-Every edit you make on your iPhone (tapping words, marking Learning/Known, pinning glosses, finishing chapters) syncs back to your Mac automatically.
+**Already set up sync on your Mac?** [Pair your iPhone](#pair-your-iphone). Running setup again for the same connection replaces the private token and you’ll need to pair again.
 
-![Milah on iPhone: Library, Paper Reader, OLED Dark Mandarin Reader, and Appearance Settings](milah/tour/ios-showcase.webp)
+## Set up sync on your Mac
 
----
+You’ll need Milah on your Mac, a Cloudflare account to host your library and a few commands in Terminal. You only need to do this once.
 
-## Option 1: Private Cloud Sync (Recommended — Free, Works Anywhere)
-
-Runs on **your own free Cloudflare account** (Workers + D1 free tier, no credit card or subscription required, no Xcode or App Store needed). Takes about **2 minutes**.
-
-### Privacy guarantees
-- **Your data stays yours:** Books, glosses, and vocabulary sync strictly through your own private Cloudflare Worker protected by a 64-character secret token.
-- **Keys never leave your Mac:** Your ChatGPT login, API keys, and local AI models stay on your Mac only.
-- **Zero-typing QR pairing:** Pairing links use the client-only URL hash (`#pair=...`), which browsers never send to servers or logs, and Milah clears it from the address bar immediately after connecting.
-
-### Step 1 — Run the guided setup on your Mac
-
-Clone or open the Milah repository in Terminal, install dependencies if you haven't already, and run:
+1. Install the **LTS** version of [Node.js](https://nodejs.org/en/download).
+2. On [Milah’s GitHub page](https://github.com/raphaelbenjamin/milah), choose **Code → Download ZIP**. Open the ZIP in Finder. This folder contains the setup tools, which are separate from the Mac app.
+3. Open **Terminal**. Type `cd` followed by a space, drag the unzipped folder into Terminal and press Return.
+4. Run these two commands in order. Wait for each one to finish.
 
 ```sh
 npm ci
 npm run mobile:setup
 ```
 
-The interactive wizard handles everything for you:
-1. Signs you in to your free Cloudflare account in your browser.
-2. Creates your own private D1 database (`milah-mobile-sync`) and writes a gitignored `mobile-sync/wrangler.local.toml`.
-3. Generates a strong random `MILAH_SYNC_TOKEN` and uploads it as a Cloudflare secret.
-4. Builds the iPhone web app (`dist-mobile/`) and deploys your personal Worker.
-5. Offers to save the connection directly into Milah on your Mac automatically.
+Sign in to Cloudflare when prompted. Press Return to accept the suggested name for your sync service. Setup creates a database and publishes the web app in your Cloudflare account. When asked to save the connection to Milah on your Mac, press Return for **Yes**.
 
-### Step 2 — Scan the QR code on your iPhone
+**Keep the Terminal output, QR code and pairing link private.** Anyone with the link or QR code can access your synced library. Keep them out of screenshots and support requests.
 
-1. Open **Milah** on your Mac and go to **Settings → Data & About → Backup & sync**.
-2. Under **Sync with your iPhone**, point your **iPhone Camera** at the QR code (or click **Copy pairing link** and AirDrop/send it to your iPhone).
-3. Tap the link to open it in **Safari**—Milah pairs automatically and begins syncing your library with zero manual typing.
+## Pair your iPhone
 
-![Milah Mac Settings showing Sync with your iPhone and live QR code pairing](milah/tour/mac-settings-sync.webp)
+1. On your Mac, open **Milah → Settings → Data & About → Backup & sync**. Make sure **Sync with your iPhone** is on.
 
-### Step 3 — Add to your iPhone Home Screen
+   ![The Backup & sync tab in Milah’s Mac settings showing Sync with your iPhone](milah/tour/sync.webp)
 
-In Safari on your iPhone:
-1. Tap the **Share** button (square with up arrow).
-2. Tap **Add to Home Screen**, then tap **Add**.
-3. Open **Milah** from your Home Screen for a full-screen, offline-ready reading experience.
+2. Choose **Show QR**. Scan the code with your iPhone camera and open the link in Safari. You can also use **Copy pairing link** and AirDrop it to your own iPhone.
+3. In Safari, tap **Share → Add to Home Screen → Add**. Open Milah from the Home Screen.
 
-> **Tip:** Open a book on your iPhone and tap **Download next 10 offline** before a flight or commute—your chapters and preloaded translations work with Airplane Mode turned on.
+## Read offline
 
----
+Open a book while connected and tap **Download next 10 offline**. The number may be smaller near the end of a book. Open a downloaded chapter before leaving Wi-Fi to check that it’s ready.
 
-## Option 2: Same Wi-Fi Quick Preview (No Cloudflare Account)
+You can use the iPhone’s voice to read aloud. Syncing original lesson recordings requires separate Cloudflare R2 storage and works with compatible recordings only.
 
-If you want to try the mobile reader on your local Wi-Fi without creating a Cloudflare account:
+## If your books don’t appear
+
+- **Milah asks to connect again.** On your Mac, choose **Copy pairing link**. On your iPhone, open Milah from the Home Screen and paste the link into **Settings → Mac & iPhone sync → Quick pairing link**.
+- **Your library is empty.** On your Mac, choose **Sync now** under **Backup & sync**. Wait for the lesson count to update, then tap **Sync** on your iPhone.
+
+<details>
+<summary><strong>Developer options and updates</strong></summary>
+
+**Update an existing deployment.** From the updated source folder containing your original `mobile-sync/wrangler.local.toml`, run the following to keep your current pairing.
 
 ```sh
 npm run mobile:build
-MILAH_SYNC_TOKEN="replace-with-any-16-plus-char-secret" npm run mobile:local
+(cd mobile-sync && npx wrangler deploy -c wrangler.local.toml)
 ```
 
-Then find your Mac's local IP (for example `http://192.168.1.42:8787`), enter it in Milah on your Mac under **Settings → Backup & sync → Edit connection**, and scan the QR code from your iPhone on the same Wi-Fi network.
+**Preview over local Wi-Fi.** Use disposable data on a trusted network. This preview uses unencrypted HTTP. From the source folder after `npm ci`, run the following commands and keep Terminal open.
 
----
+```sh
+npm run mobile:build
+MILAH_SYNC_TOKEN="$(openssl rand -hex 32)"
+printf '%s\n' "$MILAH_SYNC_TOKEN"
+MILAH_SYNC_TOKEN="$MILAH_SYNC_TOKEN" npm run mobile:local
+```
 
-## Option 3: Native iOS Build (Xcode + iCloud Drive)
+Under **Backup & sync → Edit connection**, enter your Mac’s local address with port 8787 (for example, `http://192.168.1.42:8787`) and the token printed above. Choose **Save & Connect** and scan the QR code on the same network. Stop the server with **Control-C** when you’re done.
 
-If you prefer compiling the native Tauri iOS app via Xcode and syncing through iCloud Drive, see the [Native iOS Build Guide](ios.md).
+For the native app, see the [iOS build guide](ios.md).
 
----
-
-## Troubleshooting
-
-- **iPhone shows "No synced books yet":** On your Mac, open **Settings → Data & About → Backup & sync**, make sure **Sync with your iPhone** is toggled on, and click **Sync now**.
-- **Want to paste the link manually instead of scanning the QR code?** On your iPhone, tap the **Settings** button in the top-right corner, open **Mac & iPhone sync**, and paste the pairing link into **Quick pairing link**—it fills your URL and token and connects in one tap.
-- **Updating the iPhone app after pulling new code:** Run `npm run mobile:build && cd mobile-sync && npx wrangler deploy -c wrangler.local.toml`.
+</details>
