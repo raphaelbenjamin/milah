@@ -23,8 +23,11 @@ import {
   useBackup,
 } from "../lib/backup";
 import { confirmAsk } from "../lib/dialogs";
+import { openSource } from "../lib/discover";
 import { count, t } from "../lib/i18n";
 import { langLower } from "../lib/langs";
+import { buildPairingLink } from "../lib/mobilePairing";
+import { encodeQr, qrSvgPath } from "../lib/qr";
 import { formatBytes, formatNumber, useApp } from "../lib/store";
 import type { BackupInfo, BackupPlace, BackupStatus, MobileSyncStatus } from "../lib/types";
 import { userFrom } from "../lib/user";
@@ -351,7 +354,31 @@ function SyncRow({ on, ready, onChange }: { on: boolean; ready: boolean; onChang
   );
 }
 
-/** Synchronisation automatique Cloudflare D1 avec l'app web iPhone (PWA). */
+const MOBILE_SYNC_GUIDE_URL = "https://github.com/raphaelbenjamin/milah/blob/codex/milah-reading-room/docs/mobile-sync.md";
+
+function QrCodeSvg({ value, size = 152 }: { value: string; size?: number }) {
+  try {
+    const qr = encodeQr(value);
+    const { viewBoxSize, path } = qrSvgPath(qr, 3);
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
+        role="img"
+        aria-label="QR code to connect Milah on your iPhone"
+        style={{ display: "block", shapeRendering: "crispEdges" }}
+      >
+        <rect width={viewBoxSize} height={viewBoxSize} fill="#ffffff" rx="2" />
+        <path d={path} fill="#111214" />
+      </svg>
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Automatic bidirectional Cloudflare D1 sync + one-scan QR pairing for iPhone (PWA). */
 function MobileCloudSyncCard() {
   const toast = useApp((s) => s.toast);
   const [st, setSt] = useState<MobileSyncStatus | null>(null);
@@ -359,6 +386,26 @@ function MobileCloudSyncCard() {
   const [token, setToken] = useState("");
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [pairLink, setPairLink] = useState<string | null>(null);
+  const [showQr, setShowQr] = useState(true);
+  const [showCreds, setShowCreds] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const loadPairLink = async (fallbackUrl?: string, fallbackToken?: string) => {
+    try {
+      const link = await api().mobileSyncPairingLink();
+      if (link) {
+        setPairLink(link);
+        return;
+      }
+    } catch {
+      /* fall back to locally entered credentials if backend predates mobile_sync_pairing_link */
+    }
+    if (fallbackUrl && fallbackToken) {
+      setPairLink(buildPairingLink(fallbackUrl, fallbackToken));
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -369,11 +416,18 @@ function MobileCloudSyncCard() {
         if (!alive) return;
         setSt(s);
         setUrl(s.url);
+        if (s.enabled && s.has_token) {
+          void loadPairLink();
+        } else {
+          setShowCreds(true);
+        }
       })
       .catch(() => {});
     void api()
       .mobileSyncListen((s) => {
-        if (alive) setSt(s);
+        if (!alive) return;
+        setSt(s);
+        if (s.enabled && s.has_token) void loadPairLink();
       })
       .then((stop) => {
         if (alive) unlisten = stop;
@@ -389,15 +443,19 @@ function MobileCloudSyncCard() {
   const save = async (nextEnabled: boolean) => {
     setSaving(true);
     try {
-      const updated = await api().mobileSyncConfigure(url, token.trim() ? token.trim() : null, nextEnabled);
+      const cleanToken = token.trim();
+      const updated = await api().mobileSyncConfigure(url, cleanToken ? cleanToken : null, nextEnabled);
       setSt(updated);
-      setToken("");
       if (nextEnabled) {
-        toast(t("Synchronisation mobile activée.", "Mobile cloud sync enabled."), "light");
+        await loadPairLink(url, cleanToken);
+        setShowCreds(false);
+        setShowQr(true);
+        toast(t("Synchronisation mobile activée.", "iPhone sync enabled."), "light");
         void syncNow(true);
       } else {
-        toast(t("Synchronisation mobile mise en pause.", "Mobile cloud sync paused."));
+        toast(t("Synchronisation mobile mise en pause.", "iPhone sync paused."));
       }
+      setToken("");
     } catch (e) {
       toast(errorText(e), "error");
     } finally {
@@ -429,14 +487,34 @@ function MobileCloudSyncCard() {
     }
   };
 
-  if (!isTauri || isIOS) return null;
+  const copyText = async (value: string, which: "cmd" | "link") => {
+    try {
+      await navigator.clipboard.writeText(value);
+      if (which === "cmd") {
+        setCopiedCmd(true);
+        window.setTimeout(() => setCopiedCmd(false), 1800);
+      } else {
+        setCopiedLink(true);
+        window.setTimeout(() => setCopiedLink(false), 1800);
+      }
+    } catch {
+      toast("Could not copy to clipboard.", "error");
+    }
+  };
+
+  if (isIOS) return null;
+
+  const connected = Boolean(st?.enabled && st?.has_token);
 
   return (
     <div className="set-card">
       <div className="set-row">
+        <span className="set-row-icon" aria-hidden="true">
+          <Icon name="cloud" size={16} />
+        </span>
         <div className="grow">
-          <span className="eyebrow">{t("iPhone & Web mobile", "iPhone & Mobile Web")}</span>
-          <strong>{t("Synchronisation automatique Cloudflare", "Automatic Cloudflare Sync")}</strong>
+          <span className="eyebrow">iPhone &amp; Mobile Web</span>
+          <strong>Sync with your iPhone</strong>
           <span>
             {t(
               "Synchronise automatiquement vos livres, traductions préchargées, mots et avancement avec la PWA iPhone toutes les 15 secondes et au retour dans Milah. Si le Worker utilise R2, les enregistrements compatibles sont aussi envoyés.",
@@ -447,67 +525,199 @@ function MobileCloudSyncCard() {
         <Switch
           on={Boolean(st?.enabled)}
           onChange={(v) => void save(v)}
-          label={t("Synchronisation automatique Cloudflare", "Automatic Cloudflare Sync")}
+          label="Sync with your iPhone"
         />
       </div>
 
-      <div className="set-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-          <div className="field">
-            <label htmlFor="cloud-sync-url">{t("Adresse Worker", "Worker URL")}</label>
-            <input
-              id="cloud-sync-url"
-              type="url"
-              className="input"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://milah-mobile.yourname.workers.dev"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="cloud-sync-token">
-              {st?.has_token
-                ? t("Jeton privé (enregistré — laisser vide pour garder)", "Private token (saved — leave blank to keep)")
-                : t("Jeton privé (MILAH_SYNC_TOKEN)", "Private token (MILAH_SYNC_TOKEN)")}
-            </label>
-            <input
-              id="cloud-sync-token"
-              type="password"
-              className="input"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder={st?.has_token ? "••••••••••••••••" : "Paste MILAH_SYNC_TOKEN"}
-            />
-          </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-          <span className={`muted ${st?.enabled && !st?.last_error ? "num" : ""}`}>
-            {st?.last_error
-              ? st.last_error
-              : st?.enabled
-                ? `${st.pushed_lessons}/${st.total_lessons} ${t("leçons sur mobile", "lessons synced")}${st.last_sync_at ? ` · ${formatWhen(st.last_sync_at)}` : ""}`
-                : t("Enregistrez votre adresse et jeton pour activer la synchro automatique.", "Enter your Worker URL and token to enable automatic sync.")}
-          </span>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              className="btn sm soft"
-              disabled={saving || (!url.trim())}
-              onClick={() => void save(true)}
-            >
-              {saving ? t("Connexion…", "Saving…") : t("Enregistrer", "Save & Connect")}
-            </button>
-            {st?.enabled && (
+      {connected && pairLink && (
+        <div className="set-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div className="grow">
+              <strong>Connect your iPhone in one scan</strong>
+              <span className="muted num" style={{ display: "block", marginTop: 2 }}>
+                {st?.last_error
+                  ? st.last_error
+                  : `${st?.pushed_lessons ?? 0}/${st?.total_lessons ?? 0} lessons synced${st?.last_sync_at ? ` · ${formatWhen(st.last_sync_at)}` : ""}`}
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button
+                type="button"
+                className="btn sm soft"
+                onClick={() => setShowQr((v) => !v)}
+              >
+                {showQr ? "Hide QR" : "Show QR"}
+              </button>
+              <button
+                type="button"
+                className="btn sm soft"
+                onClick={() => void copyText(pairLink, "link")}
+              >
+                {copiedLink ? "Copied link" : "Copy pairing link"}
+              </button>
+              <button
+                type="button"
                 className="btn sm primary"
-                disabled={syncing || st.syncing}
+                disabled={syncing || st?.syncing}
                 onClick={() => void syncNow(true)}
               >
-                {syncing || st.syncing ? t("Synchronisation…", "Syncing…") : t("Synchroniser", "Sync now")}
+                {syncing || st?.syncing ? "Syncing…" : "Sync now"}
               </button>
+            </div>
+          </div>
+
+          {showQr && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 18,
+                flexWrap: "wrap",
+                padding: 14,
+                borderRadius: 14,
+                background: "var(--surface-sunk, var(--chip))",
+                border: "1px solid var(--hairline, var(--border))",
+              }}
+            >
+              <div
+                style={{
+                  padding: 8,
+                  borderRadius: 12,
+                  background: "#ffffff",
+                  border: "1px solid rgba(0, 0, 0, 0.08)",
+                  flex: "none",
+                }}
+              >
+                <QrCodeSvg value={pairLink} size={140} />
+              </div>
+              <ol
+                style={{
+                  margin: 0,
+                  paddingInlineStart: 18,
+                  display: "grid",
+                  gap: 6,
+                  fontSize: 13,
+                  lineHeight: 1.45,
+                  color: "var(--ink-secondary, var(--muted))",
+                  flex: "1 1 220px",
+                }}
+              >
+                <li>
+                  <strong style={{ color: "var(--ink, var(--text))" }}>Scan with your iPhone Camera</strong> (or AirDrop the pairing link above).
+                </li>
+                <li>
+                  <strong style={{ color: "var(--ink, var(--text))" }}>Open in Safari</strong>—Milah pairs and syncs automatically, with no typing.
+                </li>
+                <li>
+                  Tap Safari’s <strong style={{ color: "var(--ink, var(--text))" }}>Share → Add to Home Screen</strong> for a full-screen offline app.
+                </li>
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="set-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
+        <details open={!connected}>
+          <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>
+            {connected ? "How iPhone sync works & connection details" : "How to set up your own private iPhone sync (free, ~2 min)"}
+          </summary>
+
+          <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: "var(--ink-secondary, var(--muted))" }}>
+              Milah syncs privately through your own free Cloudflare account—no subscription, no App Store, and your API keys never leave your Mac. Run the guided setup command once from the Milah folder:
+            </p>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                padding: "9px 12px",
+                borderRadius: 10,
+                background: "var(--surface-sunk, var(--chip))",
+                border: "1px solid var(--hairline, var(--border))",
+                fontFamily: "var(--font-mono, monospace)",
+                fontSize: 12.5,
+              }}
+            >
+              <code>npm run mobile:setup</code>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="button" className="btn sm soft" onClick={() => void copyText("npm run mobile:setup", "cmd")}>
+                  {copiedCmd ? "Copied" : "Copy"}
+                </button>
+                <button type="button" className="btn sm ghost" onClick={() => void openSource(MOBILE_SYNC_GUIDE_URL)}>
+                  Setup guide
+                </button>
+              </div>
+            </div>
+
+            {connected && !showCreds ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span className="muted" style={{ fontSize: 12.5 }}>
+                  Connected to <code>{st?.url}</code>
+                </span>
+                <button type="button" className="btn sm ghost" onClick={() => setShowCreds(true)}>
+                  Edit connection
+                </button>
+              </div>
+            ) : (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+                  <div className="field">
+                    <label htmlFor="cloud-sync-url">Sync URL</label>
+                    <input
+                      id="cloud-sync-url"
+                      type="url"
+                      className="input"
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder="https://milah-mobile.yourname.workers.dev"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="cloud-sync-token">
+                      {st?.has_token
+                        ? "Private token (saved — leave blank to keep)"
+                        : "Private token (MILAH_SYNC_TOKEN)"}
+                    </label>
+                    <input
+                      id="cloud-sync-token"
+                      type="password"
+                      className="input"
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                      placeholder={st?.has_token ? "••••••••••••••••" : "Paste your private sync token"}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                  <span className="muted" style={{ fontSize: 12.5 }}>
+                    {st?.last_error
+                      ? st.last_error
+                      : "Paste the Sync URL and token printed by npm run mobile:setup."}
+                  </span>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    {connected && (
+                      <button type="button" className="btn sm ghost" onClick={() => setShowCreds(false)}>
+                        Cancel
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn sm primary"
+                      disabled={saving || !url.trim()}
+                      onClick={() => void save(true)}
+                    >
+                      {saving ? "Connecting…" : "Save & Connect"}
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </div>
-        </div>
+        </details>
       </div>
     </div>
   );
@@ -594,6 +804,8 @@ export function BackupSection() {
   return (
     // le titre et la présentation sont dans l'en-tête de la page des Réglages
     <section className="set-section">
+      <MobileCloudSyncCard />
+
       <div className="set-card">
         <div className="set-row backup-hero">
           <span className="set-row-icon" aria-hidden="true">
@@ -723,7 +935,6 @@ export function BackupSection() {
         </AnimatePresence>
       </div>
 
-      <MobileCloudSyncCard />
       {isTauri && !isIOS && !isWindows && (
         <details className="set-card library-copy">
           <summary>{t("Importer une copie de bibliothèque", "Import a library copy")}</summary>

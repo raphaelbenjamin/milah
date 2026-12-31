@@ -5173,3 +5173,8 @@ pub async fn mobile_sync_run(
     let max_lessons = if full.unwrap_or(false) { 15 } else { 4 };
     crate::mobile_sync::sync_now(&app, max_lessons).await.map_err(err)
 }
+
+#[tauri::command]
+pub async fn mobile_sync_pairing_link(state: State<'_, AppState>) -> R<String> {
+    crate::mobile_sync::pairing_link(&state).map_err(err)
+}

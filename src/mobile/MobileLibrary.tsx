@@ -15,6 +15,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { parsePairingInput } from "../lib/mobilePairing";
 import { MobileAppearanceControls } from "./MobileAppearanceControls";
 import { MobileSheet, useEdgeSwipeBack } from "./components/MobileGlass";
 import { termKey } from "./db";
@@ -197,6 +198,8 @@ export function MobileLibrary({
   const [downloadingBook, setDownloadingBook] = useState<{ done: number; total: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(!syncConfig);
   const [syncExpanded, setSyncExpanded] = useState<boolean>(!syncConfig);
+  const [guideExpanded, setGuideExpanded] = useState<boolean>(false);
+  const [pairInput, setPairInput] = useState<string>("");
   const [urlInput, setUrlInput] = useState<string>(
     syncConfig?.url || (typeof window !== "undefined" ? window.location.origin : ""),
   );
@@ -328,6 +331,7 @@ export function MobileLibrary({
       : syncStatus.phase;
 
   function openSettings(expandSync = false) {
+    setPairInput("");
     setUrlInput(syncConfig?.url || window.location.origin);
     setTokenInput(syncConfig?.token || "");
     setTestMessage(null);
@@ -335,22 +339,13 @@ export function MobileLibrary({
     setSettingsOpen(true);
   }
 
-  async function handleConnect(e: React.FormEvent) {
-    e.preventDefault();
-    const cleanUrl = urlInput.trim().replace(/\/+$/, "");
-    const cleanToken = tokenInput.trim();
-    if (!cleanUrl || cleanToken.length < 16) {
-      setTestMessage({
-        tone: "error",
-        text: "Enter your Worker URL and private sync token (at least 16 characters).",
-      });
-      return;
-    }
+  async function connectWith(cleanUrl: string, cleanToken: string) {
     setTesting(true);
     setTestMessage(null);
     try {
       const check = await testSyncConnection({ url: cleanUrl, token: cleanToken });
       await onSaveSyncConfig({ url: cleanUrl, token: cleanToken });
+      setPairInput("");
       setTestMessage({
         tone: "info",
         text: `Connected (${check.lessons} lesson${check.lessons === 1 ? "" : "s"}, ${check.terms} terms).`,
@@ -364,6 +359,31 @@ export function MobileLibrary({
     } finally {
       setTesting(false);
     }
+  }
+
+  function handlePairPaste(raw: string) {
+    setPairInput(raw);
+    const parsed = parsePairingInput(raw, window.location.origin);
+    if (parsed) {
+      setUrlInput(parsed.url);
+      setTokenInput(parsed.token);
+      void connectWith(parsed.url, parsed.token);
+    }
+  }
+
+  async function handleConnect(e: React.FormEvent) {
+    e.preventDefault();
+    const fromPair = pairInput.trim() ? parsePairingInput(pairInput, window.location.origin) : null;
+    const cleanUrl = (fromPair?.url || urlInput).trim().replace(/\/+$/, "");
+    const cleanToken = (fromPair?.token || tokenInput).trim();
+    if (!cleanUrl || cleanToken.length < 16) {
+      setTestMessage({
+        tone: "error",
+        text: "Paste your Mac pairing link, or enter your Sync URL and private token (at least 16 characters).",
+      });
+      return;
+    }
+    await connectWith(cleanUrl, cleanToken);
   }
 
   async function handleDownloadBook(book: BookGroup, maxCount: number) {
@@ -647,13 +667,13 @@ export function MobileLibrary({
 
         {entries.length === 0 ? (
           <div className="m-empty-card">
-            <h2>{syncConfig ? (query ? "No matching books" : "No synced books yet") : "Connect your Milah library"}</h2>
+            <h2>{syncConfig ? (query ? "No matching books" : "No synced books yet") : "Connect your Mac library"}</h2>
             <p>
               {syncConfig
                 ? query
                   ? "Try another title or clear your search."
-                  : "Enable Automatic Cloudflare Sync in Milah on your Mac, then tap Sync above."
-                : "Enter your private Cloudflare sync token once to pull your library and preloaded translations for offline reading."}
+                  : "Turn on Sync with your iPhone in Milah on your Mac, then tap Sync above."
+                : "On your Mac, open Settings › Backup & sync and scan the QR code with your iPhone Camera—or paste your pairing link below."}
             </p>
             {!query && (
               <button
@@ -661,7 +681,7 @@ export function MobileLibrary({
                 className="m-primary-btn"
                 onClick={() => (syncConfig ? onSyncNow() : openSettings(true))}
               >
-                {syncConfig ? "Check for books" : "Set up sync"}
+                {syncConfig ? "Check for books" : "Connect to Mac"}
               </button>
             )}
           </div>
@@ -690,7 +710,7 @@ export function MobileLibrary({
                     <div className="m-book-meta">
                       <div className="m-book-title" dir="auto">{book.title}</div>
                       <div className="m-book-sub">
-                        {book.chapters.length} {isAudioBook ? "episodes" : "chapters"}
+                        {book.chapters.length} {isAudioBook ? (book.chapters.length === 1 ? "episode" : "episodes") : (book.chapters.length === 1 ? "chapter" : "chapters")}
                         {book.preloadedCount > 0 ? (
                           <>
                             {" · "}
@@ -763,7 +783,7 @@ export function MobileLibrary({
       >
         <MobileAppearanceControls prefs={prefs} onUpdatePrefs={onUpdatePrefs} />
 
-        <div className="m-pref-section" style={{ marginBottom: 4 }}>
+        <div className="m-pref-section" style={{ marginBottom: 10 }}>
           <button
             type="button"
             className="m-disclosure-btn"
@@ -773,11 +793,11 @@ export function MobileLibrary({
             <div className="m-disclosure-left">
               <span className="m-sync-dot" data-state={dotState} />
               <div>
-                <div className="m-toggle-title">Private sync</div>
+                <div className="m-toggle-title">Mac &amp; iPhone sync</div>
                 <div className="m-toggle-desc">
                   {syncConfig
-                    ? `${syncLabel} · ${syncStatus.persistedStorage ? "Persistent storage" : "Local storage"}`
-                    : "Connect your Cloudflare sync URL & token"}
+                    ? `${syncLabel} · ${syncStatus.persistedStorage ? "Persistent offline storage" : "Local storage"}`
+                    : "Scan QR from Mac or paste pairing link"}
                 </div>
               </div>
             </div>
@@ -787,7 +807,21 @@ export function MobileLibrary({
           {syncExpanded && (
             <form className="m-subpanel" onSubmit={handleConnect}>
               <div className="m-field">
-                <label htmlFor="milah-sync-url">Sync URL</label>
+                <label htmlFor="milah-pair-link">Quick pairing link (from Mac Settings)</label>
+                <input
+                  id="milah-pair-link"
+                  className="m-input"
+                  type="text"
+                  value={pairInput}
+                  onChange={(e) => handlePairPaste(e.target.value)}
+                  placeholder="Paste https://…/#pair=…"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="m-field">
+                <label htmlFor="milah-sync-url">Or Sync URL</label>
                 <input
                   id="milah-sync-url"
                   className="m-input"
@@ -830,6 +864,41 @@ export function MobileLibrary({
                 {testing ? "Connecting…" : "Save & sync"}
               </button>
             </form>
+          )}
+        </div>
+
+        <div className="m-pref-section" style={{ marginBottom: 4 }}>
+          <button
+            type="button"
+            className="m-disclosure-btn"
+            aria-expanded={guideExpanded}
+            onClick={() => setGuideExpanded((prev) => !prev)}
+          >
+            <div className="m-disclosure-left">
+              <BookOpen size={17} strokeWidth={1.7} />
+              <div>
+                <div className="m-toggle-title">How Milah works</div>
+                <div className="m-toggle-desc">Word colors, tap lookup, audio &amp; Home Screen</div>
+              </div>
+            </div>
+            {guideExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+          </button>
+
+          {guideExpanded && (
+            <div className="m-subpanel" style={{ gap: 10, fontSize: 13.5, lineHeight: 1.5, color: "var(--m-muted)" }}>
+              <div>
+                <strong style={{ color: "var(--m-text)" }}>Word colors:</strong> Blue words are new, amber words are learning, and known words blend cleanly into prose.
+              </div>
+              <div>
+                <strong style={{ color: "var(--m-text)" }}>Tap any word:</strong> See its contextual meaning from your Mac, pin it inline, or mark it Learning or Known.
+              </div>
+              <div>
+                <strong style={{ color: "var(--m-text)" }}>Listen &amp; finish:</strong> Press Play for Lantern read-along, tap <strong style={{ color: "var(--m-text)" }}>Aa</strong> for Paper or Dark themes, and finish a chapter to sync known words back to Mac.
+              </div>
+              <div>
+                <strong style={{ color: "var(--m-text)" }}>Install on iPhone:</strong> In Safari, tap <strong style={{ color: "var(--m-text)" }}>Share → Add to Home Screen</strong> for a full-screen offline reading app.
+              </div>
+            </div>
           )}
         </div>
       </MobileSheet>

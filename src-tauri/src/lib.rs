@@ -444,6 +444,7 @@ pub fn run() {
             commands::mobile_sync_status,
             commands::mobile_sync_configure,
             commands::mobile_sync_run,
+            commands::mobile_sync_pairing_link,
             commands::haptic,
             commands::device_info,
             discover::show_cache,

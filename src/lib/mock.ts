@@ -907,8 +907,11 @@ export function createMockApi(): Api {
       if (options?.cachedOnly) return { translation: "", note: "", cached: false };
       if (!online("words") && !db.installed.some((m) => m.startsWith("qwen"))) throw t("NO_MODEL:Aucun modèle de traduction n'est installé. Ouvrez Réglages › IA.", "NO_MODEL:No translation model is installed. Open Settings › AI.");
       await sleep(250);
-      const d = MOCK_DICT[normalize(word)];
-      const tr = d ? t(d[2], d[4]).toLowerCase() : t(`« ${word} » (aperçu)`, `“${word}” (preview)`);
+      const norm = normalize(word);
+      const rawLower = word.trim().toLowerCase();
+      const d = MOCK_DICT[norm];
+      const savedTerm = db.terms[`${_lang}|${norm}`]?.translation || db.terms[`${_lang}|${rawLower}`]?.translation;
+      const tr = d ? t(d[2], d[4]).toLowerCase() : savedTerm || t(`« ${word} » (aperçu)`, `“${word}” (preview)`);
       const note = normalize(word).endsWith("ed") ? t("Prétérit, action terminée dans le passé.", "Past tense, a finished action.") : "";
       await fakeStream(t(`Sens : ${tr}\nNote : ${note || "-"}`, `Meaning: ${tr}\nNote: ${note || "-"}`), onPiece);
       return { translation: tr, note, cached: false };
@@ -1657,33 +1660,38 @@ export function createMockApi(): Api {
       return path;
     },
     async mobileSyncStatus() {
+      const url = db.settings.mock_mobile_sync_url || "";
+      const token = db.settings.mock_mobile_sync_token || "";
+      const enabled = db.settings.mock_mobile_sync_on === "1" && !!url && token.length >= 16;
       return {
-        enabled: false,
-        url: "",
-        has_token: false,
+        enabled,
+        url,
+        has_token: token.length >= 16,
         syncing: false,
-        since_rev: 0,
-        last_sync_at: 0,
+        since_rev: enabled ? 14 : 0,
+        last_sync_at: enabled ? Math.floor(Date.now() / 1000) - 45 : 0,
         last_error: "",
-        pushed_lessons: 0,
+        pushed_lessons: enabled ? db.lessons.length : 0,
         total_lessons: db.lessons.length,
       };
     },
     async mobileSyncConfigure(url, token, enabled) {
-      return {
-        enabled,
-        url,
-        has_token: Boolean(token && token.length >= 16),
-        syncing: false,
-        since_rev: 0,
-        last_sync_at: 0,
-        last_error: "",
-        pushed_lessons: 0,
-        total_lessons: db.lessons.length,
-      };
+      db.settings.mock_mobile_sync_url = url.trim().replace(/\/+$/, "");
+      if (token && token.trim().length >= 16) db.settings.mock_mobile_sync_token = token.trim();
+      db.settings.mock_mobile_sync_on = enabled ? "1" : "0";
+      save(db);
+      return mock.mobileSyncStatus();
     },
     async mobileSyncRun() {
-      return { pulled_terms: 0, pulled_progress: 0, pulled_pins: 0, pushed_lessons: 0, pushed_terms: 0, pushed_progress: 0, pushed_pins: 0, rev: 0 };
+      return { pulled_terms: 0, pulled_progress: 0, pulled_pins: 0, pushed_lessons: 0, pushed_terms: 0, pushed_progress: 0, pushed_pins: 0, rev: 14 };
+    },
+    async mobileSyncPairingLink() {
+      const url = (db.settings.mock_mobile_sync_url || "").trim().replace(/\/+$/, "");
+      const token = (db.settings.mock_mobile_sync_token || "").trim();
+      if (!url || token.length < 16) throw new Error("Save your Sync URL and private token first.");
+      const json = JSON.stringify({ u: url, t: token });
+      const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      return `${url}/#pair=${b64}`;
     },
     async mobileSyncListen() {
       return () => {};

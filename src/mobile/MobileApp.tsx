@@ -20,6 +20,7 @@ import {
   saveSyncConfig,
   termKey,
 } from "./db";
+import { parsePairingInput } from "../lib/mobilePairing";
 import { MobileLibrary, sortChaptersNaturally } from "./MobileLibrary";
 import { MobileReader } from "./MobileReader";
 import { downloadLessonContent, runBidirectionalSync } from "./syncClient";
@@ -187,12 +188,24 @@ export function MobileApp() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const [loadedPrefs, loadedCfg, persisted] = await Promise.all([
+      const [loadedPrefs, storedCfg, persisted] = await Promise.all([
         loadReaderPrefs(),
         loadSyncConfig(),
         requestPersistentStorage(),
       ]);
       if (!active) return;
+
+      // Support one-tap QR / pairing link (#pair=...) without leaking tokens to server logs
+      let loadedCfg = storedCfg;
+      if (typeof window !== "undefined" && window.location.hash.includes("pair=")) {
+        const paired = parsePairingInput(window.location.hash, window.location.origin);
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        if (paired) {
+          await saveSyncConfig(paired);
+          loadedCfg = paired;
+        }
+      }
+
       setPrefs(loadedPrefs);
       applyPaperTheme(loadedPrefs.theme);
       setSyncConfig(loadedCfg);

@@ -1386,6 +1386,17 @@ pub async fn configure(
     Ok(st)
 }
 
+pub fn pairing_link(state: &AppState) -> Result<String> {
+    let cfg = load_config(&state.data_dir);
+    if cfg.url.is_empty() || cfg.token.len() < 16 {
+        bail!("Save your Sync URL and private token first.");
+    }
+    let clean = cfg.url.trim_end_matches('/');
+    let payload = json!({ "u": clean, "t": cfg.token }).to_string();
+    let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.as_bytes());
+    Ok(format!("{clean}/#pair={encoded}"))
+}
+
 pub async fn sync_now(app: &tauri::AppHandle, max_new_lessons: usize) -> Result<MobileSyncRunReport> {
     let state = app.state::<AppState>();
     let _guard = state.mobile_sync.lock.lock().await;

@@ -78,6 +78,7 @@ export function Onboarding() {
   const mePhoto = useApp((s) => s.settings.user_photo ?? "");
   const me = userFrom(meName, meAvatar, mePhoto);
   const [saveCloud, setSaveCloud] = useState(true);
+  const [runTour, setRunTour] = useState(true);
   const places = useBackup((s) => s.places);
   const fallback = backup && !backup.dir ? places?.find((p) => p.kind !== "icloud") : undefined;
   const offerBackup = !!backup && (!!backup.dir || !!fallback) && !backup.decided;
@@ -266,7 +267,7 @@ export function Onboarding() {
     await setSetting("onboarded", "1");
     setReplay(false);
     openLesson(first);
-    void useApp.getState().startTour();
+    if (runTour) void useApp.getState().startTour();
     if (offerBackup && saveCloud) void useBackup.getState().save();
   };
 
@@ -324,8 +325,8 @@ export function Onboarding() {
               <div className="ob-pillar">
                 <span className="ob-pillar-icon" aria-hidden="true"><Icon name="wave" size={16} /></span>
                 <div>
-                  <strong>Import anything &amp; listen along</strong>
-                  <span>Bring in books, articles, podcasts, or YouTube videos with synced word-by-word audio.</span>
+                  <strong>Read &amp; listen on Mac or iPhone</strong>
+                  <span>Import books, articles, podcasts, or YouTube videos with synced audio, and pair your iPhone in Settings for offline reading.</span>
                 </div>
               </div>
             </div>
@@ -534,6 +535,14 @@ export function Onboarding() {
                   />
                 </div>
               </div>
+              <label className="ob-ready-row ob-ready-backup">
+                <span className="ob-pillar-icon" aria-hidden="true"><Icon name="book" size={16} /></span>
+                <span className="ob-ready-field">
+                  <strong>1-minute interactive walkthrough</strong>
+                  <small>Highlights word colors, contextual lookup, audio, Library, and Settings inside your first story.</small>
+                </span>
+                <Switch on={runTour} onChange={setRunTour} label="Start with interactive walkthrough" />
+              </label>
               {offerBackup && (
                 <label className="ob-ready-row ob-ready-backup">
                   <span className="ob-pillar-icon" aria-hidden="true"><Icon name="cloud" size={16} /></span>
