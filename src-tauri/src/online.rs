@@ -1119,20 +1119,20 @@ mod tests {
     #[test]
     fn errors_say_what_to_do() {
         let c = cfg("deepseek", "deepseek-flash");
-        assert!(api_error(&c, 402, r#"{"error":{"message":"Insufficient Balance"}}"#).to_string().contains("crédit"));
-        assert!(api_error(&c, 401, r#"{"error":{"message":"Authentication Fails"}}"#).to_string().contains("refuse cette clé"));
+        assert!(api_error(&c, 402, r#"{"error":{"message":"Insufficient Balance"}}"#).to_string().contains("run out of credit"));
+        assert!(api_error(&c, 401, r#"{"error":{"message":"Authentication Fails"}}"#).to_string().contains("refuses this key"));
         let g = cfg("gemini", "gemini-3.8-flash");
-        assert!(api_error(&g, 400, r#"[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}]"#).to_string().contains("refuse cette clé"));
+        assert!(api_error(&g, 400, r#"[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}]"#).to_string().contains("refuses this key"));
         assert!(api_error(&g, 429, r#"{"error":{"message":"Quota exceeded for metric: generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash","status":"RESOURCE_EXHAUSTED","details":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}}"#).to_string().contains("quota"));
         assert!(api_error(&c, 404, "{}").to_string().contains("deepseek-flash"));
-        assert!(api_error(&c, 503, "").to_string().contains("souci"));
+        assert!(api_error(&c, 503, "").to_string().contains("having trouble"));
         let a = cfg("anthropic", "claude-haiku-4-5");
-        assert!(api_error(&a, 400, r#"{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}"#).to_string().contains("crédit"));
+        assert!(api_error(&a, 400, r#"{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}"#).to_string().contains("run out of credit"));
         assert_eq!(message_of(r#"{"detail":"Not found"}"#), "Not found");
         let n = cfg("nvidia", "01-ai/yi-large");
-        assert!(api_error(&n, 403, r#"{"status":403,"title":"Forbidden","detail":"Authorization failed"}"#).to_string().contains("refuse cette clé"));
+        assert!(api_error(&n, 403, r#"{"status":403,"title":"Forbidden","detail":"Authorization failed"}"#).to_string().contains("refuses this key"));
         let e = api_error(&n, 404, r#"{"status":404,"title":"Not Found","detail":"Function 'f': Not found for account 'a'"}"#).to_string();
-        assert!(e.contains("ne propose plus") && e.contains("yi-large"), "{e}");
+        assert!(e.contains("no longer offers") && e.contains("yi-large"), "{e}");
     }
 
     /// Un faux fournisseur sur ce Mac : il refuse `reasoning_effort` (comme un
@@ -1222,7 +1222,7 @@ mod tests {
         // clé refusée : un message pour l'apprenant
         cfg.key = "mauvaise".into();
         let e = generate(&cfg, &m, 72, || Ok(false), |_| true).await.unwrap_err();
-        assert!(e.to_string().contains("refuse cette clé") && !is_unreachable(&e), "{e}");
+        assert!(e.to_string().contains("refuses this key") && !is_unreachable(&e), "{e}");
         // serveur éteint : injoignable (la traduction se replie alors sur ce Mac)
         cfg.base = "http://127.0.0.1:9/v1".into();
         let e = generate(&cfg, &m, 72, || Ok(false), |_| true).await.unwrap_err();
@@ -1306,7 +1306,7 @@ mod tests {
         cfg.model = "z/slow".into();
         let start = Instant::now();
         let e = generate(&cfg, &m, 72, || Ok(false), |_| true).await.unwrap_err();
-        assert!(is_unreachable(&e) && e.to_string().contains("très demandé"), "{e}");
+        assert!(is_unreachable(&e) && e.to_string().contains("in high demand"), "{e}");
         assert!(start.elapsed() < Duration::from_secs(5));
         // le mot suivant n'attend pas de nouveau
         let start = Instant::now();
@@ -1318,12 +1318,12 @@ mod tests {
 
         cfg.model = "a/dead".into();
         let e = generate(&cfg, &m, 72, || Ok(false), |_| true).await.unwrap_err();
-        assert!(e.to_string().contains("ne propose plus") && !is_unreachable(&e), "{e}");
+        assert!(e.to_string().contains("no longer offers") && !is_unreachable(&e), "{e}");
 
         // mauvaise clé : refusée par tous, dite comme telle
         cfg.key = "mauvaise".into();
         let e = open_models(&c, &cfg, ids, Duration::from_millis(300)).await.unwrap_err();
-        assert!(e.to_string().contains("refuse cette clé"), "{e}");
+        assert!(e.to_string().contains("refuses this key"), "{e}");
         assert_eq!(hits.load(Ordering::SeqCst), 2, "le rapide : sondé, puis une réponse");
     }
 

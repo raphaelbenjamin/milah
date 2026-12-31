@@ -359,7 +359,7 @@ const MOBILE_SYNC_GUIDE_URL = "https://github.com/raphaelbenjamin/milah/blob/cod
 function QrCodeSvg({ value, size = 152 }: { value: string; size?: number }) {
   try {
     const qr = encodeQr(value);
-    const { viewBoxSize, path } = qrSvgPath(qr, 3);
+    const { viewBoxSize, path } = qrSvgPath(qr, 4);
     return (
       <svg
         width={size}

@@ -1,5 +1,9 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · 2.0.61 release candidate
+
+Merged local 8be45c1 with b1de4e0 in an isolated checkout (8b61cba). Canonical Git metadata read-only. Resolved both history entries, audiobook counts and sync description. Initial npm ci failed ENOTFOUND, offline retry ENOTCACHED. Used installed node_modules. Reader 63/63, sync 2/2, pairing 2/2. First Rust run 185 passed, 12 failed, 39 ignored including 10 socket restrictions and 2 stale French assertions. Pairing regression passed.
+
 ## Antigravity · 30 December · First-run minimalist tour, easy iPhone QR sync & refreshed Mac + iOS GitHub visuals
 
 Branched from `4397159` onto `feat/first-run-mobile-guide` (remote Linux devbox; macOS `.app` bundle and Cloudflare Worker deploy remain for local Mac build/deploy).

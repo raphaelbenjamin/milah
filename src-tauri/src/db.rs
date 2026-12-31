@@ -2133,7 +2133,7 @@ mod tests {
         // doublons et leçon d'une autre langue écartés, nom vide remplacé
         let id = playlist_create(&mut c, "en", "   ", &[b, a, b, other]).unwrap();
         let p = &playlists_list(&c, "en").unwrap()[0];
-        assert_eq!((p.name.as_str(), p.lessons.clone(), p.current), ("Nouvelle playlist", vec![b, a], None));
+        assert_eq!((p.name.as_str(), p.lessons.clone(), p.current), ("New playlist", vec![b, a], None));
         assert!(!p.looping);
         playlist_update(&mut c, id, &PlaylistPatch { name: Some("  Le  matin ".into()), lessons: Some(vec![a, d, b]), current: Some(d), looping: Some(true) }).unwrap();
         let p = &playlists_list(&c, "en").unwrap()[0];

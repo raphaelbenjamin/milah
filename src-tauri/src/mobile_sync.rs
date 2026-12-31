@@ -1387,7 +1387,11 @@ pub async fn configure(
 }
 
 pub fn pairing_link(state: &AppState) -> Result<String> {
-    let cfg = load_config(&state.data_dir);
+    pairing_link_from_dir(&state.data_dir)
+}
+
+fn pairing_link_from_dir(dir: &Path) -> Result<String> {
+    let cfg = load_config(dir);
     if cfg.url.is_empty() || cfg.token.len() < 16 {
         bail!("Save your Sync URL and private token first.");
     }
@@ -1778,6 +1782,28 @@ pub async fn auto_loop(app: tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mobile_sync_pairing_link_uses_saved_credentials_in_fragment_only() {
+        let dir = std::env::temp_dir().join(format!("milah-pair-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        assert!(pairing_link_from_dir(&dir).is_err());
+        let mut cfg = StoredConfig {
+            url: "https://sync.example.test/".into(),
+            token: "short".into(),
+            ..Default::default()
+        };
+        save_config(&dir, &cfg).unwrap();
+        assert!(pairing_link_from_dir(&dir).is_err());
+        cfg.token = "synthetic-0123456789".into();
+        save_config(&dir, &cfg).unwrap();
+        let link = pairing_link_from_dir(&dir).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        let encoded = link.strip_prefix("https://sync.example.test/#pair=").unwrap();
+        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(encoded).unwrap();
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
+                   json!({"u": "https://sync.example.test", "t": cfg.token}));
+    }
 
     #[tokio::test]
     async fn recording_upload_is_scoped_and_deduplicated() {

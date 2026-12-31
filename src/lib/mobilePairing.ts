@@ -94,3 +94,10 @@ export function parsePairingInput(raw: string, fallbackOrigin?: string): MobileP
   if (!cleanUrl || rawToken.length < 16) return null;
   return { url: cleanUrl, token: rawToken };
 }
+
+// A fragment can come from any sender. Only auto-connect to the hosting Worker.
+export function parsePairingHash(hash: string, origin: string): MobilePairPayload | null {
+  if (!hash.startsWith("#pair=")) return null;
+  const pair = parsePairingInput(hash, origin);
+  return pair && new URL(pair.url).origin === origin ? pair : null;
+}

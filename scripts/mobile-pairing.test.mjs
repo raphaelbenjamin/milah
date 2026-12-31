@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPairingLink, normalizeSyncUrl, parsePairingInput } from "../src/lib/mobilePairing.ts";
+import { buildPairingLink, normalizeSyncUrl, parsePairingHash, parsePairingInput } from "../src/lib/mobilePairing.ts";
 import { encodeQr, qrSvgPath } from "../src/lib/qr.ts";
 
 test("mobilePairing encodes and parses client-side #pair= links safely", () => {
@@ -71,6 +71,11 @@ test("QR encoder generates valid ISO/IEC 18004 matrices with finder, timing, and
       assert.equal(at(i, 6), i % 2 === 0 ? 1 : 0);
     }
 
+    // Format bits 8..14 run down the lower-left strip and left across the top.
+    for (let i = 0; i < 7; i++) {
+      assert.equal(at(qr.size - 7 + i, 8), at(8, i === 0 ? 7 : 6 - i));
+    }
+
     // Verify fixed dark module at (size - 8, 8)
     assert.equal(at(qr.size - 8, 8), 1);
 
@@ -79,4 +84,13 @@ test("QR encoder generates valid ISO/IEC 18004 matrices with finder, timing, and
     assert.equal(svg.viewBoxSize, qr.size + 6);
     assert.ok(svg.path.startsWith("M") && svg.path.includes("z"));
   }
+});
+
+test("one-scan pairing cannot redirect existing phone data to another origin", () => {
+  const origin = "https://sync.example.test";
+  const token = "synthetic-0123456789";
+  const hash = new URL(buildPairingLink(origin, token)).hash;
+  assert.deepEqual(parsePairingHash(hash, origin), { url: origin, token });
+  assert.equal(parsePairingHash(hash, "https://different.example.test"), null);
+  assert.equal(parsePairingHash("#pair=malformed", origin), null);
 });

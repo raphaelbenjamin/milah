@@ -20,7 +20,7 @@ import {
   saveSyncConfig,
   termKey,
 } from "./db";
-import { parsePairingInput } from "../lib/mobilePairing";
+import { parsePairingHash } from "../lib/mobilePairing";
 import { MobileLibrary, sortChaptersNaturally } from "./MobileLibrary";
 import { MobileReader } from "./MobileReader";
 import { downloadLessonContent, runBidirectionalSync } from "./syncClient";
@@ -197,8 +197,8 @@ export function MobileApp() {
 
       // Support one-tap QR / pairing link (#pair=...) without leaking tokens to server logs
       let loadedCfg = storedCfg;
-      if (typeof window !== "undefined" && window.location.hash.includes("pair=")) {
-        const paired = parsePairingInput(window.location.hash, window.location.origin);
+      if (typeof window !== "undefined" && window.location.hash.startsWith("#pair=")) {
+        const paired = parsePairingHash(window.location.hash, window.location.origin);
         window.history.replaceState(null, "", window.location.pathname + window.location.search);
         if (paired) {
           await saveSyncConfig(paired);

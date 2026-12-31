@@ -384,7 +384,7 @@ export function encodeQr(text: string): QrMatrix {
     set(7, 8, 6);
     for (let i = 0; i <= 5; i++) set(5 - i, 8, 5 - i);
     for (let i = 0; i <= 7; i++) set(8, size - 1 - i, i);
-    for (let i = 0; i <= 6; i++) set(size - 7 + i, 8, 14 - i);
+    for (let i = 0; i <= 6; i++) set(size - 7 + i, 8, 8 + i);
     grid[(size - 8) * size + 8] = 1;
   };
 
