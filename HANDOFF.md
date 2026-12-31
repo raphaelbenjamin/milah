@@ -1,6 +1,11 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
-## Codex · 30 December · 2.0.61 candidate, publication blocked
+## Codex · 31 December · 2.0.61 release
+
+Restored the verified bundle at 6a00ac3 (packaged source 2bb9b64). `git bundle verify "$b"` → is okay. `shasum -a 256 -c *.sha256` → Milah-2.0.61-macOS-arm64.zip: OK. No rebuild.
+`MILAH_DATA_DIR="$t/profile" PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline` → 196 passed, 1 failed, 39 ignored. Updated two test-only ChatGPT fallback assertions to use the UI language. Rerun → test result: ok. 197 passed; 0 failed; 39 ignored; 0 measured; 0 filtered out; finished in 1.17s
+
+## Codex · 30 December · 2.0.61 candidate history
 
 - `npm run session` reported 8be45c1. `git pull origin codex/milah-reading-room` → cannot open '.git/FETCH_HEAD': Operation not permitted. GitHub connector confirmed b1de4e0. Merged in an isolated clone (8b61cba) preserving local audiobook labels, sync copy and both histories. Source 2bb9b6413d3abe8b8395934c4856e0d685e2c6f0. Mirrored into the original worktree only, HEAD still 8be45c1. Preserve existing AGENTS.md, archive and untracked work. Candidate directory under src-tauri/target/release/bundle/macos/Milah-2.0.61-candidate includes the Git bundle with both parents as prerequisites.
 - `npm ci` → ENOTFOUND registry.npmjs.org. `npm ci --offline --no-audit` → ENOTCACHED. Used existing installed deps, `npm ls --all --json` reported no problems. `npm run build` → ✓ built in 1.83s. `npm run mobile:build` → ✓ built in 650ms (index-D-5XMQr8.js, shell v18). `npm run test:reader` → 63 passed, `npm run test:mobile-sync` → 2 passed, `node --experimental-strip-types --test scripts/mobile-pairing.test.mjs` → 3 passed. `git diff --check` clean.

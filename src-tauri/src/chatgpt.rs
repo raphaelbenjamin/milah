@@ -1358,7 +1358,7 @@ mod tests {
         let m = [("user", "pesca".to_string())];
         f.mode.store(LIMIT, Ordering::SeqCst);
         let e = run_with(&v, &cfg, word(&m), || Ok(false), |_| true, true).await.unwrap_err();
-        assert!(crate::online::is_unreachable(&e) && e.to_string().contains("limite"), "repli sur l'appareil : {e}");
+        assert!(crate::online::is_unreachable(&e) && e.to_string().contains(t("limite", "usage limit")), "repli sur l'appareil : {e}");
         // les mots suivants ne redemandent pas pendant la pause
         let e = run_with(&v, &cfg, word(&m), || Ok(false), |_| true, true).await.unwrap_err();
         assert!(crate::online::is_unreachable(&e));
@@ -1373,7 +1373,7 @@ mod tests {
         let v = vault_for(&f, "free", "a1", "r1");
         f.mode.store(NOT_ELIGIBLE, Ordering::SeqCst);
         let e = run_with(&v, &cfg, word(&m), || Ok(false), |_| true, true).await.unwrap_err();
-        assert!(!crate::online::is_unreachable(&e) && e.to_string().contains("Plus ou Pro"), "{e}");
+        assert!(!crate::online::is_unreachable(&e) && e.to_string().contains(t("Plus ou Pro", "Plus or Pro")), "{e}");
     }
 
     #[tokio::test]
