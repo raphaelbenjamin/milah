@@ -1231,8 +1231,8 @@ pub fn parse_word_answer(raw: &str) -> (String, String) {
 }
 
 fn after_colon(s: &str) -> String {
-    match s.find([':', '：']) {
-        Some(i) => s[i + 1..].trim().to_string(),
+    match s.split_once([':', '：']) {
+        Some((_, text)) => text.trim().to_string(),
         None => s.to_string(),
     }
 }
@@ -1242,6 +1242,7 @@ mod tests {
     use super::*;
     #[test]
     fn parse() {
+        assert_eq!(parse_word_answer("Meaning：took\nNote：-"), ("took".into(), String::new()));
         let (s, n) = parse_word_answer("Sens : montait\nNote : imparfait de « subir »");
         assert_eq!(s, "montait");
         assert_eq!(n, "imparfait de « subir »");

@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, Result};
 use futures_util::StreamExt;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
 /// Second fichier d'un modèle, téléchargé avec lui (partie audio de Qwen3-ASR).
@@ -51,7 +52,7 @@ pub const CATALOG: &[ModelInfo] = &[
         name: "Qwen3.5 0.8B",
         detail: if cfg!(windows) { "Très rapide, pour les PC avec 8 Go de mémoire" } else { "Très rapide, pour les Mac avec 8 Go de mémoire" },
         detail_en: if cfg!(windows) { "Very fast, for PCs with 8 GB of memory" } else { "Very fast, for Macs with 8 GB of memory" },
-        size: 533_000_000,
+        size: 532_517_120,
         url: "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
         file: "Qwen3.5-0.8B-Q4_K_M.gguf",
         ram_gb: 8,
@@ -64,7 +65,7 @@ pub const CATALOG: &[ModelInfo] = &[
         name: "Qwen3.5 2B",
         detail: "L'équilibre idéal entre qualité et vitesse",
         detail_en: "The ideal balance between quality and speed",
-        size: 1_281_000_000,
+        size: 1_280_835_840,
         url: "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
         file: "Qwen3.5-2B-Q4_K_M.gguf",
         ram_gb: 8,
@@ -75,12 +76,26 @@ pub const CATALOG: &[ModelInfo] = &[
         id: "qwen3.5-4b",
         kind: "llm",
         name: "Qwen3.5 4B",
-        detail: "Les traductions les plus fines, à partir de 16 Go",
-        detail_en: "The finest translations, 16 GB of memory or more",
-        size: 2_741_000_000,
+        detail: "Traductions nuancées, à partir de 16 Go",
+        detail_en: "More nuanced translations, 16 GB of memory or more",
+        size: 2_740_937_888,
         url: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
         file: "Qwen3.5-4B-Q4_K_M.gguf",
         ram_gb: 16,
+        companion: None,
+        engine: None,
+    },
+    #[cfg(not(target_os = "ios"))]
+    ModelInfo {
+        id: "qwen3.5-9b",
+        kind: "llm",
+        name: "Qwen3.5 9B",
+        detail: "Pour les explications complexes. Plus lent, 24 Go de mémoire conseillés.",
+        detail_en: "For complex explanations. Slower, 24 GB of memory recommended.",
+        size: 5_680_522_464,
+        url: "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
+        file: "Qwen3.5-9B-Q4_K_M.gguf",
+        ram_gb: 24,
         companion: None,
         engine: None,
     },
@@ -191,6 +206,9 @@ pub fn installed(data_dir: &Path, m: &ModelInfo) -> bool {
     if let Some(tool) = m.engine {
         return p.is_dir() && crate::sherpa::ready(data_dir, tool);
     }
+    if m.kind == "llm" {
+        return p.metadata().is_ok_and(|meta| meta.is_file() && meta.len() == m.size);
+    }
     p.exists() && companion_path(data_dir, m).is_none_or(|c| c.exists())
 }
 
@@ -199,6 +217,29 @@ pub fn installed(data_dir: &Path, m: &ModelInfo) -> bool {
 pub enum DownloadEvent {
     Progress { received: u64, total: u64, speed: f64 },
     Done,
+}
+
+// Hugging Face LFS object IDs for the Q4_K_M files. Verify once, before
+// atomically promoting a resumed download. Never hash gigabytes at startup.
+fn verify_weights(path: &Path, id: &str, cancel: &AtomicBool) -> Result<bool> {
+    use std::io::Read;
+    let expected = match id {
+        "qwen3.5-0.8b" => "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+        "qwen3.5-2b" => "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+        "qwen3.5-4b" => "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        "qwen3.5-9b" => "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+        _ => return Err(anyhow!("No checksum for {id}")),
+    };
+    let mut file = std::fs::File::open(path)?;
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0; 1024 * 1024];
+    loop {
+        if cancel.load(Ordering::Relaxed) { return Err(anyhow!("annulé")); }
+        let n = file.read(&mut buffer)?;
+        if n == 0 { break; }
+        hash.update(&buffer[..n]);
+    }
+    Ok(hex::encode(hash.finalize()) == expected)
 }
 
 pub async fn download(
@@ -241,7 +282,18 @@ pub async fn download(
     let final_path = path_of(data_dir, m);
     let part = part_of(data_dir, m);
     if !(is_archive(m) && final_path.is_dir()) {
-        fetch_resumable(m.url, &part, base, m.size, cancel, &mut on_event).await?;
+        let complete = m.kind == "llm" && tokio::fs::metadata(&part).await.is_ok_and(|md| md.len() == m.size);
+        if !complete {
+            fetch_resumable(m.url, &part, base, m.size, cancel.clone(), &mut on_event).await?;
+        }
+        if m.kind == "llm" {
+            let path = part.clone();
+            let id = m.id;
+            if !tokio::task::spawn_blocking(move || verify_weights(&path, id, &cancel)).await?? {
+                tokio::fs::remove_file(&part).await?;
+                return Err(anyhow!(crate::i18n::t("Fichier endommagé. Relancez le téléchargement.", "Model verification failed. Download again.")));
+            }
+        }
     }
     if is_archive(m) {
         extract_archive(&part, &dir, &final_path).await?;
@@ -276,7 +328,12 @@ pub async fn fetch_resumable(
     let resp = req.send().await?;
     let status = resp.status();
     if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
-        return Ok(()); // déjà complet
+        let length = resp.headers().get(reqwest::header::CONTENT_RANGE)
+            .and_then(|value| value.to_str().ok()).and_then(|s| s.strip_prefix("bytes */"))
+            .and_then(|s| s.parse::<u64>().ok());
+        if start > 0 && length == Some(start) { return Ok(()); }
+        if start > 0 { tokio::fs::remove_file(part).await?; }
+        return Err(anyhow!(crate::i18n::t("Reprise impossible. Réessayez.", "Could not resume. Retry the download.")));
     }
     if !(status.is_success()) {
         return Err(anyhow!(crate::tr!("téléchargement refusé ({status})", "download refused ({status})")));
@@ -284,7 +341,17 @@ pub async fn fetch_resumable(
     if start > 0 && status != reqwest::StatusCode::PARTIAL_CONTENT {
         start = 0; // le serveur ne gère pas la reprise : on recommence
     }
-    let total = resp.content_length().map(|l| l + start + base).unwrap_or(expected);
+    let total = if status == reqwest::StatusCode::PARTIAL_CONTENT {
+        let range = resp.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix(&format!("bytes {start}-"))).and_then(|v| v.split_once('/'))
+            .and_then(|(end, size)| Some((end.parse::<u64>().ok()?, size.parse::<u64>().ok()?)));
+        let Some((_, size)) = range.filter(|&(end, size)| end >= start && end < size) else {
+            return Err(anyhow!(crate::i18n::t("Reprise invalide.", "Invalid download range.")));
+        };
+        size.saturating_add(base)
+    } else {
+        resp.content_length().map(|l| l + base).unwrap_or(expected)
+    };
     let mut file = if start > 0 {
         tokio::fs::OpenOptions::new().append(true).open(part).await?
     } else {
@@ -315,7 +382,7 @@ pub async fn fetch_resumable(
     }
     file.flush().await?;
     drop(file);
-    if received < total.saturating_sub(1024) {
+    if (status == reqwest::StatusCode::PARTIAL_CONTENT && received != total) || received < total.saturating_sub(1024) {
         return Err(anyhow!(crate::i18n::t("téléchargement incomplet, réessayez pour reprendre", "incomplete download, try again to resume")));
     }
     on_event(DownloadEvent::Progress { received, total, speed });
@@ -431,4 +498,45 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+#[test]
+fn local_ai_incomplete_download_is_never_installed() {
+    let root = std::env::temp_dir().join(format!("milah-model-test-{}", std::process::id()));
+    std::fs::create_dir_all(models_dir(&root)).unwrap();
+    for model in CATALOG.iter().filter(|m| m.kind == "llm") {
+        std::fs::write(path_of(&root, model), b"GGUF").unwrap();
+        assert!(!installed(&root, model), "{}", model.id);
+        assert!(!verify_weights(&path_of(&root, model), model.id, &AtomicBool::new(false)).unwrap());
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn local_ai_resume_rejects_wrong_ranges_and_recovers() {
+    use std::io::{Read, Write};
+    let part = std::env::temp_dir().join(format!("milah-resume-{}.part", std::process::id()));
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let resume = |response: &'static [u8]| {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/model", server.local_addr().unwrap());
+        let worker = std::thread::spawn(move || {
+            let (mut stream, _) = server.accept().unwrap();
+            let mut request = [0; 2048];
+            let n = stream.read(&mut request).unwrap();
+            assert!(String::from_utf8_lossy(&request[..n]).to_lowercase().contains("range: bytes=3-"));
+            stream.write_all(response).unwrap();
+        });
+        let result = runtime.block_on(fetch_resumable(&url, &part, 0, 6, Arc::new(AtomicBool::new(false)), &mut |_| {}));
+        worker.join().unwrap();
+        result
+    };
+    std::fs::write(&part, b"abc").unwrap();
+    assert!(resume(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 1-3/6\r\nContent-Length: 3\r\n\r\nbcd").is_err());
+    assert_eq!(std::fs::read(&part).unwrap(), b"abc");
+    resume(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 3-5/6\r\nContent-Length: 3\r\n\r\ndef").unwrap();
+    assert_eq!(std::fs::read(&part).unwrap(), b"abcdef");
+    std::fs::write(&part, b"abc").unwrap();
+    assert!(resume(b"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */2\r\nContent-Length: 0\r\n\r\n").is_err());
+    assert!(!part.exists());
 }

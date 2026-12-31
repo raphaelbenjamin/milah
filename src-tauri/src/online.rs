@@ -183,10 +183,10 @@ pub fn config_from(get: impl Fn(&str) -> Option<String>, role: Role) -> Option<R
 }
 
 fn provider_for(setting: impl Fn(&str) -> Option<String>, role: Role) -> Option<&'static Provider> {
-    if matches!(role, Role::Chunks | Role::WordPreload) {
-        return find("chatgpt");
+    if role == Role::WordPreload {
+        return setting("translation_preload_engine").filter(|v| v == "chatgpt").and_then(|id| find(&id));
     }
-    if matches!(role, Role::Explain) {
+    if matches!(role, Role::Explain | Role::Chunks) {
         return setting("online_explain_engine").filter(|engine| engine == "chatgpt").and_then(|id| find(&id));
     }
     let (engine, legacy_flag) = match role {
@@ -203,7 +203,7 @@ fn provider_for(setting: impl Fn(&str) -> Option<String>, role: Role) -> Option<
 
 fn model_for(p: &Provider, role: Role, setting: impl Fn(&str) -> Option<String>) -> String {
     if p.dialect == Dialect::ChatGpt {
-        if matches!(role, Role::Explain) {
+        if matches!(role, Role::Explain | Role::Chunks) {
             if let Some(model) = setting("online_model_chatgpt_explain") {
                 return model;
             }
@@ -213,7 +213,7 @@ fn model_for(p: &Provider, role: Role, setting: impl Fn(&str) -> Option<String>)
                 return model;
             }
         }
-        if matches!(role, Role::Chat | Role::Chunks) {
+        if role == Role::Chat {
             if let Some(model) = setting("online_model_chatgpt_chat") {
                 return model;
             }
@@ -1368,4 +1368,18 @@ mod tests {
             println!("chat (réflexion {think:?}) : {} octets pensés, premier mot à {:?} ms, {} octets en {} ms\n{}\n", thought, first, out.answer.len(), start.elapsed().as_millis(), out.answer);
         }
     }
+}
+
+#[test]
+fn local_ai_routes_are_offline_without_an_account() {
+    for role in [Role::Words, Role::Chat, Role::Explain, Role::Chunks, Role::WordPreload] {
+        assert!(provider_for(|_| None, role).is_none(), "{role:?}");
+        assert!(provider_for(|_| Some("local".into()), role).is_none(), "{role:?}");
+    }
+    let tutor = |key: &str| (key == "online_explain_engine").then(|| "chatgpt".into());
+    assert_eq!(provider_for(tutor, Role::Chunks).unwrap().id, "chatgpt");
+    assert!(provider_for(tutor, Role::WordPreload).is_none());
+    let batch = |key: &str| (key == "translation_preload_engine").then(|| "chatgpt".into());
+    assert_eq!(provider_for(batch, Role::WordPreload).unwrap().id, "chatgpt");
+    assert!(provider_for(batch, Role::Chunks).is_none());
 }
