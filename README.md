@@ -153,7 +153,9 @@ Start a chapter on your Mac and pick it up on your phone. The iPhone web app syn
 <details>
 <summary><strong>Is Milah free? What works offline?</strong></summary>
 
-Milah is free. You can read imported material, look up words with installed dictionaries and review vocabulary without a subscription. Some dictionaries download on first use. For offline use, download a language model in **Settings → AI & Models**. In the Reader, open **AI tools** to prepare translations and Tutor notes ahead of time. Transcription and voice downloads are separate. Available voices and tools vary by language.
+Milah is free. You can read imported material, look up words with installed dictionaries and review vocabulary without a subscription. Some dictionaries download on first use.
+
+Download a local model during setup or in **Settings → AI & Models**. Your Mac may take a few minutes to prepare it the first time. You can keep reading while it loads. In the Reader, open **AI tools** to prepare translations and Tutor notes ahead of time. Transcription and voice downloads are separate. Available voices and tools vary by language.
 
 Discover, online imports and syncing require a connection. If you use an online AI service, it receives the relevant text or audio and may charge for usage. You can keep reading without enabling it.
 

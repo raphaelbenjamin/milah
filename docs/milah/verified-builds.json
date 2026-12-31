@@ -1075,5 +1075,20 @@
       "index-ChV5Jehi.js"
     ],
     "evidence": "Isolated 2.0.61 arm64 release candidate. Strict deep codesign verified. Embedded 85/85 asset names, 41/41 cover names, index.html and mobile_sync_pairing_link. Ad hoc, not notarized. Promoted unchanged to the canonical bundle on 31 December. Strict signature, executable timestamp and SHA-256 reverified. Reopened in the background with the default profile. ZIP SHA-256 5bf3e8c21645dee8cf0f29adcc2623d48515156d78d740856b59f8c66a867d3b."
+  },
+  {
+    "revision": "9839a7475ed8c25cb8f3e46cd74bbe90436a5bdd",
+    "sha256": "c99aef49c4fb74dba90efd3cfe95c533b4e335bd5233bb01b5e4d2a9e3751de0",
+    "executableModifiedAt": "2026-12-31T19:38:00.239Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-C1rs_rFV.js",
+      "Reader-DrutY-J5.js",
+      "Settings-80gbD98l.js",
+      "index-B-4WszAv.css",
+      "index-CgnCWh2i.js"
+    ],
+    "evidence": "Local 2.0.61 arm64 build, ad hoc signed and unnotarized. Deep strict codesign verified on the bundle and the ZIP extraction. Embedded 85/85 asset names, 41/41 cover names, index.html and Qwen3.5 9B. Reopened in the background with the default profile. Packaged milah-preload processed 5/5 targets twice on each of four models with unchanged cache timestamps. ZIP SHA-256 0e7dd0e75b2cce3a7a33b302078d10fbcefbfcbeb313c3ec2ce43206887c46ba. No publication."
   }
 ]
