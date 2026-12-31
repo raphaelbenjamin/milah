@@ -106,7 +106,7 @@
   color: var(--milah-ink, var(--room-ink));
 }
 
-.ob-pillar span {
+.ob-pillar div > span {
   display: block;
   margin-top: 2px;
   font-size: 12.5px;
@@ -117,6 +117,7 @@
 /* ---------- AI Setup Step ---------- */
 
 .ob-ai-step {
+  margin-block: auto;
   width: min(100%, 740px);
 }
 
@@ -184,11 +185,6 @@
   white-space: nowrap;
 }
 
-.ob-pill.recommended {
-  background: var(--milah-accent-soft, var(--accent-soft));
-  color: var(--milah-accent, var(--accent));
-}
-
 .ob-ai-copy {
   margin: 0;
   font-size: 13px;
@@ -216,7 +212,7 @@
   transition: background-color 140ms var(--milah-ease, ease-out), border-color 140ms var(--milah-ease, ease-out);
 }
 
-.ob-profile-pill:hover {
+.ob-profile-pill:not(:disabled):hover {
   background: var(--milah-surface-subtle, var(--room-fill));
 }
 
@@ -267,39 +263,11 @@
 }
 
 .ob-ai-error {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 12px;
   line-height: 1.45;
   text-align: start;
-}
-
-.ob-details {
-  width: 100%;
-  text-align: start;
-  padding: 10px 14px;
-  border-radius: 11px;
-  border: 1px solid var(--milah-hairline, var(--room-rule));
-  background: var(--milah-surface, var(--room-elev));
-  font-size: 12.5px;
-  color: var(--milah-ink-secondary, var(--room-muted));
-}
-
-.ob-details summary {
-  cursor: pointer;
-  font-weight: 560;
-  color: var(--milah-ink, var(--room-ink));
-}
-
-.ob-details ul {
-  margin: 10px 0 2px;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
-  line-height: 1.45;
-}
-
-.ob-details strong {
-  color: var(--milah-ink, var(--room-ink));
 }
 
 /* ---------- Ready Card ---------- */

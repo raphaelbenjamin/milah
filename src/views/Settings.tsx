@@ -18,7 +18,7 @@ import { useDictStatus } from "../lib/dicts";
 import { levelName, openSource, unitsLabel, useLevel } from "../lib/discover";
 import { useLingq } from "../lib/lingq";
 import { isIOS, isWindows } from "../lib/platform";
-import { PROFILES, useRecommendedProfile } from "../lib/profiles";
+import { LOCAL_FEATURE_SETTINGS, PROFILES, useRecommendedProfile } from "../lib/profiles";
 import { formatBytes, useApp, type SettingsTab } from "../lib/store";
 import { naturalVoiceFor, naturalVoices, naturalVoiceSpeaks, pronounce } from "../lib/pronounce";
 import { loadVoices, sayWord, voicesFor } from "../lib/tts";
@@ -148,16 +148,17 @@ function matches(tab: Tab, q: string): boolean {
 /** Petit voyant d'une catégorie : téléchargement en cours, à faire, mise à jour. */
 function useBadges(): Partial<Record<SettingsTab, "busy" | "warn" | "light">> {
   const models = useApp((s) => s.models);
-  const downloading = useApp((s) => Object.keys(s.downloads).length > 0);
+  const downloading = useApp((s) => Object.values(s.downloads).some(d => !d.error));
+  const downloadFailed = useApp((s) => Object.values(s.downloads).some(d => !!d.error));
   const backupError = useBackup((s) => !!s.status?.enabled && !!s.status.error && !s.status.running);
   const lingq = useLingq((s) => s.phase === "importing");
   const online = useOnline();
   const chatgptReady = useApp((s) => !!s.settings.online_key_chatgpt);
-  const usesChatGpt = useApp((s) => s.settings.translation_preload_engine === "chatgpt" || s.settings.online_deep_explain_engine === "chatgpt");
+  const usesChatGpt = useApp((s) => s.settings.translation_preload_engine === "chatgpt");
   // rien pour traduire ni converser : ni modèle sur ce Mac, ni IA en ligne prête pour les deux
   const noLlm = models.length > 0 && !models.some((m) => m.kind === "llm" && m.installed) && !(online.ready && online.words && online.chat);
   return {
-    ai: downloading ? "busy" : noLlm || (online.on && !online.ready) || ((online.explain || usesChatGpt) && !chatgptReady) ? "warn" : undefined,
+    ai: downloading ? "busy" : downloadFailed || noLlm || (online.on && !online.ready) || ((online.explain || usesChatGpt) && !chatgptReady) ? "warn" : undefined,
     backup: backupError ? "warn" : undefined,
     lingq: lingq ? "busy" : undefined,
   };
@@ -711,7 +712,8 @@ function LevelExplained({ lang, forms }: { lang: LangCode; forms: string }) {
 
 // ---------- IA ----------
 
-function ModelLine({ m }: { m: ModelRow }) {
+function ModelLine({ m, recommended }: { m: ModelRow; recommended?: boolean }) {
+  const profile = PROFILES.find(p => p.llm === m.id);
   const dl = useApp((s) => s.downloads[m.id]);
   const download = useApp((s) => s.download);
   const cancel = useApp((s) => s.cancelDownload);
@@ -722,6 +724,12 @@ function ModelLine({ m }: { m: ModelRow }) {
   const activeKey = m.kind === "llm" ? "llm_model" : m.kind === "asr" ? "asr_model" : null;
   const isActive = !!activeKey && settings[activeKey] === m.id;
 
+  const select = async () => {
+    if (profile) await setSetting("asr_model", profile.asr);
+    if (activeKey) await setSetting(activeKey, m.id);
+    if (!m.installed) await download(m.id);
+  };
+
   const remove = async () => {
     const ok = await confirmAsk(
       t(`Supprimer ${m.name} (${formatBytes(m.size)}) de ce Mac ?`, `Delete ${m.name} (${formatBytes(m.size)}) from this Mac?`),
@@ -731,16 +739,20 @@ function ModelLine({ m }: { m: ModelRow }) {
     if (!ok) return;
     await api().modelDelete(m.id);
     await refresh();
+    if (isActive && activeKey) {
+      const fallback = useApp.getState().models.find(x => x.kind === m.kind && x.installed);
+      if (fallback) await setSetting(activeKey, fallback.id);
+    }
   };
 
   return (
     <div className="set-row model-row">
       <div className="grow">
         <strong>
-          {m.name} {isActive && m.installed && <span className="chip light" style={{ marginLeft: 6, height: 22 }}>{t("Actif", "Active")}</span>}
+          {profile ? `${profile.name} · ${m.name}` : m.name} {recommended && !(isActive && m.installed) && <span className="chip">{t("Conseillé", "Suggested")}</span>} {isActive && m.installed && <span className="chip light" style={{ marginLeft: 6, height: 22 }}>{t("Actif", "Active")}</span>}
         </strong>
         <span>
-          {m.detail} · {formatBytes(m.size)}
+          {formatBytes(m.size)} · {profile?.desc ?? m.detail}
         </span>
         {dl && !dl.error && (
           <>
@@ -758,7 +770,7 @@ function ModelLine({ m }: { m: ModelRow }) {
       {m.installed ? (
         <>
           {activeKey && !isActive && (
-            <button className="btn sm soft" onClick={() => setSetting(activeKey, m.id)}>
+            <button className="btn sm soft" onClick={select}>
               {t("Utiliser", "Use")}
             </button>
           )}
@@ -771,7 +783,7 @@ function ModelLine({ m }: { m: ModelRow }) {
           {t("Annuler", "Cancel")}
         </button>
       ) : (
-        <button className="btn sm outline" onClick={() => (activeKey && setSetting(activeKey, m.id), download(m.id))}>
+        <button className="btn sm outline" onClick={select}>
           <Icon name="download" size={14} /> {m.partial > 0 || dl?.error ? t("Reprendre", "Resume") : t("Télécharger", "Download")}
         </button>
       )}
@@ -783,57 +795,37 @@ function AiPane() {
   const settings = useApp((s) => s.settings);
   const setSetting = useApp((s) => s.setSetting);
   const models = useApp((s) => s.models);
-  const download = useApp((s) => s.download);
   const lang = settings.lang;
-  // Qwen3-ASR ou Parakeet : celui qui écrit le texte dans la langue étudiée
   const writer = writerFor(models, lang);
-
-  const pickProfile = (id: string) => {
-    const p = PROFILES.find((x) => x.id === id)!;
-    void setSetting("llm_model", p.llm);
-    void setSetting("asr_model", p.asr);
-    const m = models.find((x) => x.id === p.llm);
-    if (m && !m.installed) void download(p.llm);
-  };
-  const activeProfile = PROFILES.find((p) => p.llm === settings.llm_model)?.id;
+  const online = useOnline();
+  const local = !online.on && !online.explain && settings.translation_preload_engine !== "chatgpt";
   const advised = useRecommendedProfile();
-  const chatgptConnected = !!settings.online_key_chatgpt;
   const installedLlm = models.find((m) => m.kind === "llm" && m.installed && m.id === settings.llm_model) ?? models.find((m) => m.kind === "llm" && m.installed);
-  const lines = (kind: ModelRow["kind"]) => models.filter((m) => m.kind === kind).map((m) => <ModelLine key={m.id} m={m} />);
+  const lines = (kind: ModelRow["kind"]) => models.filter((m) => m.kind === kind).map((m) => <ModelLine key={m.id} m={m} recommended={PROFILES.some(p => p.id === advised && p.llm === m.id)} />);
 
   return (
     <>
+      <Section title={t("IA locale", "Local AI")} note={t(
+        "Téléchargez un modèle pour lire hors ligne, sans abonnement.",
+        "Download one model to use AI offline. Smaller models prepare chapters faster and use less memory.",
+      )}>
+        <div className="set-card">
+          {lines("llm")}
+          {!!installedLlm && !local && (
+            <div className="set-row">
+              <span className="grow">Use {installedLlm.name} for all AI features</span>
+              <button className="btn soft sm" onClick={async () => {
+                for (const key of LOCAL_FEATURE_SETTINGS) await setSetting(key, "local");
+              }}>Use local AI</button>
+            </div>
+          )}
+        </div>
+      </Section>
+      {isWindows && <GpuSection />}
       <OnlineSection />
-      <details className="model-details" open={!chatgptConnected}>
-        <summary>
-          Local models &amp; transcription
-          <span className="model-details-status">
-            {installedLlm ? `${installedLlm.name} installed` : "Free · Offline download"}
-          </span>
-        </summary>
-        <Section title={t("Profils des modèles", "Model profiles")}>
-          <div className="set-card">
-            {PROFILES.map((profile) => (
-              <button type="button" className="set-row model-choice" key={profile.id}
-                aria-pressed={activeProfile === profile.id} onClick={() => pickProfile(profile.id)}>
-                <span className="grow">
-                  <strong>{profile.name}</strong>
-                  <span>{profile.desc}</span>
-                </span>
-                <span className="muted num">
-                  {formatBytes(profile.size)}
-                  {isIOS && profile.id === advised && t(" · Conseillé", " · Recommended")}
-                </span>
-                {activeProfile === profile.id && <Icon name="check" size={16} />}
-              </button>
-            ))}
-          </div>
-        </Section>
-        {isWindows && <GpuSection />}
-        <Section title={t("Modèles locaux", "Local models")} note={t("Les fonctions réglées sur Modèle local partagent le modèle de langue sélectionné.", "Features set to Local model share the selected language model.")}>
-          <div className="set-card">{lines("llm")}</div>
-        </Section>
-        <Section title={t("Transcription audio et vidéo", "Audio and video transcription")} note={t("Whisper transcrit et synchronise les mots avec le son.", "Whisper transcribes speech and aligns each word with the audio.")}>
+      <details className="model-details">
+        <summary>{t("Transcription audio et vidéo", "Audio and video transcription")}</summary>
+        <Section title="Whisper" note={t("Whisper transcrit et synchronise les mots avec le son.", "Whisper transcribes speech and aligns each word with the audio.")}>
           <div className="set-card">{lines("asr")}</div>
         </Section>
         <Section

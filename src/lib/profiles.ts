@@ -13,6 +13,11 @@ export interface Profile {
   size: number;
 }
 
+export const LOCAL_FEATURE_SETTINGS = [
+  "online_translation_engine", "online_chat_engine", "translation_preload_engine",
+  "online_explain_engine", "online_deep_explain_engine",
+] as const;
+
 export const PROFILES: Profile[] = [
   {
     id: "light",
@@ -23,7 +28,7 @@ export const PROFILES: Profile[] = [
     get desc() {
       return isIOS
         ? t("Rapide sur tous les iPhone, et léger pour la batterie. Traductions justes pour les textes simples.", "Fast on every iPhone, and easy on the battery. Accurate translations for simple texts.")
-        : t("Très rapide sur tous les Mac. Traductions justes pour les textes simples.", "Very fast on every Mac. Accurate translations for simple texts.");
+        : t("Le plus rapide, pour les textes simples.", "Fastest for quick lookups. Best for simple text.");
     },
     size: 533e6,
   },
@@ -36,20 +41,20 @@ export const PROFILES: Profile[] = [
     get desc() {
       return isIOS
         ? t("Le meilleur compromis entre finesse et vitesse, pour les iPhone de 8 Go de mémoire et plus.", "The best trade-off between nuance and speed, for iPhones with 8 GB of memory or more.")
-        : t("Le meilleur compromis entre finesse et vitesse. Recommandé.", "The best trade-off between nuance and speed. Recommended.");
+        : t("Pour la lecture et les conversations quotidiennes.", "A balance of speed and detail for reading and chat.");
     },
     size: 1281e6,
   },
   {
     id: "max",
-    name: "Maximum",
+    get name() { return t("Grand", "Large"); },
     llm: "qwen3.5-4b",
     asr: "whisper-turbo",
     rays: 3,
     get desc() {
       return isIOS
         ? t("Les nuances les plus fines, pour les iPhone de 12 Go de mémoire et les iPad à puce M.", "The finest nuances, for iPhones with 12 GB of memory and iPads with an M chip.")
-        : t("Les nuances les plus fines. 16 Go de mémoire conseillés.", "The finest nuances. 16 GB of memory recommended.");
+        : t("Plus détaillé, plus lent. 16 Go conseillés.", "More detail, slower replies. 16 GB recommended.");
     },
     size: 2741e6,
   },
@@ -62,11 +67,12 @@ export function profileOf(llm: string): Profile["id"] | null {
 /**
  * Le profil conseillé pour cet appareil. Sur iPhone et iPad, d'après sa mémoire : iOS ne
  * laisse à une app qu'une partie de celle-ci, et un modèle trop grand se ferait fermer.
- * Sur Mac et PC : « Équilibré ».
+ * Sur Mac : privilégier la vitesse si la mémoire est limitée.
  */
 export function recommendedProfile(memory: number): Profile["id"] {
-  if (!isIOS || !memory) return "balanced";
+  if (!memory) return isIOS ? "light" : "balanced";
   const gb = memory / 1024 ** 3;
+  if (!isIOS) return gb < 8 ? "light" : gb >= 24 ? "max" : "balanced";
   if (gb >= 11) return "max";
   if (gb >= 7) return "balanced";
   return "light";
@@ -76,7 +82,6 @@ export function recommendedProfile(memory: number): Profile["id"] {
 export function useRecommendedProfile(): Profile["id"] {
   const [id, setId] = useState<Profile["id"]>(isIOS ? "light" : "balanced");
   useEffect(() => {
-    if (!isIOS) return;
     void api()
       .deviceInfo()
       .then((d) => setId(recommendedProfile(d.memory)))

@@ -8,6 +8,17 @@ import type { PinyinReview } from "./usePinyin";
 import { Switch } from "../../components/ui";
 import type { ChineseAnnotation, Token } from "../../lib/types";
 
+export function usePinyinModel() {
+  return useApp(({ settings, models }) => {
+    if (settings.online_explain_engine === "chatgpt") {
+      return settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt_explain || settings.online_model_chatgpt || "";
+    }
+    const installed = models.filter(m => m.kind === "llm" && m.installed);
+    const active = installed.find(m => m.id === settings.llm_model) ?? installed[0];
+    return active ? `local:${active.id}` : "";
+  });
+}
+
 type Annotations = Record<string, ChineseAnnotation>;
 
 export function useChineseAnnotations(enabled: boolean, tokens: Token[], start: number, end: number) {
@@ -100,7 +111,7 @@ export function PinyinOptions({ review }: { review?: PinyinReview }) {
   const setSetting = useApp(s => s.setSetting);
   const on = settings.chinese_pinyin_only === "1";
   const syllableDots = settings.chinese_pinyin_syllables === "1";
-  const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
+  const model = usePinyinModel();
   const uncertain = useMemo(() => review?.readings.filter(r => r?.uncertain).length ?? 0, [review?.readings, review?.version]);
   const corrections = useMemo(() => review?.readings.filter(r => r?.correction).length ?? 0, [review?.readings, review?.version]);
   const row = review ? "look-row" : "set-row";
@@ -159,8 +170,8 @@ export function PinyinOptions({ review }: { review?: PinyinReview }) {
           )}
         </div>
         <span>{model
-          ? `Checks polyphones and spoken tones with ChatGPT (${model}) in ~260-word batches, returning corrections only. Results are cached permanently.`
-          : "Connect ChatGPT in Settings › AI."}</span>
+          ? `Check readings and spoken tones with ${model.startsWith("local:") ? "local AI" : "ChatGPT"}. Results are saved on this device.`
+          : "Choose a tutor model in Settings → AI & models."}</span>
         <span role="status">
           {[
             review.status,
@@ -307,8 +318,7 @@ export function MandarinLanguageMenu({ open, onClose, onModeChange }: {
 
 /** AI pronunciation & polyphone check for Mandarin — placed inside AI tools. */
 export function MandarinPronunciationAi({ review, onAiSettings }: { review: PinyinReview; onAiSettings(): void }) {
-  const settings = useApp((s) => s.settings);
-  const model = settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt;
+  const model = usePinyinModel();
   const uncertain = useMemo(() => review.readings.filter((r) => r?.uncertain).length, [review.readings, review.version]);
   const corrections = useMemo(() => review.readings.filter((r) => r?.correction).length, [review.readings, review.version]);
   const statusLine = [
@@ -347,7 +357,7 @@ export function MandarinPronunciationAi({ review, onAiSettings }: { review: Piny
       </div>
       {statusLine && <small role="status" className="page-ai-status">{statusLine}</small>}
       <button type="button" className="milah-ai-model-btn" onClick={onAiSettings}>
-        {model ? `ChatGPT · ${model} · ${t("Réglages IA", "AI settings")}` : t("Connecter ChatGPT · Réglages IA", "Connect ChatGPT · AI settings")}
+        {model && (model.startsWith("local:") ? t("IA locale · ", "Local AI · ") : `ChatGPT · ${model} · `)}{t("Réglages IA", "AI settings")}
       </button>
     </section>
   );

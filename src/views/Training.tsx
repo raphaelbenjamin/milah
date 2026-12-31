@@ -717,7 +717,7 @@ function TrainingDeckView({ lang, onLightning }: { lang: LangCode; onLightning()
           {(audioProgress || busy) && (
             <div className="training-status-banner" role="status">
               {audioProgress && <span className="num">{t("Audio", "Audio")} · {audioProgress.done}/{audioProgress.total}</span>}
-              {busy && <span className="muted num">ChatGPT · {labels[busy.task]} · {busy.done}/{busy.total}</span>}
+              {busy && <span className="muted num">{labels[busy.task]} · {busy.done}/{busy.total}</span>}
             </div>
           )}
           {showAudioSettings && (

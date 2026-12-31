@@ -3731,18 +3731,6 @@
   color: var(--milah-ink-secondary);
 }
 
-.app.immersive .ai-rec-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--milah-accent-soft);
-  color: var(--milah-accent);
-}
-
 .app.immersive .ai-footnote {
   margin: 10px 0 0 4px !important;
   font-size: 12.5px !important;
@@ -3782,10 +3770,20 @@
   margin-bottom: 16px;
 }
 
-.settings-shell .model-details-status {
-  font-size: 12px;
-  font-weight: 500;
+.settings-shell .model-details > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-inline: 8px 2px;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(-45deg);
   color: var(--milah-ink-secondary);
+}
+
+.settings-shell .model-details[open] > summary::after {
+  transform: rotate(45deg);
 }
 
 /* Liquid Glass Profile Avatars */

@@ -8,9 +8,9 @@ import { api, errorText } from "../lib/api";
 import { formatWhen, isCloud, pickBackupFolder, placeDir, reloadProgress, restoreStage, useBackup } from "../lib/backup";
 import { count, t } from "../lib/i18n";
 import { LANGS, STARTERS, featuredLangs, flagOf, langInfo, langLower, starterCollection, type LangInfo } from "../lib/langs";
-import { useChatGpt } from "../lib/online";
+import { useChatGpt, useOnline } from "../lib/online";
 import { inFolder, isIOS } from "../lib/platform";
-import { PROFILES, useRecommendedProfile } from "../lib/profiles";
+import { LOCAL_FEATURE_SETTINGS, PROFILES, useRecommendedProfile } from "../lib/profiles";
 import { formatBytes, formatNumber, useApp } from "../lib/store";
 import type { BackupInfo, BackupRestored, LangCode } from "../lib/types";
 import { NAME_MAX, userFrom } from "../lib/user";
@@ -23,14 +23,6 @@ const CHATGPT_FEATURE_SETTINGS: [string, string][] = [
   ["translation_preload_engine", "chatgpt"],
   ["online_explain_engine", "chatgpt"],
   ["online_deep_explain_engine", "chatgpt"],
-];
-
-const LOCAL_FEATURE_SETTINGS: [string, string][] = [
-  ["online_translation_engine", "local"],
-  ["online_chat_engine", "local"],
-  ["translation_preload_engine", "local"],
-  ["online_explain_engine", "local"],
-  ["online_deep_explain_engine", "local"],
 ];
 
 export function Onboarding() {
@@ -57,7 +49,10 @@ export function Onboarding() {
   const { status: chatgptStatus, set: setChatGptStatus } = useChatGpt();
   const [chatgptBusy, setChatgptBusy] = useState(false);
   const [chatgptError, setChatgptError] = useState("");
-  const [localChosen, setLocalChosen] = useState(false);
+  const online = useOnline();
+  const settings = useApp(s => s.settings);
+  const [applying, setApplying] = useState(false);
+  const [setupError, setSetupError] = useState("");
 
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState("");
@@ -88,9 +83,13 @@ export function Onboarding() {
   const chatgptConnected = !!chatgptStatus?.signed_in && chatgptStatus.plan && !chatgptStatus.expired;
   const selectedProfile = PROFILES.find((x) => x.id === profile) ?? PROFILES[1];
   const selectedLocalModel = models.find((m) => m.id === selectedProfile.llm);
-  const anyLocalInstalled = models.some((m) => m.kind === "llm" && m.installed);
-  const activeLocalDownload = Object.entries(downloads).find(([id, d]) => !d.error && models.some((m) => m.id === id && m.kind === "llm"))?.[1];
-  const aiConfigured = chatgptConnected || localChosen || anyLocalInstalled || !!activeLocalDownload;
+  const activeLocalDownload = Object.entries(downloads).find(([id, d]) => !d.error && models.some(m => m.id === id && m.kind === "llm"));
+  const localError = downloads[selectedProfile.llm]?.error;
+  const localActive = !online.on && !online.explain && settings.translation_preload_engine !== "chatgpt";
+  const selectedActive = localActive && settings.llm_model === selectedProfile.llm && selectedLocalModel?.installed;
+  const aiConfigured = !!activeLocalDownload || (localActive
+    ? models.some(m => m.installed && m.kind === "llm") : chatgptConnected || online.ready);
+  const busy = applying || chatgptBusy;
 
   useEffect(() => {
     void useBackup.getState().refresh();
@@ -157,7 +156,7 @@ export function Onboarding() {
     setChatgptBusy(true);
     setChatgptError("");
     try {
-      const s = await api().chatgptSignIn();
+      const s = chatgptConnected ? chatgptStatus! : await api().chatgptSignIn();
       setChatGptStatus(s);
       if (!s.plan) {
         setChatgptError("Signed in, but this account didn't grant plan access. A ChatGPT Plus or Pro subscription is required—accept “Use your plan” in the ChatGPT window.");
@@ -167,7 +166,6 @@ export function Onboarding() {
         await setSetting(k, v);
       }
       await setSetting("online_chatgpt_welcomed", "1");
-      setLocalChosen(false);
     } catch (e) {
       const m = errorText(e);
       if (m !== "annulé") setChatgptError(m);
@@ -176,15 +174,20 @@ export function Onboarding() {
     }
   };
 
-  const startLocalDownload = () => {
-    const p = selectedProfile;
-    void setSetting("llm_model", p.llm);
-    void setSetting("asr_model", p.asr);
-    if (!chatgptConnected) {
-      for (const [k, v] of LOCAL_FEATURE_SETTINGS) void setSetting(k, v);
+  const startLocalDownload = async () => {
+    setApplying(true);
+    setSetupError("");
+    setChatgptError("");
+    try {
+      await setSetting("llm_model", selectedProfile.llm);
+      await setSetting("asr_model", selectedProfile.asr);
+      for (const key of LOCAL_FEATURE_SETTINGS) await setSetting(key, "local");
+      if (!selectedLocalModel?.installed) void download(selectedProfile.llm);
+    } catch (error) {
+      setSetupError(errorText(error));
+    } finally {
+      setApplying(false);
     }
-    if (!models.find((m) => m.id === p.llm)?.installed) void download(p.llm);
-    setLocalChosen(true);
   };
 
   // ---------- Restore backup ----------
@@ -319,7 +322,7 @@ export function Onboarding() {
                 <span className="ob-pillar-icon" aria-hidden="true"><Icon name="sparkle" size={16} /></span>
                 <div>
                   <strong>Meaning in context</strong>
-                  <span>Click any word for its exact meaning in the sentence, Tutor usage notes, and Reader Chat.</span>
+                  <span>Click a word for a definition. With AI, ask why it fits the sentence.</span>
                 </div>
               </div>
               <div className="ob-pillar">
@@ -347,7 +350,7 @@ export function Onboarding() {
           <div key="1" className="ob-step form">
             <h2>Which languages do you want to learn?</h2>
             <p className="ob-sub">
-              Each language gets its own library, offline dictionary, and vocabulary. You can add or change languages anytime.
+              Each language has its own library and vocabulary. You can add more anytime.
             </p>
             <div className="ob-langs-scroll">
               <div className="ob-group">Most studied</div>
@@ -376,118 +379,88 @@ export function Onboarding() {
 
         {n === 2 && (
           <div key="2" className="ob-step form ob-ai-step">
-            <h2>Choose how Milah translates &amp; explains</h2>
+            <h2>Choose how to use AI</h2>
             <p className="ob-sub">
-              Offline dictionaries work immediately. For contextual translations, Word Tutor insights, and Reader Chat, connect ChatGPT or download a local model.
+              Translate words, prepare chapters, and ask a tutor as you read. You can start without AI and set it up later.
             </p>
-
             <div className="ob-ai-grid">
-              <section className={`ob-ai-card ${chatgptConnected ? "on" : ""}`}>
+              <section className={`ob-ai-card ${selectedActive || activeLocalDownload ? "on" : ""}`}>
                 <div className="ob-ai-card-head">
                   <div className="ob-ai-title">
-                    <Icon name="sparkle" size={16} />
-                    <strong>ChatGPT Plus or Pro</strong>
+                    <Icon name="cpu" size={16} />
+                    <strong>Local AI</strong>
                   </div>
-                  <span className="ob-pill recommended">Recommended</span>
+                  <span className="ob-pill">Free · No account</span>
                 </div>
-                <p className="ob-ai-copy">
-                  Best accuracy for contextual word meanings, grammar insights, and fast chapter preloading. Uses your existing ChatGPT subscription—no API key needed.
+                <p className="ob-ai-copy">Download once, then use AI offline. Your text stays on this device.</p>
+                <div className="ob-profile-pills" role="group" aria-label="Local model size">
+                  {PROFILES.map(p => (
+                    <button type="button" key={p.id} aria-pressed={profile === p.id}
+                      disabled={busy || !!activeLocalDownload}
+                      className={`ob-profile-pill ${profile === p.id ? "on" : ""}`}
+                      onClick={() => {
+                        chose.current = true;
+                        setProfile(p.id);
+                        setSetupError("");
+                      }}>
+                      <strong>{p.name}</strong>
+                      <span className="num">{formatBytes(p.size)}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="ob-ai-copy" aria-live="polite">
+                  {profile === advised && <strong>Suggested. </strong>}{selectedProfile.desc}
                 </p>
                 <div className="ob-ai-action">
-                  {chatgptConnected ? (
-                    <span className="ob-ai-status ok">
-                      <Icon name="check" size={14} stroke={2.4} />
-                      Connected{chatgptStatus?.email ? ` · ${chatgptStatus.email}` : ""}
-                    </span>
+                  {activeLocalDownload ? (
+                    <div className="ob-ai-busy">
+                      <span role="status">{activeLocalDownload[1].received >= activeLocalDownload[1].total
+                        ? "Verifying download…" : `Downloading ${Math.floor(100 * activeLocalDownload[1].received / Math.max(1, activeLocalDownload[1].total))}%`} · You can continue</span>
+                      <button className="btn ghost sm" onClick={() => void useApp.getState().cancelDownload(activeLocalDownload[0])}>Cancel</button>
+                    </div>
+                  ) : selectedActive ? (
+                    <span className="ob-ai-status ok" role="status"><Icon name="check" size={14} />{selectedLocalModel.name} in use</span>
+                  ) : (
+                    <button type="button" className="btn primary" disabled={busy} onClick={() => void startLocalDownload()}>
+                      {!selectedLocalModel?.installed && <Icon name="download" size={14} />}
+                      {selectedLocalModel?.installed ? "Use" : localError ? "Retry" : selectedLocalModel?.partial ? "Resume" : "Download"} {selectedProfile.name}
+                    </button>
+                  )}
+                  {(setupError || localError) && <p className="ob-error ob-ai-error" role="alert">{setupError || localError}</p>}
+                </div>
+              </section>
+              <section className={`ob-ai-card ${chatgptConnected && !localActive ? "on" : ""}`}>
+                <div className="ob-ai-title">
+                  <Icon name="sparkle" size={16} />
+                  <strong>ChatGPT Plus or Pro</strong>
+                </div>
+                <p className="ob-ai-copy">
+                  Use an existing subscription for online answers and faster chapter preparation. Milah sends the relevant text to ChatGPT.
+                </p>
+                <div className="ob-ai-action">
+                  {chatgptConnected && !localActive ? (
+                    <span className="ob-ai-status ok"><Icon name="check" size={14} />Connected</span>
                   ) : chatgptBusy ? (
                     <div className="ob-ai-busy">
                       <Orb size={15} />
                       <span>Finish signing in in your browser…</span>
-                      <button type="button" className="btn ghost sm" onClick={() => void api().modelCancel("chatgpt")}>
-                        Cancel
-                      </button>
+                      <button type="button" className="btn ghost sm" onClick={() => void api().modelCancel("chatgpt")}>Cancel</button>
                     </div>
                   ) : (
-                    <button type="button" className="btn primary" onClick={() => void connectChatGpt()}>
-                      Continue with ChatGPT
+                    <button type="button" className="btn soft" disabled={busy} onClick={() => void connectChatGpt()}>
+                      {chatgptConnected ? "Use ChatGPT" : "Continue with ChatGPT"}
                     </button>
                   )}
                   {chatgptError && <p className="ob-error ob-ai-error" role="alert">{chatgptError}</p>}
                 </div>
               </section>
-
-              <section className={`ob-ai-card ${localChosen || (!chatgptConnected && (anyLocalInstalled || !!activeLocalDownload)) ? "on" : ""}`}>
-                <div className="ob-ai-card-head">
-                  <div className="ob-ai-title">
-                    <Icon name="cpu" size={16} />
-                    <strong>Local on-device model</strong>
-                  </div>
-                  <span className="ob-pill">Free · Offline</span>
-                </div>
-                <p className="ob-ai-copy">
-                  Runs privately on your Mac with no subscription or internet required. Downloads in the background while you read.
-                </p>
-                <div className="ob-profile-pills" role="radiogroup" aria-label="Local model size">
-                  {PROFILES.map((p) => (
-                    <button
-                      type="button"
-                      key={p.id}
-                      role="radio"
-                      aria-checked={profile === p.id}
-                      className={`ob-profile-pill ${profile === p.id ? "on" : ""}`}
-                      onClick={() => {
-                        chose.current = true;
-                        setProfile(p.id);
-                      }}
-                    >
-                      <strong>{p.name}</strong>
-                      <span className="num">
-                        {formatBytes(p.size)}
-                        {isIOS && p.id === advised ? " · Advised" : ""}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <div className="ob-ai-action">
-                  {selectedLocalModel?.installed ? (
-                    <span className="ob-ai-status ok">
-                      <Icon name="check" size={14} stroke={2.4} />
-                      {selectedLocalModel.name} installed
-                    </span>
-                  ) : activeLocalDownload ? (
-                    <span className="ob-ai-status">
-                      <Orb size={14} />
-                      Downloading ({formatBytes(activeLocalDownload.received)} / {formatBytes(activeLocalDownload.total)})
-                    </span>
-                  ) : (
-                    <button type="button" className="btn soft" onClick={startLocalDownload}>
-                      <Icon name="download" size={14} /> Download {selectedProfile.name} ({formatBytes(selectedProfile.size)})
-                    </button>
-                  )}
-                </div>
-              </section>
             </div>
 
-            <details className="ob-details">
-              <summary>How AI models &amp; other providers work</summary>
-              <ul>
-                <li><strong>Offline dictionaries</strong> work out of the box with no AI needed for base definitions.</li>
-                <li><strong>ChatGPT Plus vs. local models:</strong> You can mix and match per feature (translations, preloading, Tutor, Chat) anytime in <strong>Settings → AI &amp; models</strong>.</li>
-                <li><strong>Other providers:</strong> DeepSeek, Gemini, Claude, OpenAI API, OpenRouter, Ollama, and LM Studio are also supported in Settings.</li>
-              </ul>
-            </details>
-
+            <p className="ob-ai-copy">Change models or connect another provider in Settings → AI &amp; models.</p>
             <div className="ob-actions">
-              <button className="btn ghost" onClick={() => setN(restored ? 4 : 1)}>
-                Back
-              </button>
-              {!aiConfigured ? (
-                <button className="btn ghost" onClick={() => setN(3)}>
-                  Skip for now
-                </button>
-              ) : null}
-              <button className={`btn ${aiConfigured ? "primary" : "soft"} ob-cta`} onClick={() => setN(3)}>
-                Continue <Icon name="forward" size={16} stroke={2} />
+              <button className="btn ghost" disabled={busy} onClick={() => setN(restored ? 4 : 1)}>Back</button>
+              <button className={`btn ${aiConfigured ? "primary" : "soft"} ob-cta`} disabled={busy} onClick={() => setN(3)}>
+                {aiConfigured ? "Continue" : "Skip for now"} <Icon name="forward" size={16} stroke={2} />
               </button>
             </div>
           </div>
@@ -504,6 +477,7 @@ export function Onboarding() {
             <p className="ob-sub">
               {`${formatNumber(restored.counts.known)} known words and ${count(restored.counts.lessons, "", "", "lesson", "lessons")} are waiting for you, right where you left them.`}
             </p>
+            {localActive && localError && <p className="ob-error" role="alert">Download interrupted. Go back to retry or keep reading without AI.</p>}
             {finishError && <p className="ob-error" role="alert">{finishError}</p>}
             <button className="btn primary ob-cta" onClick={completeSetup} disabled={finishing}>
               Back to my library <Icon name="library" size={16} />
@@ -515,7 +489,7 @@ export function Onboarding() {
           <div key="3" className="ob-step ready">
             <h2>{meName.trim() ? `You’re all set, ${meName.trim()}` : "You’re all set"}</h2>
             <p className="ob-sub">
-              A short starter story is ready in each language you chose. Click unknown words as you read, listen along, then finish the page to grow your vocabulary.
+              Start with a short story. Click a blue word to look it up. Some dictionaries download the first time you use them.
             </p>
 
             <div className="ob-ready-card">
@@ -559,6 +533,7 @@ export function Onboarding() {
               )}
             </div>
 
+            {localActive && localError && <p className="ob-error" role="alert">Download interrupted. Go back to retry or keep reading without AI.</p>}
             {finishError && <p className="ob-error" role="alert">{finishError}</p>}
             <div className="ob-actions">
               <button className="btn ghost" onClick={() => setN(2)} disabled={finishing}>

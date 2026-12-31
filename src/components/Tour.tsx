@@ -420,7 +420,7 @@ function StepText({ step, found }: { step: Step; found: boolean }) {
         <p>
           {t(
             "Le dictionnaire hors ligne répond tout de suite ; l'IA choisit le sens exact dans la phrase. Glissez sur plusieurs mots pour traduire une expression, ou changez son statut ici.",
-            "Offline dictionaries work immediately; AI picks the exact sense in this sentence. Drag across words for a phrase, or mark it Learning or Known here.",
+            "Some dictionaries download on first use. Local AI can explain a word in context. Drag across a phrase or mark a word Learning or Known.",
           )}
         </p>
       );

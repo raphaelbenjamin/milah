@@ -1,5 +1,15 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · 31 December · Local AI and first launch
+
+In progress on `agent/local-ai-first-run` from af4c2a2. Prior package 2bb9b64. Preserve the existing AGENTS.md, archive and untracked changes.
+- README download via `curl -fsSL`, `shasum -a 256`, `ditto -x -k`, `codesign --verify --deep --strict --verbose=2` → 5bf3e8c21645dee8cf0f29adcc2623d48515156d78d740856b59f8c66a867d3b, valid on disk, satisfies its Designated Requirement. Apple silicon. No native first launch.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline local_ai_` → 0 passed; 2 failed before routing and download fixes, then 2 passed; 0 failed. Same command with `ai::tests::parse` → 0 passed; 1 failed on full-width colon.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline` with isolated MILAH_DATA_DIR → 200 passed; 0 failed; 39 ignored. `cargo build --manifest-path src-tauri/Cargo.toml --bin milah-preload --offline` → Finished. Four Q4_K_M SHA-256 digests matched upstream. `python3 "$T/smoke.py" 0.8 2 4` and `python3 "$T/smoke.py" 9` → DONE id=1 5/5 on each model twice, cache timestamps unchanged. First Metal initialization exceeded 150 s on first attempt. Light gave one wrong article. Balanced is suggested from 8 GB.
+- First `npm run build` → TS2304 in Settings, fixed the voice row. Rerun → ✓ built in 1.34s. `npm run test:reader` → 64 passed; 0 failed. Fresh headless test found a retry toast obscuring the tour. Suppressed setup toasts handled inline.
+- b9dd617 backend. Final `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline` → test result: ok. 201 passed; 0 failed; 39 ignored; 0 measured; 0 filtered out; finished in 2.40s. Includes HTTP resume, corruption, local routing, Unicode and training rows. `npm run test:reader` → 64 passed; 0 failed. `npm run build` → ✓ built in 1.91s. `git diff --check` clean.
+- `node "$T/qa.mjs" --out "$T/recheck"` and `node "$T/skip.mjs" --out "$T/skip" --skip` (temporary CDP harness, mock API). Both fresh flows reached steps 0–7 and reopened lesson 1. Interrupted download → Retry → Balanced, tour unobstructed. Skip → Settings → Large selected. Checked Library, Reader, Vocabulary, Training, Progress, Discover, Playlists, Chat, Settings, AI and Import at 980×640 light and 1440×900 dark. No document overflow or runtime errors. Native appearance and live online services untested.
+
 ## Codex · 31 December · GitHub tour
 
 Docs only on `agent/milah-github-tour` from `70b85d5`. Packaged source remains `2bb9b64`. Replaced the public tour assets with Mac captures. Removed the import filename and excluded pairing credentials, account settings and personal totals. Keep original captures out of Git. Awaiting iPhone screenshots.

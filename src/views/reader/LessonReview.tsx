@@ -43,6 +43,7 @@ export function LessonReview({ lessonId, lang, words, onGrade, onBack, onLibrary
   onBack(): void;
   onLibrary(): void;
 }) {
+  const local = useApp(s => s.settings.online_explain_engine !== "chatgpt");
   const generated = useRef(new Map<string, ReviewCard>());
   const [attempt, setAttempt] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -54,7 +55,7 @@ export function LessonReview({ lessonId, lang, words, onGrade, onBack, onLibrary
       try {
         for (let pass = 0; active && pass < 2; pass++) {
           const missing = words.filter(({ term }) => !generated.current.has(term));
-          const batchSize = pass === 0 && attempt === 0 ? 200 : 48;
+          const batchSize = local ? 4 : pass === 0 && attempt === 0 ? 200 : 48;
           for (let index = 0; active && index < missing.length; index += batchSize) {
             const batch = missing.slice(index, index + batchSize);
             const answers = await api().trainingGenerate(lang, "review", batch.map(({ word, context }) => ({ term: word, context })));
@@ -84,7 +85,7 @@ export function LessonReview({ lessonId, lang, words, onGrade, onBack, onLibrary
     };
     queueMicrotask(() => { if (active) void run(); });
     return () => { active = false; };
-  }, [lessonId, lang, words, attempt]);
+  }, [lessonId, lang, words, attempt, local]);
 
   if (cards) {
     return <ReviewDrill lang={lang} cards={cards} title={t("Révision de la leçon", "Lesson review")}
@@ -106,7 +107,7 @@ export function LessonReview({ lessonId, lang, words, onGrade, onBack, onLibrary
         <button type="button" className="btn primary" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>
           {t("Réessayer", "Try again")}
         </button>
-      </> : <p role="status" className="muted">{t("ChatGPT prépare les cartes", "ChatGPT is building the cards")} · {progress} / {words.length}</p>}
+      </> : <p role="status" className="muted">{t("Préparation des cartes", "Preparing cards")} · {progress} / {words.length}</p>}
       <div className="lesson-review-actions">
         <button type="button" className="btn ghost sm" onClick={onLibrary}>{t("Bibliothèque", "Library")}</button>
       </div>

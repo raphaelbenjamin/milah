@@ -28,7 +28,7 @@ import { buildPinyinTokens, formatPinyinNonWord, formatPinyinTokenText, formatRe
 import { bufferedWindow, needsWindowing, buildScrollChunks, chunkIndexOfToken, estimateChunkHeights, VirtualScrollLedger, visibleChunkRange, type VirtualWindow } from "./virtualScroll";
 import { MandarinTable } from "./MandarinTable";
 import { studyFallback } from "./mandarinRows";
-import { ChineseWord, MandarinLanguageMenu, shortChineseGloss, useChineseAnnotations } from "./ChineseStudy";
+import { ChineseWord, MandarinLanguageMenu, shortChineseGloss, useChineseAnnotations, usePinyinModel } from "./ChineseStudy";
 import { DisplayMenu, ReaderOptionsMenu } from "./Display";
 import { PlaylistStrip, UpNext, toggleLoop, usePlaylist } from "./PlaylistBar";
 import { AsideTabs, ReaderChat, type AsideTab } from "./ReaderChat";
@@ -37,7 +37,7 @@ import { blurLiteral, knownRuns, type ReaderPart } from "./knownRuns";
 import { WordFloat } from "./WordFloat";
 import { ttsAvailable } from "../../lib/tts";
 import { EXPR_MAX_WORDS, WordPanel, type Selection } from "./WordPanel";
-import { pageWordKey, collectPreloadTargets, readPreloadedWord, requestWordPreload, selectionContext, translationPreloadCount, tutorPreferences, tutorSettingsKey, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
+import { pageWordKey, collectPreloadTargets, readPreloadedWord, requestLocalPreload, requestWordPreload, selectionContext, translationPreloadCount, tutorPreferences, tutorSettingsKey, useTranslationLookahead, useTutorLookahead } from "./pagePreload";
 import { PagePreloadMenu } from "./PagePreloadMenu";
 import { useChunkBreakdown } from "./chunkBreakdown";
 import { ChunkReading } from "./ChunkReading";
@@ -596,10 +596,11 @@ export function Reader() {
     ? scrollChunks[Math.min(lastChunkIdx, mountEnd + 6)].end
     : pr.end;
 
+  const pinyinModel = usePinyinModel();
   const review = usePinyin(
     pinyinOnly || (studyTable && showPinyin),
     tokens,
-    settings.online_model_chatgpt_pinyin || settings.online_model_chatgpt || "",
+    pinyinModel,
     pinyinWinStart,
     pinyinWinEnd,
     paged,
@@ -1971,18 +1972,26 @@ export function Reader() {
   }, [ahead, lanternScope, lanternTranslate, tokens]);
 
   useEffect(() => {
-    if (!lanternTranslate || !mediaPlaying || translationEngine !== "chatgpt" || !lesson || lesson.id !== lessonId ||
+    const local = translationEngine === "local";
+    if (!lanternTranslate || !mediaPlaying || !lesson || lesson.id !== lessonId ||
         !ahead.needs(cursor, tokens.length)) return;
-    const end = Math.min(tokens.length, cursor + 360);
+    if (local && !useApp.getState().models.some(m => m.kind === "llm" && m.installed)) return;
+    const end = Math.min(tokens.length, cursor + (local ? 24 : 360));
     const firstOccurrence = new Map<string, number>();
-    const targets = collectPreloadTargets(lesson.text, tokens, cursor, end, termsRef.current, true, ahead.cache, false,
+    const targets = collectPreloadTargets(lesson.text, tokens, local ? cursor + 1 : cursor, end, termsRef.current, true, ahead.cache, false,
       (i, key) => { if (!firstOccurrence.has(key)) firstOccurrence.set(key, i); });
     const batch = [...targets.entries()];
     // Never mark the unsent tail of a dense passage as already covered.
-    const covered = batch.length > 120 ? firstOccurrence.get(batch[120][0]) ?? end : end;
-    const entries = batch.slice(0, 120);
-    void ahead.load(cursor, covered, entries.map(([key]) => key),
-      () => api().preloadWordBatch(lang, entries.map(([, target]) => target)))
+    // A single local request yields the engine between words and shares
+    // in-flight work with page preload and the lookup panel.
+    const limit = local ? 1 : 120;
+    const covered = batch.length > limit ? firstOccurrence.get(batch[limit][0]) ?? end : end;
+    const entries = batch.slice(0, limit);
+    void ahead.load(cursor, covered, entries.map(([key]) => key), async () => {
+      if (!local) return api().preloadWordBatch(lang, entries.map(([, target]) => target));
+      const { selection, sentence } = entries[0][1];
+      return [await requestLocalPreload(lang, selection, sentence)];
+    })
       .then(updated => { if (updated) setLanternAheadTick(n => n + 1); });
   }, [ahead, lanternScope, lanternTranslate, mediaPlaying, translationEngine, lesson, lessonId, cursor, tokens, lang, lanternAheadTick]);
 

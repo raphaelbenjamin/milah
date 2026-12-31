@@ -284,7 +284,7 @@ export const useApp = create<AppStore>((set, get) => ({
     if (settings.ui_lang !== ui) void get().setSetting("ui_lang", ui);
     await Promise.all([get().refreshModels(), get().refreshKnown()]);
     // prépare l'IA en arrière-plan dès l'ouverture de l'application
-    if (get().models.some((m) => m.kind === "llm" && m.installed)) void api().aiWarmup().catch(() => {});
+    if (get().models.some((m) => m.kind === "llm" && m.installed)) void api().aiWarmup().catch(error => get().toast(errorText(error), "error"));
   },
 
   setting(key) {
@@ -295,6 +295,7 @@ export const useApp = create<AppStore>((set, get) => ({
     // la langue s'applique avant le nouveau rendu (et avant la relecture des modèles)
     if (key === "ui_lang") setUiLang(value as UiLang);
     const before = key === "lang" ? get().lang() : null;
+    const switchingToLocal = key.endsWith("_engine") && value === "local" && !!get().settings[key] && get().settings[key] !== value;
     set((s) => ({ settings: { ...s.settings, [key]: value } }));
     // chaque langue a sa lecture en cours : celle de la nouvelle langue prend la place
     if (before !== null && get().lang() !== before) get().recallLesson();
@@ -304,6 +305,10 @@ export const useApp = create<AppStore>((set, get) => ({
     await write;
     // les descriptions des modèles viennent du natif, dans la langue de l'interface
     if (key === "ui_lang") await get().refreshModels();
+    if ((key === "llm_model" || switchingToLocal) &&
+        get().models.some(m => m.kind === "llm" && m.installed && m.id === get().settings.llm_model)) {
+      void api().aiWarmup().catch(error => get().toast(errorText(error), "error"));
+    }
   },
 
   lang() {
@@ -429,9 +434,17 @@ export const useApp = create<AppStore>((set, get) => ({
         delete d[id];
         return { downloads: d };
       });
-      get().toast(t(`${m?.name ?? "Modèle"} est prêt`, `${m?.name ?? "Model"} is ready`), "light");
-      // charge le modèle tout de suite pour que la première traduction soit immédiate
-      if (m?.kind === "llm") void api().aiWarmup().catch(() => {});
+      await get().refreshModels();
+      if (m?.kind === "llm" && get().settings.llm_model === id) {
+        try {
+          await api().aiWarmup();
+        } catch (error) {
+          get().toast(errorText(error), "error", { label: t("Réglages", "Settings"), run: () => get().openSettings("ai") });
+          return;
+        }
+      }
+      if (get().settings.onboarded && get().tour === null) get().toast(t(`${m?.name ?? "Modèle"} est prêt`, `${m?.name ?? "Model"} is ready`), "light");
+      return;
     } catch (e) {
       const msg = errorText(e);
       set((s) => {
@@ -440,7 +453,8 @@ export const useApp = create<AppStore>((set, get) => ({
         else d[id] = { ...(d[id] ?? { received: 0, total: 1, speed: 0 }), error: msg };
         return { downloads: d };
       });
-      if (msg !== "annulé") get().toast(t(`Téléchargement interrompu : ${msg}`, `Download interrupted: ${msg}`), "error");
+      if (msg !== "annulé" && get().settings.onboarded && !get().replay) get().toast(t(`Téléchargement interrompu : ${msg}`, `Download interrupted: ${msg}`), "error",
+        { label: t("Réessayer", "Retry"), run: () => void get().download(id) });
     }
     await get().refreshModels();
   },

@@ -511,7 +511,7 @@ function OnlineFeatureSettings() {
     {
       key: "online_explain_engine", modelKey: "online_model_chatgpt_explain",
       value: st.explain ? "chatgpt" : "local", remote: "chatgpt", label: "ChatGPT",
-      title: "AI Tutor", description: "Context, common patterns and word structure for lookups and preloading.",
+      title: "Tutor and training", description: "Word and sentence explanations, practice cards, phrase glosses and pinyin checks.",
     },
   ];
 
@@ -522,11 +522,7 @@ function OnlineFeatureSettings() {
       <section className="set-section" id="ai-chatgpt-account">
         <div className="ai-section-head">
           <h3>ChatGPT Plus or Pro</h3>
-          <span className="ai-rec-badge">Recommended</span>
         </div>
-        <p>
-          Recommended for the sharpest contextual translations, AI Tutor explanations, and fast chapter preloading. Sign in with your existing ChatGPT Plus or Pro subscription—no API key needed. Prefer staying offline? Download a free local model below.
-        </p>
         <div className="set-card">
           <div className="set-row">
             {chatgpt.account}
@@ -545,14 +541,14 @@ function OnlineFeatureSettings() {
         </div>
       </section>
 
-      <details className="model-details" open={!allUsingChatGpt}>
-        <summary>{t("Routage et modèles par fonction", "Per-feature routing & models")}{allUsingChatGpt ? " · All on ChatGPT" : ""}</summary>
+      <details className="model-details" open={!allUsingChatGpt && (st.on || st.explain || batchPreload)}>
+        <summary>{t("Routage et modèles par fonction", "Choose a model for each feature")}{allUsingChatGpt ? " · All on ChatGPT" : ""}</summary>
         <section className="set-section">
           <p>
             Choose whether each feature uses your connected ChatGPT plan, another online provider, or a downloaded local model on this Mac.
           </p>
           <div className="set-card">
-            <div className="set-row ai-route ai-feature-row">
+            {st.explain && <div className="set-row ai-route ai-feature-row">
               <span className="grow">
                 <strong>Pinyin review</strong>
                 <span>Check Mandarin readings in compact correction-only batches from Aa › Study.</span>
@@ -560,7 +556,7 @@ function OnlineFeatureSettings() {
               <div className="ai-feature-controls">
                 {chatgpt.modelControl("online_model_chatgpt_pinyin", "Pinyin review model")}
               </div>
-            </div>
+            </div>}
             {roles.map(({ key, modelKey, title, description, value, remote, label }) => (
               <div className="set-row ai-route ai-feature-row" key={key}>
                 <span className="grow">

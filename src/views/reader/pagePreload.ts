@@ -201,8 +201,10 @@ export async function readPreloadedWord(lang: LangCode, word: string, sentence: 
   return compactWordGloss(answer?.translation) ? answer : undefined;
 }
 
-const requestLocalPreload = (lang: LangCode, word: string, sentence: string) =>
-  requestWordPreload(lang, word, sentence, { localOnly: true });
+export async function requestLocalPreload(lang: LangCode, word: string, sentence: string) {
+  const answer = await requestWordPreload(lang, word, sentence, { localOnly: true, shortGloss: true });
+  return compactWordGloss(answer.translation) ? answer : null;
+}
 const requestChatGptPreload = (lang: LangCode, targets: Target[]) => api().preloadWordBatch(lang, targets);
 
 export function collectPreloadTargets(text: string, tokens: Token[], start: number, end: number,
@@ -258,7 +260,7 @@ export async function preloadChapterTranslations(
   return { done, total: targets.length };
 }
 
-export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T>,
+export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selection: string, sentence: string) => Promise<T | null>,
   loadBatch?: (lang: LangCode, targets: Target[], signal: AbortSignal, onResult: (index: number, answer: T) => void) => Promise<(T | null)[]>,
   translation = false, onlineTutor = false) {
   const active = useRef<AbortController | null>(null);
@@ -339,7 +341,7 @@ export function usePagePreload<T>(scopeKey: string, load: (lang: LangCode, selec
       } else {
         await runTutorQueue(entries, onlineTutor, batch, loadGroup);
       }
-      if (loadBatch && !batch.signal.aborted && done < targets.size) {
+      if (!batch.signal.aborted && done < targets.size) {
         const missing = targets.size - done;
         toast(translation
           ? t(`${missing} traductions manquent. Relancez le préchargement pour réessayer.`, `${missing} translations are missing. Run preload again to retry them.`)
@@ -377,7 +379,7 @@ export function useTranslationLookahead({ scope, lessonId, engine, auto, default
   blocked: boolean;
 }) {
   const batch = engine === "chatgpt";
-  const job = usePagePreload(scope, requestLocalPreload, batch ? requestChatGptPreload : undefined, true);
+  const job = usePagePreload<WordAnswer>(scope, requestLocalPreload, batch ? requestChatGptPreload : undefined, true);
   const [plan, setPlan] = useState<{ scope: string; count: number | null; from: number } | null>(null);
   const currentPlan = plan?.scope === scope ? plan : null;
   const attempted = useRef<string | null>(null);

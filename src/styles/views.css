@@ -2806,20 +2806,6 @@
   margin-top: 8px;
   height: 5px;
 }
-.model-choice {
-  position: relative;
-  appearance: none;
-  width: 100%;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  text-align: start;
-}
-.model-choice:hover { background: var(--room-fill); }
-.model-choice[aria-pressed="true"] { background: var(--room-selected); }
-.model-choice:focus-visible { outline: 2px solid AccentColor; outline-offset: -2px; }
-
 /* ---------- IA en ligne (OnlineSection.tsx) ---------- */
 
 .set-row.ai-route .select {

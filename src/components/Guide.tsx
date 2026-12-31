@@ -247,7 +247,7 @@ export const roles = (): Role[] => [
     kind: "llm",
     icon: "sparkle",
     name: t("Le traducteur", "Contextual AI"),
-    model: "ChatGPT Plus or Qwen3.5",
+    model: "Qwen3.5 or ChatGPT",
     what: t("Le sens de chaque mot dans sa phrase, et le chat.", "Contextual word meanings, Word Tutor insights, and Reader Chat."),
     ready: t("Prêt", "Ready"),
     optional: false,
@@ -380,10 +380,10 @@ const cards = (): Card[] => [
     body: "Each spoken word highlights in sync with the audio so you read and listen together. Import a book, an article, a podcast, or a YouTube video—Milah turns it into a lesson.",
   },
   {
-    title: t("Modèles d’IA", "AI models: ChatGPT Plus & local"),
+    title: t("Modèles d’IA", "Local and online AI"),
     body: t(
       "Connectez votre abonnement ChatGPT Plus ou téléchargez un modèle local.",
-      "Connect a ChatGPT Plus or Pro subscription (recommended) for the sharpest contextual meanings and Tutor insights, or download a free local model to work completely offline.",
+      "Download a free model for offline translations, chapter preparation, tutoring and chat. You can also connect an existing ChatGPT Plus or Pro subscription.",
     ),
     note: t(
       "Vous pouvez aussi connecter vos propres clés API ou changer de moteur par fonction.",

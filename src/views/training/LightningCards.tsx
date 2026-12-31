@@ -89,7 +89,7 @@ export function LightningCards({ lang, onBack }: { lang: LangCode; onBack(): voi
               {t("Réviser", "Start review")} · {queue.length}
             </button>
             <button type="button" className="btn soft" disabled={!queue.length || !!sortProgress} onClick={() => void sortByFrequency()}>
-              {t("Trier par fréquence avec ChatGPT", "Sort by frequency with ChatGPT")}
+              {t("Trier par fréquence", "Sort by frequency")}
             </button>
           </div>
           {!queue.length && (
