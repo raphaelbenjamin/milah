@@ -1074,6 +1074,6 @@
       "index-COenrFnw.css",
       "index-ChV5Jehi.js"
     ],
-    "evidence": "Isolated 2.0.61 arm64 release candidate. Strict deep codesign verified. Embedded 85/85 asset names, 41/41 cover names, index.html and mobile_sync_pairing_link. Noncanonical, ad hoc, not notarized or published. ZIP SHA-256 5bf3e8c21645dee8cf0f29adcc2623d48515156d78d740856b59f8c66a867d3b."
+    "evidence": "Isolated 2.0.61 arm64 release candidate. Strict deep codesign verified. Embedded 85/85 asset names, 41/41 cover names, index.html and mobile_sync_pairing_link. Ad hoc, not notarized. Promoted unchanged to the canonical bundle on 31 December. Strict signature, executable timestamp and SHA-256 reverified. Reopened in the background with the default profile. ZIP SHA-256 5bf3e8c21645dee8cf0f29adcc2623d48515156d78d740856b59f8c66a867d3b."
   }
 ]

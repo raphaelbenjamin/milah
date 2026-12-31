@@ -5,6 +5,11 @@
 Restored the verified bundle at 6a00ac3 (packaged source 2bb9b64). `git bundle verify "$b"` → is okay. `shasum -a 256 -c *.sha256` → Milah-2.0.61-macOS-arm64.zip: OK. No rebuild.
 `MILAH_DATA_DIR="$t/profile" PATH="$HOME/.cargo/bin:$PATH" cargo test --manifest-path src-tauri/Cargo.toml --lib --offline` → 196 passed, 1 failed, 39 ignored. Updated two test-only ChatGPT fallback assertions to use the UI language. Rerun → test result: ok. 197 passed; 0 failed; 39 ignored; 0 measured; 0 filtered out; finished in 1.17s
 
+- `cd mobile-sync && wrangler deploy` (cached CLI) → Current Version ID: 2a1622e2-74a4-40e7-a1d5-114ea892e548. Live `curl -fsSL` + `cmp` matched index.html, sw.js (v18) and index-D-5XMQr8.js.
+- Confirmed canonical default-profile process exited gracefully. Installed the existing candidate via ditto. `codesign --verify --strict --deep --verbose=2 "$app"` → valid on disk, satisfies its Designated Requirement. `open -g "$app"` and lsof confirmed canonical executable with default profile. `npm run session` → Verified production source baseline 2bb9b6413d3abe8b8395934c4856e0d685e2c6f0.
+
+- `npm run test:reader:webkit` → Error: read-along word out of sync. Replaced the fixed mid-document delay with a bounded wait for the expected spoken token in the fixture only. Rerun → PASS 6 scroll steps, 4 position changes, 4 pages, 902 words, 10 playback positions, stable passages, highlight lamp, read-along detach/return, 42px uniform annotated rhythm, 13px glosses, adaptive dimmed underlines, four themes, options contrast and Lantern fades
+
 ## Codex · 30 December · 2.0.61 candidate history
 
 - `npm run session` reported 8be45c1. `git pull origin codex/milah-reading-room` → cannot open '.git/FETCH_HEAD': Operation not permitted. GitHub connector confirmed b1de4e0. Merged in an isolated clone (8b61cba) preserving local audiobook labels, sync copy and both histories. Source 2bb9b6413d3abe8b8395934c4856e0d685e2c6f0. Mirrored into the original worktree only, HEAD still 8be45c1. Preserve existing AGENTS.md, archive and untracked work. Candidate directory under src-tauri/target/release/bundle/macos/Milah-2.0.61-candidate includes the Git bundle with both parents as prerequisites.

@@ -142,7 +142,9 @@ async function test() {
   sc.removeEventListener("scroll", checkGeometry);
   // Also verify Read-along lamp mode + browsing Back-to-current detach/restore cleanly at mid-document.
   time = (boundary + 36) / 3 + 0.02;
-  await wait(450);
+  const target = tokens.indexOf(words[boundary + 36]);
+  for (let frame=0; frame<25 && +$("[data-spoken]")?.dataset.i !== target; frame++) await wait(80);
+  assert(+$("[data-spoken]")?.dataset.i === target, "mid-document seek did not settle");
   const future = $("[data-spoken] ~ .w");
   settle();
   const ink = getComputedStyle(future).color;
