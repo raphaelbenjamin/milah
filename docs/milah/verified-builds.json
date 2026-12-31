@@ -1090,5 +1090,20 @@
       "index-CgnCWh2i.js"
     ],
     "evidence": "Local 2.0.61 arm64 build, ad hoc signed and unnotarized. Deep strict codesign verified on the bundle and the ZIP extraction. Embedded 85/85 asset names, 41/41 cover names, index.html and Qwen3.5 9B. Reopened in the background with the default profile. Packaged milah-preload processed 5/5 targets twice on each of four models with unchanged cache timestamps. ZIP SHA-256 0e7dd0e75b2cce3a7a33b302078d10fbcefbfcbeb313c3ec2ce43206887c46ba. No publication."
+  },
+  {
+    "revision": "8114c9b1e10ab35d76b9031342cb2f1472d2c9c1",
+    "sha256": "b1fece8dfe1fff7cfbfe00e76a1cf9f2b65921c93cc2de75e73973a47a1b354b",
+    "executableModifiedAt": "2026-12-31T23:13:15.811Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-C1rs_rFV.js",
+      "Reader-DrutY-J5.js",
+      "Settings-80gbD98l.js",
+      "index-B-4WszAv.css",
+      "index-CgnCWh2i.js"
+    ],
+    "evidence": "Isolated 2.0.61 arm64 sharing candidate, identical app sources to 9839a74. Ad hoc, unnotarized. Verified 85 assets, 41 podcast covers and 127 Tauri assets including index.html. Bundle inventory, home path, dictionary and deep strict signature checks passed on extracted ZIP. Unpublished. Canonical app unchanged. Mac ZIP SHA-256 275136de95b046c4e71c998f42350d133da0fe97e8542806ff54317cdeb0d910. Source ZIP SHA-256 136a1c8385a13685eeb93b85d53248aa0fc36307b6235d096831b4b31a64da90."
   }
 ]
