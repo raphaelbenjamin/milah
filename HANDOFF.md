@@ -1,5 +1,12 @@
 # Milah — Live Cross-Agent Handoff (Antigravity ↔ Codex)
 
+## Codex · 31 December · Public sharing review
+
+Local privacy changes on `agent/local-ai-first-run` from b3baaed. Public default branch af4c2a2. No push, release replacement or history rewrite. The working deployment file stays on this Mac and is excluded from the index. New deployments use the example and the setup wizard. Keep deployment details and account data out of handoffs.
+- Anonymous `git clone --mirror`, `git rev-list --count --all` → 279 commits. `gitleaks git --log-opts="--all --full-history" --redact=100` → 274 commits scanned, 4 matches (3 synthetic pairing fixtures, 1 shortcut). `gitleaks git --log-opts='af4c2a2..HEAD' --redact=100` → 3 commits scanned, no leaks found. Additional Git blob and commit metadata review found author identity and build paths. Vision text and QR checks on 309 larger historical images found one demo pairing QR. Automated review can miss content.
+- Both public Mac ZIPs matched their published checksums and passed `codesign --verify --strict --deep`. Both include absolute build paths. Existing history and release downloads remain public.
+- `node --test scripts/mobile-pairing.test.mjs scripts/mobile-sync.test.mjs` → 5 passed, 0 failed. `git check-ignore --no-index --stdin` → 15/15 local file probes ignored. Previous changes to instructions and archive preserved. `python3 tools/check-public-mac.py` on extracted public 2.0.61 → Home directory path found in MacOS/milah. Rebuild in isolation.
+
 ## Codex · 31 December · Local AI and first launch
 
 Local candidate on `agent/local-ai-first-run` from af4c2a2. Packaged source 9839a74 includes b9dd617. Public download unchanged. Preserve the existing AGENTS.md, archive and untracked changes.
@@ -57,7 +64,7 @@ Packaged `242b4e2`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` 
 
 - `src/mobile/MobileReader.tsx`, `src/mobile/MobileApp.tsx`, `src/mobile/syncClient.ts`, `src/mobile/mobile.css`, `mobile-web/public/sw.js`: replaced flaky iOS `pointerup` tap detection (which UIScrollView cancelled via `pointercancel` inside scrollable containers) with a native non-passive `touchstart`/`touchmove`/`touchend` recognizer directly on `scrollRef.current` calling `e.preventDefault()` on verified stationary taps (zero delayed synthetic `click`, zero double-fire, zero 300ms delay), resolving at touchdown coordinates `(start.x, start.y)` with `Text`-node unwrapping, `elementFromPoint` ±9px probes, and underline-lane bias; removed deprecated `-webkit-overflow-scrolling: touch` and `contain: layout` WebKit hit-test freeze bugs; moved ~40k `termsByKey` / `pinsByKey` to stable mutable refs with deferred IndexedDB writes + O(1) `paraVersions` per-paragraph dirtying + scoped `resolveGlossCollisions(dirtyParas)` + incremental sync deltas.
 - `src-tauri/src/mobile_sync.rs`: tightened `short_dict_gloss_with_pos()` to 1–2 words (splits `" or "` / `" / "`, trims dangling verb prepositions like `"to innovate in"` → `"to innovate"`, bumps `DICT_GLOSS_VERSION = 4`); plus `dcb6d4d` unopened-preload sync fix & `milah-preload` CLI.
-- Live Cloudflare PWA deployment: `npm run mobile:build` → `✓ built in 126ms` (`index-BLIeaqV9.js`, `index-_8KHRoAD.css`). `wrangler deploy --config mobile-sync/wrangler.toml` → `https://milah-mobile.benjaminlevy00.workers.dev`, Version ID `96e5b921-d912-4647-8857-842d25050a57` (`milah-mobile-shell-v17`, `no-cache` on navigate, live `curl` verified).
+- Live Cloudflare PWA deployment: `npm run mobile:build` → `✓ built in 126ms` (`index-BLIeaqV9.js`, `index-_8KHRoAD.css`). `wrangler deploy --config mobile-sync/wrangler.toml` → published (`milah-mobile-shell-v17`, `no-cache` on navigate, live `curl` verified).
 - Headless Chrome iPhone (`390×844`, `mobile: true`, 10,003 word nodes, 35,000+ terms) CDP touch stress test: 6/6 passed (`dispatchMs: 0.1ms`, zero auto-Known after 1.8s, 3-tap cycle, thumb-roll + below-baseline snap, post-scroll 4/4 hit, iOS `pointercancel` + `Text`-node target resilience, 0 runtime errors).
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline mobile_sync` → 5/5 passed; `npm run test:mobile-sync` → 2/2 passed; `npx tsc -b` → exit 0; `git diff --check` → exit 0.
 
@@ -67,7 +74,7 @@ Packaged `5a5eb92`. `CARGO_NET_OFFLINE=true npm run app:build -- --bundles app` 
 
 Removed Web Speech robotic AI audiobook reader from `src/mobile/MobileReader.tsx`. Replaced manual "Load recording" + raw `<audio controls>` with automatic audio loading + local Cache Storage (`milah-mobile-audio-v1`, 8-item LRU) inside a 2-tier iOS Liquid Glass audio dock (`-15s` / Play-Pause / `+15s`, universal `playbackRates(true)` speeds `0.75×/1×/1.5×/2×`, Media Session API, saved resume position, play-from-word in Word Card). Synced `timings`, `duration`, `has_audio`, and end-to-end lesson deletions (`deleted`, `/api/sync/lesson-uids`, `deleted_lessons` + R2 cleanup + iPhone IndexedDB/cache removal) through `mobile_sync.rs` / `syncCore.mjs` / `schema.sql`. Wired Mac `LanternSpring` physics + zero-re-render 120Hz scroll/Lantern DOM refs, live Mac-matching new-word counts & clear done badges in `MobileLibrary.tsx`, and fixed offline Wiktionary definitions (`is_meta_gloss`, Italian/Spanish enclitic resolution in `dict.rs`, `pushed_dict_v = 2`). Updated `mobile-web/public/{apple-touch-icon,icon-192,icon-512}.png` to the glass book artwork.
 
-Live Cloudflare deployment: `npm run mobile:build` → `✓ built in 133ms` (`index-Dfrb_hgI.js`, `index-6u7lDUV4.css`). `wrangler deploy --config mobile-sync/wrangler.toml` → `https://milah-mobile.benjaminlevy00.workers.dev`, Version ID `825beddd-f16c-466e-aedc-a7f5501b521d` (`milah-mobile-shell-v13`).
+Live Cloudflare deployment: `npm run mobile:build` → `✓ built in 133ms` (`index-Dfrb_hgI.js`, `index-6u7lDUV4.css`). `wrangler deploy --config mobile-sync/wrangler.toml` → published (`milah-mobile-shell-v13`).
 - `npx tsc -b` → exit 0
 - `npm run test:mobile-sync` → ℹ tests 2, ℹ pass 2, ℹ fail 0
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib --offline -- mobile_sync romance_enclitics` → test result: ok. 6 passed; 0 failed

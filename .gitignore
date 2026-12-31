@@ -1,8 +1,11 @@
 node_modules
+/.release-cargo/
 dist
 dist-mobile
 mobile-sync/.wrangler
 mobile-sync/.dev.vars
+mobile-sync/.dev.vars.*
+mobile-sync/wrangler.toml
 mobile-sync/wrangler.local.toml
 src-tauri/target
 src-tauri/binaries
@@ -30,17 +33,33 @@ __pycache__
 *.pem
 *.p12
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 *.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+chatgpt.json
+mobile-sync.json
+azure-speech.json
+*.mobileprovision
+*.p8
+*.pfx
+*.zip
+*.dmg
 *.lumen
 cles.tsv
 # iPhone et iPad : framework de sherpa-onnx, téléchargé et copié ici par le crate sherpa-onnx à la compilation
 src-tauri/sherpa-onnx.xcframework
 src-tauri/.sherpa-onnx-xcframework-version
 
-# Local design captures and archived session notes
+# Keep local agent state and new review captures out of public commits.
+.agent/
+.agents/
+.impeccable/
+skills-lock.json
+/docs/milah/screenshots/
 /docs/milah/HANDOFF.md
-/docs/milah/screenshots/inspector-review/
-/docs/milah/screenshots/tutor-review/
-/docs/milah/screenshots/polish-review/
-/docs/milah/screenshots/prototypes/
-/docs/milah/screenshots/latest/

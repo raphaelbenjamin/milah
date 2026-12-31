@@ -291,7 +291,7 @@ Original wjtr.jpeg framed for desktop, existing Settings, onboarding and favicon
 
 > **Archived Milestone 1 Setup Record:** For the live cross-agent handoff (Antigravity ↔ Codex) and active Phase 4+ redesign state, read root [`HANDOFF.md`](../../HANDOFF.md), [`AGENTS.md`](../../AGENTS.md), [`DESIGN.md`](../../DESIGN.md), and [`REDESIGN_PROGRESS.md`](../../REDESIGN_PROGRESS.md).
 
-Open **`/Users/benjaminlevy/Documents/Mila`** as your workspace in Antigravity or Codex so every chat has full project context.
+Open **`~/Documents/Mila`** as your workspace in Antigravity or Codex so every chat has full project context.
 
 ---
 
@@ -348,7 +348,7 @@ Open **`/Users/benjaminlevy/Documents/Mila`** as your workspace in Antigravity o
 
 ## 4. Exact Remaining Steps to Finish Milestone 1
 
-Run from `/Users/benjaminlevy/Documents/Mila`:
+Run from `~/Documents/Mila`:
 
 1. **Run full Rust unit tests (with loopback network allowed):**
    ```sh
