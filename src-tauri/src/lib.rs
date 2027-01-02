@@ -39,6 +39,7 @@ mod sync;
 mod text;
 mod timeline;
 mod tools;
+mod updater;
 mod user;
 mod voice;
 #[cfg(windows)]
@@ -350,6 +351,8 @@ pub fn run() {
             commands::app_info,
             commands::macos_accessibility_state,
             commands::app_relaunch,
+            commands::app_update_check,
+            commands::app_update_install,
             commands::settings_get,
             commands::settings_set,
             commands::lessons_list,

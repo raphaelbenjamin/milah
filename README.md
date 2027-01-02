@@ -7,7 +7,7 @@
   Read along, click a word to understand it, then practice it later.
 </p>
 <p align="center">
-  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip"><strong>↓ Download Milah for Mac</strong></a>
+  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.62/Milah-2.0.62-macOS-arm64.zip"><strong>↓ Download Milah for Mac</strong></a>
   <br><sub>Free and open source &nbsp; · &nbsp; Apple silicon &nbsp; · &nbsp; macOS 13 or later</sub>
 </p>
 <p align="center">
@@ -20,14 +20,14 @@
 
 ## Get started
 
-1. **[Download Milah for Mac](https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip).** Open the ZIP, drag **Milah** to **Applications**, then open the app. To check compatibility, look for an Apple M-series chip under **Apple menu → About This Mac**.
+1. **[Download Milah for Mac](https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.62/Milah-2.0.62-macOS-arm64.zip).** Open the ZIP, drag **Milah** to **Applications**, then open the app. To check compatibility, look for an Apple M-series chip under **Apple menu → About This Mac**.
 2. **Pick a language.** For free offline AI, download **Balanced** on the AI screen. Choose **Light** for a smaller download or **Skip for now** to read immediately. A guided tour walks you through your first story.
 3. **Click a blue word.** Listen to it, check its meaning and mark it **Learning**. The next time you see it, even in a different book, it’ll be amber.
 
 <details>
 <summary><strong>What if macOS can’t verify Milah?</strong></summary>
 
-Apple hasn’t notarized this build. If you downloaded it from the [official release](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.61) and trust it, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway**. Follow [Apple’s guidance](https://support.apple.com/en-us/102445) if you see a different warning. The release page includes a checksum for verifying the download.
+Apple hasn’t notarized this build. If you downloaded it from the [official release](https://github.com/raphaelbenjamin/milah/releases/tag/milah-v2.0.62) and trust it, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway**. Follow [Apple’s guidance](https://support.apple.com/en-us/102445) if you see a different warning. The release page includes a checksum for verifying the download.
 
 </details>
 
@@ -185,7 +185,7 @@ The app is built at `src-tauri/target/release/bundle/macos/Milah.app`. Use `npm 
 </details>
 
 <p align="center">
-  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.61/Milah-2.0.61-macOS-arm64.zip"><strong>↓ Download Milah for Mac</strong></a>
+  <a href="https://github.com/raphaelbenjamin/milah/releases/download/milah-v2.0.62/Milah-2.0.62-macOS-arm64.zip"><strong>↓ Download Milah for Mac</strong></a>
   &nbsp; · &nbsp; <a href="LICENSE">GPL-3.0-or-later</a>
   &nbsp; · &nbsp; <a href="THIRD_PARTY_LICENSES.md">Third-party licenses</a>
 </p>

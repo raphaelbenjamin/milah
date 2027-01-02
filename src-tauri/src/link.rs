@@ -1167,12 +1167,51 @@ fn itunes_url(params: &[(&str, &str)]) -> String {
     u.to_string()
 }
 
-/// Podcasts de l'annuaire d'Apple dont le nom ressemble à `name`, du plus proche au moins proche.
-async fn itunes_shows(c: &reqwest::Client, name: &str) -> Vec<Show> {
-    let url = itunes_url(&[("media", "podcast"), ("entity", "podcast"), ("limit", "10"), ("term", name)]);
+/// Pays de l'annuaire Apple à interroger en plus du catalogue par défaut
+/// quand le titre utilise un alphabet non latin (hébreu → IL, japonais → JP…).
+fn regional_storefront(text: &str) -> Option<&'static str> {
+    for c in text.chars() {
+        match c {
+            '\u{0590}'..='\u{05FF}' => return Some("IL"),
+            '\u{3040}'..='\u{30FF}' => return Some("JP"),
+            '\u{AC00}'..='\u{D7AF}' => return Some("KR"),
+            '\u{0600}'..='\u{06FF}' => return Some("SA"),
+            '\u{0400}'..='\u{04FF}' => return Some("RU"),
+            '\u{0370}'..='\u{03FF}' => return Some("GR"),
+            '\u{0E00}'..='\u{0E7F}' => return Some("TH"),
+            '\u{0900}'..='\u{097F}' => return Some("IN"),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Variantes du nom d'une émission (complet, puis sans sous-titre après « | », « - », « : »).
+fn show_queries(show: &str) -> Vec<String> {
+    let trimmed = show.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![trimmed.to_string()];
+    for sep in [" | ", " — ", " – ", " - ", ": "] {
+        if let Some((head, _)) = trimmed.split_once(sep) {
+            let head = head.trim();
+            if head.chars().count() >= 2 && !out.iter().any(|q| q == head) {
+                out.push(head.to_string());
+            }
+        }
+    }
+    out
+}
+
+async fn itunes_shows_once(c: &reqwest::Client, term: &str, country: Option<&str>) -> Vec<Show> {
+    let mut params = vec![("media", "podcast"), ("entity", "podcast"), ("limit", "10"), ("term", term)];
+    if let Some(cc) = country {
+        params.push(("country", cc));
+    }
+    let url = itunes_url(&params);
     let Ok(v) = get_json(c, &url).await else { return Vec::new() };
-    let mut shows: Vec<Show> = v
-        .get("results")
+    v.get("results")
         .and_then(Value::as_array)
         .map(|a| {
             a.iter()
@@ -1180,7 +1219,33 @@ async fn itunes_shows(c: &reqwest::Client, name: &str) -> Vec<Show> {
                 .filter(|s| s.feed.starts_with("http"))
                 .collect()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// Podcasts de l'annuaire d'Apple dont le nom ressemble à `name`, du plus proche au moins proche.
+async fn itunes_shows(c: &reqwest::Client, name: &str) -> Vec<Show> {
+    let mut shows = Vec::new();
+    let mut seen = HashSet::new();
+    let region = regional_storefront(name);
+    for (qi, term) in show_queries(name).into_iter().enumerate() {
+        let mut countries: Vec<Option<&str>> = vec![None];
+        if let Some(cc) = region {
+            countries.push(Some(cc));
+        }
+        for cc in countries {
+            for s in itunes_shows_once(c, &term, cc).await {
+                if seen.insert(s.feed.clone()) {
+                    shows.push(s);
+                }
+            }
+            if shows.iter().any(|s| similarity(&s.name, name) >= 0.85) {
+                break;
+            }
+        }
+        if qi == 0 && shows.iter().any(|s| similarity(&s.name, name) >= 0.6) {
+            break;
+        }
+    }
     shows.sort_by(|a, b| similarity(&b.name, name).total_cmp(&similarity(&a.name, name)));
     shows
 }
@@ -1257,16 +1322,28 @@ async fn find_episode(c: &reqwest::Client, show: &str, title: &str, duration: f6
             return Some(m);
         }
     }
-    let url = itunes_url(&[("media", "podcast"), ("entity", "podcastEpisode"), ("limit", "25"), ("term", title)]);
-    let v = get_json(c, &url).await.ok()?;
-    let items: Vec<MediaItem> = v
-        .get("results")?
-        .as_array()?
-        .iter()
-        .filter(|r| similarity(&str_of(r, "collectionName"), show) >= 0.5)
-        .filter_map(apple_episode)
-        .collect();
-    best_episode(&items, title, duration, date)
+    let mut countries: Vec<Option<&str>> = vec![None];
+    if let Some(cc) = regional_storefront(show).or_else(|| regional_storefront(title)) {
+        countries.push(Some(cc));
+    }
+    for cc in countries {
+        let mut params = vec![("media", "podcast"), ("entity", "podcastEpisode"), ("limit", "25"), ("term", title)];
+        if let Some(cc) = cc {
+            params.push(("country", cc));
+        }
+        let url = itunes_url(&params);
+        let Ok(v) = get_json(c, &url).await else { continue };
+        let Some(results) = v.get("results").and_then(Value::as_array) else { continue };
+        let items: Vec<MediaItem> = results
+            .iter()
+            .filter(|r| similarity(&str_of(r, "collectionName"), show) >= 0.5)
+            .filter_map(apple_episode)
+            .collect();
+        if let Some(m) = best_episode(&items, title, duration, date) {
+            return Some(m);
+        }
+    }
+    None
 }
 
 fn apple_episode(r: &Value) -> Option<MediaItem> {
@@ -1372,16 +1449,32 @@ fn spotify_in(body: &str) -> Option<(String, String)> {
     None
 }
 
+/// Flux audio direct non chiffré exposé par le lecteur Spotify pour certains
+/// podcasts RSS (`defaultAudioFileObject.passthroughUrl`).
+fn spotify_passthrough_url(data: &Value) -> Option<String> {
+    let audio = data.get("defaultAudioFileObject")?;
+    let mode = str_of(audio, "passthrough");
+    if mode.eq_ignore_ascii_case("NONE") {
+        return None;
+    }
+    let url = str_of(audio, "passthroughUrl");
+    (url.starts_with("https://") || url.starts_with("http://")).then_some(url)
+}
+
 /// Données publiques d'un contenu Spotify : celles de son lecteur intégré.
-async fn spotify_entity(c: &reqwest::Client, kind: &str, id: &str) -> Result<Value> {
+async fn spotify_embed(c: &reqwest::Client, kind: &str, id: &str) -> Result<(Value, Option<String>)> {
     let html = get_text(c, &format!("https://open.spotify.com/embed/{kind}/{id}")).await?;
     let json = html
         .find("id=\"__NEXT_DATA__\"")
         .and_then(|i| html[i..].find('>').map(|j| i + j + 1))
         .and_then(|s| html[s..].find("</script>").map(|e| &html[s..s + e]));
     let v: Option<Value> = json.and_then(|j| serde_json::from_str(j).ok());
-    v.and_then(|v| v.pointer("/props/pageProps/state/data/entity").cloned())
-        .ok_or_else(|| anyhow!(t("Spotify n'a pas répondu comme prévu. Réessayez dans un instant.", "Spotify didn't answer as expected. Try again in a moment.")))
+    let data = v.and_then(|v| v.pointer("/props/pageProps/state/data").cloned());
+    let entity = data.as_ref().and_then(|d| d.get("entity").cloned());
+    match (data, entity) {
+        (Some(d), Some(e)) => Ok((e, spotify_passthrough_url(&d))),
+        _ => Err(anyhow!(t("Spotify n'a pas répondu comme prévu. Réessayez dans un instant.", "Spotify didn't answer as expected. Try again in a moment."))),
+    }
 }
 
 fn spotify_image(e: &Value) -> String {
@@ -1424,17 +1517,32 @@ async fn spotify(c: &reqwest::Client, url: &Url) -> Result<LinkInfo> {
         }
     };
     let page = format!("https://open.spotify.com/{kind}/{id}");
-    let e = spotify_entity(c, &kind, &id).await?;
+    let (e, passthrough_url) = spotify_embed(c, &kind, &id).await?;
     let name = ["title", "name"].iter().map(|k| str_of(&e, k)).find(|s| !s.is_empty()).unwrap_or_default();
     let image = spotify_image(&e);
     match kind.as_str() {
         "episode" => {
             let show = str_of(&e, "subtitle");
             let date = ymd(e.pointer("/releaseDate/isoString").and_then(Value::as_str).unwrap_or(""));
-            let Some(mut item) = find_episode(c, &show, &name, num(&e, "duration") / 1000.0, &date).await else {
+            let duration = num(&e, "duration") / 1000.0;
+            let mut item = if let Some(direct_url) = passthrough_url {
+                MediaItem {
+                    url: direct_url,
+                    title: name.clone(),
+                    duration,
+                    video: false,
+                    direct: true,
+                    image: image.clone(),
+                    date,
+                    page: page.clone(),
+                    collection: show.clone(),
+                }
+            } else if let Some(found) = find_episode(c, &show, &name, duration, &date).await {
+                found
+            } else {
                 return Err(anyhow!(t(
-                    "Cet épisode n'existe que sur Spotify, qui protège ses fichiers contre la copie. Milah ne l'a trouvé dans aucun flux public de podcast.",
-                    "This episode only exists on Spotify, which protects its files against copying. Milah didn't find it in any public podcast feed."
+                    "Cet épisode n'existe que sur Spotify, qui protège ses fichiers contre la copie. Milah ne l'a trouvé dans aucun flux public de podcast. Collez plutôt le flux RSS, le lien Apple Podcasts ou YouTube, ou importez le fichier audio.",
+                    "This episode only exists on Spotify, which protects its files against copying. Milah didn't find it in any public podcast feed. Paste the podcast's RSS feed, Apple Podcasts, or YouTube link instead, or import the audio file directly."
                 )));
             };
             item.page = page.clone();
@@ -1450,8 +1558,8 @@ async fn spotify(c: &reqwest::Client, url: &Url) -> Result<LinkInfo> {
             let show = if str_of(&e, "type") == "episode" && !sub.is_empty() { sub } else { name };
             let Some(mut f) = find_feed(c, &show).await else {
                 return Err(anyhow!(t(
-                    "Ce podcast n'existe que sur Spotify, qui protège ses fichiers contre la copie. Milah ne l'a trouvé dans aucun flux public.",
-                    "This podcast only exists on Spotify, which protects its files against copying. Milah didn't find it in any public feed."
+                    "Ce podcast n'existe que sur Spotify, qui protège ses fichiers contre la copie. Milah ne l'a trouvé dans aucun flux public. Collez plutôt le flux RSS, le lien Apple Podcasts ou YouTube.",
+                    "This podcast only exists on Spotify, which protects its files against copying. Milah didn't find it in any public feed. Paste the podcast's RSS feed, Apple Podcasts, or YouTube link instead."
                 )));
             };
             f.url = page;
@@ -1816,6 +1924,21 @@ mod tests {
         assert_eq!(similarity("InnerFrench", "innerFrench"), 1.0);
         assert_eq!(similarity("La France est-elle anti-enfants", "E179 La France est-elle anti-enfants ?"), 0.9);
         assert!(similarity("Le journal", "Un podcast de cuisine") < 0.3);
+        assert_eq!(regional_storefront("תקתק מה שבטיקטוק שלך"), Some("IL"));
+        assert_eq!(regional_storefront("InnerFrench"), None);
+        assert_eq!(show_queries("עושים היסטוריה | רשת עושים היסטוריה"), vec!["עושים היסטוריה | רשת עושים היסטוריה", "עושים היסטוריה"]);
+        assert_eq!(
+            spotify_passthrough_url(&serde_json::json!({
+                "defaultAudioFileObject": { "passthrough": "NONE", "passthroughUrl": "https://cdn.example/a.mp3" }
+            })),
+            None
+        );
+        assert_eq!(
+            spotify_passthrough_url(&serde_json::json!({
+                "defaultAudioFileObject": { "passthrough": "ALLOWED", "passthroughUrl": "https://cdn.example/a.mp3" }
+            })),
+            Some("https://cdn.example/a.mp3".into())
+        );
     }
 
     /// Téléchargements réels (ignoré par défaut) : un épisode, une couverture réduite.

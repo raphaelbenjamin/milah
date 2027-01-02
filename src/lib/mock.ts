@@ -531,6 +531,22 @@ export function createMockApi(): Api {
     async appRelaunch() {
       window.location.reload();
     },
+    async appUpdateCheck() {
+      return {
+        available: false,
+        current_version: pkg.version,
+        version: pkg.version,
+        release_url: "https://github.com/raphaelbenjamin/milah/releases/latest",
+        notes: "",
+        asset_name: "",
+        asset_url: "",
+        sha256: "",
+        size: 0,
+        can_install: false,
+        install_blocked_reason: "",
+      };
+    },
+    async appUpdateInstall() {},
     async settingsGet() {
       return { ...db.settings };
     },

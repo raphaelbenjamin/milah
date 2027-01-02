@@ -1,0 +1,82 @@
+# Build and publish Milah for Apple Silicon macOS when a `milah-v*` tag is pushed.
+name: macOS Release
+
+on:
+  push:
+    tags:
+      - "milah-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. milah-v2.0.62; defaults to milah-v<package.json version>)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  macos-arm64:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend and Rust tests
+        run: |
+          npm run build
+          npm run test:reader
+          cargo test --manifest-path src-tauri/Cargo.toml --lib
+
+      - name: Build isolated Milah.app (arm64)
+        run: |
+          rm -rf /tmp/milah-src /tmp/milah-cargo
+          mkdir -p /tmp/milah-src /tmp/milah-cargo
+          git archive HEAD | tar -x -C /tmp/milah-src
+          cp -R node_modules /tmp/milah-src/node_modules
+          export CARGO_HOME=/tmp/milah-cargo
+          export RUSTFLAGS="--remap-path-prefix=/tmp/milah-src=/src --remap-path-prefix=/tmp/milah-cargo=/cargo"
+          (cd /tmp/milah-src && npm run app:build -- --bundles app)
+
+      - name: Verify bundle and create release archive
+        id: pack
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if [[ "$TAG" != milah-v* ]]; then
+            TAG="milah-v${VERSION}"
+          fi
+          APP="/tmp/milah-src/src-tauri/target/release/bundle/macos/Milah.app"
+          python3 tools/check-public-mac.py "$APP"
+          ZIP="Milah-${VERSION}-macOS-arm64.zip"
+          ditto -c -k --keepParent "$APP" "$ZIP"
+          shasum -a 256 "$ZIP" > "${ZIP}.sha256"
+          shasum -a 256 -c "${ZIP}.sha256"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "zip=${ZIP}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.pack.outputs.tag }}"
+          VERSION="${{ steps.pack.outputs.version }}"
+          ZIP="${{ steps.pack.outputs.zip }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" "${ZIP}.sha256" --clobber
+          else
+            gh release create "$TAG" "$ZIP" "${ZIP}.sha256" \
+              --title "Milah ${VERSION} for Mac" \
+              --generate-notes
+          fi

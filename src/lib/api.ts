@@ -92,12 +92,35 @@ export interface LessonPatch {
   duration?: number;
 }
 
+export interface UpdateInfo {
+  available: boolean;
+  current_version: string;
+  version: string;
+  release_url: string;
+  notes: string;
+  asset_name: string;
+  asset_url: string;
+  sha256: string;
+  size: number;
+  can_install: boolean;
+  install_blocked_reason: string;
+}
+
+export interface UpdateProgress {
+  stage: "downloading" | "verifying" | "extracting" | "installing" | "ready" | string;
+  percent: number;
+}
+
 export interface Api {
   checkPinyinCache(batches: string[], model: string): Promise<(import("./pinyinFormat").Review | null)[]>;
   reviewPinyin(batch: import("./pinyinFormat").Batch, model: string, cachedOnly: boolean): Promise<import("./pinyinFormat").Review | null>;
   appInfo(): Promise<AppInfo>;
   /** Relance Milah (après une mise à jour), au premier plan. */
   appRelaunch(): Promise<void>;
+  /** Vérifie sur GitHub Releases s'il existe une nouvelle version. */
+  appUpdateCheck(): Promise<UpdateInfo>;
+  /** Télécharge, vérifie et installe la dernière version vérifiée. */
+  appUpdateInstall(onProgress: (p: UpdateProgress) => void): Promise<void>;
   settingsGet(): Promise<Record<string, string>>;
   settingsSet(key: string, value: string): Promise<void>;
   lessonsList(lang: LangCode): Promise<LessonSummary[]>;
@@ -296,6 +319,8 @@ async function createTauriApi(): Promise<Api> {
   return {
     appInfo: () => invoke("app_info"),
     appRelaunch: () => invoke("app_relaunch"),
+    appUpdateCheck: () => invoke("app_update_check"),
+    appUpdateInstall: (onProgress) => invoke("app_update_install", { onProgress: ch(onProgress) }),
     settingsGet: () => invoke("settings_get"),
     settingsSet: (key, value) => invoke("settings_set", { key, value }),
     lessonsList: (lang) => invoke("lessons_list", { lang }),

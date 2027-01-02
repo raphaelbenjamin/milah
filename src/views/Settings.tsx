@@ -994,11 +994,23 @@ function AboutPane() {
   const version = info?.version.match(/\d+\.\d+\.\d+/)?.[0] ?? "";
 
   const update = useUpdate();
+  const installingLine =
+    update.stage === "verifying"
+      ? t("Vérification de l’empreinte et de la signature…", "Verifying checksum and signature…")
+      : update.stage === "extracting"
+        ? t("Décompression de la mise à jour…", "Extracting update…")
+        : update.stage === "installing"
+          ? t("Remplacement de Milah.app…", "Installing update…")
+          : update.percent > 0
+            ? t(`Téléchargement… ${update.percent} %`, `Downloading… ${update.percent}%`)
+            : t("Téléchargement et vérification…", "Downloading and verifying…");
   const updateLine = {
-    idle: t("Mises à jour signées depuis GitHub.", "Signed updates from GitHub."),
+    idle: t("Vérifier les nouvelles versions sur GitHub.", "Check GitHub Releases for new versions."),
     checking: t("Recherche en cours…", "Checking…"),
-    available: t(`Version ${update.version} disponible.`, `Version ${update.version} is available.`),
-    installing: t("Téléchargement et vérification…", "Downloading and verifying…"),
+    available: update.canInstall
+      ? t(`Version ${update.version} disponible.`, `Version ${update.version} is available.`)
+      : `${t(`Version ${update.version} disponible.`, `Version ${update.version} is available.`)} ${update.blockedReason}`.trim(),
+    installing: installingLine,
     ready: t("Redémarrez pour ouvrir la nouvelle version.", "Restart to open the new version."),
     current: t("Vous avez la dernière version.", "You have the latest version."),
     error: update.error,
@@ -1094,7 +1106,9 @@ function AboutPane() {
               {update.phase === "ready" ? (
                 <button className="btn sm primary" onClick={() => void api().appRelaunch()}>{t("Redémarrer", "Restart")}</button>
               ) : update.phase === "available" ? (
-                <button className="btn sm primary" onClick={() => void update.install()}>{t("Installer", "Install Update")}</button>
+                <button className="btn sm primary" onClick={() => void update.install()}>
+                  {update.canInstall ? t("Installer", "Install Update") : t("Télécharger sur GitHub", "Download on GitHub")}
+                </button>
               ) : (
                 <button className="btn sm soft" disabled={update.phase === "checking" || update.phase === "installing"} onClick={() => void update.check()}>
                   {t("Rechercher les mises à jour", "Check for Updates")}

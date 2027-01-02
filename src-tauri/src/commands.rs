@@ -31,6 +31,7 @@ use crate::i18n::{self, t};
 use crate::state::AppState;
 use crate::text;
 use crate::timeline::{self, Event as TimelineEvent};
+use crate::updater::{self, UpdateInfo, UpdateProgress};
 use crate::user;
 
 type R<T> = Result<T, String>;
@@ -87,6 +88,22 @@ pub fn macos_accessibility_state() -> bool {
 #[tauri::command]
 pub fn app_relaunch(app: tauri::AppHandle) {
     crate::proc::relaunch(&app);
+}
+
+/// Vérifie sur GitHub Releases s'il existe une nouvelle version de Milah.
+#[tauri::command]
+pub async fn app_update_check() -> R<UpdateInfo> {
+    updater::check_latest().await.map_err(err)
+}
+
+/// Télécharge, vérifie (SHA-256 + codesign) et installe la mise à jour vérifiée.
+#[tauri::command]
+pub async fn app_update_install(on_progress: Channel<UpdateProgress>) -> R<()> {
+    updater::install_pending(|p| {
+        let _ = on_progress.send(p);
+    })
+    .await
+    .map_err(err)
 }
 
 #[tauri::command]

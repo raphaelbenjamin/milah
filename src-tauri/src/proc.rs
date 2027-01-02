@@ -35,7 +35,7 @@ static RELAUNCH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::
 
 /// Le paquet `.app` qui contient l'exécutable en cours (aucun en développement).
 #[cfg(target_os = "macos")]
-fn app_bundle() -> Option<std::path::PathBuf> {
+pub fn app_bundle() -> Option<std::path::PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let macos = exe.parent()?;
     let contents = macos.parent()?;
