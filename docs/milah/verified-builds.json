@@ -1105,5 +1105,20 @@
       "index-CgnCWh2i.js"
     ],
     "evidence": "Isolated 2.0.61 arm64 sharing candidate, identical app sources to 9839a74. Ad hoc, unnotarized. Verified 85 assets, 41 podcast covers and 127 Tauri assets including index.html. Bundle inventory, home path, dictionary and deep strict signature checks passed on extracted ZIP. Unpublished. Canonical app unchanged. Mac ZIP SHA-256 275136de95b046c4e71c998f42350d133da0fe97e8542806ff54317cdeb0d910. Source ZIP SHA-256 136a1c8385a13685eeb93b85d53248aa0fc36307b6235d096831b4b31a64da90."
+  },
+  {
+    "revision": "d8d21a71e1c2c7d3739ac0afc0baf5d181bc8ca1",
+    "sha256": "d1b6f1ef3296865652a864a2b2c0abad5d45b3e81369ed543ec524461d28aa07",
+    "executableModifiedAt": "2027-01-02T04:09:23.460Z",
+    "bundleId": "com.raphaelbenjamin.milah",
+    "frontendAssets": [
+      "Discover-C05WSy5v.css",
+      "Discover-kCFQ0JNf.js",
+      "Reader-QKOAKKQp.js",
+      "Settings-Clj1KDRn.js",
+      "index-B-4WszAv.css",
+      "index-By7vfbSC.js"
+    ],
+    "evidence": "Canonical 2.0.62 arm64 build (130.88 MiB), ad hoc signed and unnotarized, with improved Spotify podcast resolution (passthroughUrl, regional iTunes storefront fallback including IL for Hebrew, subtitle cleanup, actionable Spotify-only guidance) and native in-app GitHub Releases updater (app_update_check, app_update_install with SHA-256 + deep codesign + atomic bundle swap + proc::relaunch, Settings About UI, Milah menu Check for Updates, and .github/workflows/macos-release.yml). Verified codesign --verify --deep --strict --verbose=2, 85/85 assets, 41/41 covers, index.html, and linked updater/passthrough code. Tests: npm run build PASS, npm run test:reader 64/64 PASS, cargo test --lib --offline 204 passed / 0 failed / 39 ignored. Milah was closed at start and left closed. No push or GitHub release publication."
   }
 ]
